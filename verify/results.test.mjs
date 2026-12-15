@@ -22,3 +22,17 @@ test('require the intended browser family', () => {
     assert.equal(browserMatches('android', 'Windows Chrome/1 Safari/1'), false);
     assert.equal(browserMatches('edge', 'Windows Chrome/1 Safari/1'), false);
 });
+
+import { startupButton } from './android.mjs';
+
+test('only select specific emulator startup controls', () => {
+    const node = (id, text) => '<node resource-id="' + id + '" text="' + text + '" bounds="[10,20][30,40]" />';
+    assert.equal(startupButton(node('com.android.chrome:id/signin', 'Sign in')), undefined);
+    assert.equal(startupButton(node('other:id/skip', 'Skip')), undefined);
+    assert.equal(startupButton(node('com.android.chrome:id/positive_button', 'Accept')), undefined);
+    assert.deepEqual(startupButton(node('com.android.chrome:id/secondary', 'Use without an account')),
+        { category: 'skip-sign-in', x: 20, y: 30 });
+    assert.equal(startupButton(node('android:id/aerr_wait', 'Wait')).category, 'system-wait');
+    assert.equal(startupButton(node('com.android.permissioncontroller:id/permission_deny_button', 'Deny')).category,
+        'decline-permission');
+});

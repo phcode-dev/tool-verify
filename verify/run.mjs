@@ -6,6 +6,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { browserMatches, evaluate } from './results.mjs';
+import { launchAndroid } from './android.mjs';
 import { cases, pages } from './plan.js';
 
 const exec = promisify(execFile);
@@ -26,6 +27,7 @@ const driver = '<!doctype html><meta name="viewport" content="width=device-width
     '<style>body{margin:0}iframe{border:0;display:block}</style><iframe height="960"></iframe><script type="module" src="/browser.js"></script>';
 let origin, timer, browser;
 let complete;
+let testing = false;
 const report = new Promise(resolve => { complete = resolve; });
 const server = createServer(async (req, res) => {
     if (req.headers.host !== new URL(origin).host) return res.writeHead(403).end();
@@ -46,7 +48,14 @@ const server = createServer(async (req, res) => {
     }
     if (req.method !== 'GET') return res.writeHead(405).end();
     if (path === '/') return res.writeHead(302, { location: pages[0].path }).end();
-    if (path === '/check') return res.writeHead(200, { 'content-type':'text/html' }).end(driver);
+    if (path === '/startup' && engine === 'android') {
+        return res.writeHead(200, { 'content-type': 'text/html' })
+            .end('<meta charset="utf-8"><script>location.replace("/check")</script>');
+    }
+    if (path === '/check') {
+        testing = true;
+        return res.writeHead(200, { 'content-type':'text/html' }).end(driver);
+    }
     if (!files.has(path)) return res.writeHead(404).end();
     res.writeHead(200, { 'content-type': types[extname(path)] }).end(files.get(path));
 });
@@ -64,8 +73,8 @@ if (engine === 'serve') {
         if (engine === 'ios') {
             await exec('xcrun', ['simctl','openurl',process.env.SIMULATOR_ID,url], { timeout: 120000 });
         } else if (engine === 'android') {
-            await exec('adb', ['reverse','tcp:' + port,'tcp:' + port], { timeout: 15000 });
-            await exec('adb', ['shell','am','start','-a','android.intent.action.VIEW','-d',url,'com.android.chrome'], { timeout: 30000 });
+            category = 'startup';
+            await launchAndroid(exec, port, () => testing);
         } else {
             const playwright = await import('playwright');
             browser = engine === 'edge' ? await playwright.chromium.launch({ channel: 'msedge' })
