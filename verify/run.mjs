@@ -1,0 +1,95 @@
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { readFileSync, readdirSync } from 'node:fs';
+import { extname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { browserMatches, evaluate } from './results.mjs';
+import { cases, pages } from './plan.js';
+
+const exec = promisify(execFile);
+const engine = process.argv[2];
+const root = fileURLToPath(new URL('../site/', import.meta.url));
+const files = new Map();
+const types = { '.html':'text/html; charset=utf-8', '.js':'text/javascript', '.json':'application/json',
+    '.css':'text/css', '.png':'image/png', '.svg':'image/svg+xml', '.woff':'font/woff', '.woff2':'font/woff2', '.ttf':'font/ttf' };
+for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
+    if (entry.isDirectory()) continue;
+    if (!entry.isFile() || !types[extname(entry.name)]) throw Error('unexpected-site-file');
+    const file = resolve(entry.parentPath, entry.name);
+    files.set('/' + file.slice(root.length).replaceAll('\\', '/'), readFileSync(file));
+}
+if (!pages.length || pages.some(page => !files.has(page.path))) throw Error('missing-page');
+for (const name of ['browser.js', 'plan.js']) files.set('/' + name, readFileSync(new URL(name, import.meta.url)));
+const driver = '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<style>body{margin:0}iframe{border:0;display:block}</style><iframe height="960"></iframe><script type="module" src="/browser.js"></script>';
+let origin, timer, browser;
+let complete;
+const report = new Promise(resolve => { complete = resolve; });
+const server = createServer(async (req, res) => {
+    if (req.headers.host !== new URL(origin).host) return res.writeHead(403).end();
+    const path = new URL(req.url, origin).pathname;
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Security-Policy', "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src 'self'; form-action 'none'");
+    if (req.method === 'POST' && path === '/done' && req.headers.origin === origin && engine !== 'serve') {
+        const agent = req.headers['user-agent'] || '';
+        let body = '';
+        try {
+            for await (const chunk of req) {
+                body += chunk;
+                if (body.length > 16384) throw Error();
+            }
+            complete({ agent, rows: JSON.parse(body) });
+            return res.writeHead(204).end();
+        } catch { return res.writeHead(400).end(); }
+    }
+    if (req.method !== 'GET') return res.writeHead(405).end();
+    if (path === '/') return res.writeHead(302, { location: pages[0].path }).end();
+    if (path === '/check') return res.writeHead(200, { 'content-type':'text/html' }).end(driver);
+    if (!files.has(path)) return res.writeHead(404).end();
+    res.writeHead(200, { 'content-type': types[extname(path)] }).end(files.get(path));
+});
+
+server.listen(0, '127.0.0.1');
+await once(server, 'listening');
+const port = server.address().port;
+origin = 'http://127.0.0.1:' + port;
+const url = origin + '/check';
+if (engine === 'serve') {
+    console.log(origin);
+} else {
+    let category = 'launch';
+    try {
+        if (engine === 'ios') {
+            await exec('xcrun', ['simctl','openurl',process.env.SIMULATOR_ID,url], { timeout: 120000 });
+        } else if (engine === 'android') {
+            await exec('adb', ['reverse','tcp:' + port,'tcp:' + port], { timeout: 15000 });
+            await exec('adb', ['shell','am','start','-a','android.intent.action.VIEW','-d',url,'com.android.chrome'], { timeout: 30000 });
+        } else {
+            const playwright = await import('playwright');
+            browser = engine === 'edge' ? await playwright.chromium.launch({ channel: 'msedge' })
+                : await playwright[engine].launch();
+            const context = await browser.newContext({ serviceWorkers: 'block' });
+            await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+            await (await context.newPage()).goto(url, { waitUntil: 'domcontentloaded' });
+        }
+        category = 'timeout';
+        const result = await Promise.race([report, new Promise(resolve => { timer = setTimeout(resolve, 180000); })]);
+        if (!result) throw Error();
+        category = 'wrong-browser';
+        if (!browserMatches(engine, result.agent)) throw Error();
+        let count;
+        try { count = evaluate(cases, result.rows); }
+        catch (err) { category = err.message; throw err; }
+        console.log('verified ' + engine + ' passed=' + count + ' failed=0 skipped=0');
+    } catch {
+        console.error('verification failed ' + engine + ' ' + category);
+        process.exitCode = 1;
+    } finally {
+        clearTimeout(timer);
+        server.close();
+        server.closeAllConnections();
+        await browser?.close();
+    }
+}

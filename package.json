@@ -1,0 +1,12 @@
+{
+  "name": "tool-verify",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node verify/run.mjs chromium",
+    "serve": "node verify/run.mjs serve"
+  },
+  "engines": { "node": ">=22" },
+  "devDependencies": { "playwright": "1.59.1" }
+}
