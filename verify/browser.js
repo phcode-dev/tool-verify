@@ -11,16 +11,16 @@ async function check(item) {
     const win = frame.contentWindow;
     const doc = win.document;
     if (doc.documentElement.lang.toLowerCase() !== item.lang) return 'language';
-    const { input, range, output, sample, reset } = Object.fromEntries(
+    const { input, range, output, sample, reset, inset } = Object.fromEntries(
         Object.entries(fields).map(([key, id]) => [key, doc.getElementById(id)]));
-    if (!input || !range || !output || !sample || !reset) return 'controls';
+    if (!input || !range || !output || !sample || !reset || !inset) return 'controls';
     for (let i = 0; i < 100 && !output.textContent; i++) await delay(50);
     await doc.fonts.ready;
     const rendered = () => win.getComputedStyle(sample).boxShadow;
     const before = output.textContent;
     if (!before.startsWith('box-shadow:') || input.value !== '0') return 'initial';
-    if (doc.documentElement.scrollWidth > item.width + 1) return 'overflow';
-    for (const [control, value] of [[input, '37'], [range, '-19']]) {
+    if (win.innerWidth !== item.width || doc.documentElement.scrollWidth > item.width + 1) return 'overflow';
+    for (const [control, value] of [[input, '37'], [range, '-19'], [range, '-100'], [input, '100']]) {
         control.value = value;
         for (const type of ['input', 'change']) control.dispatchEvent(new win.Event(type, { bubbles: true }));
         await delay(60);
@@ -28,9 +28,12 @@ async function check(item) {
         if (!output.textContent.startsWith('box-shadow: ' + value + 'px ')) return 'css';
         if (!rendered().split(' ').includes(value + 'px')) return 'preview';
     }
+    inset.click();
+    await delay(60);
+    if (!inset.checked || !output.textContent.includes('inset') || !rendered().includes('inset')) return 'preview';
     reset.click();
     await delay(60);
-    if (input.value !== '0' || range.value !== '0' || output.textContent !== before) return 'reset';
+    if (inset.checked || rendered().includes('inset') || input.value !== '0' || range.value !== '0' || output.textContent !== before) return 'reset';
     return 'pass';
 }
 

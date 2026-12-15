@@ -7,6 +7,7 @@ import { extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { browserMatches, evaluate } from './results.mjs';
 import { launchAndroid } from './android.mjs';
+import { checkSnapshot } from './snapshot.mjs';
 import { cases, pages } from './plan.js';
 
 const exec = promisify(execFile);
@@ -21,6 +22,7 @@ for (const entry of readdirSync(root, { recursive: true, withFileTypes: true }))
     const file = resolve(entry.parentPath, entry.name);
     files.set('/' + file.slice(root.length).replaceAll('\\', '/'), readFileSync(file));
 }
+checkSnapshot(files);
 if (!pages.length || pages.some(page => !files.has(page.path))) throw Error('missing-page');
 for (const name of ['browser.js', 'plan.js']) files.set('/' + name, readFileSync(new URL(name, import.meta.url)));
 const driver = '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">' +
