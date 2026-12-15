@@ -24,7 +24,7 @@ for (const entry of readdirSync(root, { recursive: true, withFileTypes: true }))
 }
 checkSnapshot(files);
 if (!pages.length || pages.some(page => !files.has(page.path))) throw Error('missing-page');
-for (const name of ['browser.js', 'plan.js']) files.set('/' + name, readFileSync(new URL(name, import.meta.url)));
+for (const name of ['browser.js', 'plan.js', 'controls.js', 'journeys.js', 'locales.js']) files.set('/' + name, readFileSync(new URL(name, import.meta.url)));
 const driver = '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<style>body{margin:0}iframe{border:0;display:block}</style><iframe height="960"></iframe><script type="module" src="/browser.js"></script>';
 let origin, timer, browser;

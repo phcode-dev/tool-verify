@@ -23,7 +23,13 @@ Run `npm run serve` to try the tool at the printed address. For other desktop en
 - Linux runs Chromium, Firefox and Android Emulator Chrome.
 - A final job checks that each browser reported the expected results and that the run produced no artifacts.
 
-Each browser tests English, Spanish, French, German and Brazilian Portuguese at frame widths of 390 and 1280 CSS pixels. Checks cover horizontal scrolling, changes from both input controls, the offset limits, generated CSS, rendered shadow, inset and reset. Each combination must pass exactly once. Results cover these interactions only.
+Each browser runs 146 checks against the same snapshot.
+
+- 96 combinations exercise horizontal and vertical offsets, blur, spread, opacity and inset. Each compares the controls, generated CSS, rendered shadow and text sent to the clipboard.
+- 14 interactions cover presets, editing and removing layers, boundaries, preview contrast, language changes, copying, recovery from errors and repeat events.
+- 36 language checks cover four translated pages and 32 languages selected in the English page. Layout checks include English and use frame widths of 320, 366, 390, 860, 861 and 1280 CSS pixels.
+
+The tests use a controlled clipboard receiver to inspect writes and exercise denial and delayed responses. They do not test the system clipboard or native permission dialogs. Every expected check must pass exactly once. The runner reports totals and a SHA-256 digest of the sorted successful check IDs. The final job compares those summaries with the plan.
 
 The runner checks a digest over the sorted URL paths and file bytes before serving the tool. To update the snapshot, review the public pages and their dependencies, verify each file against its public URL and update the digest in `verify/snapshot.mjs` together with the reviewed files. Keep only the selected public files and their browser checks in this project.
 
