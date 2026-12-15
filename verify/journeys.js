@@ -1,240 +1,258 @@
-import { added, names, layer, presets, pause, requireValue as expect } from './controls.js';
-import { exerciseWidths, translatedControls, changePage } from './locales.js';
+import { expect, pause } from './controls.js';
+import { help, layout } from './locales.js';
 
-const { Soft, Top, Bottom, Inner } = presets;
-const recolor = (shade, color) => layer(shade.values, shade.inside, color);
-const tint = '#B07520';
-
-async function factory(ui) {
-    await ui.copy(ui.check([Soft]));
-    ui.click('Add');
-    ui.click('Bottom');
-    ui.typeNumber('Hex', tint);
-    ui.click('Dark');
-    await ui.copy(ui.check([Soft, recolor(Bottom, tint)], 1, true));
-    ui.click('Reset');
-    ui.clear();
-    ui.check([Soft]);
-    await exerciseWidths(ui, true);
+async function start(ui) {
+    const events = [];
+    ui.win.gtag = (...args) => events.push(args);
+    await ui.copy('1.5rem');
+    ui.edit('rem', '2.125');
+    ui.check('34px');
+    ui.edit('root', '18');
+    await ui.copy('38.25px');
+    ui.rows.find(button => button.dataset.px === '12').click();
+    ui.check('0.666667rem');
+    ui.reset();
+    expect(events.length === 2 && ['tool_engaged', 'tool_success'].every((name, index) => {
+        const [verb, event, data] = events[index];
+        return events[index].length === 3 && verb === 'event' && event === name &&
+            Object.keys(data).length === 2 && data.tool_id === 'px_to_rem' && data.action === 'copy_value';
+    }), 'events');
+    for (const node of ui.doc.querySelectorAll('#pxRemWorkbench :is(input,output,.scale-rem,#calculation)')) {
+        expect(node.closest('[data-clarity-mask="true"]'), 'controls');
+    }
+    const frame = ui.win.frameElement;
+    const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
+    ui.edit('px', '281.875');
+    ui.win.location.reload();
+    await loaded;
+    const fresh = frame.contentDocument;
+    expect(fresh.getElementById('pxValue').value === '24' &&
+        fresh.getElementById('cssValue').textContent === '1.5rem', 'reset');
 }
 
-function gallery(ui) {
-    for (const key of ['Bottom', 'Top', 'Inner', 'Soft']) {
-        ui.click(key);
-        ui.check([presets[key]]);
-        for (const button of Object.keys(presets)) {
-            expect(ui.get(button).getAttribute('aria-pressed') === String(button === key), 'controls');
+function direction(ui) {
+    ui.edit('px', '13');
+    for (const [root, css] of [['3','4.333333rem'], ['7','1.857143rem'], ['4','3.25rem']]) {
+        ui.edit('root', root);
+        ui.check(css);
+        expect(ui.field('px').value === '13', 'sync');
+    }
+    ui.edit('rem', '1.857143');
+    for (const [root, css] of [['7','13.000001px'], ['0.01','0.018571px'], ['1000','1857.143px']]) {
+        ui.edit('root', root);
+        ui.check(css);
+        expect(ui.field('rem').value === '1.857143', 'sync');
+    }
+    ui.rows[0].click();
+    ui.edit('root', '12');
+    ui.check('4rem');
+    ui.reset();
+}
+
+function chart(ui) {
+    const pixels = [48, 32, 24, 20, 18, 16, 14, 12];
+    expect(ui.rows.length === pixels.length, 'controls');
+    for (const base of [16, 25]) {
+        ui.edit('root', String(base));
+        for (const [i, row] of ui.rows.entries()) {
+            const px = pixels[i];
+            const css = px / base + 'rem';
+            const sample = row.querySelector('.scale-sample');
+            expect(row.dataset.px === String(px) && row.querySelector('.scale-rem').textContent === css &&
+                ui.win.getComputedStyle(sample).fontSize === px + 'px', 'preview');
+            row.click();
+            ui.check(css);
+            expect(ui.field('px').value === String(px) && ui.field('root').value === String(base) &&
+                ui.rows.every(item => item.getAttribute('aria-pressed') === String(item === row)), 'controls');
         }
     }
 }
 
-async function stack(ui) {
-    ui.click('Add');
-    ui.check([Soft, added], 1);
-    ui.click('Top');
-    ui.typeNumber('Hex', '#703842');
-    const middle = recolor(Top, '#703842');
-    ui.click('Add');
-    ui.typeNumber('Hex', tint);
-    const last = recolor(added, tint);
-    ui.check([Soft, middle, last], 2);
-    ui.edit('Layer', 0, 'change');
-    ui.typeNumber('Spread', 19);
-    const first = layer([0,12,28,19,24]);
-    ui.check([first, middle, last]);
-    ui.edit('Layer', 1, 'change');
-    ui.check([first, middle, last], 1);
-    ui.click('Inner');
-    await ui.copy(ui.check([first, Inner, last], 1));
-    ui.click('Remove');
-    ui.clear();
-    await ui.copy(ui.check([first, last], 1));
+function comma(ui) {
+    ui.edit('root', ' 14,5 pX ');
+    ui.edit('px', ' +7,25PX ');
+    ui.check('0.5rem');
+    ui.edit('rem', '-,5 ReM');
+    ui.check('-7.25px');
+    ui.edit('root', '1,25');
+    ui.check('-0.625px');
+    ui.edit('px', '0,10');
+    ui.check('0.08rem');
 }
 
-function capacity(ui) {
-    const layers = [Soft];
-    ui.click('Remove');
-    ui.check(layers);
-    for (let n = 1; n <= 4; n++) {
-        ui.click('Add');
-        if (n < 4) layers.push(added);
-        ui.check(layers, layers.length - 1);
+async function keypads(ui) {
+    for (const [unit, text, root, expected] of [
+        ['rem', '۱٫۲۵', '۱۶', '20px'], ['px', '−٣٦٫٥', '٢٠', '-1.825rem'],
+        ['rem', '२.५', '१८', '45px'], ['px', '൧൦.൫', '൧൨', '0.875rem'],
+        ['rem', '－１，５', '＋１２', '-18px'], ['px', '２４．５', '１４', '1.75rem']
+    ]) {
+        ui.edit('root', root);
+        ui.edit(unit, text);
+        await ui.copy(expected);
+        expect(ui.field(unit).value === text && ui.field('root').value === root, 'sync');
     }
-    expect(ui.doc.documentElement.scrollWidth <= ui.win.innerWidth + 1, 'overflow');
-    while (layers.length > 1) {
-        ui.click('Remove');
-        layers.pop();
-        ui.check(layers, layers.length - 1);
+    for (const wrong of ['١٬٢٠٠', '۲٫۵٫۰', '2,000.5']) {
+        ui.edit('px', wrong);
+        ui.invalid('px', 'rem', ui.get('sizeError').textContent);
     }
+    ui.edit('px', '۲۱');
+    await ui.copy('1.5rem');
 }
 
-function pigment(ui) {
-    for (const [typed, color] of [['#abc','#AABBCC'], ['c86','#CC8866'], ['0ab309','#0AB309'], ['#b07520',tint]]) {
-        ui.typeNumber('Hex', typed);
-        ui.check([recolor(Soft, color)]);
+function halves(ui) {
+    for (const sign of ['', '-']) {
+        ui.edit('root', '16');
+        ui.edit('px', sign + '0.375');
+        ui.check(sign + '0.023438rem');
+        ui.edit('px', sign + '0.000008');
+        ui.check(sign + '0.000001rem');
+        ui.edit('px', sign + '0.000007');
+        ui.invalid('px', 'rem', ui.get('precisionError').textContent);
+        ui.edit('px', sign + '0.000009');
+        ui.check(sign + '0.000001rem');
+        ui.edit('rem', sign + '0.000001');
+        ui.edit('root', '0.5');
+        ui.check(sign + '0.000001px');
+        ui.edit('root', '0.49');
+        ui.invalid('rem', 'px', ui.get('precisionError').textContent);
+        ui.edit('root', '0.51');
+        ui.check(sign + '0.000001px');
     }
-    for (const bad of ['#1', '', '42dz35', '#112233FF', 'abcd']) {
-        ui.typeNumber('Hex', bad);
-        ui.check([recolor(Soft, tint)]);
-    }
-    ui.edit('Color', '#37a690');
-    ui.check([recolor(Soft, '#37A690')]);
+    ui.edit('rem', '-0.000000');
+    ui.check('0px');
 }
 
-async function limits(ui) {
-    const values = [...Soft.values];
-    const bounds = [[-100,100], [-100,100], [0,150], [-50,50], [0,100]];
-    for (const [i, key] of names.entries()) {
-        const [lo, hi] = bounds[i];
-        for (const [value, expected] of [[lo-2,lo],[lo,lo],[lo+1,lo+1],[hi-1,hi-1],[hi,hi],[hi+2,hi],
-            [8.6,9],['',9],[-2.7,lo < 0 ? -3 : 0]]) {
-            ui.typeNumber(key, value);
-            values[i] = expected;
-            ui.check([layer(values)]);
+function length(ui) {
+    ui.edit('root', '8');
+    for (const from of ['px', 'rem']) {
+        const pixels = from === 'px';
+        const target = pixels ? 'rem' : 'px';
+        for (const sign of ['-', '']) {
+            ui.edit(from, sign + '1000000.000001');
+            ui.invalid(from, target, ui.get('sizeError').textContent);
+            ui.edit(from, sign + '1000000');
+            ui.check(sign + (pixels ? '125000rem' : '8000000px'));
+            ui.edit(from, sign + '999999.999999');
+            ui.check(sign + (pixels ? '125000rem' : '7999999.999992px'));
         }
-        const group = ui.get(key).closest('.shadow-value');
-        const unit = group.querySelector('span');
-        const unitText = ui.doc.createRange();
-        unitText.selectNodeContents(unit);
-        expect(unitText.getClientRects().length === 1 && unit.textContent.trim() === (key === 'Opacity' ? '%' : 'px') &&
-            unit.getBoundingClientRect().height <= group.getBoundingClientRect().height + 1 &&
-            group.scrollWidth <= group.clientWidth + 1, 'bounds');
-    }
-    for (const margin of [-1,0,1]) {
-        for (const edge of [0,1]) {
-            const inputs = bounds.map(pair => pair[edge] + (edge ? -margin : margin));
-            names.forEach((key, i) => ui.typeNumber(key, inputs[i]));
-            ui.check([layer(bounds.map(pair => pair[edge] + (edge ? -1 : 1) * Math.max(0, margin)))]);
-        }
-    }
-    const hard = [100,100,0,0,100];
-    names.forEach((key, i) => ui.typeNumber(key, hard[i]));
-    await ui.copy(ui.check([layer(hard)]));
-    const stage = ui.get('Stage').getBoundingClientRect();
-    const tile = ui.get('Preview').getBoundingClientRect();
-    const offset = 100 * tile.width / ui.get('Preview').offsetWidth;
-    expect(tile.width > 0 && !ui.get('Zoom').hidden &&
-        tile.right + offset <= stage.right + 1 && tile.bottom + offset <= stage.bottom + 1, 'preview');
-}
-
-function slider(ui) {
-    const values = [...Soft.values];
-    for (const [i, key] of names.entries()) {
-        values[i] = [-44,35,78,-23,13][i];
-        ui.edit(key + 'Slider', values[i]);
-        ui.check([layer(values)]);
-        ui.edit(key, ++values[i]);
-        ui.check([layer(values)]);
+        ui.edit(from, '2.125');
+        ui.check(pixels ? '0.265625rem' : '17px');
     }
 }
 
-function surface(ui) {
-    const background = () => ui.win.getComputedStyle(ui.get('Stage')).backgroundColor;
-    const start = background();
-    ui.click('Inner');
-    ui.check([Inner]);
-    ui.click('Dark');
-    expect(background() !== start, 'theme');
-    ui.check([Inner], 0, true);
-    ui.click('Dark');
-    expect(background() === start, 'theme');
-    ui.check([Inner]);
+function base(ui) {
+    for (const text of ['', '0', '-2', '0.009', '12.345', '1000.01', '12rem']) {
+        ui.edit('root', text);
+        ui.invalid('root', 'rem', ui.get('rootError').textContent);
+    }
+    ui.edit('px', '40');
+    for (const [root, css] of [['0.01','4000rem'], ['0.02','2000rem'], ['999.99','0.04rem'], ['1000','0.04rem']]) {
+        ui.edit('root', root);
+        ui.check(css);
+    }
+    ui.reset();
 }
 
-// Inspect the text delivered to each clipboard API without relying on host permissions.
-function interceptLegacy(ui, accepted) {
-    const calls = [];
-    ui.doc.execCommand = action => {
-        const field = ui.doc.querySelector('textarea[aria-hidden="true"]');
-        calls.push({ action, text: field?.value, masked: field?.dataset.clarityMask === 'true',
-            selected: field?.readOnly && field.selectionStart === 0 && field.selectionEnd === field.value.length });
-        return accepted;
-    };
-    return expected => {
-        const [call] = calls;
-        expect(calls.length === 1 && call.action === 'copy' && call.text === expected &&
-            call.masked && call.selected && !ui.doc.querySelector('textarea'), 'recovery');
-    };
+async function repair(ui) {
+    for (const text of ['', 'px', '0x14', '3.1.4', '--9', '+', '4em', '2rem', '2e2', '0.1234567', '2 000']) {
+        ui.edit('px', text);
+        ui.invalid('px', 'rem', ui.get('sizeError').textContent);
+    }
+    ui.edit('px', '64px');
+    await ui.copy('4rem');
+    ui.edit('rem', '64px');
+    ui.invalid('rem', 'px', ui.get('sizeError').textContent);
+    ui.edit('rem', '0.75');
+    ui.check('12px');
+    ui.edit('root', '0');
+    ui.invalid('root', 'px', ui.get('rootError').textContent);
+    ui.edit('root', '12');
+    await ui.copy('9px');
 }
 
-async function recovery(ui, reject) {
-    await ui.copy(ui.check([Soft]));
-    ui.click('Add');
-    ui.click('Inner');
-    ui.clear();
-    const css = ui.check([Soft, Inner], 1);
+async function fallback(ui, deny) {
+    await ui.copy('1.5rem');
+    ui.edit('px', '28');
+    const text = '1.75rem';
+    ui.check(text);
     const attempts = [];
-    ui.clipboard(reject ? text => { attempts.push(text); return Promise.reject(Error()); } : null);
-    const verify = interceptLegacy(ui, !reject);
-    ui.get('Copy').focus({ preventScroll: true });
-    ui.click('Copy');
+    ui.clipboard(deny ? value => { attempts.push(value); return Promise.reject(Error('denied')); } : null);
+    const verify = ui.intercept(!deny);
+    ui.copyButton.focus({ preventScroll: true });
+    ui.copyButton.click();
     await pause(0);
-    verify(css);
-    expect(ui.doc.activeElement === ui.get('Copy'), 'recovery');
-    if (reject) {
-        expect(attempts.length === 1 && attempts[0] === css && !ui.copied() &&
-            ui.get('Status').textContent === 'Copying is blocked. Copy the selected CSS manually.' &&
-            ui.win.getSelection().toString() === css, 'selection');
+    verify(text);
+    expect(ui.doc.activeElement === ui.copyButton, 'recovery');
+    if (deny) {
+        expect(attempts.length === 1 && attempts[0] === text && ui.win.getSelection().toString() === text &&
+            ui.status() === 'Value selected. Use your device’s Copy command.', 'selection');
     } else {
-        expect(ui.copied() && ui.get('Status').textContent === 'CSS copied.', 'recovery');
+        expect(ui.status() === 'Copied', 'copy');
     }
     ui.clipboard();
-    ui.click('Bottom');
-    ui.clear();
-    await ui.copy(ui.check([Soft, Bottom], 1));
+    ui.rows.find(row => row.dataset.px === '20').click();
+    expect(!ui.status(), 'recovery');
+    await ui.copy('1.25rem');
 }
 
-async function interrupted(ui) {
-    await ui.copy(ui.check([Soft]));
-    let current = Soft;
-    for (const reject of [false, true]) {
-        let finish, received;
-        const verify = interceptLegacy(ui, false);
-        ui.clipboard(text => new Promise((yes, no) => {
-            received = text;
-            finish = reject ? no : yes;
+async function interrupt(ui) {
+    await ui.copy('1.5rem');
+    const neverRetried = ui.intercept(true);
+    for (const denied of [false, true]) {
+        let finish, payload;
+        ui.edit('px', '8');
+        ui.clipboard(value => new Promise((resolve, reject) => {
+            payload = value;
+            finish = denied ? reject : resolve;
         }));
-        const before = ui.check([current]);
-        ui.click('Copy');
-        expect(before === received, 'copy');
-        const next = reject ? 'Top' : 'Bottom';
-        current = presets[next];
-        ui.click(next);
+        ui.copyButton.click();
+        expect(payload === '0.5rem', 'copy');
+        ui.edit('rem', '4.25');
+        ui.clipboard();
+        if (denied) await ui.copy('68px');
+        const root = ui.field('root');
+        root.focus({ preventScroll: true });
+        // WebKit can select the field on focus. Preserve the user's selection exactly.
+        root.setSelectionRange(0, 1);
+        const selection = ui.win.getSelection().toString();
         finish();
         await pause(0);
-        if (reject) verify(before);
-        ui.check([current]);
-        ui.clear();
-        expect(!ui.win.getSelection().toString(), 'selection');
+        neverRetried();
+        ui.check('68px');
+        expect(ui.doc.activeElement === root && root.selectionStart === 0 && root.selectionEnd === 1 &&
+            ui.win.getSelection().toString() === selection && ui.status() === (denied ? 'Copied' : ''), 'recovery');
     }
-    ui.clipboard();
-    await ui.copy(ui.check([current]));
+    ui.reset();
+    await ui.copy('1.5rem');
 }
 
-async function metrics(ui) {
-    const calls = [];
-    ui.win.gtag = (...args) => calls.push(args);
-    await ui.copy(ui.check([Soft]));
-    ui.click('Add');
-    ui.click('Inner');
-    ui.typeNumber('Hex', tint);
-    ui.clear();
-    const second = recolor(Inner, tint);
-    const css = ui.check([Soft, second], 1);
-    await ui.copy(css);
-    await ui.copy(css);
-    ui.edit('Opacity', 61);
-    ui.clear();
-    await ui.copy(ui.check([Soft, layer([0,3,8,0,61], true, tint)], 1));
-    expect(calls.length === 2 && ['tool_engaged', 'tool_success'].every((event, i) => {
-        const [verb, key, data] = calls[i];
-        return calls[i].length === 3 && verb === 'event' && key === event &&
-            Object.keys(data).length === 2 && data.tool_id === 'box_shadow_generator' && data.action === 'copy_css';
-    }), 'events');
+async function focus(ui) {
+    for (const unit of ['px', 'rem', 'root']) {
+        const input = ui.field(unit);
+        input.focus({ preventScroll: true });
+        expect(input.inputMode === 'decimal' && input.labels?.[0]?.textContent.trim() &&
+            ui.doc.activeElement === input, 'controls');
+    }
+    const sample = ui.rows.find(row => row.dataset.px === '18');
+    for (const control of [sample, ui.copyButton, ui.get('resetValues')]) {
+        control.focus({ preventScroll: true });
+        expect(control.localName === 'button' && ui.doc.activeElement === control, 'controls');
+        control.click();
+        await pause(0);
+        if (control === sample) ui.check('1.125rem');
+        if (control === ui.copyButton) expect(ui.status() === 'Copied', 'copy');
+    }
+    ui.initial();
+    await help(ui, { PRICING_FAQ_EXPAND_ALL: 'Expand all', PRICING_FAQ_COLLAPSE_ALL: 'Collapse all' });
 }
 
-export const journeys = {
-    factory, gallery, stack, capacity, pigment, limits, slider, surface,
-    switch: changePage, disclosures: translatedControls,
-    legacy: ui => recovery(ui, false), denied: ui => recovery(ui, true), interrupted, metrics
-};
+async function widths(ui) {
+    ui.edit('root', '0.01');
+    ui.edit('px', '-999999.654321');
+    ui.check('-99999965.4321rem');
+    await layout(ui);
+    ui.reset();
+}
+
+export const journeys = { start, direction, chart, comma, keypads, halves, length, base, repair,
+    legacy: ui => fallback(ui, false), denied: ui => fallback(ui, true), interrupt, focus, widths };

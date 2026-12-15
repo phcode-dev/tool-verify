@@ -1,6 +1,8 @@
 # Tool Verify
 
-Run [Box Shadow Generator](https://phcode.dev/tools/box-shadow-generator.html) from the static snapshot in `site/`. Its five pages, translations and assets were fetched from the public site. The tool runs on a loopback server. The workflow has no deployment step.
+Run the PX to REM Converter from the static snapshot in `site/`. It contains five pages, 37 interface dictionaries, the language list and 46 assets. The tool runs on a loopback server. The workflow has no deployment step.
+
+The [Box Shadow Generator snapshot and independent tests](https://github.com/phcode-dev/tool-verify/tree/e9d5577eccca0c446a1878b36313266e2ca2e39b) remain available at their tested revision.
 
 ## Try it locally
 
@@ -23,14 +25,14 @@ Run `npm run serve` to try the tool at the printed address. For other desktop en
 - Linux runs Chromium, Firefox and Android Emulator Chrome.
 - A final job checks that each browser reported the expected results and that the run produced no artifacts.
 
-Each browser runs 146 checks against the same snapshot.
+Each browser runs 110 checks against the same snapshot.
 
-- 96 combinations exercise horizontal and vertical offsets, blur, spread, opacity and inset. Each compares the controls, generated CSS, rendered shadow and text sent to the clipboard.
-- 14 interactions cover presets, editing and removing layers, boundaries, preview contrast, language changes, copying, recovery from errors and repeat events.
-- 36 language checks cover four translated pages and 32 languages selected in the English page. Layout checks include English and use frame widths of 320, 366, 390, 860, 861 and 1280 CSS pixels.
+- 60 conversions cover both directions, whole and fractional roots, signed and fractional inputs, and values with and without a unit. The checks compare the equation, rounding indicator, derived field, CSS value and copy payload with an independent calculation.
+- 14 interactions exercise the type scale, reset and reload, decimal keyboards and digit sets, rounding, invalid input, clipboard recovery, delayed responses, focus and layout.
+- 36 language checks cover four translated pages and 32 languages selected on the English page. Test widths include 320, 390, 860, 861 and 1280 CSS pixels.
 
 The tests use a controlled clipboard receiver to inspect writes and exercise denial and delayed responses. They do not test the system clipboard or native permission dialogs. Every expected check must pass exactly once. The runner reports totals and a SHA-256 digest of the sorted successful check IDs. The final job compares those summaries with the plan.
 
-The runner checks a digest over the sorted URL paths and file bytes before serving the tool. To update the snapshot, review the public pages and their dependencies, verify each file against its public URL and update the digest in `verify/snapshot.mjs` together with the reviewed files. Keep only the selected public files and their browser checks in this project.
+The runner checks a digest over the sorted URL paths and file bytes before serving the tool. To update the snapshot, review the public pages and their dependencies, check each file against the approved release build or its deployed URL and update the digest in `verify/snapshot.mjs` together with the reviewed files. Keep only the selected public files and their browser checks in this project.
 
 The snapshot retains the site's asset notices, including [Font Awesome Free](https://fontawesome.com/license/free) and [Bootstrap](https://getbootstrap.com/docs/4.6/about/license/). The bundled Caveat, Montserrat, Plus Jakarta Sans, Source Code Pro and Source Serif 4 fonts are distributed under the [SIL Open Font License](https://openfontlicense.org/open-font-license-official-text/).

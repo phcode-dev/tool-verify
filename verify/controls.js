@@ -1,95 +1,121 @@
-export const names = ['X', 'Y', 'Blur', 'Spread', 'Opacity'];
-export const ink = '#1E293B';
-export const layer = (values, inside = false, color = ink) => ({ values, inside, color });
-export const presets = {
-    Soft: layer([0, 12, 28, -6, 24]),
-    Top: layer([0, -10, 10, -8, 40]),
-    Bottom: layer([0, 10, 10, -8, 40]),
-    Inner: layer([0, 3, 8, 0, 24], true)
-};
-export const added = layer([0, 2, 4, 0, 16]);
 export const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
-export function requireValue(ok, reason) {
+export function expect(ok, reason) {
     if (!ok) throw Error(reason);
 }
 export async function until(ready, reason) {
-    const end = Date.now() + 10000;
+    const end = Date.now() + 9000;
     while (!ready()) {
-        requireValue(Date.now() < end, reason);
-        await pause(25);
+        expect(Date.now() < end, reason);
+        await pause(20);
     }
 }
 
-// Generate the expected declaration from the requested settings, never from the output.
-export function css(layers) {
-    const parts = layers.map(({ values: [x, y, radius, spread, opacity], inside, color }) => {
-        const channels = color.slice(1).match(/../g).map(byte => parseInt(byte, 16));
-        const lengths = [x, y, radius, spread].map(n => n + 'px');
-        return [inside && 'inset', ...lengths, 'rgb(' + channels.join(' ') + ' / ' + opacity + '%)']
-            .filter(Boolean).join(' ');
-    });
-    return 'box-shadow: ' + parts.join(',\n  ') + ';';
+// Independent long division of decimal fractions. Work out digits from
+// remainders, then use the seventh digit to round the six shown in CSS.
+function fraction(text) {
+    const [integer, tail = ''] = text.replace(/^-/, '').split('.');
+    return [BigInt(integer + tail), 10n ** BigInt(tail.length)];
+}
+export function answer(from, text, base) {
+    const [amount, scale] = fraction(text);
+    const [size, divisor] = fraction(base);
+    const [a, b] = from === 'px' ? [amount * divisor, scale * size] : [amount * size, scale * divisor];
+    let whole = a / b;
+    let rest = a % b;
+    const digits = [];
+    while (rest && digits.length < 6) {
+        rest *= 10n;
+        digits.push(Number(rest / b));
+        rest %= b;
+    }
+    if (rest * 10n / b >= 5n) {
+        while (digits.at(-1) === 9) digits.pop();
+        if (digits.length) digits[digits.length - 1]++;
+        else whole++;
+    }
+    while (digits.at(-1) === 0) digits.pop();
+    const sign = text.startsWith('-') && (whole || digits.length) ? '-' : '';
+    return { number: sign + whole + (digits.length ? '.' + digits.join('') : ''), exact: rest === 0n };
 }
 
 export function controls(frame) {
     const win = frame.contentWindow;
     const doc = win.document;
-    const get = key => doc.getElementById('shadow' + key);
-    function edit(key, value, type = 'input') {
-        const input = get(key);
-        input.value = String(value);
-        input.dispatchEvent(new win.Event(type, { bubbles: true }));
+    const get = id => doc.getElementById(id);
+    const field = unit => get(unit === 'root' ? 'rootSize' : unit + 'Value');
+    const result = () => get('cssValue').textContent;
+    const status = () => get('conversionStatus').textContent;
+    const copyButton = get('copyValue');
+    const rows = [...doc.querySelectorAll('#typeScale button[data-px]')];
+    function edit(unit, text) {
+        const input = field(unit);
+        expect(!input.disabled && !input.readOnly && input.getClientRects().length, 'controls');
+        input.focus({ preventScroll: true });
+        input.value = text;
+        input.dispatchEvent(new win.Event('input', { bubbles: true }));
+        expect(input.value === text, 'sync');
     }
-    function typeNumber(key, value) {
-        const field = get(key);
-        field.focus({ preventScroll: true });
-        edit(key, value);
-        field.blur();
+    function check(css) {
+        const unit = css.endsWith('px') ? 'px' : 'rem';
+        expect(result() === css && field(unit).value + unit === css && !copyButton.disabled &&
+            get('cssValue').getClientRects().length && win.getComputedStyle(get('cssValue')).direction === 'ltr', 'css');
+        expect(!doc.querySelector('#converter [aria-invalid="true"]') && rows.every(row => !row.disabled), 'controls');
     }
-    function check(layers, active = 0, dark = false) {
-        const item = layers[active];
-        const expected = css(layers);
-        requireValue(get('Css').textContent === expected, 'css');
-        const probe = doc.createElement('div');
-        probe.style.cssText = expected;
-        doc.body.append(probe);
-        const shadow = win.getComputedStyle(probe).boxShadow;
-        probe.remove();
-        requireValue(shadow !== 'none' && win.getComputedStyle(get('Preview')).boxShadow === shadow, 'preview');
-        for (const [i, key] of names.entries()) {
-            requireValue(get(key).value === String(item.values[i]) && get(key + 'Slider').value === get(key).value, 'sync');
-        }
-        requireValue(get('Hex').value === item.color && get('Color').value === item.color.toLowerCase() &&
-            get('Inset').checked === item.inside, 'controls');
-        requireValue(get('Dark').checked === dark && get('Stage').classList.contains('is-dark') === dark, 'theme');
-        requireValue(get('Layer').value === String(active) && get('Layer').selectedIndex === active && get('Layer').options.length === layers.length &&
-            get('Add').disabled === (layers.length === 4) && get('Remove').disabled === (layers.length === 1), 'layer');
-        return expected;
+    function invalid(bad, cleared, message) {
+        const invalidFields = doc.querySelectorAll('#converter [aria-invalid="true"]');
+        expect(invalidFields.length === 1 && invalidFields[0] === field(bad) &&
+            !field(cleared).value && !result() && !get('calculation').textContent && copyButton.disabled &&
+            message && status() === message && get('conversionStatus').getClientRects().length &&
+            rows.every(row => row.disabled === (bad === 'root')), 'bounds');
     }
-    const click = key => get(key).click();
-    const mark = (key, on) => { if (get(key).checked !== on) click(key); };
+    function reset() {
+        get('resetValues').click();
+        initial();
+    }
+    function initial() {
+        check('1.5rem');
+        expect(field('px').value === '24' && field('root').value === '16' && !status(), 'reset');
+    }
     const writes = [];
-    const receiver = text => { writes.push(text); return Promise.resolve(); };
-    function clipboard(writeText = receiver) {
+    function clipboard(writeText = text => { writes.push(text); return Promise.resolve(); }) {
         Object.defineProperty(win.navigator, 'clipboard', { configurable: true, value: writeText && { writeText } });
     }
     clipboard();
-    const copied = () => get('Copy').classList.contains('is-copied');
-    function clear() {
-        requireValue(!copied() && !get('Status').textContent, 'copy');
-    }
-    async function copy(expected, message = 'CSS copied.') {
-        const n = writes.length;
-        click('Copy');
+    async function copy(css, message = 'Copied') {
+        const count = writes.length;
+        check(css);
+        copyButton.focus({ preventScroll: true });
+        copyButton.click();
         await pause(0);
-        requireValue(writes.length === n + 1 && writes[n] === expected && copied() && get('Status').textContent === message, 'copy');
+        expect(writes.length === count + 1 && writes[count] === css && status() === message, 'copy');
     }
-    return { win, doc, get, check, click, mark, edit, typeNumber, clipboard, writes, copied, clear, copy };
+    function intercept(accept) {
+        const calls = [];
+        doc.execCommand = verb => {
+            const box = doc.querySelector('textarea[readonly][aria-hidden="true"]');
+            calls.push({ verb, text: box?.value.slice(box.selectionStart, box.selectionEnd), mask: box?.dataset.clarityMask });
+            return accept;
+        };
+        return text => {
+            expect(!doc.querySelector('textarea') && calls.length === (text ? 1 : 0), 'recovery');
+            if (text) expect(calls[0].verb === 'copy' && calls[0].mask === 'true' && calls[0].text === text, 'recovery');
+        };
+    }
+    return { win, doc, get, rows, field, result, status, check, initial, edit, invalid, reset,
+        clipboard, intercept, copyButton, copy };
 }
 
 export async function sweep(ui, sample) {
-    names.forEach((key, i) => ui.edit(key + (i % 2 ? 'Slider' : ''), sample.values[i]));
-    ui.mark('Inset', sample.inside);
-    ui.clear();
-    await ui.copy(ui.check([layer(sample.values, sample.inside)]));
+    const { from, base, text, suffix } = sample.values;
+    const raw = suffix ? ' ' + text + ' ' + from.toUpperCase() + ' ' : text;
+    const root = suffix ? base + ' PX' : base;
+    ui.edit('root', root);
+    ui.edit(from, raw);
+    const { number, exact } = answer(from, text, base);
+    const relation = exact ? '=' : '≈';
+    const operation = from === 'px' ? '÷' : '×';
+    const equation = [Number(text), operation, base, relation].join(' ');
+    expect(!ui.status() && ui.get('relation').textContent === relation &&
+        ui.get('calculation').textContent === equation && ui.field('root').value === root, 'sync');
+    await ui.copy(number + (from === 'px' ? 'rem' : 'px'));
 }
