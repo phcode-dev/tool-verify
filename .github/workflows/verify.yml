@@ -1,0 +1,191 @@
+name: Verify
+run-name: Verify ${{ inputs.sha }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Commit
+        required: true
+        type: string
+      suite:
+        description: Suite
+        required: true
+        type: string
+      target:
+        description: Target
+        required: false
+        type: string
+        default: ''
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  verify:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ matrix.timeout }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macOS, runner: macos-15, platform: macos, timeout: 40 }
+          - { name: Windows, runner: windows-2025, platform: windows, timeout: 35 }
+          - { name: Linux, runner: ubuntu-24.04, platform: linux, timeout: 45 }
+    env:
+      SHA: ${{ inputs.sha }}
+      SUITE: ${{ inputs.suite }}
+      TARGET: ${{ inputs.target }}
+      PLATFORM: ${{ matrix.platform }}
+      NAME: ${{ matrix.name }}
+      OWNER: ${{ github.repository_owner }}
+      SOURCE: ${{ secrets.SOURCE_REPO }}
+      RESULTS: ${{ secrets.RESULTS_REPO }}
+    steps:
+      - name: Check inputs
+        run: |
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Invalid commit"; exit 1; }
+          [[ "$SUITE" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || { echo "::error::Invalid suite"; exit 1; }
+          [[ -z "$TARGET" || "$TARGET" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || { echo "::error::Invalid target"; exit 1; }
+          [[ -n "$SOURCE" ]] || { echo "::error::Not configured"; exit 1; }
+          if [[ -n "$TARGET" ]]; then echo "::add-mask::$TARGET"; fi
+          mkdir -p "$RUNNER_TEMP/out"
+          echo "OUT=$RUNNER_TEMP/out" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - id: read-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ secrets.SOURCE_REPO }}
+          permission-contents: read
+          skip-token-revoke: true
+
+      # Fetch quietly, then revoke the token before any fetched code runs.
+      - name: Fetch
+        id: fetch
+        env:
+          TOKEN: ${{ steps.read-token.outputs.token }}
+        run: |
+          auth=$(node -e "process.stdout.write(Buffer.from('x-access-token:' + process.env.TOKEN).toString('base64'))")
+          echo "::add-mask::$auth"
+          git init -q .
+          status=0
+          git -c "http.extraheader=AUTHORIZATION: basic $auth" fetch -q --no-tags --depth=1 \
+            "https://github.com/$OWNER/$SOURCE.git" "$SHA" > /dev/null 2>&1 || status=$?
+          curl -fsS -o /dev/null -X DELETE -H "Authorization: Bearer $TOKEN" \
+            https://api.github.com/installation/token > /dev/null 2>&1 || true
+          [[ $status -eq 0 ]] || { echo "::error::Could not fetch the commit"; exit 1; }
+          git checkout -q --detach FETCH_HEAD > /dev/null 2>&1
+          [[ "$(git rev-parse HEAD)" == "$SHA" ]] || { echo "::error::Commit mismatch"; exit 1; }
+
+      # All output stays on the runner. Only counts are printed.
+      - name: Run
+        id: run
+        run: |
+          [[ -f .github/verify/run.sh ]] || { echo "::error::Entry script missing"; exit 1; }
+          status=0
+          env -u ACTIONS_RUNTIME_TOKEN -u ACTIONS_RESULTS_URL -u ACTIONS_CACHE_URL \
+              -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL \
+              GITHUB_STEP_SUMMARY="$OUT/.ignored-summary" GITHUB_OUTPUT="$OUT/.ignored-output" \
+              GITHUB_ENV="$OUT/.ignored-env" GITHUB_PATH="$OUT/.ignored-path" GITHUB_STATE="$OUT/.ignored-state" \
+              VERIFY_PLATFORM="$PLATFORM" VERIFY_SUITE="$SUITE" VERIFY_TARGET="$TARGET" \
+              VERIFY_SHA="$SHA" VERIFY_OUT="$OUT" \
+              bash .github/verify/run.sh > "$OUT/console.log" 2>&1 < /dev/null || status=$?
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          node -e '
+            let r = {};
+            try { r = JSON.parse(require("fs").readFileSync(process.env.OUT + "/result.json", "utf8")); }
+            catch { console.log("No result file"); process.exit(0); }
+            const n = k => Number.isInteger(r[k]) && r[k] >= 0 ? r[k] : "?";
+            console.log(`passed=${n("passed")} failed=${n("failed")} skipped=${n("skipped")}`);
+          '
+          exit $status
+
+      - id: report-token
+        if: always() && steps.fetch.outcome == 'success'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ secrets.SOURCE_REPO }}
+          permission-checks: write
+
+      - name: Report
+        if: always() && steps.report-token.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ steps.report-token.outputs.token }}
+          STATUS: ${{ steps.run.outputs.status }}
+        run: |
+          node -e '
+            const fs = require("fs"), e = process.env;
+            const read = f => {
+              try {
+                const s = fs.readFileSync(e.OUT + "/" + f, "utf8");
+                return s.length > 60000 ? s.slice(0, 60000) + "\n\n(truncated; see the full results)" : s;
+              } catch { return ""; }
+            };
+            let r = {};
+            try { r = JSON.parse(fs.readFileSync(e.OUT + "/result.json", "utf8")); } catch {}
+            const counted = Number.isInteger(r.passed) && Number.isInteger(r.failed);
+            const title = counted ? `${r.passed} passed, ${r.failed} failed` : (e.STATUS ? "No result file" : "Did not run");
+            const output = { title, summary: read("summary.md") || title };
+            const text = read("details.md");
+            if (text) output.text = text;
+            const name = ["Verify", e.NAME, e.SUITE, e.TARGET].filter(Boolean).join(" / ");
+            fs.writeFileSync(e.RUNNER_TEMP + "/check.json", JSON.stringify({
+              name, head_sha: e.SHA, status: "completed",
+              conclusion: e.STATUS === "0" && counted && r.failed === 0 ? "success" : "failure",
+              external_id: e.GITHUB_RUN_ID,
+              details_url: `${e.GITHUB_SERVER_URL}/${e.GITHUB_REPOSITORY}/actions/runs/${e.GITHUB_RUN_ID}`,
+              output
+            }));
+          '
+          if gh api --method POST "repos/$OWNER/$SOURCE/check-runs" --input "$RUNNER_TEMP/check.json" > /dev/null 2>&1; then
+            echo "Reported"
+          else
+            echo "::error::Could not report the result"; exit 1
+          fi
+
+      - id: results-token
+        if: always() && steps.fetch.outcome == 'success' && env.RESULTS != ''
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ secrets.RESULTS_REPO }}
+          permission-contents: write
+
+      - name: Store
+        if: always() && steps.results-token.outcome == 'success'
+        env:
+          TOKEN: ${{ steps.results-token.outputs.token }}
+        run: |
+          auth=$(node -e "process.stdout.write(Buffer.from('x-access-token:' + process.env.TOKEN).toString('base64'))")
+          echo "::add-mask::$auth"
+          dir="$RUNNER_TEMP/store"
+          mkdir -p "$dir"
+          cp -R "$OUT"/. "$dir"/
+          cd "$dir"
+          git init -q > /dev/null 2>&1
+          git add -A > /dev/null 2>&1
+          git -c user.name=verify -c user.email=verify@users.noreply.github.com \
+            commit -q -m "Run $GITHUB_RUN_ID $NAME" > /dev/null 2>&1
+          if git -c "http.extraheader=AUTHORIZATION: basic $auth" push -q \
+              "https://github.com/$OWNER/$RESULTS.git" "HEAD:refs/heads/runs/$GITHUB_RUN_ID/$PLATFORM" > /dev/null 2>&1; then
+            echo "Stored"
+          else
+            echo "::error::Could not store the results"; exit 1
+          fi
