@@ -1,4 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises';
+import { fingerprint } from './results.mjs';
 import { cases } from './plan.js';
 
 // The job token has read access only to this public project.
@@ -25,9 +26,12 @@ for (const [platform, engines] of Object.entries(required)) {
     if (/demo-log-sentinel-83071|<!doctype html|<script[ >]|sourceMappingURL|\/research\/|\/tools\/[^\s]+\.html|\/assets\/[^\s]+\.(js|css)/i.test(log)) {
         throw Error('Unexpected content in public logs');
     }
+    const summaries = log.split(/\r?\n/).map(line => line.replace(/^\d{4}-\d\d-\d\dT\S+ /, ''))
+        .filter(line => line.startsWith('verified '));
+    if (summaries.length !== engines.length) throw Error('Unexpected result count');
     for (const engine of engines) {
-        const summary = 'verified ' + engine + ' passed=' + cases.length + ' failed=0 skipped=0';
-        if (log.split(summary).length !== 2) throw Error('Missing or duplicate evidence for ' + engine);
+        const expected = 'verified ' + engine + ' passed=' + cases.length + ' failed=0 skipped=0 cases=' + fingerprint(cases);
+        if (!summaries.includes(expected)) throw Error('Incomplete browser evidence for ' + engine);
     }
 }
 if ((await read(run + '/artifacts')).total_count !== 0) throw Error('Unexpected artifacts');

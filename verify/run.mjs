@@ -5,7 +5,7 @@ import { promisify } from 'node:util';
 import { readFileSync, readdirSync } from 'node:fs';
 import { extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { browserMatches, evaluate } from './results.mjs';
+import { browserMatches, evidence } from './results.mjs';
 import { launchAndroid } from './android.mjs';
 import { checkSnapshot } from './snapshot.mjs';
 import { cases, pages } from './plan.js';
@@ -42,7 +42,7 @@ const server = createServer(async (req, res) => {
         try {
             for await (const chunk of req) {
                 body += chunk;
-                if (body.length > 16384) throw Error();
+                if (body.length > Math.max(16384, cases.length * 180)) throw Error();
             }
             complete({ agent, rows: JSON.parse(body) });
             return res.writeHead(204).end();
@@ -86,14 +86,12 @@ if (engine === 'serve') {
             await (await context.newPage()).goto(url, { waitUntil: 'domcontentloaded' });
         }
         category = 'timeout';
-        const result = await Promise.race([report, new Promise(resolve => { timer = setTimeout(resolve, 180000); })]);
+        const result = await Promise.race([report, new Promise(resolve => { timer = setTimeout(resolve, Math.min(600000, 180000 + cases.length * 2500)); })]);
         if (!result) throw Error();
         category = 'wrong-browser';
         if (!browserMatches(engine, result.agent)) throw Error();
-        let count;
-        try { count = evaluate(cases, result.rows); }
+        try { console.log(evidence(engine, cases, result.rows)); }
         catch (err) { category = err.message; throw err; }
-        console.log('verified ' + engine + ' passed=' + count + ' failed=0 skipped=0');
     } catch {
         console.error('verification failed ' + engine + ' ' + category);
         process.exitCode = 1;

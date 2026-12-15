@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluate, browserMatches } from './results.mjs';
+import { createHash } from 'node:crypto';
+import { evaluate, browserMatches, evidence } from './results.mjs';
 import { cases } from './plan.js';
 
 test('require every case exactly once with a successful result', () => {
@@ -13,6 +14,19 @@ test('require every case exactly once with a successful result', () => {
     for (const status of ['skipped', 'timeout', 'failed', undefined]) {
         assert.throws(() => evaluate(cases, [{ ...rows[0], status }, ...rows.slice(1)]));
     }
+});
+
+test('a large synthetic run requires the exact set of successful IDs', () => {
+    const ids = Array.from({ length: 150 }, (_, i) => 'check-' + i);
+    const plan = ids.map(id => ({ id }));
+    const rows = ids.map(id => ({ id, status: 'pass' })).reverse();
+    const sha = createHash('sha256').update(JSON.stringify(ids.slice().sort())).digest('hex');
+    assert.equal(evidence('demo', plan, rows), 'verified demo passed=150 failed=0 skipped=0 cases=' + sha);
+    for (const row of [{ id:'extra', status:'pass' }, rows[1], { ...rows[0], status:'skipped' }]) {
+        assert.throws(() => evidence('demo', plan, [row, ...rows.slice(1)]));
+    }
+    assert.throws(() => evidence('demo', plan, rows.slice(1)));
+    assert.throws(() => evidence('demo', [{ id:'bad/id' }], [{ id:'bad/id', status:'pass' }]));
 });
 
 test('require the intended browser family', () => {
