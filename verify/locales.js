@@ -1,4 +1,4 @@
-import { controls, expect, pause, until } from './controls.js';
+import { controls, expect, outline, pause, until } from './controls.js';
 
 const option = (doc, code) => doc.querySelector('button.language-option[data-lang="' + code + '"]');
 const heading = doc => doc.querySelector('main h1').textContent.trim();
@@ -10,41 +10,47 @@ export async function openPage(frame, page) {
     frame.src = page.path;
     await loaded;
     const doc = frame.contentDocument;
-    await until(() => option(doc, 'en') && doc.getElementById('cssValue')?.textContent, 'initial');
+    await until(() => option(doc, 'en') && doc.getElementById('clipCss')?.textContent && !doc.getElementById('clipCopy').disabled, 'initial');
     const ui = controls(frame);
     expect(ui.win.location.pathname === page.path && doc.documentElement.lang.toLowerCase() === page.lang, 'language');
     expect(doc.title && doc.title === doc.querySelector('meta[property="og:title"]').content &&
         heading(doc) && doc.querySelector('link[rel="canonical"]').href.endsWith(page.path), 'labels');
-    ui.initial();
+    ui.check(outline.hexagon);
     return ui;
 }
 
-export async function layout(ui) {
+
+export async function layout(ui, width, height = 850) {
     const { doc, win, get } = ui;
-    for (const width of [320, 390, 860, 861, 1280]) {
-        win.frameElement.width = width;
-        await until(() => win.innerWidth === width, 'layout');
-        await doc.fonts.ready;
-        await new Promise(resolve => requestAnimationFrame(resolve));
-        const limit = doc.documentElement.clientWidth;
-        expect(doc.documentElement.scrollWidth <= limit + 1, 'overflow');
-        for (const el of doc.querySelectorAll('#pxRemWorkbench :is(input,button,label,output,#calculation)')) {
-            const rect = el.getBoundingClientRect();
-            expect(rect.width > 0 && rect.height > 0 && rect.left >= -1 && rect.right <= limit + 1, 'layout');
-            if (el.matches('button,label,output') && el.clientWidth) {
-                expect(el.scrollWidth <= el.clientWidth + 1, 'overflow');
+    const frame = win.frameElement;
+    frame.width = width;
+    frame.height = height;
+    await until(() => Math.abs(win.innerWidth - width) < 2, 'layout');
+    await doc.fonts.ready;
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const limit = doc.documentElement.clientWidth;
+    expect(doc.documentElement.scrollWidth <= limit + 1, 'overflow');
+    const buttons = doc.querySelectorAll('.clip-workbench :is(button,select,input[type=range])');
+    expect(buttons.length > 12, 'controls');
+    const occupied = [];
+    for (const node of buttons) {
+        if (node.hidden) continue;
+        const rect = node.getBoundingClientRect();
+        expect(rect.width >= 44 && rect.height >= 44 && rect.left >= -1 && rect.right <= limit + 1, 'bounds');
+        if (!node.hasAttribute('data-point')) {
+            for (const box of occupied) {
+                expect(rect.bottom <= box.top + 0.1 || rect.top >= box.bottom - 0.1 ||
+                    rect.right <= box.left + 0.1 || box.right <= rect.left + 0.1, 'layout');
             }
+            occupied.push(rect);
         }
-        const form = get('converter').getBoundingClientRect();
-        const chart = get('typeScale').getBoundingClientRect();
-        const beside = form.right <= chart.left + 1 || chart.right <= form.left + 1;
-        const below = form.bottom <= chart.top + 1;
-        // At non-integral device scale a rounded innerWidth can straddle the breakpoint.
-        const wide = win.matchMedia('(min-width: 861px)').matches;
-        if (width !== 861) expect(wide === (width > 861), 'layout');
-        expect(beside === wide && below !== wide, 'alignment');
-        if (wide) expect(Math.abs(form.top - chart.top) <= 1, 'alignment');
+        if (node.matches('button')) expect(node.scrollWidth <= node.clientWidth + 1, 'wrapping');
     }
+    const drawing = get('Canvas').getBoundingClientRect(), settings = get('Settings').getBoundingClientRect();
+    if (win.matchMedia('(min-width: 861px)').matches) {
+        expect(Math.abs(drawing.top - settings.top) < 1 &&
+            (drawing.right <= settings.left + 1 || settings.right <= drawing.left + 1), 'alignment');
+    } else expect(drawing.bottom <= settings.top + 1, 'alignment');
 }
 
 export async function help(ui, labels) {
@@ -70,45 +76,52 @@ export async function help(ui, labels) {
 }
 
 export async function locale(ui, code, direct) {
-    const { win, doc, field, get } = ui;
-    const path = win.location.pathname;
-    const title = doc.title;
-    const response = await fetch('/strings/translated/pages/tools/px-to-rem/' + code + '.json');
+    const { win, doc, get } = ui;
+    const original = win.location.pathname;
+    const response = await fetch('/strings/translated/pages/tools/clip-path-generator/' + code + '.json');
     expect(response.ok, 'translation');
     const { lang, dir, strings } = await response.json();
-    expect(heading(doc) === (direct ? strings.TOOL_PX_TO_REM : 'PX to REM Converter'), 'initial');
-    ui.edit('rem', '1.75');
-    ui.edit('root', '20');
-    ui.check('35px');
+    get('Add').click();
     if (!direct) {
         option(doc, code).click();
-        await until(() => doc.documentElement.lang.toLowerCase() === code &&
-            option(doc, code)?.classList.contains('active'), 'language');
+        await until(() => doc.documentElement.lang === code && heading(doc) === strings.TOOL_CLIP_PATH_GENERATOR, 'language');
     }
-    expect(win.document === doc && path === win.location.pathname && doc.title === title, 'navigation');
-    expect(lang.toLowerCase() === code && doc.documentElement.dir === dir &&
-        heading(doc) === strings.TOOL_PX_TO_REM && ui.copyButton.textContent.trim() === strings.PX_REM_COPY &&
-        doc.querySelector('label[for="rootSize"]').textContent.trim() === strings.PX_REM_ROOT, 'labels');
-    expect(field('rem').value === '1.75' && field('root').value === '20', 'sync');
-    await ui.copy('35px', strings.PX_REM_COPIED);
-    ui.edit('root', '0');
-    ui.invalid('root', 'px', strings.PX_REM_ROOT_ERROR);
-    ui.edit('root', '20');
-    ui.check('35px');
-    ui.edit('px', '45');
-    ui.check('2.25rem');
-    ui.clipboard(() => Promise.reject(Error('denied')));
-    const verify = ui.intercept(false);
-    ui.copyButton.click();
-    await pause(0);
-    verify('2.25rem');
-    expect(ui.status() === strings.PX_REM_SELECTED && win.getSelection().toString() === '2.25rem', 'selection');
-    ui.clipboard();
-    ui.edit('rem', '1.75');
+    expect(win.document === doc && original === win.location.pathname, 'navigation');
+    expect(doc.documentElement.lang === code && code === lang && doc.documentElement.dir === dir &&
+        heading(doc) === strings.TOOL_CLIP_PATH_GENERATOR, 'language');
+    const labels = doc.querySelectorAll('main [data-i18n^=CLIP_]');
+    expect(labels.length >= 30, 'labels');
+    for (const label of labels) {
+        const text = strings[label.dataset.i18n];
+        expect(text && label.textContent.trim() === text, 'labels');
+    }
+    expect(get('Point').selectedIndex === 1 && ui.dots()[1].getAttribute('aria-label') ===
+        strings.CLIP_POINT + ' 2, X 50%, Y 0%', 'selection');
+    ui.check('25,0 50,0 75,0 100,50 75,100 25,100 0,50');
+    expect(win.getComputedStyle(get('Css')).direction === 'ltr' && win.getComputedStyle(get('X')).direction === 'ltr', 'css');
+    if (dir === 'rtl') {
+        const pair = doc.querySelector('[data-i18n=CLIP_A3] bdi');
+        expect(pair?.textContent === '25% 50%' && win.getComputedStyle(pair).direction === 'ltr', 'translation');
+        pair.closest('details').open = true;
+        const spans = [0, 4].map(index => {
+            const range = doc.createRange();
+            range.setStart(pair.firstChild, index);
+            range.setEnd(pair.firstChild, index + 3);
+            return range.getBoundingClientRect();
+        });
+        const [a, b] = spans;
+        expect(a.width && b.width && (a.top < b.top || a.left < b.left), 'translation');
+    }
+    await layout(ui, 320);
+    get('Remove').click();
+    ui.check(outline.hexagon);
+    await ui.copy(strings.CLIP_COPIED);
     await help(ui, strings);
-    await layout(ui);
-    ui.check('35px');
-    expect(!win.performance.getEntriesByType('resource').some(item =>
-        /^\/strings\/translated\/[a-z]{2}(-[a-z]{2})?\.json$/.test(new URL(item.name).pathname)), 'translation');
-    expect(get('converter').isConnected, 'navigation');
+    if (['ar','ml','de'].includes(code)) {
+        const { replacePhoto } = await import('./journeys.js');
+        await replacePhoto(ui, strings);
+    }
+    await layout(ui, 390);
+    expect(!win.performance.getEntriesByType('resource').some(entry =>
+        /^\/strings\/translated\/[a-z]{2}(-[a-z]{2})?\.json$/.test(new URL(entry.name).pathname)), 'translation');
 }

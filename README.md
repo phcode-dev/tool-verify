@@ -1,8 +1,8 @@
 # Tool Verify
 
-Run the PX to REM Converter from the static snapshot in `site/`. It contains five pages, 37 interface dictionaries, the language list and 46 assets. The tool runs on a loopback server. The workflow has no deployment step.
+Run the CSS Clip Path Generator from the static snapshot in `site/`. It contains five pages, 37 interface dictionaries, the language list and 60 assets. The server listens on loopback. The workflow has no deployment step.
 
-The [Box Shadow Generator snapshot and independent tests](https://github.com/phcode-dev/tool-verify/tree/e9d5577eccca0c446a1878b36313266e2ca2e39b) remain available at their tested revision.
+Previous snapshots and checks are available for [PX to REM](https://github.com/phcode-dev/tool-verify/tree/8b18428649f133838489ead0eadf9acea7a93e60) and [Box Shadow Generator](https://github.com/phcode-dev/tool-verify/tree/e9d5577eccca0c446a1878b36313266e2ca2e39b).
 
 ## Try it locally
 
@@ -25,13 +25,15 @@ Run `npm run serve` to try the tool at the printed address. For other desktop en
 - Linux runs Chromium, Firefox and Android Emulator Chrome.
 - A final job checks that each browser reported the expected results and that the run produced no artifacts.
 
-Each browser runs 110 checks against the same snapshot.
+Each browser runs 60 checks against the same snapshot.
 
-- 60 conversions cover both directions, whole and fractional roots, signed and fractional inputs, and values with and without a unit. The checks compare the equation, rounding indicator, derived field, CSS value and copy payload with an independent calculation.
-- 14 interactions exercise the type scale, reset and reload, decimal keyboards and digit sets, rounding, invalid input, clipboard recovery, delayed responses, focus and layout.
-- 36 language checks cover four translated pages and 32 languages selected on the English page. Test widths include 320, 390, 860, 861 and 1280 CSS pixels.
+- Twelve drawing checks cover all six shapes in both preview frames. They compare the expected coordinates with the rendered image, the dots and the CSS sent to the clipboard.
+- Twelve interactions cover keyboard movement, dragging, adding and removing points, overlapping dots, minimum and maximum vertex counts, local images, invalid files, clipboard fallbacks, hit areas and narrow layouts.
+- Thirty-six language checks use the four translated routes and 32 menu selections. They compare the visible text with the shipped language files, verify that edits survive a language change, exercise the guide and FAQ and measure controls at phone widths.
 
-The tests use a controlled clipboard receiver to inspect writes and exercise denial and delayed responses. They do not test the system clipboard or native permission dialogs. Every expected check must pass exactly once. The runner reports totals and a SHA-256 digest of the sorted successful check IDs. The final job compares those summaries with the plan.
+The browser driver dispatches DOM events. It supplies generated image files, simulates the capture boundary for scripted pointer events and receives clipboard writes in the test page. Native finger input, system dialogs, pointer capture outside the browser and the system clipboard require separate device checks.
+
+Every expected check must pass exactly once. The runner reports totals and a SHA-256 digest of the sorted successful check IDs. The final job compares those summaries with the plan.
 
 The runner checks a digest over the sorted URL paths and file bytes before serving the tool. To update the snapshot, review the public pages and their dependencies, check each file against the approved release build or its deployed URL and update the digest in `verify/snapshot.mjs` together with the reviewed files. Keep only the selected public files and their browser checks in this project.
 
