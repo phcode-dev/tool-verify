@@ -15,7 +15,7 @@ const engine = process.argv[2];
 const root = fileURLToPath(new URL('../site/', import.meta.url));
 const files = new Map();
 const types = { '.html':'text/html; charset=utf-8', '.js':'text/javascript', '.json':'application/json',
-    '.css':'text/css', '.png':'image/png', '.svg':'image/svg+xml', '.woff':'font/woff', '.woff2':'font/woff2', '.ttf':'font/ttf' };
+    '.wasm':'application/wasm', '.css':'text/css', '.png':'image/png', '.svg':'image/svg+xml', '.woff':'font/woff', '.woff2':'font/woff2', '.ttf':'font/ttf' };
 for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
     if (entry.isDirectory()) continue;
     const file = resolve(entry.parentPath, entry.name);

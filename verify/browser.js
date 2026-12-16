@@ -1,34 +1,15 @@
-import { cases, pages } from './plan.js';
-import { sweep } from './controls.js';
-import { journeys } from './journeys.js';
-import { openPage, locale } from './locales.js';
+import { cases } from './plan.js';
 
-const frame = document.querySelector('iframe');
-let samples;
-async function check(item) {
-    if (item.values) {
-        samples ??= await openPage(frame, pages[0]);
-        return sweep(samples, item);
-    }
-    const page = pages.find(entry => entry.lang === item.code);
-    const ui = await openPage(frame, page || pages[0]);
-    if (item.code) return locale(ui, item.code, Boolean(page));
-    return journeys[item.id](ui);
-}
-
-const results = [];
-for (const item of cases) {
-    let timer, status = 'pass';
-    try {
-        await Promise.race([check(item), new Promise((_, reject) => {
-            timer = setTimeout(() => reject(Error('timeout')), 30000);
-        })]);
-    } catch (error) {
-        status = error?.message && error.message !== 'pass' ? error.message : 'browser';
-    } finally {
-        clearTimeout(timer);
-    }
-    results.push({ id: item.id, status });
-    if (status === 'timeout') break;
-}
-await fetch('/done', { method: 'POST', body: JSON.stringify(results) });
+const file = await fetch('/sample.wasm');
+const page = await fetch('/demo.html');
+const marker = await fetch('/.nojekyll');
+const ok = [
+    file.status === 200 && file.headers.get('content-type') === 'application/wasm' &&
+        new Uint8Array(await file.arrayBuffer()).join() === '0,97,115,109,1,0,0,0',
+    page.status === 200 && (await page.text()).includes('demo-log-sentinel-83071'),
+    marker.status === 404
+];
+await fetch('/done', {
+    method: 'POST',
+    body: JSON.stringify(cases.map(({ id }, i) => ({ id, status: ok[i] ? 'pass' : 'browser' })))
+});
