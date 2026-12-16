@@ -18,11 +18,14 @@ const types = { '.html':'text/html; charset=utf-8', '.js':'text/javascript', '.j
     '.css':'text/css', '.png':'image/png', '.svg':'image/svg+xml', '.woff':'font/woff', '.woff2':'font/woff2', '.ttf':'font/ttf' };
 for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
     if (entry.isDirectory()) continue;
-    if (!entry.isFile() || !types[extname(entry.name)]) throw Error('unexpected-site-file');
     const file = resolve(entry.parentPath, entry.name);
-    files.set('/' + file.slice(root.length).replaceAll('\\', '/'), readFileSync(file));
+    const key = '/' + file.slice(root.length).replaceAll('\\', '/');
+    if (!entry.isFile() || (key !== '/.nojekyll' && !types[extname(entry.name)])) throw Error('unexpected-site-file');
+    files.set(key, readFileSync(file));
 }
+if (files.get('/.nojekyll')?.length !== 0) throw Error('missing-or-invalid-publishing-marker');
 checkSnapshot(files);
+files.delete('/.nojekyll'); // Include the marker in the digest and keep it off the HTTP server.
 if (!pages.length || pages.some(page => !files.has(page.path))) throw Error('missing-page');
 for (const name of ['browser.js', 'plan.js', 'controls.js', 'journeys.js', 'locales.js']) files.set('/' + name, readFileSync(new URL(name, import.meta.url)));
 const driver = '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">' +

@@ -4,6 +4,10 @@ Run the CSS Clip Path Generator from the static snapshot in `site/`. It contains
 
 Previous snapshots and checks are available for [PX to REM](https://github.com/phcode-dev/tool-verify/tree/8b18428649f133838489ead0eadf9acea7a93e60) and [Box Shadow Generator](https://github.com/phcode-dev/tool-verify/tree/e9d5577eccca0c446a1878b36313266e2ca2e39b).
 
+## Publishing marker
+
+Every release includes the empty `site/.nojekyll` file from its production build. Copy the entire approved snapshot, including hidden files. The Linux `publishing-marker` step checks the tracked file before installing dependencies. The final evidence check requires that step to pass on the same run. The marker contributes to the snapshot digest and is never served. If it is missing, correct the source build and prepare the snapshot again.
+
 ## Try it locally
 
 Use Node 24 and npm.

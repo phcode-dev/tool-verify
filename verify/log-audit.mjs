@@ -22,6 +22,10 @@ const required = { macOS:['webkit','ios'], Windows:['edge'], Linux:['chromium','
 for (const [platform, engines] of Object.entries(required)) {
     const job = jobs.find(j => j.name === platform);
     if (job?.conclusion !== 'success') throw Error('Incomplete job: ' + platform);
+    if (platform === 'Linux') {
+        const markers = job.steps.filter(step => step.name === 'publishing-marker');
+        if (markers.length !== 1 || markers[0].conclusion !== 'success') throw Error('Missing publishing marker check');
+    }
     const log = await read(base + 'jobs/' + job.id + '/logs', true);
     if (/demo-log-sentinel-83071|<!doctype html|<script[ >]|sourceMappingURL|\/research\/|\/tools\/[^\s]+\.html|\/assets\/[^\s]+\.(js|css)/i.test(log)) {
         throw Error('Unexpected content in public logs');
