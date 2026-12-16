@@ -106,7 +106,7 @@ export function controls(frame) {
     async function update(action, error = false) {
         const before = preview.dataset.render;
         action();
-        await until(() => preview.dataset.render !== before, 'sync');
+        await until(() => preview.dataset.render !== before, 'render-pending');
         expect(Boolean(status.textContent) === error && status.classList.contains('file-error') === error, 'recovery');
     }
 
@@ -127,7 +127,7 @@ export function controls(frame) {
         // The event can own a different clipboard from the constructor input.
         event.clipboardData.setData('text/plain', text);
         await update(() => editor.dispatchEvent(event));
-        expect(source.value === text, 'sync');
+        expect(source.value === text, 'pasted-content');
     }
 
     function transfer(name, data, type = 'image/svg+xml') {
@@ -159,7 +159,7 @@ export function controls(frame) {
     async function picture(name, w, h, pixel, example) {
         expect(!canvas.hidden && canvas.getBoundingClientRect().width && !save.disabled &&
             el('pngFileName').textContent === name && el('pngSize').textContent === w + ' × ' + h &&
-            width.valueAsNumber === w, 'sync');
+            width.valueAsNumber === w, 'output-controls');
         checkPixels(canvas, w, h, pixel, example && example + '-preview');
         const output = capture(win, save);
         expect(output.name === name, 'labels');

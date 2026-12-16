@@ -38,7 +38,7 @@ const server = createServer(async (req, res) => {
     if (req.headers.host !== new URL(origin).host) return res.writeHead(403).end();
     const path = new URL(req.url, origin).pathname;
     res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('Content-Security-Policy', "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src 'self'; form-action 'none'");
+    res.setHeader('Content-Security-Policy', "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src 'self'; form-action 'none'");
     if (req.method === 'POST' && path === '/done' && req.headers.origin === origin && engine !== 'serve') {
         const agent = req.headers['user-agent'] || '';
         let body = '';

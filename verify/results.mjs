@@ -20,6 +20,7 @@ export function evaluate(cases, rows) {
         if (!ids.delete(row?.id)) throw Error('unexpected-or-duplicate');
         if (row.status !== 'pass') {
             const allowed = ['language','controls','initial','overflow','sync','css','preview','reset','timeout','browser','selection','copy','labels','layout','layer','theme','events','navigation','bounds','recovery','translation','alignment','wrapping',
+                'render-pending', 'pasted-content', 'output-controls',
                 // Only these fixed pixel classifications can appear in the public report.
                 'script-preview-blank', 'script-preview-alpha', 'script-preview-color',
                 'script-export-blank', 'script-export-alpha', 'script-export-color',

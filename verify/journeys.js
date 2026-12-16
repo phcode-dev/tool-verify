@@ -145,6 +145,10 @@ export const journeys = {
         await ui.picture('icon.png', 300, 150, () => mint, 'unsized');
         await ui.paste(svg(1, 1, '<image width="1" height="1" href="' + tinyPng().toDataURL() + '"/>'));
         await ui.picture('icon.png', 1, 1, () => amber, 'inline-png');
+        const inline = '<image width="1" height="1" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="' +
+            tinyPng().toDataURL() + '"/>';
+        await ui.paste(svg(2, 1, colorField + inline));
+        await ui.picture('icon.png', 2, 1, x => x === 0 ? amber : mint, 'inline-png');
     },
 
     async 'legacy-drawing'(ui) {
@@ -154,6 +158,26 @@ export const journeys = {
         await ui.open(ui.transfer('old-artwork.svg', legacy));
         expect(ui.source.value === legacy, 'sync');
         await ui.picture('old-artwork.png', 36, 18, () => mint);
+
+        // Lose access to the native image URL and exercise the local fallback.
+        // A different size and color make a stale preview observable.
+        const api = ui.win.URL, original = api.createObjectURL;
+        let revoked = false;
+        try {
+            api.createObjectURL = function (blob) {
+                const url = original.call(this, blob);
+                if (!revoked && blob.type.startsWith('image/svg+xml')) {
+                    api.revokeObjectURL(url);
+                    revoked = true;
+                }
+                return url;
+            };
+            await ui.open(ui.transfer('new-card.svg', svg(12, 8, '<rect width="12" height="8" fill="#d87109"/>')));
+        } finally {
+            api.createObjectURL = original;
+        }
+        expect(revoked, 'events');
+        await ui.picture('new-card.png', 12, 8, () => amber);
     },
 
     async 'drop-zone'(ui) {
