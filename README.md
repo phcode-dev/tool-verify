@@ -1,8 +1,8 @@
 # Tool Verify
 
-Run SVG to PNG from the static snapshot in `site/`. The server listens on loopback. The workflow has no deployment step.
+Run the Aspect Ratio Calculator from the static snapshot in `site/`. It contains five pages, 37 interface dictionaries, the language list, the publishing marker and 63 assets. The server listens on loopback. The workflow has no deployment step.
 
-Previous snapshots and checks are available for [Clip Path Generator](https://github.com/phcode-dev/tool-verify/tree/f5051cce3c08078b4d3c56025474c14e3dd859c8), [PX to REM](https://github.com/phcode-dev/tool-verify/tree/8b18428649f133838489ead0eadf9acea7a93e60) and [Box Shadow Generator](https://github.com/phcode-dev/tool-verify/tree/e9d5577eccca0c446a1878b36313266e2ca2e39b).
+Previous snapshots and checks are available for [CSS Clip Path Generator](https://github.com/phcode-dev/tool-verify/tree/f5051cce3c08078b4d3c56025474c14e3dd859c8), [PX to REM](https://github.com/phcode-dev/tool-verify/tree/8b18428649f133838489ead0eadf9acea7a93e60) and [Box Shadow Generator](https://github.com/phcode-dev/tool-verify/tree/e9d5577eccca0c446a1878b36313266e2ca2e39b).
 
 ## Publishing marker
 
@@ -29,14 +29,13 @@ Run `npm run serve` to try the tool at the printed address. For other desktop en
 - Linux runs Chromium, Firefox and Android Emulator Chrome.
 - A final job checks that each browser reported the expected results and that the run produced no artifacts.
 
-Each browser runs 23 checks against the same snapshot.
+Each browser runs 113 checks against the same snapshot.
 
-- Twelve checks paste a drawing, select a file or drop it on the page. They compare every pixel at the original and doubled widths with transparent and white backgrounds.
-- Eleven checks cover the built-in drawing, background and size changes, replacement, rejected files, embedded content, SVG 1.1, drop boundaries, PNG input, reset, width limits and keyboard focus.
+- Sixty calculations start with typed dimensions, a preset, a JPEG, a PNG or a WebP. For three proportions, the checks edit each side, compare exact and rounded results and inspect the preview and both clipboard values.
+- Seventeen interactions cover localized digits in all four fields, swapping and resetting, limits, invalid input, JPEG rotation, photo replacement, delayed reads, clipboard recovery, focus order, responsive layout and local image handling.
+- Thirty-six language switches keep a photo, a rounded size and a file error open. The checks compare labels with page dictionaries, toggle the guide and FAQ, measure seven viewport widths and follow the four translated routes after reset.
 
-The driver checks the suggested filename and reads the actual PNG bytes from the download link before the system saves a file. It validates the PNG header and dimensions, decodes the image and checks the pixels separately from the preview.
-
-The driver dispatches DOM events with synthetic data. It models Enter activation on the focused button and checks where focus moves. Native keyboard and touch input, system pickers, the system clipboard and saving to disk require separate checks.
+The browser driver dispatches DOM events, generates example files and intercepts clipboard writes. It simulates file size at the 50 MiB boundary. The image dimensions come from encoded files. Native keyboard and touch input, operating system dialogs and the system clipboard need separate checks.
 
 Every expected check must pass exactly once. The runner reports totals and a SHA-256 digest of the sorted successful check IDs. The final job compares those summaries with the plan.
 

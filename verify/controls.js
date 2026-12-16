@@ -1,171 +1,169 @@
+export const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 export function expect(ok, reason) {
     if (!ok) throw Error(reason);
 }
-
-export async function until(predicate, reason) {
-    const end = performance.now() + 9000;
-    while (!predicate()) {
-        expect(performance.now() < end, reason);
-        await new Promise(resolve => setTimeout(resolve, 20));
+export async function until(ready, reason) {
+    const end = Date.now() + 9000;
+    while (!ready()) {
+        expect(Date.now() < end, reason);
+        await pause(20);
     }
 }
 
-// Observe the download link and the exact Blob its URL refers to. The link is
-// detached, so a capture listener on the document would miss the click.
-function capture(win, button) {
-    const urls = new Map(), saves = [];
-    const create = win.URL.createObjectURL;
-    const prototype = win.HTMLAnchorElement.prototype;
-    const descriptor = Object.getOwnPropertyDescriptor(prototype, 'click');
-    const activate = prototype.click;
-    win.URL.createObjectURL = function(blob) {
-        const url = create.call(this, blob);
-        urls.set(url, blob);
-        return url;
-    };
-    prototype.click = function() {
-        this.addEventListener('click', event => {
-            event.preventDefault();
-            saves.push({ name: this.download, blob: urls.get(this.href) });
-        }, { once: true });
-        activate.call(this);
-    };
-    try {
-        button.click();
-    } finally {
-        win.URL.createObjectURL = create;
-        if (descriptor) Object.defineProperty(prototype, 'click', descriptor);
-        else delete prototype.click;
-    }
-    expect(saves.length === 1 && saves[0].blob?.type === 'image/png', 'events');
-    return saves[0];
+// Solid violet lossless WebP rectangles. Some browsers can only export PNG
+// and JPEG from a canvas, so supply all three WebP samples as encoded bytes.
+const violet = {
+    '112x63': 'UklGRiQAAABXRUJQVlA4TBcAAAAvb4APAAfQmhLVt/8BICH8v69E9D+FAwA=',
+    '21x14': 'UklGRh4AAABXRUJQVlA4TBEAAAAvFEADAAfQmhLVt/+BiOh/AAA=',
+    '28x35': 'UklGRh4AAABXRUJQVlA4TBEAAAAvG4AIAAfQmhLVt/+BiOh/AAA='
+};
+export async function imageBytes(w, h, kind = 'png') {
+    if (kind === 'webp') return Uint8Array.from(atob(violet[w + 'x' + h]), c => c.charCodeAt(0));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#4435be';
+    ctx.fillRect(0, 0, w, h);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/' + kind));
+    expect(blob?.type === 'image/' + kind, 'preview');
+    return new Uint8Array(await blob.arrayBuffer());
 }
 
-async function readPng(blob, w, h) {
-    const bytes = await blob.arrayBuffer();
-    const header = new DataView(bytes);
-    expect(bytes.byteLength > 32 && header.getUint32(0) === 0x89504e47 && header.getUint32(4) === 0x0d0a1a0a &&
-        header.getUint32(12) === 0x49484452 && header.getUint32(16) === w && header.getUint32(20) === h &&
-        header.getUint32(bytes.byteLength - 8) === 0x49454e44, 'bounds');
-    const image = new Image();
-    image.src = URL.createObjectURL(blob);
-    try {
-        await image.decode();
-        expect(image.naturalWidth === w && image.naturalHeight === h, 'bounds');
-        const bitmap = document.createElement('canvas');
-        bitmap.width = w;
-        bitmap.height = h;
-        bitmap.getContext('2d').drawImage(image, 0, 0);
-        return bitmap;
-    } finally {
-        URL.revokeObjectURL(image.src);
-    }
-}
-
-function checkPixels(bitmap, w, h, pixel, detail) {
-    expect(bitmap.width === w && bitmap.height === h, 'bounds');
-    const bytes = bitmap.getContext('2d').getImageData(0, 0, w, h).data;
-    for (let y = 0; y < h; y++) {
-        for (let x = 0; x < w; x++) {
-            const rgba = pixel(x, y);
-            if (!rgba) continue;
-            const offset = (y * w + x) * 4;
-            for (let channel = 0; channel < 4; channel++) {
-                if (Math.abs(bytes[offset + channel] - rgba[channel]) <= 1) continue;
-                if (!detail) throw Error('preview');
-                // Only classify a mismatch. Blank means the entire image has zero alpha.
-                const visible = bytes.some((value, i) => i % 4 === 3 && value > 0);
-                const alpha = Math.abs(bytes[offset + 3] - rgba[3]) > 1;
-                throw Error(detail + (!visible ? '-blank' : alpha ? '-alpha' : '-color'));
-            }
-        }
-    }
-}
+export const presets = {
+    '16:9': [1920, 1080], '4:3': [1600, 1200], '3:2': [1800, 1200],
+    '1:1': [1080, 1080], '4:5': [1080, 1350], '9:16': [1080, 1920]
+};
 
 export function controls(frame) {
-    const win = frame.contentWindow, doc = frame.contentDocument;
-    const el = id => doc.getElementById(id);
-    const area = doc.querySelector('.svg-png-panel');
-    const source = el('svgSource'), preview = el('pngPreview'), canvas = el('pngCanvas');
-    const save = el('downloadPng'), paper = el('pngBackground'), width = el('pngWidth');
-    const status = el('svgStatus');
-    const attempted = [];
-    doc.addEventListener('securitypolicyviolation', event => attempted.push(event.blockedURI));
-    function checkResources() {
-        const observed = win.performance.getEntriesByType('resource').map(entry => entry.name);
-        expect([...observed, ...attempted].every(url => !/picture\.invalid|w3\.org/i.test(url)), 'navigation');
-        expect(!win.sampleScriptRan, 'events');
+    const win = frame.contentWindow, doc = win.document;
+    const get = id => doc.getElementById('ratio' + id);
+    const text = id => get(id).textContent.trim();
+    const panel = doc.querySelector('.ratio-workbench');
+    function edit(name, value) {
+        const field = get(name);
+        expect(field.offsetWidth && !field.disabled && !field.readOnly, 'controls');
+        field.value = String(value);
+        field.dispatchEvent(new win.Event('input', { bubbles:true }));
+        expect(field.value === String(value), 'sync');
+    }
+    function original(w, h) {
+        edit('Width', w);
+        edit('Height', h);
+    }
+    function choose(ratio) {
+        const button = panel.querySelector('[data-ratio="' + ratio + '"]');
+        expect(button.textContent.trim() === ratio && button.offsetWidth, 'controls');
+        button.click();
+        expect(button.getAttribute('aria-pressed') === 'true', 'selection');
+    }
+    function source(w, h) {
+        expect(get('Width').value === String(w) && get('Height').value === String(h), 'sync');
+    }
+    // The caller supplies reduced proportions and independent expected pixels.
+    function check(ratio, x, y, hint = 'Hint', photo = false, spelling = {}) {
+        const [a, b] = ratio.split(':').map(Number);
+        const size = x + ' × ' + y + ' px', css = 'aspect-ratio: ' + a + ' / ' + b + ';';
+        expect(text('Value') === ratio && text('Compact') === ratio && get('Value').offsetWidth, 'preview');
+        expect(text('Size') === size && get('Size').offsetWidth && !get('CopySize').disabled, 'sync');
+        expect(get('NewWidth').value === (spelling.NewWidth ?? String(x)) &&
+            get('NewHeight').value === (spelling.NewHeight ?? String(y)), 'sync');
+        expect(text('Css') === css && get('Css').offsetWidth && !get('CopyCss').disabled, 'css');
+        expect(text(hint) && text('Rounding') === text(hint) && !text('InputHint'), 'labels');
+        expect(!panel.querySelector('[aria-invalid=true]'), 'controls');
+        const buttons = [...panel.querySelectorAll('[data-ratio]')];
+        expect(buttons.length === 6 && buttons.every(button =>
+            button.getAttribute('aria-pressed') === String(button.dataset.ratio === ratio)), 'selection');
+        const box = get('Frame').getBoundingClientRect();
+        expect(!get('Frame').hidden && (box.width > 0 || box.height > 0) &&
+            Math.abs(box.width * b - box.height * a) <= Math.max(a, b), 'preview');
+        const image = get('Image');
+        expect(photo ? !image.hidden && image.src.startsWith('blob:') && image.naturalWidth > 0 :
+            image.hidden && !image.hasAttribute('src'), 'preview');
+        return { size, css };
+    }
+    function reset() {
+        get('Reset').click();
+        source(1920, 1080);
+        check('16:9', 1280, 720);
+        expect(!text('Status') && !text('Error') && !panel.hasAttribute('aria-busy'), 'reset');
+    }
+    const writes = [];
+    function clipboard(writeText = async text => { writes.push(text); }) {
+        Object.defineProperty(win.navigator, 'clipboard', { configurable:true, value: writeText && { writeText } });
+    }
+    clipboard();
+    async function copy(name, expected) {
+        const button = get('Copy' + name), before = writes.length;
+        button.focus({ preventScroll:true });
+        button.click();
+        await until(() => text('Status') === text('Copied') && button.classList.contains('is-copied'), 'copy');
+        expect(text('Copied') && writes.length === before + 1 && writes[before] === expected, 'copy');
     }
 
-    function empty() {
-        expect(!source.value && !width.value && !paper.checked && !el('pngFileName').textContent &&
-            !el('pngSize').textContent && !status.textContent && save.disabled && canvas.hidden &&
-            el('clearSvg').hidden && !el('exampleSvg').hidden, 'reset');
+    function file(data, kind = 'png') {
+        return new win.File([data], 'violet.' + kind, { type:'image/' + kind });
     }
-
-    async function update(action, error = false) {
-        const before = preview.dataset.render;
-        action();
-        await until(() => preview.dataset.render !== before, 'render-pending');
-        expect(Boolean(status.textContent) === error && status.classList.contains('file-error') === error, 'recovery');
+    function send(files, drop = false) {
+        const transfer = new win.DataTransfer();
+        for (const f of files) transfer.items.add(f);
+        if (drop) {
+            for (const name of ['dragover', 'drop']) {
+                const event = new win.Event(name, { bubbles:true, cancelable:true });
+                Object.defineProperty(event, 'dataTransfer', { value:transfer });
+                expect(!get('Frame').dispatchEvent(event), 'events');
+                expect(panel.classList.contains('is-dragging') === (name === 'dragover'), 'events');
+            }
+        } else {
+            const input = get('File');
+            input.files = transfer.files;
+            input.dispatchEvent(new win.Event('change', { bubbles:true }));
+            expect(!input.value, 'controls');
+        }
     }
-
-    function setWidth(number, error) {
-        return update(() => {
-            width.value = String(number);
-            width.dispatchEvent(new win.Event('input', { bubbles: true }));
-        }, error);
+    async function load(files, drop = false, error = '') {
+        const old = get('Image').src;
+        send(files, drop);
+        await until(() => !panel.hasAttribute('aria-busy'), 'preview');
+        expect(!text('Status') && text('Error') === (error ? text(error) : ''), 'recovery');
+        if (error || !files.length) {
+            expect(get('Image').src === old && (!error || text('Error')), 'recovery');
+        } else {
+            const img = get('Image');
+            expect(img.src !== old && img.src.startsWith('blob:') && !img.hidden, 'preview');
+            await img.decode();
+        }
     }
-
-    async function paste(text) {
-        const editor = doc.querySelector('#svgEditor .cm-content');
-        editor.focus({ preventScroll: true });
-        win.getSelection().selectAllChildren(editor);
-        const event = new win.ClipboardEvent('paste', {
-            bubbles: true, cancelable: true, clipboardData: new win.DataTransfer()
-        });
-        // The event can own a different clipboard from the constructor input.
-        event.clipboardData.setData('text/plain', text);
-        await update(() => editor.dispatchEvent(event));
-        expect(source.value === text, 'pasted-content');
+    async function photo(w, h, kind = 'png', drop = false) {
+        await load([file(await imageBytes(w, h, kind), kind)], drop);
+        expect(get('Image').naturalWidth === w && get('Image').naturalHeight === h, 'preview');
+        source(w, h);
     }
+    return { win, doc, panel, get, text, edit, original, choose, source, check, reset, writes, clipboard, copy,
+        file, send, load, photo };
+}
 
-    function transfer(name, data, type = 'image/svg+xml') {
-        const payload = new win.DataTransfer();
-        payload.items.add(new win.File([data], name, { type }));
-        return payload;
+export async function calculate(ui, { entry, a, b, side, add }) {
+    ui.reset();
+    const ratio = a + ':' + b;
+    const image = !['button', 'fields'].includes(entry);
+    if (image) await ui.photo(7 * a, 7 * b, entry, side === 'Height');
+    else if (entry === 'button') {
+        ui.choose('1:1');
+        ui.choose(ratio);
+        ui.source(...presets[ratio]);
+    } else {
+        ui.original(43 * a, 43 * b);
+        ui.source(43 * a, 43 * b);
     }
-
-    function open(payload, error) {
-        return update(() => {
-            const picker = el('svgFile');
-            picker.files = payload.files;
-            picker.dispatchEvent(new win.Event('change', { bubbles: true }));
-        }, error);
-    }
-
-    function drag(target, type, dataTransfer) {
-        const event = new win.DragEvent(type, { bubbles: true, cancelable: true, dataTransfer });
-        target.dispatchEvent(event);
-        return event.defaultPrevented;
-    }
-
-    function drop(payload) {
-        const active = () => area.classList.contains('is-drop-target');
-        expect(drag(area, 'dragover', payload) && active(), 'events');
-        return update(() => expect(drag(area, 'drop', payload) && !active(), 'events'));
-    }
-
-    async function picture(name, w, h, pixel, example) {
-        expect(!canvas.hidden && canvas.getBoundingClientRect().width && !save.disabled &&
-            el('pngFileName').textContent === name && el('pngSize').textContent === w + ' × ' + h &&
-            width.valueAsNumber === w, 'output-controls');
-        checkPixels(canvas, w, h, pixel, example && example + '-preview');
-        const output = capture(win, save);
-        expect(output.name === name, 'labels');
-        checkPixels(await readPng(output.blob, w, h), w, h, pixel, example && example + '-export');
-    }
-
-    return { win, doc, el, source, width, status, area, paper, canvas, save, update, empty, checkResources,
-        paste, transfer, open, drag, drop, setWidth, picture };
+    // Start at an exact multiple, then move one pixel off that grid.
+    const byWidth = side === 'Width';
+    const value = 81 * (byWidth ? a : b) + add;
+    const other = value * (byWidth ? b / a : a / b);
+    expect(Number.isInteger(other) === !add, 'bounds');
+    ui.edit('New' + side, value);
+    const [x, y] = byWidth ? [value, Math.round(other)] : [Math.round(other), value];
+    const { size, css } = ui.check(ratio, x, y, add ? 'Round' : 'Hint', image);
+    await ui.copy('Size', size);
+    await ui.copy('Css', css);
 }

@@ -1,14 +1,27 @@
-export const pages = [{ lang: 'en', path: '/tools/svg-to-png.html' }];
+// Public entry points and the additional languages offered in the menu.
+export const pages = ['en', 'fr', 'de', 'pt-br', 'es'].map(lang => ({
+    lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + 'aspect-ratio-calculator.html'
+}));
+const translations = 'ar bg cs da de el en-gb es fa-ir fi fr gl hi hr hu id it ja ko lv ml nb nl pl pt-br pt-pt ro ru sk sr sv tr uk ur zh-cn zh-tw'.split(' ');
 
-const paths = ['clipboard', 'picker', 'drag'];
-const interactions = [
-    'sample-art', 'switch-paper', 'change-drawing', 'keep-last-picture', 'mixed-markup',
-    'legacy-drawing', 'drop-zone', 'raster-input', 'empty-workspace', 'pixel-limits', 'focus-cycle'
+const actions = [
+    'quick-start', 'turn-photo', 'all-buttons', 'pixel-ties', 'pixel-ceiling', 'digit-scripts',
+    'broken-original', 'broken-scale', 'camera-axes', 'keep-photo', 'upload-bounds', 'slow-picture',
+    'legacy-write', 'select-to-copy', 'focus-order', 'reflow', 'stay-local'
 ];
 
-export const cases = [
-    ...paths.flatMap(path => ['clear', 'paper'].flatMap(surface => ['original', 'double'].map(scale => ({
-        id: [path, surface, scale].join('-'), path, paper: surface === 'paper', width: scale === 'double' ? 128 : 64
-    })))),
-    ...interactions.map(id => ({ id }))
-];
+export const cases = [];
+for (const [a, b] of [[16, 9], [4, 5], [3, 2]]) {
+    for (const entry of ['fields', 'button', 'jpeg', 'webp', 'png']) {
+        for (const side of ['Width', 'Height']) {
+            for (const add of [0, 1]) {
+                cases.push({
+                    id: [entry, a + 'by' + b, side.toLowerCase(), add ? 'plus-one' : 'multiple'].join('-'),
+                    scale: { entry, a, b, side, add }
+                });
+            }
+        }
+    }
+}
+for (const id of actions) cases.push({ id });
+for (const code of translations) cases.push({ id: 'interface-' + code, code });
