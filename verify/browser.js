@@ -1,13 +1,18 @@
-import { cases } from './plan.js';
-import { openPage, convert } from './controls.js';
+import { cases, pages } from './plan.js';
+import { sweep } from './controls.js';
 import { journeys } from './journeys.js';
-import { published, switchLanguage } from './locales.js';
+import { openPage, locale } from './locales.js';
 
+const frame = document.querySelector('iframe');
+let samples;
 async function check(item) {
-    if (item.id === 'translated-pages') return published();
-    const ui = await openPage();
-    if (item.via) return convert(ui, item);
-    if (item.id === 'change-language') return switchLanguage(ui);
+    if (item.values) {
+        samples ??= await openPage(frame, pages[0]);
+        return sweep(samples, item);
+    }
+    const page = pages.find(entry => entry.lang === item.code);
+    const ui = await openPage(frame, page || pages[0]);
+    if (item.code) return locale(ui, item.code, Boolean(page));
     return journeys[item.id](ui);
 }
 
@@ -16,10 +21,10 @@ for (const item of cases) {
     let timer, status = 'pass';
     try {
         await Promise.race([check(item), new Promise((_, reject) => {
-            timer = setTimeout(() => reject(Error('timeout')), item.id === 'cancel' ? 90000 : 30000);
+            timer = setTimeout(() => reject(Error('timeout')), 30000);
         })]);
     } catch (error) {
-        status = error?.name === 'CheckFailed' || error?.message === 'timeout' ? error.message : 'browser';
+        status = error?.message && error.message !== 'pass' ? error.message : 'browser';
     } finally {
         clearTimeout(timer);
     }

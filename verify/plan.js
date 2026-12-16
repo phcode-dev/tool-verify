@@ -1,19 +1,16 @@
+// Use the public language selector as the supported language contract.
+const languages = 'en ar bg cs da de el en-gb es fa-ir fi fr gl hi hr hu id it ja ko lv ml nb nl pl pt-br pt-pt ro ru sk sr sv tr uk ur zh-cn zh-tw'.split(' ');
 export const pages = ['en', 'fr', 'de', 'pt-br', 'es'].map(lang => ({
-    lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + 'html-to-markdown.html'
+    lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + 'clip-path-generator.html'
 }));
 
-const actions = [
-    'recipe', 'article', 'multilingual', 'shortcut', 'inert-media', 'invalid-input',
-    'guide', 'tabs', 'native-fields', 'captions', 'table-size', 'cancel', 'guide-grid',
-    'long-page', 'compact', 'preview', 'spacers', 'badge', 'catalog', 'spans',
-    'candidate', 'jump', 'fence', 'numbering', 'nine-digits', 'literals', 'checklist',
-    'line-break', 'tooltips', 'keep-edits', 'deferred-file', 'image-addresses',
-    'resolve', 'symbols', 'live-switch', 'retry', 'newer-file', 'restore',
-    'translated-pages', 'change-language'
-];
+const presets = ['diamond', 'arrow', 'triangle', 'star', 'banner', 'hexagon'];
+const actions = ['nudge', 'corners', 'grip', 'subdivide', 'capacity', 'local-pictures', 'reject-files',
+    'compat-copy', 'manual-copy', 'resize', 'finger-space', 'stacked'];
 export const cases = [
-    ...['compose', 'html', 'htm'].flatMap(via => ['title', 'path'].map(kind => ({
-        id: via + '-' + kind, via, kind
+    ...presets.flatMap(shape => ['wide', 'square'].map(frame => ({
+        id: shape + '-' + frame, values: { shape, frame }
     }))),
-    ...actions.map(id => ({ id }))
+    ...actions.map(id => ({ id })),
+    ...languages.filter(code => code !== 'en').map(code => ({ id: 'display-' + code, code }))
 ];

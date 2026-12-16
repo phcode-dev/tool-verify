@@ -19,9 +19,7 @@ export function evaluate(cases, rows) {
     for (const row of rows) {
         if (!ids.delete(row?.id)) throw Error('unexpected-or-duplicate');
         if (row.status !== 'pass') {
-            const allowed = ['language','controls','initial','overflow','sync','css','preview','reset','timeout','browser','selection','copy','labels','layout','layer','theme','events','navigation','bounds','recovery','translation','alignment','wrapping',
-                'import-error','input-text','conversion-timeout','conversion-error','result-text',
-                'download-state','download-type','download-bytes','sample-source','sample-render','sample-syntax','sample-lines'];
+            const allowed = ['language','controls','initial','overflow','sync','css','preview','reset','timeout','browser','selection','copy','labels','layout','layer','theme','events','navigation','bounds','recovery','translation','alignment','wrapping'];
             throw Error(row.id + ' ' + (allowed.includes(row.status) ? row.status : 'invalid-result'));
         }
     }
