@@ -1,225 +1,353 @@
-import { expect } from './controls.js';
+import { expect, imageBytes, pause, presets, until } from './controls.js';
+import { layout } from './locales.js';
 
-const amber = [216, 113, 9, 255], mint = [12, 152, 124, 255];
-const white = [255, 255, 255, 255], clear = [0, 0, 0, 0], blue = [29, 78, 216, 255];
-const svg = (w, h, body) => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + h + '">' + body + '</svg>';
-const colorField = '<rect width="100%" height="100%" fill="#0c987c"/>';
-const stencil = svg(64, 64, '<path d="M0 0h16v64H0z" fill="#d87109"/><path d="M32 0h32v32H32z" fill="#0c987c"/>');
-const stencilPixel = (side, paper = false) => (x, y) => {
-    if (x < side / 4) return amber;
-    if (x >= side / 2 && y < side / 2) return mint;
-    return paper ? white : clear;
-};
+async function quickStart(ui) {
+    ui.edit('NewWidth', 1200);
+    ui.check('16:9', 1200, 675);
+    await ui.copy('Size', '1200 × 675 px');
+    await ui.copy('Css', 'aspect-ratio: 16 / 9;');
+    const sample = ui.doc.createElement('div');
+    sample.style.cssText = 'position:absolute;width:320px;' + ui.writes[1];
+    ui.doc.body.append(sample);
+    expect(sample.offsetHeight === 180, 'css');
+    sample.remove();
+    ui.edit('NewHeight', 900);
+    ui.check('16:9', 1600, 900);
+}
 
-export async function checkStencil(ui, { path, width, paper }) {
-    const name = path === 'clipboard' ? 'icon.png' : 'print.card.png';
-    if (path === 'clipboard') await ui.paste(stencil);
-    else {
-        const file = ui.transfer('print.card.SVG', stencil);
-        if (path === 'drag') await ui.drop(file);
-        else if (path === 'picker') await ui.open(file);
-        else throw Error('selection');
+async function turnPhoto(ui) {
+    ui.edit('NewHeight', 514);
+    await ui.photo(75, 50);
+    ui.check('3:2', 771, 514, 'Hint', true);
+    ui.get('Swap').click();
+    ui.source(50, 75);
+    ui.check('2:3', 514, 771, 'Hint', true);
+    const picture = ui.get('Image').getBoundingClientRect();
+    expect(picture.width > 0 && Math.abs(picture.width - picture.height * 2 / 3) < 1, 'preview');
+    ui.choose('4:5');
+    ui.check('4:5', 514, 643, 'Round');
+    await ui.photo(112, 63, 'webp', true);
+    ui.check('16:9', 514, 289, 'Round', true);
+    ui.reset();
+}
+
+function allButtons(ui) {
+    ui.edit('NewWidth', 864);
+    for (const [name, h] of [['4:3', 648], ['3:2', 576], ['1:1', 864], ['4:5', 1080], ['9:16', 1536], ['16:9', 486]]) {
+        ui.choose(name);
+        ui.source(...presets[name]);
+        ui.check(name, 864, h);
     }
-    expect(ui.source.value === stencil && ui.width.value === '64' &&
-        ui.el('pngSize').textContent === '64 × 64', 'initial');
-    if (paper) await ui.update(() => ui.paper.click());
-    expect(ui.paper.checked === paper, 'controls');
-    await ui.setWidth(width === 64 ? '' : width);
-    await ui.picture(name, width, width, stencilPixel(width, paper));
 }
 
-async function sample(ui, side = 64, paper = false) {
-    expect(ui.paper.checked === paper && !ui.el('clearSvg').hidden && ui.el('exampleSvg').hidden, 'selection');
-    await ui.picture('icon.png', side, side, (x, y) => {
-        if (x === 0 && y === 0) return paper ? white : clear;
-        if (y === side / 2 && x === side / 2) return white;
-        if (y === side / 2 && x === side / 8) return blue;
+function pixelTies(ui) {
+    // Half up, just under a half, scaling from the other axis and a 1px floor.
+    for (const [width, height] of [[24, 14], [22, 12], [25, 14]]) {
+        ui.edit('NewWidth', width);
+        ui.check('16:9', width, height, 'Round');
+    }
+    ui.choose('3:2');
+    ui.edit('NewHeight', 117);
+    ui.check('3:2', 176, 117, 'Round');
+    ui.original(2, 4096);
+    ui.edit('NewHeight', 13);
+    ui.check('1:2048', 1, 13, 'Minimum');
+    ui.original(4096, 2);
+    ui.edit('NewWidth', 3);
+    ui.check('2048:1', 3, 1, 'Minimum');
+    ui.original(2732, 1536);
+    ui.edit('NewWidth', 683);
+    ui.check('683:384', 683, 384);
+}
+
+async function pixelCeiling(ui) {
+    const cap = 9999999, near = cap - 1;
+    ui.original(1, 1);
+    for (const n of [1, cap]) {
+        ui.edit('NewWidth', n);
+        ui.check('1:1', n, n);
+    }
+    ui.original(cap, near);
+    ui.check(cap + ':' + near, cap, near);
+    ui.edit('NewHeight', cap);
+    expect(!ui.get('NewWidth').value && !ui.text('Size') && ui.get('CopySize').disabled &&
+        ui.text('Rounding') === ui.text('Overflow') && !ui.get('CopyCss').disabled, 'bounds');
+    await ui.copy('Css', 'aspect-ratio: 9999999 / 9999998;');
+    ui.edit('NewHeight', near);
+    ui.check(cap + ':' + near, cap, near);
+}
+
+async function scripts(ui) {
+    const n = 257;
+    const spellings = ['257', '٢٥٧', '۲۵۷', '२५७', '２５７', '൨൫൭', '𝟚𝟝𝟟', '2۵७', '২৫৭'];
+    // Use the same prime in every field. The source factors are coprime to it.
+    const examples = [
+        ['Width', '257:1080', 1280, Math.round(1280 * 1080 / n)],
+        ['Height', '1920:257', 1280, Math.round(1280 * n / 1920)],
+        ['NewWidth', '16:9', n, Math.round(n * 9 / 16)],
+        ['NewHeight', '16:9', Math.round(n * 16 / 9), n]
+    ];
+    for (const [field, ratio, x, y] of examples) {
+        ui.reset();
+        for (const spelling of spellings) {
+            ui.edit(field, spelling);
+            const output = ui.check(ratio, x, y, 'Round', false, { [field]:spelling });
+            expect(ui.get(field).getAttribute('aria-invalid') === 'false', 'controls');
+            await ui.copy('Size', output.size);
+            await ui.copy('Css', output.css);
+        }
+    }
+}
+
+function invalid(ui, target) {
+    for (const axis of ['Width', 'Height']) {
+        const name = (target ? 'New' : '') + axis;
+        for (const bad of ['', '0', ' 27', '-5', '+9', '10.3', '⅞', '1e3', '1,007', '١٢٫٥', '٠', '10000000']) {
+            ui.reset();
+            ui.edit(name, bad);
+            expect(ui.get(name).getAttribute('aria-invalid') === 'true' &&
+                ui.text(target ? 'Rounding' : 'InputHint') === ui.text('Range'), 'bounds');
+            expect(!ui.text('Size') && ui.get('CopySize').disabled && ui.get('CopyCss').disabled === !target &&
+                ui.text('Value') === (target ? '16:9' : '') && ui.get('Frame').hidden === !target &&
+                ui.text('Css') === (target ? 'aspect-ratio: 16 / 9;' : ''), 'recovery');
+            if (target) expect(!ui.get(axis === 'Width' ? 'NewHeight' : 'NewWidth').value, 'sync');
+            ui.edit(name, ui.get(name).defaultValue);
+            ui.check('16:9', 1280, 720);
+        }
+    }
+}
+
+// APP1 carries a big-endian TIFF directory with one orientation tag.
+function cameraTag(turn) {
+    return new Uint8Array([255, 225, 0, 34, 69, 120, 105, 102, 0, 0,
+        77, 77, 0, 42, 0, 0, 0, 8, 0, 1, 1, 18, 0, 3, 0, 0, 0, 1, 0, turn, 0, 0, 0, 0, 0, 0]);
+}
+async function cameraAxes(ui) {
+    const bytes = await imageBytes(81, 54, 'jpeg');
+    const single = Array.from({ length:8 }, (_, index) => [index + 1]);
+    for (const tags of [...single, [6, 1], [1, 6]]) {
+        const data = new Blob([bytes.slice(0, 2), ...tags.map(cameraTag), bytes.slice(2)]);
+        await ui.load([ui.file(data, 'jpeg')]);
+        const img = ui.get('Image');
+        // For competing tags, judge the dimensions by the photo actually shown.
+        const tall = tags.length === 1 ? tags[0] >= 5 : img.naturalHeight > img.naturalWidth;
+        const [w, h] = tall ? [54, 81] : [81, 54];
+        expect(img.naturalWidth === w && img.naturalHeight === h, 'preview');
+        ui.source(w, h);
+        ui.check(tall ? '2:3' : '3:2', 1280, tall ? 1920 : 853, tall ? 'Hint' : 'Round', true);
+    }
+}
+
+async function keepPhoto(ui) {
+    await ui.photo(75, 50, 'jpeg');
+    ui.check('3:2', 1280, 853, 'Round', true);
+    const gif = Uint8Array.from(atob('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='), x => x.charCodeAt(0));
+    await ui.load([]);
+    ui.check('3:2', 1280, 853, 'Round', true);
+    await ui.load([ui.file(gif, 'gif')], true, 'FileError');
+    ui.check('3:2', 1280, 853, 'Round', true);
+    await ui.photo(28, 35, 'webp', true);
+    const png = await imageBytes(9, 7);
+    for (const files of [[ui.file(png.slice(0, 23))], [ui.file(png), ui.file(png)]]) {
+        await ui.load(files, false, 'FileError');
+        ui.check('4:5', 1280, 1600, 'Hint', true);
+    }
+    await ui.load([ui.file(png, 'jpeg')]);
+    ui.check('9:7', 1280, 996, 'Round', true);
+}
+
+async function uploadBounds(ui) {
+    const cap = 50 * 1024 * 1024;
+    // Simulate only the reported size, keeping actual file reads small.
+    const file = ui.file(await imageBytes(75, 50));
+    let bytes = cap, observed = 0;
+    const proto = ui.win.File.prototype;
+    Object.defineProperty(proto, 'size', { configurable:true, get() { observed++; return bytes; } });
+    try {
+        await ui.load([file]);
+        ui.check('3:2', 1280, 853, 'Round', true);
+        expect(observed > 0, 'bounds');
+        observed = 0;
+        bytes++;
+        await ui.load([file], false, 'Large');
+        expect(observed > 0, 'bounds');
+        ui.check('3:2', 1280, 853, 'Round', true);
+    } finally {
+        delete proto.size;
+    }
+    // One-bit PNGs of 16384 x 1, 16385 x 1 and 6001 x 4000 pixels.
+    const pictures = [
+        'iVBORw0KGgoAAAANSUhEUgAAQAAAAAABAQAAAAAO5Iv1AAAAF0lEQVRIx2NgGAWjYBSMglEwCkbBiAMACAEAAaz54RgAAAAASUVORK5CYII=',
+        'iVBORw0KGgoAAAANSUhEUgAAQAEAAAABAQAAAADhJuDLAAAAF0lEQVRIx2NgGAWjYBSMglEwCkbByAMACAIAAeq0KjgAAAAASUVORK5CYII=',
+        'iVBORw0KGgoAAAANSUhEUgAAF3EAAA+gAQAAAABi4h9WAAALeUlEQVR4nO3BAQEAAACCIP+vbkhAAQ' +
+            'A'.repeat(3883) + 'MCPAeijAAHVnsApAAAAAElFTkSuQmCC'
+    ];
+    for (const [i, encoded] of pictures.entries()) {
+        await ui.load([ui.file(Uint8Array.from(atob(encoded), x => x.charCodeAt(0)))], true, i ? 'Large' : '');
+        ui.source(16384, 1);
+        ui.check('16384:1', 1280, 1, 'Minimum', true);
+    }
+}
+
+async function slowPicture(ui) {
+    const { win, get, text, panel, check } = ui;
+    const old = ui.file(await imageBytes(91, 35)), recent = ui.file(await imageBytes(28, 35));
+    const changes = [
+        [() => ui.edit('Width', 1080), ['1:1', 576, 576]],
+        [() => ui.edit('NewHeight', 360), ['16:9', 640, 360]],
+        [() => ui.choose('4:3'), ['4:3', 576, 432]],
+        [() => get('Swap').click(), ['9:16', 324, 576]],
+        [() => ui.reset(), ['16:9', 1280, 720]],
+        [() => ui.load([recent], true), ['4:5', 576, 720, 'Hint', true]]
+    ];
+    for (const [change, result] of changes) {
+        ui.reset();
+        ui.edit('NewWidth', 576);
+        let release;
+        const suspended = new Promise(resolve => { release = resolve; });
+        const read = win.File.prototype.arrayBuffer;
+        let held = false;
+        win.File.prototype.arrayBuffer = function () {
+            held = true;
+            return suspended;
+        };
+        try {
+            ui.send([old]);
+            expect(held && panel.getAttribute('aria-busy') === 'true' && text('Status') === text('Busy'), 'events');
+        } finally {
+            delete win.File.prototype.arrayBuffer;
+        }
+        await change();
+        expect(!text('Status') && !panel.hasAttribute('aria-busy'), 'recovery');
+        const before = get('Image').src;
+        let allocations = 0;
+        const create = win.URL.createObjectURL;
+        win.URL.createObjectURL = blob => { allocations++; return create(blob); };
+        try {
+            release(await read.call(old));
+            await suspended;
+            await pause(20);
+            expect(!allocations && !text('Error') && get('Image').src === before, 'recovery');
+            check(...result);
+        } finally {
+            win.URL.createObjectURL = create;
+        }
+    }
+}
+
+async function blocked(ui, reject) {
+    const { win, doc, get, text, clipboard, writes } = ui;
+    ui.edit('NewWidth', 1024);
+    await ui.copy('Size', '1024 × 576 px');
+    ui.edit('NewHeight', 630);
+    const { css, size } = ui.check('16:9', 1120, 630);
+    const expected = reject ? size : css, button = get(reject ? 'CopySize' : 'CopyCss');
+    const denied = [], commands = [];
+    clipboard(reject ? async data => { denied.push(data); throw Error('denied'); } : null);
+    doc.execCommand = action => {
+        const box = doc.querySelector('textarea[readonly][aria-hidden=true]');
+        commands.push([action, box?.dataset.clarityMask, box?.value.slice(box.selectionStart, box.selectionEnd)]);
+        return !reject;
+    };
+    button.focus({ preventScroll:true });
+    button.click();
+    await until(() => text('Status') === text(reject ? 'Blocked' : 'Copied'), 'copy');
+    expect(commands.length === 1 && commands[0].join('|') === 'copy|true|' + expected &&
+        !doc.querySelector('textarea') && button.classList.contains('is-copied') === !reject, 'copy');
+    expect(doc.activeElement === button && denied.length === Number(reject), 'selection');
+    if (reject) expect(denied[0] === expected && win.getSelection().toString() === expected, 'selection');
+
+    // Hold a new write, then let a later edit and successful copy overtake it.
+    let fail, pending;
+    clipboard(value => {
+        pending = value;
+        return new Promise((_, rejectWrite) => { fail = rejectWrite; });
     });
+    get('CopyCss').click();
+    expect(pending === css && !text('Status'), 'copy');
+    ui.choose('1:1');
+    clipboard();
+    await ui.copy('Size', '630 × 630 px');
+    get('NewWidth').focus({ preventScroll:true });
+    fail(Error('denied'));
+    await pause(20);
+    expect(commands.length === 1 && writes.length === 2 && writes[1] === '630 × 630 px' &&
+        doc.activeElement === get('NewWidth') && text('Status') === text('Copied') &&
+        get('CopySize').classList.contains('is-copied') && !doc.querySelector('textarea') &&
+        win.getSelection().toString() !== 'aspect-ratio: 1 / 1;', 'recovery');
+    ui.check('1:1', 630, 630);
+    await ui.copy('Css', 'aspect-ratio: 1 / 1;');
 }
 
-async function loadSample(ui) {
-    await ui.update(() => ui.el('exampleSvg').click());
-    expect(ui.doc.activeElement === ui.el('clearSvg'), 'controls');
-    const drawing = new DOMParser().parseFromString(ui.source.value, 'image/svg+xml');
-    expect(drawing.documentElement.getAttribute('viewBox') === '0 0 64 64' &&
-        drawing.querySelector('rect')?.getAttribute('fill') === '#1d4ed8' &&
-        drawing.querySelector('circle')?.getAttribute('r') === '14', 'initial');
-    await sample(ui);
+async function focusOrder(ui) {
+    const { get, doc, panel } = ui;
+    const stops = [...panel.querySelectorAll('button,input:not([hidden]),[tabindex]')];
+    const order = ['Open', 'Width', 'Swap', 'Height', '16:9', '4:3', '3:2', '1:1', '4:5', '9:16',
+        'CopySize', 'NewWidth', 'NewHeight', 'Reset', 'Css', 'CopyCss'];
+    expect(stops.length === order.length, 'controls');
+    for (const [i, stop] of stops.entries()) {
+        expect((stop.dataset.ratio || stop.id.slice(5)) === order[i] && stop.tabIndex === 0, 'controls');
+        stop.focus({ preventScroll:true });
+        expect(doc.activeElement === stop, 'controls');
+    }
+    let requests = 0;
+    get('File').addEventListener('click', event => { event.preventDefault(); requests++; });
+    get('Open').click();
+    expect(requests === 1, 'events');
+    ui.edit('NewWidth', 1360);
+    get('Swap').focus();
+    get('Swap').click();
+    const output = ui.check('9:16', 765, 1360);
+    await ui.copy('Size', output.size);
+    await ui.copy('Css', output.css);
+    get('Reset').focus();
+    ui.reset();
+    expect(doc.activeElement === get('Reset'), 'controls');
 }
 
-function tinyPng() {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 1;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#d87109';
-    ctx.fillRect(0, 0, 1, 1);
-    return canvas;
-}
-
-async function invalidWidth(ui, value, w, h) {
-    await ui.setWidth(value, true);
-    expect(ui.status.textContent.includes('4096') && ui.canvas.width === w && ui.canvas.height === h &&
-        ui.el('pngSize').textContent === w + ' × ' + h && ui.save.disabled, 'bounds');
+async function stayLocal(ui) {
+    const { win, doc, get } = ui;
+    const raw = await (await fetch(win.location.pathname)).text();
+    const html = new DOMParser().parseFromString(raw, 'text/html');
+    const masked = ['File', 'Image', 'Width', 'Height', 'NewWidth', 'NewHeight', 'Css', 'Size', 'Value', 'Error', 'Status'];
+    const verifyMask = tree => expect(masked.every(name =>
+        tree.getElementById('ratio' + name)?.closest('[data-clarity-mask=true]')), 'controls');
+    verifyMask(html);
+    verifyMask(doc);
+    const name = 'violet-frame-492.png', marker = 'violet-pixels-739';
+    const attempts = [], events = [];
+    // Record requests inside the tool frame only and stop them before transport.
+    win.fetch = async (url, options) => { attempts.push([url, options?.body]); return new win.Response(); };
+    win.XMLHttpRequest.prototype.send = body => { attempts.push([null, body]); };
+    win.navigator.sendBeacon = (url, data) => { attempts.push([url, data]); return true; };
+    await win.fetch('/' + name, { method:'POST', body:marker });
+    expect(attempts.length === 1 && attempts[0][0].includes(name) && attempts[0][1] === marker, 'events');
+    attempts.length = 0;
+    win.gtag = (...args) => events.push(args);
+    const start = win.performance.now();
+    const file = new win.File([await imageBytes(44, 55), marker], name, { type:'image/png' });
+    await ui.load([file]);
+    ui.check('4:5', 1280, 1600, 'Hint', true);
+    expect(get('Image').src.startsWith('blob:' + win.location.origin), 'preview');
+    verifyMask(doc);
+    await pause(30);
+    const requests = win.performance.getEntriesByType('resource').filter(entry => entry.startTime >= start);
+    expect(!attempts.length && !requests.some(r => r.name.includes(name) || r.name.includes(marker) ||
+        new URL(r.name).protocol.startsWith('http') && new URL(r.name).origin !== win.location.origin), 'events');
+    for (const [event, action] of [['tool_engaged', 'calculator'], ['tool_success', 'calculate']]) {
+        const hits = events.filter(call => call[0] === 'event' && call[1] === event);
+        const details = hits[0]?.[2];
+        expect(hits.length === 1 && details?.tool_id === 'aspect_ratio_calculator' &&
+            details.action === action && Object.keys(details).length === 2, 'events');
+    }
+    expect(!JSON.stringify(events).includes(name) && !JSON.stringify(events).includes(marker), 'events');
 }
 
 export const journeys = {
-    'sample-art': loadSample,
-
-    async 'switch-paper'(ui) {
-        await loadSample(ui);
-        for (const checked of [true, false]) {
-            await ui.update(() => ui.paper.click());
-            await sample(ui, 64, checked);
-        }
-        await ui.setWidth(128);
-        await sample(ui, 128);
-        await ui.setWidth('');
-        await sample(ui);
-    },
-
-    async 'change-drawing'(ui) {
-        await loadSample(ui);
-        await ui.paste(svg(64, 64, colorField));
-        await ui.picture('icon.png', 64, 64, () => mint);
-        await ui.open(ui.transfer('draft.svg', stencil));
-        expect(ui.source.value === stencil, 'sync');
-        await ui.picture('draft.png', 64, 64, stencilPixel(64));
-        const banner = svg(48, 32, '<rect width="24" height="16" fill="#d87109"/>' +
-            '<rect x="24" y="16" width="24" height="16" fill="#0c987c"/>');
-        await ui.open(ui.transfer('banner.rev3.SVG', banner));
-        expect(ui.source.value === banner, 'sync');
-        await ui.setWidth(96);
-        await ui.picture('banner.rev3.png', 96, 64, (x, y) => {
-            if (x < 48 && y < 32) return amber;
-            if (x >= 48 && y >= 32) return mint;
-            return clear;
-        });
-    },
-
-    async 'keep-last-picture'(ui) {
-        await loadSample(ui);
-        const before = ui.source.value;
-        let paper = false;
-        const swatch = await new Promise(resolve => tinyPng().toBlob(resolve, 'image/png'));
-        for (const bad of [
-            stencil.padEnd(1048577), stencil.replace('<path', '\0<path'),
-            new Uint8Array([0xc3, 0x28]), '<label>caption</label>',
-            swatch.slice(0, 24),
-            '<!DOCTYPE svg [<!ENTITY one "ink"><!ENTITY two "&one;">]>' + stencil
-        ]) {
-            const attempt = bad instanceof Blob ? ui.transfer('partial.png', bad, 'image/png') :
-                ui.transfer('unusable.svg', bad);
-            await ui.open(attempt, true);
-            expect(ui.source.value === before, 'recovery');
-            await sample(ui, 64, paper);
-            // Redrawing must keep the active name even after a failed import.
-            await ui.update(() => ui.paper.click());
-            paper = !paper;
-            await sample(ui, 64, paper);
-        }
-        // A browser can draw its broken-image icon for a missing reference.
-        // Check our own ink and the untouched margin alongside the reference.
-        await ui.paste(svg(40, 20, '<image width="20" height="20" href="https://picture.invalid/sky.png"/>' +
-            '<rect x="24" width="16" height="20" fill="#0c987c"/>'));
-        await ui.picture('icon.png', 40, 20, x => x >= 24 ? mint : x >= 20 ? clear : null);
-        await ui.paste(svg(9, 27, colorField));
-        await ui.picture('icon.png', 9, 27, () => mint);
-        await invalidWidth(ui, 4096, 9, 27);
-        await ui.paste('');
-        expect(ui.save.disabled && ui.canvas.hidden && !ui.el('exampleSvg').hidden, 'reset');
-    },
-
-    async 'mixed-markup'(ui) {
-        for (const extra of [
-            '<script>window.sampleScriptRan = true</script>',
-            '<link xmlns="http://www.w3.org/1999/xhtml" rel="help" href="https://picture.invalid/help"/>',
-            '<!-- notes on <!ENTITY and <script> -->',
-            '<foreignObject width="18" height="12"><p xmlns="http://www.w3.org/1999/xhtml">Sample</p></foreignObject>'
-        ]) {
-            await ui.paste(svg(18, 12, colorField + extra));
-            await ui.picture('icon.png', 18, 12, () => mint);
-        }
-        await ui.paste('<!DOCTYPE svg [<!ENTITY ink "ochre">]>' + svg(23, 16, colorField));
-        await ui.picture('icon.png', 23, 16, () => mint);
-        await ui.paste('<svg xmlns="http://www.w3.org/2000/svg">' + colorField + '</svg>');
-        await ui.picture('icon.png', 300, 150, () => mint);
-        await ui.paste(svg(1, 1, '<image width="1" height="1" href="' + tinyPng().toDataURL() + '"/>'));
-        await ui.picture('icon.png', 1, 1, () => amber);
-    },
-
-    async 'legacy-drawing'(ui) {
-        const legacy = '<?xml version="1.0" encoding="UTF-8"?>\n' +
-            '<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">\n' +
-            svg(36, 18, colorField);
-        await ui.open(ui.transfer('old-artwork.svg', legacy));
-        expect(ui.source.value === legacy, 'sync');
-        await ui.picture('old-artwork.png', 36, 18, () => mint);
-    },
-
-    async 'drop-zone'(ui) {
-        const location = ui.doc.location.href;
-        await ui.drop(ui.transfer('canvas.svg', stencil));
-        await ui.picture('canvas.png', 64, 64, stencilPixel(64));
-        expect(ui.drag(ui.doc.querySelector('h1'), 'drop', ui.transfer('other.svg', svg(8, 4, colorField))), 'events');
-        const note = new ui.win.DataTransfer();
-        note.setData('text/plain', 'A text selection');
-        expect(!ui.drag(ui.area, 'dragover', note) && !ui.area.classList.contains('is-drop-target'), 'events');
-        await ui.picture('canvas.png', 64, 64, stencilPixel(64));
-        expect(ui.source.value === stencil && ui.doc.location.href === location, 'navigation');
-    },
-
-    async 'raster-input'(ui) {
-        const png = await new Promise(resolve => tinyPng().toBlob(resolve, 'image/png'));
-        await ui.open(ui.transfer('swatch.png', png, 'image/png'));
-        expect(!ui.source.value, 'sync');
-        await ui.picture('swatch.png', 1, 1, () => amber);
-    },
-
-    async 'empty-workspace'(ui) {
-        await ui.paste(stencil);
-        expect(ui.el('exampleSvg').hidden && ui.source.value === stencil, 'selection');
-        await ui.setWidth(128);
-        await ui.update(() => ui.paper.click());
-        await ui.picture('icon.png', 128, 128, stencilPixel(128, true));
-        await ui.open(ui.transfer('named.svg', stencil));
-        await ui.picture('named.png', 128, 128, stencilPixel(128, true));
-        await ui.update(() => ui.el('clearSvg').click());
-        ui.empty();
-        expect(ui.doc.activeElement === ui.el('exampleSvg'), 'controls');
-        await ui.paste(stencil);
-        await ui.picture('icon.png', 64, 64, stencilPixel(64));
-    },
-
-    async 'pixel-limits'(ui) {
-        await loadSample(ui);
-        await ui.setWidth(128);
-        await sample(ui, 128);
-        await ui.open(ui.transfer('wash.svg', svg(28, 28, colorField)));
-        await ui.picture('wash.png', 128, 128, () => mint);
-        await ui.setWidth(1);
-        await ui.picture('wash.png', 1, 1, () => mint);
-        for (const width of [4097, 0, 1.5]) await invalidWidth(ui, width, 1, 1);
-        await ui.setWidth('');
-        await ui.picture('wash.png', 28, 28, () => mint);
-        await ui.open(ui.transfer('line.svg', svg(256, 1, colorField)));
-        await ui.setWidth(4096);
-        await ui.picture('line.png', 4096, 16, () => mint);
-    },
-
-    async 'focus-cycle'(ui) {
-        // An untrusted keydown has no default action. Dispatch the native
-        // button's keyboard-style click only after an uncancelled Enter.
-        const button = ui.el('exampleSvg');
-        button.focus();
-        expect(ui.doc.activeElement === button && button.matches('button:enabled') && button.tabIndex >= 0, 'controls');
-        const enter = type => new ui.win.KeyboardEvent(type, { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true });
-        expect(button.dispatchEvent(enter('keydown')), 'events');
-        await ui.update(() => button.click());
-        ui.doc.activeElement.dispatchEvent(enter('keyup'));
-        expect(ui.doc.activeElement === ui.el('clearSvg'), 'selection');
-        await sample(ui);
-        await ui.update(() => ui.el('clearSvg').click());
-        expect(ui.doc.activeElement === button, 'selection');
-        ui.empty();
-    }
+    'quick-start':quickStart, 'turn-photo':turnPhoto, 'all-buttons':allButtons,
+    'pixel-ties':pixelTies, 'pixel-ceiling':pixelCeiling, 'digit-scripts':scripts,
+    'broken-original':ui => invalid(ui, false), 'broken-scale':ui => invalid(ui, true),
+    'camera-axes':cameraAxes, 'keep-photo':keepPhoto, 'upload-bounds':uploadBounds,
+    'slow-picture':slowPicture, 'legacy-write':ui => blocked(ui, false), 'select-to-copy':ui => blocked(ui, true),
+    'focus-order':focusOrder, reflow:layout, 'stay-local':stayLocal
 };

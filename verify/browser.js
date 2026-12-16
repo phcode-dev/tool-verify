@@ -1,15 +1,18 @@
-import { cases, pages } from './plan.js';
-import { openPage, checkLabels } from './locales.js';
-import { checkStencil, journeys } from './journeys.js';
+import { cases } from './plan.js';
+import { calculate } from './controls.js';
+import { journeys } from './journeys.js';
+import { openPage, locale } from './locales.js';
 
 const frame = document.querySelector('iframe');
+let samples;
 async function check(item) {
-    const ui = await openPage(frame, pages[0]);
-    if (item.path) await checkStencil(ui, item);
-    else await journeys[item.id](ui);
-    ui.checkResources();
-
-    if (item.id === 'sample-art') await checkLabels(ui, pages[0]);
+    if (item.scale) {
+        samples ??= await openPage(frame);
+        return calculate(samples, item.scale);
+    }
+    const ui = await openPage(frame);
+    if (item.code) return locale(ui, item.code);
+    return journeys[item.id](ui);
 }
 
 const results = [];
