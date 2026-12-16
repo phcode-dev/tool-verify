@@ -1,307 +1,249 @@
-import { expect, outline, pause, until } from './controls.js';
-import { layout } from './locales.js';
+import { expect } from './controls.js';
 
-function pngWithLength(bytes, target) {
-    // Insert one private ancillary chunk directly before IEND. This keeps
-    // the image decodable while varying file size independently of pixels.
-    const end = bytes.length - 12;
-    const extra = target - bytes.length;
-    const array = new Uint8Array(target);
-    array.set(bytes.subarray(0, end));
-    const view = new DataView(array.buffer);
-    view.setUint32(end, extra - 12);
-    array.set([112, 113, 84, 97], end + 4);
-    const table = Uint32Array.from({ length: 256 }, (_, n) => {
-        for (let b = 8; b; b--) n = (n >>> 1) ^ (n & 1 ? 0xedb88320 : 0);
-        return n;
+const amber = [216, 113, 9, 255], mint = [12, 152, 124, 255];
+const white = [255, 255, 255, 255], clear = [0, 0, 0, 0], blue = [29, 78, 216, 255];
+const svg = (w, h, body) => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + h + '">' + body + '</svg>';
+const colorField = '<rect width="100%" height="100%" fill="#0c987c"/>';
+const stencil = svg(64, 64, '<path d="M0 0h16v64H0z" fill="#d87109"/><path d="M32 0h32v32H32z" fill="#0c987c"/>');
+const stencilPixel = (side, paper = false) => (x, y) => {
+    if (x < side / 4) return amber;
+    if (x >= side / 2 && y < side / 2) return mint;
+    return paper ? white : clear;
+};
+
+export async function checkStencil(ui, { path, width, paper }) {
+    const name = path === 'clipboard' ? 'icon.png' : 'print.card.png';
+    if (path === 'clipboard') await ui.paste(stencil);
+    else {
+        const file = ui.transfer('print.card.SVG', stencil);
+        if (path === 'drag') await ui.drop(file);
+        else if (path === 'picker') await ui.open(file);
+        else throw Error('selection');
+    }
+    expect(ui.source.value === stencil && ui.width.value === '64' &&
+        ui.el('pngSize').textContent === '64 × 64', 'initial');
+    if (paper) await ui.update(() => ui.paper.click());
+    expect(ui.paper.checked === paper, 'controls');
+    await ui.setWidth(width === 64 ? '' : width);
+    await ui.picture(name, width, width, stencilPixel(width, paper));
+}
+
+async function sample(ui, side = 64, paper = false) {
+    expect(ui.paper.checked === paper && !ui.el('clearSvg').hidden && ui.el('exampleSvg').hidden, 'selection');
+    await ui.picture('icon.png', side, side, (x, y) => {
+        if (x === 0 && y === 0) return paper ? white : clear;
+        if (y === side / 2 && x === side / 2) return white;
+        if (y === side / 2 && x === side / 8) return blue;
     });
-    let crc = 0xffffffff;
-    for (let i = end + 4; i < end + extra - 4; i++) crc = (crc >>> 8) ^ table[(crc ^ array[i]) & 255];
-    view.setUint32(end + extra - 4, ~crc);
-    array.set(bytes.subarray(end), end + extra);
-    return array;
 }
 
-async function picture(type = 'png', size) {
-    // An 8 by 5 turquoise rectangle. Safari cannot export WebP from canvas.
-    if (type === 'webp') return Uint8Array.from(atob('UklGRjYAAABXRUJQVlA4ICoAAACQAQCdASoIAAUAAgA0JaACdLoAA5gA/upl/1ERBSWpf/Owf2b+9HgAAAA='), s => s.charCodeAt(0));
+async function loadSample(ui) {
+    await ui.update(() => ui.el('exampleSvg').click());
+    expect(ui.doc.activeElement === ui.el('clearSvg'), 'controls');
+    const drawing = new DOMParser().parseFromString(ui.source.value, 'image/svg+xml');
+    expect(drawing.documentElement.getAttribute('viewBox') === '0 0 64 64' &&
+        drawing.querySelector('rect')?.getAttribute('fill') === '#1d4ed8' &&
+        drawing.querySelector('circle')?.getAttribute('r') === '14', 'initial');
+    await sample(ui);
+}
+
+function tinyPng() {
     const canvas = document.createElement('canvas');
-    canvas.width = 8;
-    canvas.height = 5;
-    const brush = canvas.getContext('2d');
-    brush.fillStyle = '#1b8892';
-    brush.fillRect(0, 0, 8, 5);
-    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/' + type));
-    expect(blob?.type === 'image/' + type, 'preview');
-    const bytes = new Uint8Array(await blob.arrayBuffer());
-    return size ? pngWithLength(bytes, size) : bytes;
+    canvas.width = canvas.height = 1;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#d87109';
+    ctx.fillRect(0, 0, 1, 1);
+    return canvas;
 }
 
-async function loadPicture(ui, type, data, drop = false, invalid = false) {
-    const { get, win } = ui;
-    const file = new win.File([data], 'paint.' + type, { type: 'image/' + type });
-    const tx = new win.DataTransfer();
-    tx.items.add(file);
-    const src = get('Image').src;
-    if (drop) {
-        const event = new win.Event('drop', { bubbles:true, cancelable:true });
-        Object.defineProperty(event, 'dataTransfer', { value:tx });
-        expect(!get('Image').dispatchEvent(event), 'events');
-    } else {
-        get('File').files = tx.files;
-        get('File').dispatchEvent(new win.Event('change', { bubbles:true }));
-        expect(!get('File').value, 'controls');
-    }
-    await until(() => !get('Stage').hasAttribute('aria-busy'), 'preview');
-    if (invalid) {
-        expect(get('Error').textContent === get('BadFile').textContent &&
-            get('Error').textContent && get('Image').src === src, 'recovery');
-        return;
-    }
-    const img = get('Image');
-    expect(!get('Error').textContent && !get('Sample').hidden && get('Formats').hidden &&
-        img.src.startsWith('blob:') && img.src !== src, 'preview');
-    await img.decode();
-    expect(img.naturalWidth === 8 && img.naturalHeight === 5, 'preview');
-}
-
-export async function replacePhoto(ui, strings) {
-    const { get, doc } = ui;
-    const before = get('Image').src;
-    await loadPicture(ui, 'png', await picture());
-    await layout(ui, 320);
-    if (strings) {
-        expect(get('Sample').textContent.trim() === strings.CLIP_SAMPLE, 'translation');
-        await loadPicture(ui, 'webp', new Uint8Array([4,5]), true, true);
-        expect(get('Error').textContent === strings.CLIP_BAD_FILE, 'translation');
-        await layout(ui, 320);
-    }
-    get('Sample').click();
-    expect(get('Image').src === before && get('Sample').hidden && !get('Formats').hidden &&
-        !get('Error').textContent && doc.activeElement === get('Open'), 'recovery');
-}
-
-async function localPictures(ui) {
-    const { doc, get, win } = ui;
-    const initial = get('Image').src;
-    const masked = ['Image', 'File', 'Stage', 'Point', 'X', 'Y', 'Css'];
-    expect(masked.every(k => get(k).closest('[data-clarity-mask=true]')), 'controls');
-    ui.shape('triangle');
-    ui.key(0, 'ArrowDown');
-    const start = win.performance.now();
-    for (const ext of ['webp', 'jpeg', 'png']) {
-        const data = await picture(ext);
-        for (const drop of [true, false]) {
-            await loadPicture(ui, ext, data, drop);
-            ui.check('50,1 100,100 0,100');
-        }
-    }
-    const final = get('Image').src;
-    get('Reset').click();
-    ui.check(outline.triangle);
-    expect(get('Image').src === final, 'reset');
-    get('Sample').click();
-    expect(get('Image').src === initial && !doc.querySelector('textarea'), 'recovery');
-    expect(!win.performance.getEntriesByType('resource').some(r => r.startTime > start &&
-        (r.name.includes('paint.') || ['fetch','xmlhttprequest','beacon'].includes(r.initiatorType))), 'events');
-}
-
-async function rejectFiles(ui) {
-    const max = 10485760;
-    ui.shape('banner');
-    await loadPicture(ui, 'png', await picture('png', max));
-    const invalid = [
-        ['png', await picture('png', max + 1)],
-        ['gif', Uint8Array.from(atob('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='), c => c.charCodeAt(0))],
-        ['webp', new Uint8Array([5, 9, 0])]
-    ];
-    for (const [kind, data] of invalid) {
-        await loadPicture(ui, kind, data, kind !== 'png', true);
-        ui.check(outline.banner);
-        await loadPicture(ui, 'jpeg', await picture('jpeg'));
-        ui.check(outline.banner);
-    }
-}
-
-// Exercise browser clipboard outcomes without modifying the system clipboard.
-async function clipboardCase(ui, denied) {
-    const { get, clipboard, doc, win } = ui;
-    await ui.copy();
-    ui.shape('banner');
-    const css = ui.check(outline.banner);
-    const attempts = [], fallback = [];
-    clipboard(denied ? async value => { attempts.push(value); throw Error('denied'); } : null);
-    doc.execCommand = method => {
-        const box = doc.querySelector('textarea[readonly]');
-        fallback.push([method, box?.dataset.clarityMask, box?.value.slice(box.selectionStart, box.selectionEnd)]);
-        return !denied;
-    };
-    const button = get('Copy');
-    button.focus();
-    button.click();
-    await until(() => get('Status').textContent === get(denied ? 'Blocked' : 'Copied').textContent, 'copy');
-    expect(fallback.length === 1 && fallback[0].join('|') === 'copy|true|' + css && !doc.querySelector('textarea'), 'copy');
-    if (denied) expect(attempts.length === 1 && attempts[0] === css && win.getSelection().toString() === css &&
-        doc.activeElement === button, 'selection');
-    ui.shape('arrow');
-    clipboard();
-    await ui.copy();
-    if (!denied) return;
-    let reject;
-    clipboard(() => new Promise((_, fail) => { reject = fail; }));
-    button.click();
-    ui.shape('triangle');
-    clipboard();
-    await ui.copy();
-    get('Y').focus();
-    reject(Error('late'));
-    await pause(20);
-    expect(fallback.length === 1 && doc.activeElement === get('Y') &&
-        get('Status').textContent === get('Copied').textContent, 'recovery');
-}
-
-// Scripted pointer events have no active hardware pointer to capture. Model
-// that browser boundary on the test handle only. Verify the capture request
-// and drive the editor via its public events, including motion past the image.
-function grab(ui, index, inset = 0) {
-    const node = ui.dots()[index];
-    const target = node.getBoundingClientRect();
-    const box = ui.get('Image').getBoundingClientRect();
-    const pointerId = 37;
-    let captured;
-    node.setPointerCapture = value => { captured = value; };
-    const send = (kind, dx = 0, dy = 0) => {
-        const event = new ui.win.PointerEvent('pointer' + kind, {
-            pointerType:'touch', pointerId, isPrimary:true, bubbles:true,
-            button:0, buttons:kind === 'up' ? 0 : 1,
-            clientX:Math.round(target.left + target.width / 2 + inset) + dx,
-            clientY:Math.round(target.top + target.height / 2) + dy
-        });
-        node.dispatchEvent(event);
-    };
-    send('down');
-    expect(captured === pointerId, 'events');
-    return { send, box };
-}
-
-function corners(ui) {
-    const { send, box } = grab(ui, 2);
-    send('move', -Math.round(box.width * 0.35), Math.round(box.height * 0.22));
-    ui.check('25,0 75,0 65,72 75,100 25,100 0,50');
-    send('up', -Math.ceil(box.width * 1.2), Math.ceil(box.height));
-    send('move', 0, 0);
-    ui.check('25,0 75,0 0,100 75,100 25,100 0,50');
-}
-
-async function grip(ui) {
-    await layout(ui, 320);
-    for (const offset of [0, -13]) {
-        const { send, box } = grab(ui, 0, offset);
-        send('move', 1, 1);
-        ui.check(outline.hexagon);
-        send('move', Math.round(box.width * 0.31), Math.round(box.height * 0.23));
-        ui.check('56,23 75,0 100,50 75,100 25,100 0,50');
-        send('cancel');
-        send('move', -44, -50);
-        ui.check('56,23 75,0 100,50 75,100 25,100 0,50');
-        ui.get('Reset').click();
-        ui.check(outline.hexagon);
-    }
-    const { send, box } = grab(ui, 0, 10);
-    send('up', Math.round(box.width * 0.2), Math.round(box.height * 0.1));
-    ui.check('45,10 75,0 100,50 75,100 25,100 0,50');
+async function invalidWidth(ui, value, w, h) {
+    await ui.setWidth(value, true);
+    expect(ui.status.textContent.includes('4096') && ui.canvas.width === w && ui.canvas.height === h &&
+        ui.el('pngSize').textContent === w + ' × ' + h && ui.save.disabled, 'bounds');
 }
 
 export const journeys = {
-    corners, grip,
-    nudge(ui) {
-        ui.key(1, 'ArrowLeft');
-        ui.key(1, 'ArrowDown', true);
-        ui.check('25,0 74,10 100,50 75,100 25,100 0,50');
-        ui.field('Y', 100);
-        ui.check('25,0 74,100 100,50 75,100 25,100 0,50');
-        ui.get('Reset').click();
-        ui.check(outline.hexagon);
-    },
-    subdivide(ui) {
-        ui.select(6);
-        ui.get('Add').click();
-        ui.check(outline.hexagon + ' 13,25');
-        ui.field('X', 32);
-        ui.check(outline.hexagon + ' 32,25');
-        ui.get('Remove').click();
-        ui.check(outline.hexagon);
-        ui.select(1);
-        ui.get('Add').click();
-        ui.check('25,0 50,0 75,0 100,50 75,100 25,100 0,50');
-    },
-    capacity(ui) {
-        const add = ui.get('Add'), remove = ui.get('Remove');
-        ui.shape('triangle');
-        expect(remove.disabled, 'bounds');
-        remove.click();
-        ui.key(1, 'ArrowRight', true);
-        ui.key(1, 'ArrowDown');
-        ui.check(outline.triangle);
-        ui.shape('star');
-        for (let count = 10; count < 16; count++) {
-            ui.select(count);
-            expect(!add.disabled, 'bounds');
-            add.click();
-            expect(ui.dots().length === count + 1, 'sync');
+    'sample-art': loadSample,
+
+    async 'switch-paper'(ui) {
+        await loadSample(ui);
+        for (const checked of [true, false]) {
+            await ui.update(() => ui.paper.click());
+            await sample(ui, 64, checked);
         }
-        expect(add.disabled, 'bounds');
-        add.click();
-        expect(ui.dots().length === 16, 'bounds');
-        remove.click();
-        expect(ui.dots().length === 15 && !add.disabled, 'recovery');
-        ui.get('Reset').click();
-        ui.check(outline.star);
+        await ui.setWidth(128);
+        await sample(ui, 128);
+        await ui.setWidth('');
+        await sample(ui);
     },
-    'local-pictures': localPictures,
-    'reject-files': rejectFiles,
-    'compat-copy': ui => clipboardCase(ui, false),
-    'manual-copy': ui => clipboardCase(ui, true),
-    async resize(ui) {
-        ui.shape('star');
-        ui.format('wide');
-        for (const w of [320, 390, 844, 860, 861, 1280]) {
-            await layout(ui, w, w === 844 ? 390 : 800);
-            ui.key(0, 'ArrowLeft');
-            ui.check(outline.star.replace(/^50/, '49'));
-            ui.key(0, 'ArrowRight');
-            ui.check(outline.star);
+
+    async 'change-drawing'(ui) {
+        await loadSample(ui);
+        await ui.paste(svg(64, 64, colorField));
+        await ui.picture('icon.png', 64, 64, () => mint);
+        await ui.open(ui.transfer('draft.svg', stencil));
+        expect(ui.source.value === stencil, 'sync');
+        await ui.picture('draft.png', 64, 64, stencilPixel(64));
+        const banner = svg(48, 32, '<rect width="24" height="16" fill="#d87109"/>' +
+            '<rect x="24" y="16" width="24" height="16" fill="#0c987c"/>');
+        await ui.open(ui.transfer('banner.rev3.SVG', banner));
+        expect(ui.source.value === banner, 'sync');
+        await ui.setWidth(96);
+        await ui.picture('banner.rev3.png', 96, 64, (x, y) => {
+            if (x < 48 && y < 32) return amber;
+            if (x >= 48 && y >= 32) return mint;
+            return clear;
+        });
+    },
+
+    async 'keep-last-picture'(ui) {
+        await loadSample(ui);
+        const before = ui.source.value;
+        let paper = false;
+        const swatch = await new Promise(resolve => tinyPng().toBlob(resolve, 'image/png'));
+        for (const bad of [
+            stencil.padEnd(1048577), stencil.replace('<path', '\0<path'),
+            new Uint8Array([0xc3, 0x28]), '<label>caption</label>',
+            swatch.slice(0, 24),
+            '<!DOCTYPE svg [<!ENTITY one "ink"><!ENTITY two "&one;">]>' + stencil
+        ]) {
+            const attempt = bad instanceof Blob ? ui.transfer('partial.png', bad, 'image/png') :
+                ui.transfer('unusable.svg', bad);
+            await ui.open(attempt, true);
+            expect(ui.source.value === before, 'recovery');
+            await sample(ui, 64, paper);
+            // Redrawing must keep the active name even after a failed import.
+            await ui.update(() => ui.paper.click());
+            paper = !paper;
+            await sample(ui, 64, paper);
         }
+        // A browser can draw its broken-image icon for a missing reference.
+        // Check our own ink and the untouched margin alongside the reference.
+        await ui.paste(svg(40, 20, '<image width="20" height="20" href="https://picture.invalid/sky.png"/>' +
+            '<rect x="24" width="16" height="20" fill="#0c987c"/>'));
+        await ui.picture('icon.png', 40, 20, x => x >= 24 ? mint : x >= 20 ? clear : null);
+        await ui.paste(svg(9, 27, colorField));
+        await ui.picture('icon.png', 9, 27, () => mint);
+        await invalidWidth(ui, 4096, 9, 27);
+        await ui.paste('');
+        expect(ui.save.disabled && ui.canvas.hidden && !ui.el('exampleSvg').hidden, 'reset');
     },
-    async 'finger-space'(ui) {
-        await layout(ui, 320);
-        let requested = false;
-        ui.get('File').addEventListener('click', event => {
-            event.preventDefault();
-            requested = true;
-        }, { once:true });
-        ui.get('Open').click();
-        expect(requested, 'controls');
-        await replacePhoto(ui);
-        await layout(ui, 320);
+
+    async 'mixed-markup'(ui) {
+        for (const [example, extra] of [
+            ['script', '<script>window.sampleScriptRan = true</script>'],
+            ['link', '<link xmlns="http://www.w3.org/1999/xhtml" rel="help" href="https://picture.invalid/help"/>'],
+            ['comment', '<!-- notes on <!ENTITY and <script> -->'],
+            ['foreign', '<foreignObject width="18" height="12"><p xmlns="http://www.w3.org/1999/xhtml">Sample</p></foreignObject>']
+        ]) {
+            await ui.paste(svg(18, 12, colorField + extra));
+            await ui.picture('icon.png', 18, 12, () => mint, example);
+        }
+        await ui.paste('<!DOCTYPE svg [<!ENTITY ink "ochre">]>' + svg(23, 16, colorField));
+        await ui.picture('icon.png', 23, 16, () => mint, 'entity');
+        await ui.paste('<svg xmlns="http://www.w3.org/2000/svg">' + colorField + '</svg>');
+        await ui.picture('icon.png', 300, 150, () => mint, 'unsized');
+        await ui.paste(svg(1, 1, '<image width="1" height="1" href="' + tinyPng().toDataURL() + '"/>'));
+        await ui.picture('icon.png', 1, 1, () => amber, 'inline-png');
+        const inline = '<image width="1" height="1" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="' +
+            tinyPng().toDataURL() + '"/>';
+        await ui.paste(svg(2, 1, colorField + inline));
+        await ui.picture('icon.png', 2, 1, x => x === 0 ? amber : mint, 'inline-png');
     },
-    async stacked(ui) {
-        await layout(ui, 320);
-        ui.shape('diamond');
-        ui.format('wide');
-        ui.select(2);
-        ui.field('X', 0);
-        ui.check('50,0 0,50 50,100 0,50');
-        ui.select(4);
-        const front = ui.dots()[3];
-        front.scrollIntoView({ block:'center', behavior:'instant' });
-        await new Promise(resolve => requestAnimationFrame(resolve));
-        const box = front.getBoundingClientRect();
-        expect(ui.doc.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) === front, 'selection');
-        ui.field('X', 31);
-        ui.check('50,0 0,50 50,100 31,50');
-        ui.get('Reset').click();
-        ui.check(outline.diamond);
-        expect(ui.get('Stage').getBoundingClientRect().width > ui.get('Stage').getBoundingClientRect().height, 'reset');
+
+    async 'legacy-drawing'(ui) {
+        const legacy = '<?xml version="1.0" encoding="UTF-8"?>\n' +
+            '<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">\n' +
+            svg(36, 18, colorField);
+        await ui.open(ui.transfer('old-artwork.svg', legacy));
+        expect(ui.source.value === legacy, 'sync');
+        await ui.picture('old-artwork.png', 36, 18, () => mint);
+
+        // Lose access to the native image URL and exercise the local fallback.
+        // A different size and color make a stale preview observable.
+        const api = ui.win.URL, original = api.createObjectURL;
+        let revoked = false;
+        try {
+            api.createObjectURL = function (blob) {
+                const url = original.call(this, blob);
+                if (!revoked && blob.type.startsWith('image/svg+xml')) {
+                    api.revokeObjectURL(url);
+                    revoked = true;
+                }
+                return url;
+            };
+            await ui.open(ui.transfer('new-card.svg', svg(12, 8, '<rect width="12" height="8" fill="#d87109"/>')));
+        } finally {
+            api.createObjectURL = original;
+        }
+        expect(revoked, 'events');
+        await ui.picture('new-card.png', 12, 8, () => amber);
+    },
+
+    async 'drop-zone'(ui) {
+        const location = ui.doc.location.href;
+        await ui.drop(ui.transfer('canvas.svg', stencil));
+        await ui.picture('canvas.png', 64, 64, stencilPixel(64));
+        expect(ui.drag(ui.doc.querySelector('h1'), 'drop', ui.transfer('other.svg', svg(8, 4, colorField))), 'events');
+        const note = new ui.win.DataTransfer();
+        note.setData('text/plain', 'A text selection');
+        expect(!ui.drag(ui.area, 'dragover', note) && !ui.area.classList.contains('is-drop-target'), 'events');
+        await ui.picture('canvas.png', 64, 64, stencilPixel(64));
+        expect(ui.source.value === stencil && ui.doc.location.href === location, 'navigation');
+    },
+
+    async 'raster-input'(ui) {
+        const png = await new Promise(resolve => tinyPng().toBlob(resolve, 'image/png'));
+        await ui.open(ui.transfer('swatch.png', png, 'image/png'));
+        expect(!ui.source.value, 'sync');
+        await ui.picture('swatch.png', 1, 1, () => amber);
+    },
+
+    async 'empty-workspace'(ui) {
+        await ui.paste(stencil);
+        expect(ui.el('exampleSvg').hidden && ui.source.value === stencil, 'selection');
+        await ui.setWidth(128);
+        await ui.update(() => ui.paper.click());
+        await ui.picture('icon.png', 128, 128, stencilPixel(128, true));
+        await ui.open(ui.transfer('named.svg', stencil));
+        await ui.picture('named.png', 128, 128, stencilPixel(128, true));
+        await ui.update(() => ui.el('clearSvg').click());
+        ui.empty();
+        expect(ui.doc.activeElement === ui.el('exampleSvg'), 'controls');
+        await ui.paste(stencil);
+        await ui.picture('icon.png', 64, 64, stencilPixel(64));
+    },
+
+    async 'pixel-limits'(ui) {
+        await loadSample(ui);
+        await ui.setWidth(128);
+        await sample(ui, 128);
+        await ui.open(ui.transfer('wash.svg', svg(28, 28, colorField)));
+        await ui.picture('wash.png', 128, 128, () => mint);
+        await ui.setWidth(1);
+        await ui.picture('wash.png', 1, 1, () => mint);
+        for (const width of [4097, 0, 1.5]) await invalidWidth(ui, width, 1, 1);
+        await ui.setWidth('');
+        await ui.picture('wash.png', 28, 28, () => mint);
+        await ui.open(ui.transfer('line.svg', svg(256, 1, colorField)));
+        await ui.setWidth(4096);
+        await ui.picture('line.png', 4096, 16, () => mint);
+    },
+
+    async 'focus-cycle'(ui) {
+        // An untrusted keydown has no default action. Dispatch the native
+        // button's keyboard-style click only after an uncancelled Enter.
+        const button = ui.el('exampleSvg');
+        button.focus();
+        expect(ui.doc.activeElement === button && button.matches('button:enabled') && button.tabIndex >= 0, 'controls');
+        const enter = type => new ui.win.KeyboardEvent(type, { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true });
+        expect(button.dispatchEvent(enter('keydown')), 'events');
+        await ui.update(() => button.click());
+        ui.doc.activeElement.dispatchEvent(enter('keyup'));
+        expect(ui.doc.activeElement === ui.el('clearSvg'), 'selection');
+        await sample(ui);
+        await ui.update(() => ui.el('clearSvg').click());
+        expect(ui.doc.activeElement === button, 'selection');
+        ui.empty();
     }
 };

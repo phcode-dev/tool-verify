@@ -1,8 +1,8 @@
 # Tool Verify
 
-Run the CSS Clip Path Generator from the static snapshot in `site/`. It contains five pages, 37 interface dictionaries, the language list, the publishing marker and 63 assets. The server listens on loopback. The workflow has no deployment step.
+Run SVG to PNG from the static snapshot in `site/`. The server listens on loopback. The workflow has no deployment step.
 
-Previous snapshots and checks are available for [PX to REM](https://github.com/phcode-dev/tool-verify/tree/8b18428649f133838489ead0eadf9acea7a93e60) and [Box Shadow Generator](https://github.com/phcode-dev/tool-verify/tree/e9d5577eccca0c446a1878b36313266e2ca2e39b).
+Previous snapshots and checks are available for [Clip Path Generator](https://github.com/phcode-dev/tool-verify/tree/f5051cce3c08078b4d3c56025474c14e3dd859c8), [PX to REM](https://github.com/phcode-dev/tool-verify/tree/8b18428649f133838489ead0eadf9acea7a93e60) and [Box Shadow Generator](https://github.com/phcode-dev/tool-verify/tree/e9d5577eccca0c446a1878b36313266e2ca2e39b).
 
 ## Publishing marker
 
@@ -29,13 +29,14 @@ Run `npm run serve` to try the tool at the printed address. For other desktop en
 - Linux runs Chromium, Firefox and Android Emulator Chrome.
 - A final job checks that each browser reported the expected results and that the run produced no artifacts.
 
-Each browser runs 60 checks against the same snapshot.
+Each browser runs 23 checks against the same snapshot.
 
-- Twelve drawing checks cover all six shapes in both preview frames. They compare the expected coordinates with the rendered image, the dots and the CSS sent to the clipboard.
-- Twelve interactions cover keyboard movement, dragging, adding and removing points, overlapping dots, minimum and maximum vertex counts, local images, invalid files, clipboard fallbacks, hit areas and narrow layouts.
-- Thirty-six language checks use the four translated routes and 32 menu selections. They compare the visible text with the shipped language files, verify that edits survive a language change, exercise the guide and FAQ and measure controls at phone widths.
+- Twelve checks paste a drawing, select a file or drop it on the page. They compare every pixel at the original and doubled widths with transparent and white backgrounds.
+- Eleven checks cover the built-in drawing, background and size changes, replacement, rejected files, embedded content, SVG 1.1, drop boundaries, PNG input, reset, width limits and keyboard focus.
 
-The browser driver dispatches DOM events. It supplies generated image files, simulates the capture boundary for scripted pointer events and receives clipboard writes in the test page. Native finger input, system dialogs, pointer capture outside the browser and the system clipboard require separate device checks.
+The driver checks the suggested filename and reads the actual PNG bytes from the download link before the system saves a file. It validates the PNG header and dimensions, decodes the image and checks the pixels separately from the preview.
+
+The driver dispatches DOM events with synthetic data. It models Enter activation on the focused button and checks where focus moves. Native keyboard and touch input, system pickers, the system clipboard and saving to disk require separate checks.
 
 Every expected check must pass exactly once. The runner reports totals and a SHA-256 digest of the sorted successful check IDs. The final job compares those summaries with the plan.
 
