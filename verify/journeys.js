@@ -639,7 +639,16 @@ export const journeys = {
         await ui.edit('<p>Summit</p>');
         await until(() => deliver, 'events');
         ui.empty();
+        // A finger placed on the result tab must still hit it when processing ends.
+        await ui.doc.fonts.ready;
+        const tab = ui.get('result-tab');
+        const position = tab.getBoundingClientRect();
+        const hitsTab = () => tab.contains(ui.doc.elementFromPoint(position.left + position.width / 2,
+            position.top + position.height / 2));
+        const indicator = ui.doc.querySelector('#source-panel .htmd-progress');
+        expect(hitsTab() && visible(indicator) && indicator.textContent === ui.status.textContent, 'controls');
         await ui.file('next.stop.html', '<p>Valley</p>', 'Valley');
+        expect(hitsTab() && !visible(indicator) && Math.abs(tab.getBoundingClientRect().top - position.top) <= 1, 'layout');
         deliver();
         await tick();
         expect(ui.input.value === '<p>Valley</p>', 'recovery');
