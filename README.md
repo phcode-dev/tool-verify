@@ -1,3 +1,3 @@
-# Synthetic media type check
+# Synthetic WebAssembly check
 
-Verify that an empty WebAssembly module is served with its correct media type and bytes, a sample page loads, and the publishing marker stays off HTTP.
+Verify that the browser can load and instantiate an empty local WebAssembly module with the correct media type and bytes. Also check that a sample page loads and the publishing marker stays off HTTP.
