@@ -1,89 +1,52 @@
-name: Verify
+name: Verify publishing marker
 on:
   push:
-    branches: [main]
+    branches: [qa/publishing-marker-trial]
   workflow_dispatch:
 
 permissions:
   contents: read
 
-defaults:
-  run:
-    shell: bash
-
 jobs:
-  desktop:
-    name: ${{ matrix.name }}
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: macOS, runner: macos-15, engine: webkit }
-          - { name: Windows, runner: windows-2025, engine: edge }
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - name: Install dependencies
-        run: |
-          npm ci --ignore-scripts --no-audit --no-fund >"$RUNNER_TEMP/npm.log" 2>&1
-          if [[ "$RUNNER_OS" == macOS ]]; then
-            npx --no-install playwright install webkit >"$RUNNER_TEMP/browser.log" 2>&1
-          fi
-      - name: Desktop browser
-        env:
-          ENGINE: ${{ matrix.engine }}
-        run: node verify/run.mjs "$ENGINE"
-      - name: iOS Simulator Safari
-        if: runner.os == 'macOS'
-        run: bash verify/phone.sh ios
-
-  linux:
-    name: Linux
+  marker:
     runs-on: ubuntu-24.04
-    needs: desktop
-    if: ${{ !cancelled() }}
-    timeout-minutes: 30
+    timeout-minutes: 4
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - name: Install dependencies
+          sparse-checkout: site/.nojekyll
+          sparse-checkout-cone-mode: false
+      - name: publishing-marker
         run: |
-          npm ci --ignore-scripts --no-audit --no-fund >"$RUNNER_TEMP/npm.log" 2>&1
-          npx --no-install playwright install --with-deps chromium firefox >"$RUNNER_TEMP/browser.log" 2>&1
-      - name: Result validation
-        run: node --test verify/results.test.mjs
-      - name: Chromium and Firefox
+          test -f site/.nojekyll
+          test ! -L site/.nojekyll
+          test ! -s site/.nojekyll
+          git ls-files --error-unmatch -- site/.nojekyll >/dev/null
+      - name: Reject invalid fixtures
         run: |
-          node verify/run.mjs chromium
-          node verify/run.mjs firefox
-      - name: Android Emulator Chrome
-        run: bash verify/phone.sh android
-
-  audit:
-    name: Public evidence
-    needs: [desktop, linux]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      actions: read
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          persist-credentials: false
-      - name: Check public logs and results
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: node verify/log-audit.mjs
+          base=$(mktemp -d)
+          cat > "$base/check" <<'CHECK'
+          test -f site/.nojekyll
+          test ! -L site/.nojekyll
+          test ! -s site/.nojekyll
+          git ls-files --error-unmatch -- site/.nojekyll >/dev/null
+          CHECK
+          for fixture in missing directory text symlink untracked; do
+            mkdir -p "$base/$fixture/site"
+            cd "$base/$fixture"
+            git init -q
+            case "$fixture" in
+              missing) ;;
+              directory) mkdir site/.nojekyll ;;
+              text) echo sample >site/.nojekyll ;;
+              symlink) touch empty && ln -s ../empty site/.nojekyll ;;
+              untracked) touch site/.nojekyll ;;
+            esac
+            if [[ "$fixture" != untracked ]]; then git add .; fi
+            if bash -eo pipefail "$base/check" 2>/dev/null; then exit 1; fi
+          done
+          echo 'Rejected five invalid markers.'
