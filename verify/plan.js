@@ -1,14 +1,19 @@
-export const pages = [{ lang: 'en', path: '/tools/svg-to-png.html' }];
+export const pages = ['en', 'fr', 'de', 'pt-br', 'es'].map(lang => ({
+    lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + 'html-to-markdown.html'
+}));
 
-const paths = ['clipboard', 'picker', 'drag'];
-const interactions = [
-    'sample-art', 'switch-paper', 'change-drawing', 'keep-last-picture', 'mixed-markup',
-    'legacy-drawing', 'drop-zone', 'raster-input', 'empty-workspace', 'pixel-limits', 'focus-cycle'
+const actions = [
+    'recipe', 'article', 'multilingual', 'shortcut', 'inert-media', 'invalid-input',
+    'guide', 'tabs', 'native-fields', 'captions', 'table-size', 'cancel', 'guide-grid',
+    'long-page', 'compact', 'preview', 'spacers', 'badge', 'catalog', 'spans',
+    'candidate', 'jump', 'fence', 'numbering', 'nine-digits', 'literals', 'checklist',
+    'line-break', 'tooltips', 'keep-edits', 'deferred-file', 'image-addresses',
+    'resolve', 'symbols', 'live-switch', 'retry', 'newer-file', 'restore',
+    'translated-pages', 'change-language'
 ];
-
 export const cases = [
-    ...paths.flatMap(path => ['clear', 'paper'].flatMap(surface => ['original', 'double'].map(scale => ({
-        id: [path, surface, scale].join('-'), path, paper: surface === 'paper', width: scale === 'double' ? 128 : 64
-    })))),
-    ...interactions.map(id => ({ id }))
+    ...['compose', 'html', 'htm'].flatMap(via => ['title', 'path'].map(kind => ({
+        id: via + '-' + kind, via, kind
+    }))),
+    ...actions.map(id => ({ id }))
 ];
