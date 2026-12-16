@@ -1,353 +1,657 @@
-import { expect, imageBytes, pause, presets, until } from './controls.js';
-import { layout } from './locales.js';
+import { equal, expect, openPage, read, reopen, texts, tick, until, visible } from './controls.js';
+import { resize } from './locales.js';
 
-async function quickStart(ui) {
-    ui.edit('NewWidth', 1200);
-    ui.check('16:9', 1200, 675);
-    await ui.copy('Size', '1200 × 675 px');
-    await ui.copy('Css', 'aspect-ratio: 16 / 9;');
-    const sample = ui.doc.createElement('div');
-    sample.style.cssText = 'position:absolute;width:320px;' + ui.writes[1];
-    ui.doc.body.append(sample);
-    expect(sample.offsetHeight === 180, 'css');
-    sample.remove();
-    ui.edit('NewHeight', 900);
-    ui.check('16:9', 1600, 900);
-}
-
-async function turnPhoto(ui) {
-    ui.edit('NewHeight', 514);
-    await ui.photo(75, 50);
-    ui.check('3:2', 771, 514, 'Hint', true);
-    ui.get('Swap').click();
-    ui.source(50, 75);
-    ui.check('2:3', 514, 771, 'Hint', true);
-    const picture = ui.get('Image').getBoundingClientRect();
-    expect(picture.width > 0 && Math.abs(picture.width - picture.height * 2 / 3) < 1, 'preview');
-    ui.choose('4:5');
-    ui.check('4:5', 514, 643, 'Round');
-    await ui.photo(112, 63, 'webp', true);
-    ui.check('16:9', 514, 289, 'Round', true);
-    ui.reset();
-}
-
-function allButtons(ui) {
-    ui.edit('NewWidth', 864);
-    for (const [name, h] of [['4:3', 648], ['3:2', 576], ['1:1', 864], ['4:5', 1080], ['9:16', 1536], ['16:9', 486]]) {
-        ui.choose(name);
-        ui.source(...presets[name]);
-        ui.check(name, 864, h);
+const sample = async (ui, pointer = true) => {
+    const { doc, get, input, editor } = ui;
+    const button = get('example');
+    expect(visible(button) && !input.value, 'initial');
+    if (pointer) button.dispatchEvent(new ui.win.MouseEvent('click', { detail: 1, bubbles: true }));
+    else {
+        button.focus();
+        button.click();
     }
-}
-
-function pixelTies(ui) {
-    // Half up, just under a half, scaling from the other axis and a 1px floor.
-    for (const [width, height] of [[24, 14], [22, 12], [25, 14]]) {
-        ui.edit('NewWidth', width);
-        ui.check('16:9', width, height, 'Round');
+    await ui.ready();
+    expect(button.hidden && doc.activeElement === (pointer ? get('open') : editor()), 'selection');
+    expect(visible(doc.querySelector('#html-editor .cm-lineNumbers')) && editor().querySelector('.cm-line span'), 'controls');
+    // Read the published example from the input pane and verify its full structure.
+    const source = doc.createElement('template');
+    source.innerHTML = input.value;
+    const title = source.content.querySelector('h1').textContent;
+    const name = title.toLowerCase().replaceAll(' ', '-') + '.md';
+    const saved = await ui.save(name);
+    const rendered = await reopen(ui, saved);
+    for (const [selector, count] of [['h1', 1], ['p', 2], ['strong', 1], ['li', 2], ['a', 1]]) {
+        const values = texts(source.content, selector);
+        expect(values.length === count && values.every(Boolean));
+        equal(texts(rendered, selector), values);
     }
-    ui.choose('3:2');
-    ui.edit('NewHeight', 117);
-    ui.check('3:2', 176, 117, 'Round');
-    ui.original(2, 4096);
-    ui.edit('NewHeight', 13);
-    ui.check('1:2048', 1, 13, 'Minimum');
-    ui.original(4096, 2);
-    ui.edit('NewWidth', 3);
-    ui.check('2048:1', 3, 1, 'Minimum');
-    ui.original(2732, 1536);
-    ui.edit('NewWidth', 683);
-    ui.check('683:384', 683, 384);
-}
+    expect(rendered.querySelector('a').getAttribute('href') === source.content.querySelector('a').getAttribute('href'));
+    expect(saved.startsWith('# ' + title + '\n') && /^-\s+\S/m.test(saved) && saved.includes('**'));
+    equal(texts(ui.result(), '.cm-line'), saved.split('\n'));
+    return saved;
+};
 
-async function pixelCeiling(ui) {
-    const cap = 9999999, near = cap - 1;
-    ui.original(1, 1);
-    for (const n of [1, cap]) {
-        ui.edit('NewWidth', n);
-        ui.check('1:1', n, n);
-    }
-    ui.original(cap, near);
-    ui.check(cap + ':' + near, cap, near);
-    ui.edit('NewHeight', cap);
-    expect(!ui.get('NewWidth').value && !ui.text('Size') && ui.get('CopySize').disabled &&
-        ui.text('Rounding') === ui.text('Overflow') && !ui.get('CopyCss').disabled, 'bounds');
-    await ui.copy('Css', 'aspect-ratio: 9999999 / 9999998;');
-    ui.edit('NewHeight', near);
-    ui.check(cap + ':' + near, cap, near);
+const oversized = () => new Uint8Array(1000001);
+const cells = row => [...row.cells].map(cell => cell.textContent.trim());
+const grid = table => [...table.rows].map(cells);
+const row = (values, tag = 'td') => '<tr>' + values.map(value =>
+    '<' + tag + '>' + value + '</' + tag + '>').join('') + '</tr>';
+function table(header, rows, caption = '') {
+    return '<table>' + (caption ? '<caption>' + caption + '</caption>' : '') +
+        (header ? row(header, 'th') : '') + rows.map(values => row(values)).join('') + '</table>';
 }
-
-async function scripts(ui) {
-    const n = 257;
-    const spellings = ['257', '٢٥٧', '۲۵۷', '२५७', '２５７', '൨൫൭', '𝟚𝟝𝟟', '2۵७', '২৫৭'];
-    // Use the same prime in every field. The source factors are coprime to it.
-    const examples = [
-        ['Width', '257:1080', 1280, Math.round(1280 * 1080 / n)],
-        ['Height', '1920:257', 1280, Math.round(1280 * n / 1920)],
-        ['NewWidth', '16:9', n, Math.round(n * 9 / 16)],
-        ['NewHeight', '16:9', Math.round(n * 16 / 9), n]
-    ];
-    for (const [field, ratio, x, y] of examples) {
-        ui.reset();
-        for (const spelling of spellings) {
-            ui.edit(field, spelling);
-            const output = ui.check(ratio, x, y, 'Round', false, { [field]:spelling });
-            expect(ui.get(field).getAttribute('aria-invalid') === 'false', 'controls');
-            await ui.copy('Size', output.size);
-            await ui.copy('Css', output.css);
-        }
-    }
+async function exported(ui, html, stem = 'meadow') {
+    await ui.file(stem + '.html', html);
+    return reopen(ui, await ui.save(stem + '.md'));
 }
-
-function invalid(ui, target) {
-    for (const axis of ['Width', 'Height']) {
-        const name = (target ? 'New' : '') + axis;
-        for (const bad of ['', '0', ' 27', '-5', '+9', '10.3', '⅞', '1e3', '1,007', '١٢٫٥', '٠', '10000000']) {
-            ui.reset();
-            ui.edit(name, bad);
-            expect(ui.get(name).getAttribute('aria-invalid') === 'true' &&
-                ui.text(target ? 'Rounding' : 'InputHint') === ui.text('Range'), 'bounds');
-            expect(!ui.text('Size') && ui.get('CopySize').disabled && ui.get('CopyCss').disabled === !target &&
-                ui.text('Value') === (target ? '16:9' : '') && ui.get('Frame').hidden === !target &&
-                ui.text('Css') === (target ? 'aspect-ratio: 16 / 9;' : ''), 'recovery');
-            if (target) expect(!ui.get(axis === 'Width' ? 'NewHeight' : 'NewWidth').value, 'sync');
-            ui.edit(name, ui.get(name).defaultValue);
-            ui.check('16:9', 1280, 720);
-        }
-    }
+function target(root, link) {
+    const href = link.getAttribute('href');
+    expect(href?.startsWith('#') && href.length > 1, 'navigation');
+    const matches = root.querySelectorAll('#' + CSS.escape(decodeURIComponent(href.slice(1))));
+    expect(matches.length === 1, 'navigation');
+    return matches[0];
 }
-
-// APP1 carries a big-endian TIFF directory with one orientation tag.
-function cameraTag(turn) {
-    return new Uint8Array([255, 225, 0, 34, 69, 120, 105, 102, 0, 0,
-        77, 77, 0, 42, 0, 0, 0, 8, 0, 1, 1, 18, 0, 3, 0, 0, 0, 1, 0, turn, 0, 0, 0, 0, 0, 0]);
-}
-async function cameraAxes(ui) {
-    const bytes = await imageBytes(81, 54, 'jpeg');
-    const single = Array.from({ length:8 }, (_, index) => [index + 1]);
-    for (const tags of [...single, [6, 1], [1, 6]]) {
-        const data = new Blob([bytes.slice(0, 2), ...tags.map(cameraTag), bytes.slice(2)]);
-        await ui.load([ui.file(data, 'jpeg')]);
-        const img = ui.get('Image');
-        // For competing tags, judge the dimensions by the photo actually shown.
-        const tall = tags.length === 1 ? tags[0] >= 5 : img.naturalHeight > img.naturalWidth;
-        const [w, h] = tall ? [54, 81] : [81, 54];
-        expect(img.naturalWidth === w && img.naturalHeight === h, 'preview');
-        ui.source(w, h);
-        ui.check(tall ? '2:3' : '3:2', 1280, tall ? 1920 : 853, tall ? 'Hint' : 'Round', true);
-    }
-}
-
-async function keepPhoto(ui) {
-    await ui.photo(75, 50, 'jpeg');
-    ui.check('3:2', 1280, 853, 'Round', true);
-    const gif = Uint8Array.from(atob('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='), x => x.charCodeAt(0));
-    await ui.load([]);
-    ui.check('3:2', 1280, 853, 'Round', true);
-    await ui.load([ui.file(gif, 'gif')], true, 'FileError');
-    ui.check('3:2', 1280, 853, 'Round', true);
-    await ui.photo(28, 35, 'webp', true);
-    const png = await imageBytes(9, 7);
-    for (const files of [[ui.file(png.slice(0, 23))], [ui.file(png), ui.file(png)]]) {
-        await ui.load(files, false, 'FileError');
-        ui.check('4:5', 1280, 1600, 'Hint', true);
-    }
-    await ui.load([ui.file(png, 'jpeg')]);
-    ui.check('9:7', 1280, 996, 'Round', true);
-}
-
-async function uploadBounds(ui) {
-    const cap = 50 * 1024 * 1024;
-    // Simulate only the reported size, keeping actual file reads small.
-    const file = ui.file(await imageBytes(75, 50));
-    let bytes = cap, observed = 0;
-    const proto = ui.win.File.prototype;
-    Object.defineProperty(proto, 'size', { configurable:true, get() { observed++; return bytes; } });
-    try {
-        await ui.load([file]);
-        ui.check('3:2', 1280, 853, 'Round', true);
-        expect(observed > 0, 'bounds');
-        observed = 0;
-        bytes++;
-        await ui.load([file], false, 'Large');
-        expect(observed > 0, 'bounds');
-        ui.check('3:2', 1280, 853, 'Round', true);
-    } finally {
-        delete proto.size;
-    }
-    // One-bit PNGs of 16384 x 1, 16385 x 1 and 6001 x 4000 pixels.
-    const pictures = [
-        'iVBORw0KGgoAAAANSUhEUgAAQAAAAAABAQAAAAAO5Iv1AAAAF0lEQVRIx2NgGAWjYBSMglEwCkbBiAMACAEAAaz54RgAAAAASUVORK5CYII=',
-        'iVBORw0KGgoAAAANSUhEUgAAQAEAAAABAQAAAADhJuDLAAAAF0lEQVRIx2NgGAWjYBSMglEwCkbByAMACAIAAeq0KjgAAAAASUVORK5CYII=',
-        'iVBORw0KGgoAAAANSUhEUgAAF3EAAA+gAQAAAABi4h9WAAALeUlEQVR4nO3BAQEAAACCIP+vbkhAAQ' +
-            'A'.repeat(3883) + 'MCPAeijAAHVnsApAAAAAElFTkSuQmCC'
-    ];
-    for (const [i, encoded] of pictures.entries()) {
-        await ui.load([ui.file(Uint8Array.from(atob(encoded), x => x.charCodeAt(0)))], true, i ? 'Large' : '');
-        ui.source(16384, 1);
-        ui.check('16384:1', 1280, 1, 'Minimum', true);
-    }
-}
-
-async function slowPicture(ui) {
-    const { win, get, text, panel, check } = ui;
-    const old = ui.file(await imageBytes(91, 35)), recent = ui.file(await imageBytes(28, 35));
-    const changes = [
-        [() => ui.edit('Width', 1080), ['1:1', 576, 576]],
-        [() => ui.edit('NewHeight', 360), ['16:9', 640, 360]],
-        [() => ui.choose('4:3'), ['4:3', 576, 432]],
-        [() => get('Swap').click(), ['9:16', 324, 576]],
-        [() => ui.reset(), ['16:9', 1280, 720]],
-        [() => ui.load([recent], true), ['4:5', 576, 720, 'Hint', true]]
-    ];
-    for (const [change, result] of changes) {
-        ui.reset();
-        ui.edit('NewWidth', 576);
-        let release;
-        const suspended = new Promise(resolve => { release = resolve; });
-        const read = win.File.prototype.arrayBuffer;
-        let held = false;
-        win.File.prototype.arrayBuffer = function () {
-            held = true;
-            return suspended;
-        };
-        try {
-            ui.send([old]);
-            expect(held && panel.getAttribute('aria-busy') === 'true' && text('Status') === text('Busy'), 'events');
-        } finally {
-            delete win.File.prototype.arrayBuffer;
-        }
-        await change();
-        expect(!text('Status') && !panel.hasAttribute('aria-busy'), 'recovery');
-        const before = get('Image').src;
-        let allocations = 0;
-        const create = win.URL.createObjectURL;
-        win.URL.createObjectURL = blob => { allocations++; return create(blob); };
-        try {
-            release(await read.call(old));
-            await suspended;
-            await pause(20);
-            expect(!allocations && !text('Error') && get('Image').src === before, 'recovery');
-            check(...result);
-        } finally {
-            win.URL.createObjectURL = create;
-        }
-    }
-}
-
-async function blocked(ui, reject) {
-    const { win, doc, get, text, clipboard, writes } = ui;
-    ui.edit('NewWidth', 1024);
-    await ui.copy('Size', '1024 × 576 px');
-    ui.edit('NewHeight', 630);
-    const { css, size } = ui.check('16:9', 1120, 630);
-    const expected = reject ? size : css, button = get(reject ? 'CopySize' : 'CopyCss');
-    const denied = [], commands = [];
-    clipboard(reject ? async data => { denied.push(data); throw Error('denied'); } : null);
-    doc.execCommand = action => {
-        const box = doc.querySelector('textarea[readonly][aria-hidden=true]');
-        commands.push([action, box?.dataset.clarityMask, box?.value.slice(box.selectionStart, box.selectionEnd)]);
-        return !reject;
-    };
-    button.focus({ preventScroll:true });
-    button.click();
-    await until(() => text('Status') === text(reject ? 'Blocked' : 'Copied'), 'copy');
-    expect(commands.length === 1 && commands[0].join('|') === 'copy|true|' + expected &&
-        !doc.querySelector('textarea') && button.classList.contains('is-copied') === !reject, 'copy');
-    expect(doc.activeElement === button && denied.length === Number(reject), 'selection');
-    if (reject) expect(denied[0] === expected && win.getSelection().toString() === expected, 'selection');
-
-    // Hold a new write, then let a later edit and successful copy overtake it.
-    let fail, pending;
-    clipboard(value => {
-        pending = value;
-        return new Promise((_, rejectWrite) => { fail = rejectWrite; });
-    });
-    get('CopyCss').click();
-    expect(pending === css && !text('Status'), 'copy');
-    ui.choose('1:1');
-    clipboard();
-    await ui.copy('Size', '630 × 630 px');
-    get('NewWidth').focus({ preventScroll:true });
-    fail(Error('denied'));
-    await pause(20);
-    expect(commands.length === 1 && writes.length === 2 && writes[1] === '630 × 630 px' &&
-        doc.activeElement === get('NewWidth') && text('Status') === text('Copied') &&
-        get('CopySize').classList.contains('is-copied') && !doc.querySelector('textarea') &&
-        win.getSelection().toString() !== 'aspect-ratio: 1 / 1;', 'recovery');
-    ui.check('1:1', 630, 630);
-    await ui.copy('Css', 'aspect-ratio: 1 / 1;');
-}
-
-async function focusOrder(ui) {
-    const { get, doc, panel } = ui;
-    const stops = [...panel.querySelectorAll('button,input:not([hidden]),[tabindex]')];
-    const order = ['Open', 'Width', 'Swap', 'Height', '16:9', '4:3', '3:2', '1:1', '4:5', '9:16',
-        'CopySize', 'NewWidth', 'NewHeight', 'Reset', 'Css', 'CopyCss'];
-    expect(stops.length === order.length, 'controls');
-    for (const [i, stop] of stops.entries()) {
-        expect((stop.dataset.ratio || stop.id.slice(5)) === order[i] && stop.tabIndex === 0, 'controls');
-        stop.focus({ preventScroll:true });
-        expect(doc.activeElement === stop, 'controls');
-    }
-    let requests = 0;
-    get('File').addEventListener('click', event => { event.preventDefault(); requests++; });
-    get('Open').click();
-    expect(requests === 1, 'events');
-    ui.edit('NewWidth', 1360);
-    get('Swap').focus();
-    get('Swap').click();
-    const output = ui.check('9:16', 765, 1360);
-    await ui.copy('Size', output.size);
-    await ui.copy('Css', output.css);
-    get('Reset').focus();
-    ui.reset();
-    expect(doc.activeElement === get('Reset'), 'controls');
-}
-
-async function stayLocal(ui) {
-    const { win, doc, get } = ui;
-    const raw = await (await fetch(win.location.pathname)).text();
-    const html = new DOMParser().parseFromString(raw, 'text/html');
-    const masked = ['File', 'Image', 'Width', 'Height', 'NewWidth', 'NewHeight', 'Css', 'Size', 'Value', 'Error', 'Status'];
-    const verifyMask = tree => expect(masked.every(name =>
-        tree.getElementById('ratio' + name)?.closest('[data-clarity-mask=true]')), 'controls');
-    verifyMask(html);
-    verifyMask(doc);
-    const name = 'violet-frame-492.png', marker = 'violet-pixels-739';
-    const attempts = [], events = [];
-    // Record requests inside the tool frame only and stop them before transport.
-    win.fetch = async (url, options) => { attempts.push([url, options?.body]); return new win.Response(); };
-    win.XMLHttpRequest.prototype.send = body => { attempts.push([null, body]); };
-    win.navigator.sendBeacon = (url, data) => { attempts.push([url, data]); return true; };
-    await win.fetch('/' + name, { method:'POST', body:marker });
-    expect(attempts.length === 1 && attempts[0][0].includes(name) && attempts[0][1] === marker, 'events');
-    attempts.length = 0;
-    win.gtag = (...args) => events.push(args);
-    const start = win.performance.now();
-    const file = new win.File([await imageBytes(44, 55), marker], name, { type:'image/png' });
-    await ui.load([file]);
-    ui.check('4:5', 1280, 1600, 'Hint', true);
-    expect(get('Image').src.startsWith('blob:' + win.location.origin), 'preview');
-    verifyMask(doc);
-    await pause(30);
-    const requests = win.performance.getEntriesByType('resource').filter(entry => entry.startTime >= start);
-    expect(!attempts.length && !requests.some(r => r.name.includes(name) || r.name.includes(marker) ||
-        new URL(r.name).protocol.startsWith('http') && new URL(r.name).origin !== win.location.origin), 'events');
-    for (const [event, action] of [['tool_engaged', 'calculator'], ['tool_success', 'calculate']]) {
-        const hits = events.filter(call => call[0] === 'event' && call[1] === event);
-        const details = hits[0]?.[2];
-        expect(hits.length === 1 && details?.tool_id === 'aspect_ratio_calculator' &&
-            details.action === action && Object.keys(details).length === 2, 'events');
-    }
-    expect(!JSON.stringify(events).includes(name) && !JSON.stringify(events).includes(marker), 'events');
+function checkAnchors(root, pairs) {
+    const links = [...root.querySelectorAll('p a[href]')];
+    equal(links.map(link => [link.textContent, target(root, link).textContent]), pairs, 'navigation');
 }
 
 export const journeys = {
-    'quick-start':quickStart, 'turn-photo':turnPhoto, 'all-buttons':allButtons,
-    'pixel-ties':pixelTies, 'pixel-ceiling':pixelCeiling, 'digit-scripts':scripts,
-    'broken-original':ui => invalid(ui, false), 'broken-scale':ui => invalid(ui, true),
-    'camera-axes':cameraAxes, 'keep-photo':keepPhoto, 'upload-bounds':uploadBounds,
-    'slow-picture':slowPicture, 'legacy-write':ui => blocked(ui, false), 'select-to-copy':ui => blocked(ui, true),
-    'focus-order':focusOrder, reflow:layout, 'stay-local':stayLocal
+    async recipe(ui) {
+        const { input, doc, get } = ui;
+        ui.empty();
+        expect(!input.value && get('live-convert').checked && get('convert').hidden && get('htmd-clear').disabled, 'initial');
+        expect(get(ui.editor().getAttribute('aria-labelledby')).textContent.trim() === 'HTML source', 'labels');
+        const saved = await sample(ui);
+        await ui.copy(saved);
+        ui.pane('source');
+        get('htmd-clear').click();
+        expect(doc.activeElement === ui.editor() && !input.value, 'selection');
+        ui.empty();
+        expect(await sample(ui, false) === saved);
+    },
+
+    async article(ui) {
+        const html = '<h1>Planting calendar</h1>\n<p>Sow peas in <strong>April</strong>.</p>';
+        const markdown = '# Planting calendar\n\nSow peas in **April**.';
+        await ui.edit(html);
+        await ui.ready(markdown);
+        expect(ui.get('example').hidden, 'controls');
+        ui.get('example').click();
+        expect(ui.input.value === html);
+        await ui.save('document.md', markdown);
+        equal(texts(ui.result(), '.cm-line'), markdown.split('\n'));
+    },
+
+    async multilingual(ui) {
+        const html = '<!doctype html><html><head><title>Archive entry</title></head><body>' +
+            '<h2>Fjäll 🌲</h2><ul><li><a href="./trips/å">Åre</a></li></ul>' +
+            '<pre><code>print("山")</code></pre></body></html>';
+        await ui.file('trek.html', html);
+        const saved = await ui.save('trek.md');
+        expect(saved.startsWith('## Fjäll 🌲\n') && !saved.includes('Archive entry') &&
+            saved.includes('```\nprint("山")\n```'));
+        const parsed = await reopen(ui, saved);
+        equal(texts(parsed, 'li a'), ['Åre']);
+        expect(decodeURI(parsed.querySelector('a').getAttribute('href')) === './trips/å');
+        equal(texts(parsed, 'pre code'), ['print("山")']);
+    },
+
+    async shortcut(ui) {
+        await sample(ui);
+        ui.get('live-convert').click();
+        await ui.edit('<h3>Boardwalk</h3>');
+        ui.empty();
+        ui.key(ui.editor(), 'Enter', { ctrlKey: true });
+        await ui.ready('### Boardwalk');
+        expect(visible(ui.result()), 'selection');
+        await ui.copy('### Boardwalk');
+        ui.pane('source');
+        ui.get('htmd-clear').click();
+        expect(ui.input.value === '', 'reset');
+        ui.empty();
+    },
+
+    async 'inert-media'(ui) {
+        const { win, doc } = ui;
+        const before = new DOMParser().parseFromString(await read(win.location.pathname), 'text/html');
+        for (const root of [before, doc]) {
+            for (const id of ['file', 'source-filename', 'result-filename', 'conversion-status', 'htmd-preview',
+                'html-editor', 'markdown-editor', 'html-source', 'markdown-result']) {
+                expect(root.getElementById(id)?.closest('[data-clarity-mask="true"]'), 'controls');
+            }
+        }
+        const resources = () => win.performance.getEntriesByType('resource').map(item => item.name);
+        const calibration = win.location.pathname + '?resource-observer';
+        await win.fetch(calibration).then(response => response.text());
+        await until(() => resources().some(name => name.endsWith(calibration)), 'events');
+        const blocked = [];
+        doc.addEventListener('securitypolicyviolation', event => blocked.push(event.blockedURI));
+        await ui.file('cedar721.html', '<style>body{--cedar721:yes}</style><script>window.trail723=true</script>' +
+            '<p>Woodland722</p><img src="/bird724.png" alt="Finch"><iframe src="/hide725"></iframe>',
+        'Woodland722\n\n![Finch](/bird724.png)');
+        await ui.save('cedar721.md');
+        const preview = await ui.preview();
+        expect(!preview.querySelector('img,iframe,script,style') && preview.textContent.includes('Finch'), 'preview');
+        expect(!win.trail723 && !win.getComputedStyle(doc.body).getPropertyValue('--cedar721'), 'events');
+        const events = Array.from(win.dataLayer, args => Array.from(args));
+        expect(events.some(([kind, label]) => kind === 'event' && label === 'tool_success'), 'events');
+        expect(!/cedar721|Woodland722|trail723|bird724|hide725/.test(JSON.stringify([resources(), blocked, events])), 'events');
+    },
+
+    async 'invalid-input'(ui) {
+        ui.choose('overflow.htm', oversized());
+        await ui.error(/1 MB/);
+        ui.empty();
+        ui.choose('blank.html', '<style>h1{margin:0}</style>');
+        await ui.error(/no convertible content/i);
+        expect(ui.get('example').hidden, 'controls');
+        ui.empty();
+        ui.get('htmd-clear').click();
+        await sample(ui);
+    },
+
+    async guide(ui) {
+        const { doc, get } = ui;
+        const section = get('local-html-file'), trigger = section.querySelector('summary');
+        trigger.focus({ preventScroll: true });
+        expect(doc.activeElement === trigger && !section.open, 'selection');
+        trigger.click();
+        const answer = section.querySelector('p');
+        // A closed details element can still report a rectangle for its content.
+        expect(section.open && answer.checkVisibility() && /relative/i.test(section.innerText), 'controls');
+        trigger.click();
+        expect(!section.open && !answer.checkVisibility() && !/relative/i.test(section.innerText), 'controls');
+        const [markup, markdown] = texts(get('conversion-example'), 'pre');
+        await ui.edit(markup);
+        await ui.ready(markdown);
+        await ui.save('document.md', markdown);
+        const links = [...doc.querySelectorAll('.related-tools a')];
+        for (const path of ['/tools/markdown-viewer.html', '/tools/docx-markdown-converter.html']) {
+            expect(links.some(link => visible(link) && link.origin === location.origin && link.pathname === path), 'navigation');
+        }
+    },
+
+    async tabs(ui) {
+        const { doc, get } = ui;
+        const source = get('source-tab'), result = get('result-tab');
+        for (const width of [1360, 1101, 1100, 820, 390, 320]) {
+            await resize(ui, width);
+            if (width > 1100) {
+                const a = get('html-editor').getBoundingClientRect(), b = get('markdown-editor').getBoundingClientRect();
+                expect(a.width && b.width && !visible(source) && Math.abs(a.top - b.top) <= 1 && a.right <= b.left + 1, 'alignment');
+            } else {
+                expect(visible(source) && visible(result) && visible(ui.editor()) && !visible(ui.result()), 'layout');
+                for (const [from, key, to] of [[source, 'ArrowRight', result], [result, 'ArrowLeft', source]]) {
+                    ui.key(from, key);
+                    expect(doc.activeElement === to && to.getAttribute('aria-selected') === 'true' &&
+                        visible(get(to.getAttribute('aria-controls'))) && !visible(get(from.getAttribute('aria-controls'))), 'selection');
+                }
+            }
+            if (width <= 390) {
+                const a = get('open').getBoundingClientRect(), b = get('example').getBoundingClientRect();
+                expect(Math.abs(a.top - b.top) < 1 && Math.abs(a.height - b.height) < 1 &&
+                    a.height >= 44 && b.height >= 44 && a.right < b.left, 'bounds');
+            }
+        }
+    },
+
+    async 'native-fields'(ui) {
+        const basic = await openPage(undefined, ui);
+        basic.input.value = '<h4>Habitat</h4><p>Wetlands</p>';
+        basic.input.dispatchEvent(new basic.win.Event('input', { bubbles: true }));
+        const expected = '#### Habitat\n\nWetlands';
+        await basic.ready(expected);
+        basic.pane('result');
+        expect(visible(basic.output) && basic.output.readOnly && !basic.result(), 'recovery');
+        await basic.save('document.md', expected);
+    },
+
+    async captions(ui) {
+        const markup = '<table><caption><strong>Signals</strong></caption>' + row(['Rule', 'Light'], 'th') +
+            '<tr><td rowspan="2"><code>fog || rain</code></td><td>Red</td></tr>' + row(['Amber']) + '</table>' +
+            table(null, [['Shore', 'oak|ash'], ['Ridge', 'pine']]) + '<table><caption>Closing</caption></table><table></table>';
+        const saved = await exported(ui, markup);
+        const tables = saved.querySelectorAll('table');
+        expect(tables.length === 2 && saved.lastElementChild.textContent === 'Closing');
+        equal(texts(saved, 'p strong'), ['Signals']);
+        equal(grid(tables[0]), [['Rule', 'Light'], ['fog || rain', 'Red'], ['', 'Amber']]);
+        equal(texts(tables[0], 'code'), ['fog || rain']);
+        equal(grid(tables[1]), [['', ''], ['Shore', 'oak|ash'], ['Ridge', 'pine']]);
+    },
+
+    async 'table-size'(ui) {
+        await ui.edit(table(null, [['Species' + table(null, [['Elk', 'Bear']], 'Tracks')]]));
+        await ui.ready();
+        const saved = await reopen(ui, await ui.save('document.md'));
+        equal(texts(saved, 'p'), ['Species', 'Tracks']);
+        equal(grid(saved.querySelector('table')), [['', ''], ['Elk', 'Bear']]);
+        await ui.edit('<table><tr><td colspan="75000">Cloud</td></tr></table>');
+        await ui.error(/smaller tables/i);
+        ui.empty();
+        await ui.edit('<table><tbody></tbody></table>');
+        await ui.error(/no convertible content/i);
+        ui.empty();
+        await ui.edit('<p>Brook</p>');
+        await ui.ready('Brook');
+    },
+
+    async cancel(ui) {
+        const { win, input, status, get } = ui;
+        const unit = '<p>Survey <strong>birch</strong> near <a href="route.md">creek</a>.</p>\n';
+        const count = Math.floor(999900 / unit.length);
+        const markup = unit.repeat(count) + '<p>Fin.</p>';
+        const markdown = 'Survey **birch** near [creek](route.md).\n\n'.repeat(count) + 'Fin.';
+        const busy = () => /Converting HTML/.test(status.textContent);
+        let progress = 0;
+        const timer = setInterval(() => { if (busy()) progress++; }, 25);
+        try {
+            ui.choose('survey.htm', markup);
+            await ui.ready(markdown, 60000);
+        } finally {
+            clearInterval(timer);
+        }
+        expect(progress > 0 && input.value === markup && win.getComputedStyle(ui.editor()).whiteSpace === 'pre', 'events');
+        await ui.save('survey.md', markdown);
+        ui.pane('source');
+        const watcher = new MutationObserver(() => {
+            if (busy()) {
+                watcher.disconnect();
+                get('htmd-clear').click();
+            }
+        });
+        watcher.observe(status, { childList: true });
+        ui.choose('survey.htm', markup);
+        await until(() => /editor cleared/i.test(status.textContent), 'reset');
+        expect(!input.value, 'reset');
+        ui.empty();
+        await sample(ui);
+        ui.pane('source');
+        expect(['break-spaces', 'pre-wrap'].includes(win.getComputedStyle(ui.editor()).whiteSpace), 'wrapping');
+    },
+
+    async 'guide-grid'(ui) {
+        const source = ui.get('tables-and-styling').querySelector('pre').textContent.trim();
+        const lines = source.split('\n');
+        expect(lines.length === 3 && /^\|\s*-+\s*\|\s*-+\s*\|$/.test(lines[1]));
+        const expected = [lines[0], lines[2]].map(line => line.split('|').slice(1, -1).map(cell => cell.trim()));
+        expect(expected.every(values => values.length === 2 && values.every(Boolean)));
+        const saved = await reopen(ui, source);
+        equal(grid(saved.querySelector('table')), expected);
+    },
+
+    async 'long-page'(ui) {
+        const box = () => ui.doc.querySelector('.htmd-input-stage').getBoundingClientRect();
+        let previous;
+        for (const [w, h] of [[1280, 800], [1920, 1080], [2560, 1440]]) {
+            await resize(ui, w, h);
+            const r = ui.get('htmd-workbench').getBoundingClientRect();
+            expect(r.width > w * 0.93 && r.bottom > h - 40 && r.bottom <= h + 2, 'layout');
+            if (previous) expect(box().height - previous.size > 0.8 * (h - previous.height), 'layout');
+            previous = { size: box().height, height: h };
+        }
+        const entries = Array.from({ length: 280 }, (_, i) => 'Cairn ' + i);
+        await ui.edit(entries.map(text => '<p>' + text + '</p>').join('\n'));
+        await ui.ready(entries.join('\n\n'));
+        const scroll = ui.doc.querySelector('#markdown-editor .cm-scroller');
+        await until(() => scroll.scrollHeight > scroll.clientHeight, 'overflow');
+        expect(Math.abs(previous.size - box().height) < 1, 'layout');
+    },
+
+    async compact(ui) {
+        const { get, doc } = ui;
+        for (const [w, h] of [[1024, 600], [844, 390], [320, 568]]) {
+            await resize(ui, w, h);
+            for (const control of [get('example'), get('open'), ui.editor().querySelector('.cm-line')]) {
+                const rect = control.getBoundingClientRect();
+                expect(rect.height && rect.top >= 0 && rect.bottom <= h, 'bounds');
+            }
+        }
+        ui.editor().focus({ preventScroll: true });
+        expect(doc.activeElement === ui.editor(), 'selection');
+        ui.choose('long.html', oversized());
+        await ui.error(/1 MB/);
+        expect(ui.status.getBoundingClientRect().top < ui.editor().getBoundingClientRect().top, 'layout');
+    },
+
+    async preview(ui) {
+        const sampleText = await sample(ui);
+        const first = await ui.preview();
+        expect(first.querySelector('h1') && first.querySelector('strong') && first.querySelectorAll('li').length === 2, 'preview');
+        ui.get('htmd-preview-toggle').click();
+        expect(visible(ui.result()) && ui.output.value === sampleText && !visible(first), 'preview');
+
+        const markup = table(['Track'], [['Dunes']]) +
+            '<p><a href="/trail-278">Open</a> <img src="/coast-279.png" alt="Seaside"></p>';
+        await ui.edit(markup);
+        const md = await ui.ready();
+        const preview = await ui.preview();
+        equal(grid(preview.querySelector('table')), [['Track'], ['Dunes']]);
+        expect(!preview.querySelector('[href], [src]') && preview.textContent.includes('Seaside'), 'preview');
+        expect(md.includes('[Open](/trail-278)') && md.includes('![Seaside](/coast-279.png)'));
+        await ui.copy(md);
+        await ui.save('document.md', md);
+        expect(!ui.win.performance.getEntriesByType('resource').some(event => /trail-278|coast-279/.test(event.name)), 'events');
+        await ui.edit('<h3>Cliffs</h3>');
+        await ui.ready('### Cliffs');
+        ui.pane('result');
+        await until(() => visible(preview) && preview.querySelector('h3')?.textContent === 'Cliffs', 'preview');
+        expect(!preview.querySelector('table') && ui.get('htmd-preview-toggle').getAttribute('aria-pressed') === 'true', 'preview');
+    },
+
+    async spacers(ui) {
+        const header = ['Week', 'Project', 'Hours'];
+        const rows = [['W1', 'Paths', '15'], ['W2', 'Lakes', '12']];
+        const total = table(null, [['Combined', '27']]);
+        const report = table(null, [['<strong>Volunteers</strong>'],
+            ['<p>Summer</p>' + table(header, rows, 'Schedule')], [total], ['Filed']]);
+        const saved = await exported(ui, table(null, [['&nbsp;', '<section>' + report + '</section>']]));
+        for (const root of [saved, await ui.preview()]) {
+            const pair = root.querySelectorAll('table');
+            expect(pair.length === 2 && !root.querySelector('table table'));
+            equal(grid(pair[0]), [header, ...rows]);
+            equal(grid(pair[1]), [['', ''], ['Combined', '27']]);
+            expect(/Volunteers.*Summer.*Schedule.*Paths.*Lakes.*Combined.*Filed/s.test(root.textContent));
+        }
+    },
+
+    async badge(ui) {
+        const rows = [['Dawn', 'Cormorants', '6'], ['Noon', 'Egrets', '14']];
+        const birds = table(null, rows, 'Sightings');
+        const html = '<table><tr><th colspan="2">Watch log</th></tr>' +
+            row(['<img src="egret.svg" alt="Reeds">Wetland', birds]) + '</table>';
+        await ui.edit(html);
+        await ui.ready();
+        expect((await ui.save('document.md')).includes('![Reeds](egret.svg)'));
+        const root = await ui.preview();
+        expect(/Watch log.*Reeds.*Wetland.*Sightings.*Dawn.*Noon/s.test(root.textContent), 'preview');
+        const inner = [...root.querySelectorAll('table')].find(node => node.textContent.includes('Cormorants'));
+        equal(grid(inner).slice(1), rows);
+    },
+
+    async catalog(ui) {
+        const head = ['Bed', 'Plants', 'Sunlight'];
+        const plants = ['Name', 'Count'];
+        const pots = table(['Pot', 'Plants'], [['Clay', '11'], ['Stone', '13']], 'Containers');
+        const north = table(plants, [['Iris', '9'], ['Daisy', '10']], 'Bulbs');
+        const south = table(plants, [['Thyme', '4'], ['Sage', pots]], 'Herbs');
+        const html = table(head, [['Hill', north, 'High'], ['Pond', south, 'Low']]);
+        const saved = await exported(ui, html);
+        const preview = await ui.preview();
+        for (const root of [preview, saved]) {
+            const main = root.querySelector('table');
+            equal(cells(main.rows[0]), head);
+            equal([...main.rows].slice(1).map(r => [cells(r)[0], cells(r)[2]]), [['Hill', 'High'], ['Pond', 'Low']]);
+            const details = cell => target(root, cell.querySelector('a[data-footnote-ref]')).querySelector('table');
+            const first = details(main.rows[1].cells[1]), second = details(main.rows[2].cells[1]);
+            equal(grid(first), [plants, ['Iris', '9'], ['Daisy', '10']]);
+            equal(grid(second).slice(0, 2), [plants, ['Thyme', '4']]);
+            expect(cells(second.rows[2])[0] === 'Sage');
+            equal(grid(details(second.rows[2].cells[1])), [['Pot', 'Plants'], ['Clay', '11'], ['Stone', '13']]);
+        }
+        const first = preview.querySelector('a[data-footnote-ref]'), note = target(preview, first);
+        const url = ui.win.location.href;
+        first.focus();
+        first.click();
+        expect(ui.doc.activeElement === note, 'selection');
+        note.querySelector('a[data-footnote-backref]').click();
+        expect(ui.doc.activeElement === first && ui.win.location.href === url, 'navigation');
+    },
+
+    async spans(ui) {
+        const markup = '<table><thead>' + row(['Route', 'Team', 'Place'], 'th') + '</thead>' +
+            '<tfoot>' + row(['Closed', 'All', 'Gate']) + '</tfoot>' +
+            '<tbody><tr><td>1</td><td rowspan="3">West</td><td>Ridge</td></tr>' +
+            '<tr><td rowspan="2">2</td><td>Hill</td></tr>' + row(['Lake']) + '</tbody>' +
+            '<tbody><tr><td rowspan="0">3</td><td>East</td><td>Dune</td></tr>' +
+            row(['Coast', 'Pier']) + '</tbody><tbody>' +
+            row(['4', 'North', '<p>Kit</p><ul><li>Rope</li><li>Torch</li></ul><p>Check weather</p>']) + '</tbody></table>';
+        const saved = await exported(ui, markup);
+        for (const root of [saved, await ui.preview()]) {
+            const all = root.querySelector('table');
+            expect(all.rows.length === 8);
+            equal(grid(all).slice(1, 6), [
+                ['1', 'West', 'Ridge'], ['2', '', 'Hill'], ['', '', 'Lake'], ['3', 'East', 'Dune'], ['', 'Coast', 'Pier']
+            ]);
+            equal(cells(all.rows[7]), ['Closed', 'All', 'Gate']);
+            equal(cells(all.rows[6]).slice(0, 2), ['4', 'North']);
+            const list = target(root, all.rows[6].cells[2].querySelector('a[data-footnote-ref]'));
+            equal(texts(list, 'ul li'), ['Rope', 'Torch']);
+            const paragraphs = texts(list, 'p');
+            expect(paragraphs[0] === 'Kit' && paragraphs.at(-1).startsWith('Check weather'));
+        }
+    },
+
+    async candidate(ui) {
+        const saved = await exported(ui, '<p><img src="./leaf.png" alt="Oak">' +
+            '<img alt="Fir" srcset="../tree.png 2x"></p>');
+        equal([...saved.querySelectorAll('img')].map(img => [img.alt, img.getAttribute('src')]),
+            [['Oak', './leaf.png'], ['Fir', '../tree.png']]);
+    },
+
+    async jump(ui) {
+        const saved = await exported(ui, '<p><a href="#where">Find it</a></p><h2 id="where">Alpine shelter</h2>');
+        checkAnchors(saved, [['Find it', 'Alpine shelter']]);
+    },
+
+    async fence(ui) {
+        const body = 'walk()\n\nstop()\n\n\n';
+        const saved = await exported(ui, '<pre><code>' + body + '</code></pre>');
+        expect(saved.querySelector('pre > code').textContent === body);
+        expect(ui.output.value.split('\n').slice(1, -1).join('\n') === body.slice(0, -1));
+    },
+
+    async numbering(ui) {
+        const saved = await exported(ui, '<ol><li value="23">Beach</li><li>Wood</li></ol>');
+        expect(saved.querySelector('ol')?.start === 23);
+        equal(texts(saved, 'ol > li'), ['Beach', 'Wood']);
+    },
+
+    async 'nine-digits'(ui) {
+        const saved = await exported(ui, '<ol start="999999999"><li>Trail</li><li>Steps</li><li>Bridge</li></ol>');
+        expect(saved.querySelector('ol')?.start === 999999999);
+        equal(texts(saved, 'ol > li'), ['Trail', 'Steps', 'Bridge']);
+    },
+
+    async literals(ui) {
+        const values = ['m || n', '\\|', 'edge\\|case'];
+        const html = table(['Token', 'Key'], values.map((value, i) => ['<code>' + value + '</code>', 'K' + i]));
+        const saved = await exported(ui, html);
+        for (const root of [saved, await ui.preview()]) {
+            equal(texts(root, 'td code'), values);
+            equal(texts(root, 'td:nth-child(2)'), ['K0', 'K1', 'K2']);
+        }
+    },
+
+    async checklist(ui) {
+        const markup = '<ul><li><input type="checkbox" checked> Plan</li>' +
+            '<li><label><input type="checkbox" disabled> Walk</label></li>' +
+            '<li><span><input type="checkbox" disabled checked> Log</span></li></ul>';
+        const saved = await exported(ui, markup);
+        equal([...saved.querySelectorAll('li')].map(item => [
+            item.querySelector('input[type=checkbox]').checked, item.textContent.trim()
+        ]), [[true, 'Plan'], [false, 'Walk'], [true, 'Log']]);
+    },
+
+    async 'line-break'(ui) {
+        const saved = await exported(ui, '<p>Run<code>left<br>right</code>Now</p>');
+        const p = saved.querySelector('p');
+        equal(texts(p, 'code'), ['left', 'right']);
+        expect(p.querySelector('code + br + code') && p.textContent.replaceAll('\n', '') === 'RunleftrightNow');
+    },
+
+    async tooltips(ui) {
+        const saved = await exported(ui, '<p><a href="trails.htm" title="Short\nLong">Routes</a>' +
+            ' <img src="./river.png" alt="Creek" title="Deep\nShallow"></p>');
+        const link = saved.querySelector('a'), img = saved.querySelector('img');
+        equal([link.getAttribute('href'), link.title, img.getAttribute('src'), img.title],
+            ['trails.htm', 'Short\nLong', './river.png', 'Deep\nShallow']);
+    },
+
+    async 'keep-edits'(ui) {
+        await ui.file('day.journal.htm', '<h3>Shelter</h3>', '### Shelter');
+        const html = '<h3>Cabin</h3>';
+        await ui.edit(html);
+        await ui.ready('### Cabin');
+        let refused = false;
+        const unreadable = file => {
+            file.arrayBuffer = async () => {
+                refused = true;
+                throw new DOMException('Offline', 'NotReadableError');
+            };
+        };
+        for (const [data, reason, inject] of [
+            [oversized(), /1 MB/], ['<p>Hut</p>', /read/i, unreadable], [Uint8Array.of(255, 240, 31), /UTF-8/]
+        ]) {
+            ui.choose('other.html', data, inject);
+            await ui.error(reason);
+            expect(ui.input.value === html && ui.get('source-filename').textContent === 'day.journal.htm', 'recovery');
+            await ui.save('day.journal.md', '### Cabin');
+        }
+        expect(refused, 'events');
+        await ui.file('coast.html', '<p>Île 🐟 �</p>', 'Île 🐟 �');
+        await ui.save('coast.md', 'Île 🐟 �');
+    },
+
+    async 'deferred-file'(ui) {
+        let release;
+        ui.choose('late.htm', '<h1>Autumn</h1>', file => {
+            const read = file.arrayBuffer.bind(file);
+            file.arrayBuffer = async () => {
+                const bytes = await read();
+                await new Promise(resolve => { release = resolve; });
+                return bytes;
+            };
+        });
+        await until(() => release && /Opening HTML/.test(ui.status.textContent), 'events');
+        await ui.edit('<h1>Winter</h1>');
+        await ui.ready('# Winter');
+        release();
+        await tick();
+        expect(ui.input.value === '<h1>Winter</h1>', 'recovery');
+        await ui.save('document.md', '# Winter');
+    },
+
+    async 'image-addresses'(ui) {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 2;
+        const addresses = ['bay.jpg', 'bay,west.jpg', 'bay.jpg?size=80,70', canvas.toDataURL()];
+        const images = addresses.flatMap(src => ['', ' 1x', ' 2x'].map(scale => ({ src, scale })));
+        const saved = await exported(ui, images.map(({ src, scale }, i) =>
+            '<p><img alt="Bay ' + i + '" srcset="' + src + scale + '"></p>').join('\n'));
+        equal([...saved.querySelectorAll('img')].map(image => [image.alt, image.getAttribute('src')]),
+            images.map(({ src }, i) => ['Bay ' + i, src]));
+    },
+
+    async resolve(ui) {
+        for (const [base, link, image] of [
+            ['https://woods.invalid/hike/', 'https://woods.invalid/start', 'https://woods.invalid/hike/icon.png'],
+            ['../hike/', '../start', '../hike/icon.png']
+        ]) {
+            const html = '<p><a href="../start">Index</a></p><base href="' + base + '">' +
+                '<base href="https://other.invalid/"><p><img src="icon.png" alt="Tree"></p>';
+            const saved = await exported(ui, html);
+            equal([saved.querySelector('a').getAttribute('href'), saved.querySelector('img').getAttribute('src')], [link, image]);
+        }
+    },
+
+    async symbols(ui) {
+        const saved = await exported(ui, '<p><a href="#moon">Night</a> <a href="#sun">Morning</a></p>' +
+            '<h2 id="sun">!!!</h2><h2 id="moon">...</h2>');
+        checkAnchors(saved, [['Night', '...'], ['Morning', '!!!']]);
+    },
+
+    async 'live-switch'(ui) {
+        const { get } = ui;
+        const manual = get('convert');
+        expect(get('live-convert').checked && manual.hidden, 'initial');
+        await ui.edit('<p>Monday</p>');
+        await ui.ready('Monday');
+        expect(visible(ui.editor()) && !visible(ui.result()) && !visible(get('example')), 'selection');
+        get('live-convert').click();
+        expect(visible(manual) && manual.disabled, 'controls');
+        await ui.edit('<p>Tuesday</p>');
+        ui.empty();
+        expect(!manual.disabled, 'controls');
+        manual.click();
+        await ui.ready('Tuesday');
+        expect(visible(ui.result()) && !visible(ui.editor()), 'selection');
+        await ui.file('days.htm', '<p>Wednesday</p>', 'Wednesday');
+        expect(visible(ui.result()) && !get('live-convert').checked, 'selection');
+        await ui.save('days.md', 'Wednesday');
+        ui.pane('source');
+        get('htmd-clear').click();
+        expect(visible(get('example')) && manual.disabled, 'reset');
+        ui.empty();
+    },
+
+    async retry(ui) {
+        const { win, get } = ui;
+        const start = win.Worker;
+        let denied = false;
+        // Refuse a single worker launch, then use the real worker on retry.
+        win.Worker = new Proxy(start, {
+            construct(Type, args) {
+                if (!String(args[0]).includes('html-to-markdown-worker')) return new Type(...args);
+                denied = true;
+                win.Worker = start;
+                throw new DOMException('Unavailable', 'NetworkError');
+            }
+        });
+        await ui.edit('<h2>Badger</h2>');
+        await ui.error(/conversion failed/i);
+        ui.empty();
+        const retry = get('convert');
+        expect(denied && get('live-convert').checked && visible(retry) && !retry.disabled, 'recovery');
+        retry.click();
+        await ui.ready('## Badger');
+        expect(retry.hidden, 'recovery');
+        await ui.save('document.md', '## Badger');
+    },
+
+    async 'newer-file'(ui) {
+        const { win } = ui;
+        const start = win.Worker;
+        let deliver;
+        // Hold a real completed conversion until a second file is ready.
+        win.Worker = new Proxy(start, {
+            construct(Type, args) {
+                const worker = new Type(...args);
+                if (String(args[0]).includes('html-to-markdown-worker')) {
+                    win.Worker = start;
+                    worker.addEventListener('message', event => {
+                        event.stopImmediatePropagation();
+                        const handler = worker.onmessage;
+                        deliver = () => {
+                            expect(event.data.markdown === 'Summit', 'events');
+                            handler.call(worker, event);
+                        };
+                    }, { once: true });
+                }
+                return worker;
+            }
+        });
+        await ui.edit('<p>Summit</p>');
+        await until(() => deliver, 'events');
+        ui.empty();
+        await ui.file('next.stop.html', '<p>Valley</p>', 'Valley');
+        deliver();
+        await tick();
+        expect(ui.input.value === '<p>Valley</p>', 'recovery');
+        await ui.save('next.stop.md', 'Valley');
+    },
+
+    async restore(ui) {
+        const { get, input } = ui;
+        const html = '<h1>Night walk</h1><p>Look up.</p>';
+        const markdown = '# Night walk\n\nLook up.';
+        await ui.file('night.walk.htm', html, markdown);
+        get('htmd-clear').click();
+        ui.empty();
+        expect(!input.value && visible(get('undo-clear')) && get('result-filename').textContent === 'document.md', 'reset');
+        get('undo-clear').click();
+        await ui.ready(markdown);
+        expect(input.value === html && get('source-filename').textContent === 'night.walk.htm', 'recovery');
+        await ui.save('night.walk.md', markdown);
+    }
 };

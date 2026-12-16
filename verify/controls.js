@@ -1,169 +1,199 @@
-export const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
-export function expect(ok, reason) {
-    if (!ok) throw Error(reason);
+import { pages } from './plan.js';
+
+export function expect(ok, reason = 'sync') {
+    if (!ok) throw Object.assign(Error(reason), { name: 'CheckFailed' });
 }
-export async function until(ready, reason) {
-    const end = Date.now() + 9000;
+export const tick = () => new Promise(resolve => setTimeout(resolve, 16));
+export async function until(ready, reason = 'sync', limit = 9000) {
+    const end = Date.now() + limit;
     while (!ready()) {
         expect(Date.now() < end, reason);
-        await pause(20);
+        await tick();
+    }
+}
+export const visible = element => Boolean(element?.getClientRects().length);
+export const texts = (root, selector) => [...root.querySelectorAll(selector)].map(node => node.textContent.trim());
+export const equal = (a, b, reason) => expect(JSON.stringify(a) === JSON.stringify(b), reason);
+export async function read(path) {
+    const response = await fetch(path);
+    expect(response.ok, 'navigation');
+    return response.text();
+}
+
+// Discover versioned, same-origin dependencies from the snapshot.
+async function asset(doc, pattern) {
+    const entry = doc.querySelector('script[type=module][src*="html-to-markdown"]').src;
+    const name = (await read(entry)).match(pattern)?.[0];
+    expect(name, 'initial');
+    return new URL(name, entry).href;
+}
+
+// Use the bundled Markdown reader in a separate thread on the saved bytes.
+// Its HTML stays inert. In particular, images never enter the page.
+let renderer;
+export async function reopen(ui, markdown) {
+    renderer ??= await asset(ui.doc, /markdown-render-worker-[\w-]+\.js/);
+    const reader = new Worker(renderer);
+    try {
+        const reply = await new Promise((resolve, reject) => {
+            reader.onmessage = event => resolve(event.data);
+            reader.onerror = reader.onmessageerror = reject;
+            reader.postMessage({ markdown });
+        });
+        expect(typeof reply.html === 'string', 'preview');
+        const template = document.createElement('template');
+        template.innerHTML = reply.html;
+        return template.content;
+    } finally {
+        reader.terminate();
     }
 }
 
-// Solid violet lossless WebP rectangles. Some browsers can only export PNG
-// and JPEG from a canvas, so supply all three WebP samples as encoded bytes.
-const violet = {
-    '112x63': 'UklGRiQAAABXRUJQVlA4TBcAAAAvb4APAAfQmhLVt/8BICH8v69E9D+FAwA=',
-    '21x14': 'UklGRh4AAABXRUJQVlA4TBEAAAAvFEADAAfQmhLVt/+BiOh/AAA=',
-    '28x35': 'UklGRh4AAABXRUJQVlA4TBEAAAAvG4AIAAfQmhLVt/+BiOh/AAA='
-};
-export async function imageBytes(w, h, kind = 'png') {
-    if (kind === 'webp') return Uint8Array.from(atob(violet[w + 'x' + h]), c => c.charCodeAt(0));
-    const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#4435be';
-    ctx.fillRect(0, 0, w, h);
-    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/' + kind));
-    expect(blob?.type === 'image/' + kind, 'preview');
-    return new Uint8Array(await blob.arrayBuffer());
-}
-
-export const presets = {
-    '16:9': [1920, 1080], '4:3': [1600, 1200], '3:2': [1800, 1200],
-    '1:1': [1080, 1080], '4:5': [1080, 1350], '9:16': [1080, 1920]
-};
-
-export function controls(frame) {
+export async function openPage(page = pages[0], withoutEditor) {
+    localStorage.removeItem('phcode-language');
+    const frame = document.createElement('iframe');
+    frame.width = 390;
+    frame.height = 844;
+    const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
+    const missing = location.origin + '/unavailable-editor.js';
+    if (withoutEditor) {
+        const url = await asset(withoutEditor.doc, /markdown-code-editor-[\w-]+\.js/);
+        const map = JSON.stringify({ imports: { [url]: missing } });
+        frame.srcdoc = (await read(page.path)).replace('<head>', '<head><base href="' + page.path +
+            '"><script type="importmap">' + map + '</script>');
+    } else frame.src = page.path;
+    document.querySelector('iframe').replaceWith(frame);
+    await loaded;
     const win = frame.contentWindow, doc = win.document;
-    const get = id => doc.getElementById('ratio' + id);
-    const text = id => get(id).textContent.trim();
-    const panel = doc.querySelector('.ratio-workbench');
-    function edit(name, value) {
-        const field = get(name);
-        expect(field.offsetWidth && !field.disabled && !field.readOnly, 'controls');
-        field.value = String(value);
-        field.dispatchEvent(new win.Event('input', { bubbles:true }));
-        expect(field.value === String(value), 'sync');
+    const get = id => doc.getElementById(id);
+    const input = get('html-source'), output = get('markdown-result'), status = get('conversion-status');
+    const editor = () => doc.querySelector('#html-editor .cm-content');
+    const result = () => doc.querySelector('#markdown-editor .cm-content');
+    await until(() => doc.readyState === 'complete' && get('source-panel')?.hasAttribute('role'), 'initial');
+    if (withoutEditor) {
+        await until(() => win.performance.getEntriesByName(missing).length > 0, 'events');
+        expect(visible(input) && !editor() && !result(), 'recovery');
+    } else {
+        await until(() => editor() && result() && doc.querySelector('button.language-option[data-lang="en"]'), 'initial');
+        expect(win.location.pathname === page.path && doc.documentElement.lang.toLowerCase() === page.lang, 'language');
+        expect(editor().isContentEditable && !result().isContentEditable &&
+            result().getAttribute('aria-readonly') === 'true', 'controls');
     }
-    function original(w, h) {
-        edit('Width', w);
-        edit('Height', h);
+    function pane(name) {
+        const tab = get(name + '-tab');
+        if (visible(tab) && tab.getAttribute('aria-selected') === 'false') tab.click();
+        expect(visible(get(name + '-panel')), 'selection');
     }
-    function choose(ratio) {
-        const button = panel.querySelector('[data-ratio="' + ratio + '"]');
-        expect(button.textContent.trim() === ratio && button.offsetWidth, 'controls');
-        button.click();
-        expect(button.getAttribute('aria-pressed') === 'true', 'selection');
+    function key(target, key, options = {}) {
+        target.focus({ preventScroll: true });
+        const event = new win.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options });
+        expect(!target.dispatchEvent(event), 'events');
     }
-    function source(w, h) {
-        expect(get('Width').value === String(w) && get('Height').value === String(h), 'sync');
+    async function edit(html) {
+        pane('source');
+        const apple = /Mac|iPhone|iPad/.test(win.navigator.platform);
+        key(editor(), 'a', apple ? { metaKey: true } : { ctrlKey: true });
+        const data = new win.DataTransfer();
+        data.setData('text/plain', html);
+        const paste = new win.Event('paste', { bubbles: true, cancelable: true });
+        Object.defineProperty(paste, 'clipboardData', { value: data });
+        expect(!editor().dispatchEvent(paste), 'events');
+        await until(() => input.value === html);
     }
-    // The caller supplies reduced proportions and independent expected pixels.
-    function check(ratio, x, y, hint = 'Hint', photo = false, spelling = {}) {
-        const [a, b] = ratio.split(':').map(Number);
-        const size = x + ' × ' + y + ' px', css = 'aspect-ratio: ' + a + ' / ' + b + ';';
-        expect(text('Value') === ratio && text('Compact') === ratio && get('Value').offsetWidth, 'preview');
-        expect(text('Size') === size && get('Size').offsetWidth && !get('CopySize').disabled, 'sync');
-        expect(get('NewWidth').value === (spelling.NewWidth ?? String(x)) &&
-            get('NewHeight').value === (spelling.NewHeight ?? String(y)), 'sync');
-        expect(text('Css') === css && get('Css').offsetWidth && !get('CopyCss').disabled, 'css');
-        expect(text(hint) && text('Rounding') === text(hint) && !text('InputHint'), 'labels');
-        expect(!panel.querySelector('[aria-invalid=true]'), 'controls');
-        const buttons = [...panel.querySelectorAll('[data-ratio]')];
-        expect(buttons.length === 6 && buttons.every(button =>
-            button.getAttribute('aria-pressed') === String(button.dataset.ratio === ratio)), 'selection');
-        const box = get('Frame').getBoundingClientRect();
-        expect(!get('Frame').hidden && (box.width > 0 || box.height > 0) &&
-            Math.abs(box.width * b - box.height * a) <= Math.max(a, b), 'preview');
-        const image = get('Image');
-        expect(photo ? !image.hidden && image.src.startsWith('blob:') && image.naturalWidth > 0 :
-            image.hidden && !image.hasAttribute('src'), 'preview');
-        return { size, css };
+    function choose(name, bytes, intercept) {
+        const picker = get('file');
+        let opened = false;
+        picker.addEventListener('click', event => { event.preventDefault(); opened = true; }, { once: true });
+        get('open').click();
+        expect(opened && picker.accept.includes('.htm'), 'controls');
+        const files = new win.DataTransfer();
+        files.items.add(new win.File([bytes], name, { type: 'text/html' }));
+        picker.files = files.files;
+        if (intercept) intercept(picker.files[0]);
+        picker.dispatchEvent(new win.Event('change', { bubbles: true }));
     }
-    function reset() {
-        get('Reset').click();
-        source(1920, 1080);
-        check('16:9', 1280, 720);
-        expect(!text('Status') && !text('Error') && !panel.hasAttribute('aria-busy'), 'reset');
+    function empty() {
+        expect(!output.value && ['htmd-copy', 'download', 'htmd-preview-toggle'].every(id => get(id).disabled), 'reset');
     }
-    const writes = [];
-    function clipboard(writeText = async text => { writes.push(text); }) {
-        Object.defineProperty(win.navigator, 'clipboard', { configurable:true, value: writeText && { writeText } });
+    async function ready(expected, limit) {
+        await until(() => status.dataset.mode === 'error' || (!get('download').disabled && output.value), 'sync', limit);
+        expect(status.dataset.mode !== 'error' && !get('htmd-copy').disabled && !get('htmd-preview-toggle').disabled);
+        if (expected !== undefined) expect(output.value === expected);
+        return output.value;
     }
-    clipboard();
-    async function copy(name, expected) {
-        const button = get('Copy' + name), before = writes.length;
-        button.focus({ preventScroll:true });
-        button.click();
-        await until(() => text('Status') === text('Copied') && button.classList.contains('is-copied'), 'copy');
-        expect(text('Copied') && writes.length === before + 1 && writes[before] === expected, 'copy');
+    async function file(name, html, expected) {
+        choose(name, html);
+        await until(() => input.value === html && get('source-filename').textContent === name);
+        return ready(expected);
+    }
+    async function error(message) {
+        await until(() => status.dataset.mode === 'error' && message.test(status.textContent), 'recovery');
+        expect(visible(status), 'recovery');
     }
 
-    function file(data, kind = 'png') {
-        return new win.File([data], 'violet.' + kind, { type:'image/' + kind });
-    }
-    function send(files, drop = false) {
-        const transfer = new win.DataTransfer();
-        for (const f of files) transfer.items.add(f);
-        if (drop) {
-            for (const name of ['dragover', 'drop']) {
-                const event = new win.Event(name, { bubbles:true, cancelable:true });
-                Object.defineProperty(event, 'dataTransfer', { value:transfer });
-                expect(!get('Frame').dispatchEvent(event), 'events');
-                expect(panel.classList.contains('is-dragging') === (name === 'dragover'), 'events');
-            }
-        } else {
-            const input = get('File');
-            input.files = transfer.files;
-            input.dispatchEvent(new win.Event('change', { bubbles:true }));
-            expect(!input.value, 'controls');
+    // Capture only the detached download link during this button click.
+    // Match its object URL to the exact Blob the browser would save.
+    async function save(name, expected = output.value) {
+        pane('result');
+        expect(expected && output.value === expected && !get('download').disabled);
+        const urls = new Map(), downloads = [];
+        const create = win.URL.createObjectURL, anchors = win.HTMLAnchorElement.prototype;
+        const click = anchors.click;
+        try {
+            win.URL.createObjectURL = function (blob) {
+                const url = create.call(this, blob);
+                urls.set(url, blob);
+                return url;
+            };
+            anchors.click = function () {
+                if (!this.download) return click.call(this);
+                downloads.push({ name: this.download, data: urls.get(this.href) });
+            };
+            get('download').click();
+        } finally {
+            win.URL.createObjectURL = create;
+            anchors.click = click;
         }
+        expect(downloads.length === 1 && downloads[0].name === name &&
+            get('result-filename').textContent === name, 'labels');
+        const blob = downloads[0].data;
+        expect(blob?.type.startsWith('text/markdown'));
+        const bytes = await blob.arrayBuffer();
+        const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+        expect(text === expected);
+        return text;
     }
-    async function load(files, drop = false, error = '') {
-        const old = get('Image').src;
-        send(files, drop);
-        await until(() => !panel.hasAttribute('aria-busy'), 'preview');
-        expect(!text('Status') && text('Error') === (error ? text(error) : ''), 'recovery');
-        if (error || !files.length) {
-            expect(get('Image').src === old && (!error || text('Error')), 'recovery');
-        } else {
-            const img = get('Image');
-            expect(img.src !== old && img.src.startsWith('blob:') && !img.hidden, 'preview');
-            await img.decode();
-        }
+    async function copy(expected) {
+        pane('result');
+        const writes = [];
+        Object.defineProperty(win.navigator, 'clipboard', { configurable: true,
+            value: { async writeText(value) { writes.push(value); } } });
+        get('htmd-copy').click();
+        await until(() => get('htmd-copy').classList.contains('is-copied'), 'copy');
+        equal(writes, [expected], 'copy');
     }
-    async function photo(w, h, kind = 'png', drop = false) {
-        await load([file(await imageBytes(w, h, kind), kind)], drop);
-        expect(get('Image').naturalWidth === w && get('Image').naturalHeight === h, 'preview');
-        source(w, h);
+    async function preview() {
+        pane('result');
+        const article = get('htmd-preview'), toggle = get('htmd-preview-toggle');
+        if (article.hidden) toggle.click();
+        await until(() => article.childElementCount && !article.querySelector('[role="status"]'), 'preview');
+        expect(visible(article) && toggle.getAttribute('aria-pressed') === 'true' &&
+            !visible(get('htmd-source-view')), 'preview');
+        return article;
     }
-    return { win, doc, panel, get, text, edit, original, choose, source, check, reset, writes, clipboard, copy,
-        file, send, load, photo };
+    return { doc, win, get, input, output, editor, result, status, pane, key, edit, choose, empty, ready,
+        file, error, save, copy, preview };
 }
 
-export async function calculate(ui, { entry, a, b, side, add }) {
-    ui.reset();
-    const ratio = a + ':' + b;
-    const image = !['button', 'fields'].includes(entry);
-    if (image) await ui.photo(7 * a, 7 * b, entry, side === 'Height');
-    else if (entry === 'button') {
-        ui.choose('1:1');
-        ui.choose(ratio);
-        ui.source(...presets[ratio]);
-    } else {
-        ui.original(43 * a, 43 * b);
-        ui.source(43 * a, 43 * b);
-    }
-    // Start at an exact multiple, then move one pixel off that grid.
-    const byWidth = side === 'Width';
-    const value = 81 * (byWidth ? a : b) + add;
-    const other = value * (byWidth ? b / a : a / b);
-    expect(Number.isInteger(other) === !add, 'bounds');
-    ui.edit('New' + side, value);
-    const [x, y] = byWidth ? [value, Math.round(other)] : [Math.round(other), value];
-    const { size, css } = ui.check(ratio, x, y, add ? 'Round' : 'Hint', image);
-    await ui.copy('Size', size);
-    await ui.copy('Css', css);
+export async function convert(ui, { via, kind }) {
+    const [html, markdown] = {
+        title: ['<h3>Trail markers</h3>', '### Trail markers'],
+        path: ['<p>View the <a href="../walks/oak.md">oak loop</a>.</p>', 'View the [oak loop](../walks/oak.md).']
+    }[kind];
+    const stem = via === 'compose' ? 'document' : 'forest.' + kind;
+    if (via === 'compose') await ui.edit(html);
+    else await ui.file(stem + '.' + via, html, markdown);
+    await ui.ready(markdown);
+    await ui.save(stem + '.md', markdown);
+    equal(texts(ui.result(), '.cm-line'), [markdown]);
 }
