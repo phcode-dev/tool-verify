@@ -60,7 +60,7 @@ function motion(ui, item) {
     } finally { host.remove(); }
 }
 
-async function transport({get, set, sample, output}) {
+async function transport({get, set, sample, output, choose}) {
     set('Duration',5000);
     get('Replay').click();
     const css = output();
@@ -79,6 +79,23 @@ async function transport({get, set, sample, output}) {
     set('Seek',50);
     await sample().ready;
     check(sample().playState === 'paused' && Math.abs(sample().currentTime - 2500)<5 && output() === css,'sync');
+    // Switching away from a frozen motion must release its transform and opacity.
+    const preview = get('Preview');
+    set('Easing', 'linear');
+    choose('slide-up');
+    set('Seek', 50);
+    await sample().ready;
+    const slide = rendered(preview);
+    check(near(+slide.opacity,.5) && near(new DOMMatrix(slide.transform).f,18), 'preview');
+    choose('spin');
+    set('Seek', 50);
+    await sample().ready;
+    const turn = rendered(preview);
+    const half = new DOMMatrix(turn.transform);
+    check(preview.getAnimations().length === 1 && sample().animationName === 'spin' &&
+        near(+turn.opacity,1) && near(half.a,-1) && near(half.f,0), 'preview');
+    get('Replay').click();
+    check(preview.getAnimations().length === 1 && sample().playState === 'running', 'controls');
 }
 
 async function layout({doc,get,choose,output}) {
