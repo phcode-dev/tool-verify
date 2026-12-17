@@ -1,21 +1,27 @@
-const slug = 'uuid-generator';
-export const bundle = locale => '/strings/translated/pages/tools/' + slug + '/' + locale + '.json';
-export const pages = ['en', 'pt-br', 'es', 'fr', 'de'].map(locale => ({
+const page = 'html-formatter';
+export const bundle = lang => '/strings/translated/pages/tools/' + page + '/' + lang + '.json';
+export const pages = ['en', 'de', 'es', 'fr', 'pt-br'].map(locale => ({
     locale,
-    path: '/tools/' + (locale === 'en' ? '' : locale + '/') + slug + '.html'
+    path: '/tools/' + (locale === 'en' ? '' : locale + '/') + page + '.html'
 }));
-pages[0].delays = [bundle('pt-br'), bundle('es'), '/assets/tool-uuid-DlFIbwHa.js'];
+// Hold the application, Spanish labels and syntax editor independently.
+pages[0].delays = [
+    '/assets/builder-tool-html-formatter-zDFtS-x1.js',
+    bundle('es'),
+    '/assets/html-formatter-editor-DXDTqBeJ.js'
+];
 
 export const cases = [
-    'first-batch', 'menu-during-startup', 'copy-at-launch', 'copied-example', 'quantity-notation', 'reject-bad-input',
-    'change-appearance', 'independent-buttons', 'copy-and-reset', 'permission-error',
-    'expired-request', 'small-screen', 'random-bytes', 'translated-sections'
+    'start-in-textarea', 'spanish-feedback', 'advisory-locales', 'help-sections',
+    'broken-markup', 'repair-markup', 'preview-once'
 ].map(id => ({ id }));
-for (const size of [1, 10, 100]) {
-    for (const uppercase of [false, true]) {
-        for (const compact of [false, true]) {
-            const id = ['generate', size, uppercase ? 'caps' : 'lower', compact ? 'plain' : 'grouped'].join('-');
-            cases.push({ id, size, uppercase, compact });
+
+for (const size of [2, 4, 'tabs']) {
+    for (const mark of ['"', "'"]) {
+        for (const finished of [true, false]) {
+            const style = mark === '"' ? 'double' : 'single';
+            const id = ['indent', size, style, finished ? 'closed' : 'open'].join('-');
+            cases.push({ id, mark, finished, size });
         }
     }
 }

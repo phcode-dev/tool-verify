@@ -1,5 +1,7 @@
-# UUID Generator verification
+# HTML Formatter verification
 
-With Node 24, run `npm ci`, `npx playwright install chromium` and `npm test`. The runner serves the pinned snapshot on loopback. It holds the generator module and two dictionary responses to test the first batch, language changes and copy feedback during startup.
+Use Node 24. Run `npm ci`, install Playwright Chromium and run `npm test`. The runner serves the pinned build on loopback. It holds the application, the editor download and one language bundle separately to test initial interactions.
 
-Checks cover version and variant bits, count validation, case and separator options, clear and copy actions, active results during language changes, narrow layouts, and translated guide and FAQ controls. The driver uses DOM controls inside a separate frame. It simulates clipboard outcomes and hides the UUID shortcut for one test using the browser's own random bytes. It does not read the system clipboard or emulate native touch gestures. Only counts and a fingerprint of the executed checks appear in successful reports.
+The checks compare formatted text, advisory behavior and generated file contents, exercise correction and clearing, and follow the Preview button to HTML Viewer. They also check translated feedback and independent guide and question controls.
+
+Inputs and clicks are synthetic DOM actions. The checks inspect the proposed filename and file bytes before a native save dialog. They leave the system clipboard alone. The viewer check observes the sandboxed frame, its supplied document and its loaded status.
