@@ -1,6 +1,6 @@
-import { firstPick, change } from './entry.js';
-import { cases, pages } from './plan.js';
-import { sweep } from './controls.js';
+import { firstPick } from './entry.js';
+import { cases } from './plan.js';
+import { calculate } from './controls.js';
 import { journeys } from './journeys.js';
 import { openPage, locale } from './locales.js';
 
@@ -8,14 +8,12 @@ const frame = document.querySelector('iframe');
 let samples;
 async function check(item) {
     if (item.id === 'pending-picker') return firstPick(document.querySelector('iframe'));
-    if (item.id === 'empty-route' || item.id === 'keep-drawing') return change(frame, item.id === 'empty-route');
-    if (item.values) {
-        samples ??= await openPage(frame, pages[0]);
-        return sweep(samples, item);
+    if (item.scale) {
+        samples ??= await openPage(frame);
+        return calculate(samples, item.scale);
     }
-    const page = pages.find(entry => entry.lang === item.code);
-    const ui = await openPage(frame, page || pages[0]);
-    if (item.code) return locale(ui, item.code, Boolean(page));
+    const ui = await openPage(frame);
+    if (item.code) return locale(ui, item.code);
     return journeys[item.id](ui);
 }
 
