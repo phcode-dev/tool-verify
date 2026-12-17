@@ -1,82 +1,64 @@
 import { controls, expect, pause, until } from './controls.js';
-import { pages } from './plan.js';
 
 const option = (doc, code) => doc.querySelector('button.language-option[data-lang="' + code + '"]');
 const heading = doc => doc.querySelector('main h1').textContent.trim();
 
-async function ready(frame, page) {
+export async function openPage(frame, page) {
+    localStorage.removeItem('phcode-language');
+    frame.width = 390;
+    const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
+    frame.src = page.path;
+    await loaded;
     const doc = frame.contentDocument;
-    await until(() => option(doc, 'en') && doc.getElementById('ratioRounding')?.textContent, 'initial');
+    await until(() => option(doc, 'en') && doc.getElementById('cssValue')?.textContent, 'initial');
     const ui = controls(frame);
     expect(ui.win.location.pathname === page.path && doc.documentElement.lang.toLowerCase() === page.lang, 'language');
     expect(doc.title && doc.title === doc.querySelector('meta[property="og:title"]').content &&
         heading(doc) && doc.querySelector('link[rel="canonical"]').href.endsWith(page.path), 'labels');
-    ui.source(1920, 1080);
-    ui.check('16:9', 1280, 720);
+    ui.initial();
     return ui;
 }
 
-export async function openPage(frame) {
-    localStorage.removeItem('phcode-language');
-    frame.width = 390;
-    frame.height = 850;
-    const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once:true }));
-    frame.src = pages[0].path;
-    await loaded;
-    return ready(frame, pages[0]);
-}
-
 export async function layout(ui) {
-    const { doc, win, get, panel } = ui;
-    const frame = win.frameElement;
-    const actions = [...panel.querySelectorAll('button,label[for=ratioFile]')];
-    const inputs = [...panel.querySelectorAll('.ratio-input input')];
-    expect(actions.length === 11 && inputs.length === 4, 'controls');
-    for (const width of [320, 390, 844, 899, 900, 901, 1280]) {
-        frame.width = width;
-        frame.height = width === 844 ? 390 : 850;
-        await until(() => Math.abs(win.innerWidth - width) < 2, 'layout');
+    const { doc, win, get } = ui;
+    for (const width of [320, 390, 860, 861, 1280]) {
+        win.frameElement.width = width;
+        await until(() => win.innerWidth === width, 'layout');
         await doc.fonts.ready;
         await new Promise(resolve => requestAnimationFrame(resolve));
         const limit = doc.documentElement.clientWidth;
         expect(doc.documentElement.scrollWidth <= limit + 1, 'overflow');
-        const boxes = [];
-        for (const button of actions) {
-            const r = button.getBoundingClientRect();
-            expect(!(button.control || button).disabled && r.width >= 44 && r.height >= 44 &&
-                r.left >= -1 && r.right <= limit + 1, 'bounds');
-            expect(button.scrollWidth <= button.clientWidth + 1, 'wrapping');
-            for (const box of boxes) {
-                expect(r.bottom <= box.top + 0.1 || r.top >= box.bottom - 0.1 ||
-                    r.right <= box.left + 0.1 || box.right <= r.left + 0.1, 'layout');
+        for (const el of doc.querySelectorAll('#pxRemWorkbench :is(input,button,label,output,#calculation)')) {
+            const rect = el.getBoundingClientRect();
+            expect(rect.width > 0 && rect.height > 0 && rect.left >= -1 && rect.right <= limit + 1, 'layout');
+            if (el.matches('button,label,output') && el.clientWidth) {
+                expect(el.scrollWidth <= el.clientWidth + 1, 'overflow');
             }
-            boxes.push(r);
         }
-        for (const field of inputs) {
-            const value = field.getBoundingClientRect(), unit = field.nextElementSibling.getBoundingClientRect();
-            expect(!field.disabled && value.width > 0 && value.height > 0 &&
-                value.left >= 0 && value.right <= limit + 1 && win.getComputedStyle(field).direction === 'ltr', 'bounds');
-            if (width >= 375) expect(unit.width && unit.left >= value.right - 1, 'alignment');
-        }
-        const controls = get('Controls').getBoundingClientRect(), result = get('Result').getBoundingClientRect();
-        if (width < 900) expect(controls.bottom <= result.top + 1 && get('Compact').offsetWidth, 'alignment');
-        else expect(Math.abs(controls.top - result.top) <= 1 && !get('Compact').offsetWidth &&
-            (result.right <= controls.left + 1 || controls.right <= result.left + 1), 'alignment');
+        const form = get('converter').getBoundingClientRect();
+        const chart = get('typeScale').getBoundingClientRect();
+        const beside = form.right <= chart.left + 1 || chart.right <= form.left + 1;
+        const below = form.bottom <= chart.top + 1;
+        // At non-integral device scale a rounded innerWidth can straddle the breakpoint.
+        const wide = win.matchMedia('(min-width: 861px)').matches;
+        if (width !== 861) expect(wide === (width > 861), 'layout');
+        expect(beside === wide && below !== wide, 'alignment');
+        if (wide) expect(Math.abs(form.top - chart.top) <= 1, 'alignment');
     }
 }
 
-async function help(ui, labels) {
+export async function help(ui, labels) {
     const sections = [...ui.doc.querySelectorAll('.tool-guide-row')].map(section => ({
         button: section.querySelector('.tool-accordion-toggle'), items: [...section.querySelectorAll('details')]
     }));
-    expect(sections.length === 2 && sections[0].items.length === 2 && sections[1].items.length === 5, 'controls');
+    expect(sections.length === 2 && sections.every(s => s.button && s.items.length > 1), 'controls');
     const pattern = section => section.items.map(item => item.open).join();
     for (const [i, section] of sections.entries()) {
         const { button, items } = section;
         const other = pattern(sections[1 - i]);
         for (let n = 0; n < 2; n++) {
             const opening = !items.every(item => item.open);
-            button.focus({ preventScroll:true });
+            button.focus({ preventScroll: true });
             expect(ui.doc.activeElement === button, 'controls');
             button.click();
             await pause(0);
@@ -87,50 +69,46 @@ async function help(ui, labels) {
     }
 }
 
-export async function locale(ui, code) {
-    const { win, doc, get, text } = ui;
-    const frame = win.frameElement;
-    const response = await fetch('/strings/translated/pages/tools/aspect-ratio-calculator/' + code + '.json');
+export async function locale(ui, code, direct) {
+    const { win, doc, field, get } = ui;
+    const path = win.location.pathname;
+    const title = doc.title;
+    const response = await fetch('/strings/translated/pages/tools/px-to-rem/' + code + '.json');
     expect(response.ok, 'translation');
     const { lang, dir, strings } = await response.json();
-    await ui.photo(21, 14, 'webp');
-    ui.edit('NewWidth', 853);
-    await ui.load([ui.file('invalid')], true, 'FileError');
-    const old = get('Image').src;
-    const previousTitle = doc.title;
-    ui.check('3:2', 853, 569, 'Round', true);
-    option(doc, code).click();
-    await until(() => doc.documentElement.lang === code && heading(doc) === strings.TOOL_ASPECT_RATIO_CALCULATOR, 'language');
-    expect(win.document === doc && win.location.pathname === pages[0].path && get('Image').src === old, 'navigation');
-    expect(lang === code && doc.documentElement.dir === dir && text('Rounding') === strings.RATIO_ROUND &&
-        text('Error') === strings.RATIO_FILEERROR && win.getComputedStyle(get('Css')).direction === 'ltr', 'language');
-    const labels = doc.querySelectorAll('main [data-i18n^=RATIO_]');
-    expect(labels.length >= 35, 'labels');
-    for (const label of labels) {
-        const translated = strings[label.dataset.i18n];
-        expect(translated && label.textContent.trim() === translated.trim(), 'labels');
+    expect(heading(doc) === (direct ? strings.TOOL_PX_TO_REM : 'PX to REM Converter'), 'initial');
+    ui.edit('rem', '1.75');
+    ui.edit('root', '20');
+    ui.check('35px');
+    if (!direct) {
+        option(doc, code).click();
+        await until(() => doc.documentElement.lang.toLowerCase() === code &&
+            option(doc, code)?.classList.contains('active'), 'language');
     }
-    expect(get('Swap').title === strings.RATIO_SWAP && get('Swap').getAttribute('aria-label') === strings.RATIO_SWAP &&
-        get('Result').getAttribute('aria-label') === strings.RATIO_RESULT, 'translation');
-    ui.source(21, 14);
-    const output = ui.check('3:2', 853, 569, 'Round', true);
-    await ui.copy('Size', output.size);
-    expect(text('Status') === strings.RATIO_COPIED, 'translation');
+    expect(win.document === doc && path === win.location.pathname && doc.title === title, 'navigation');
+    expect(lang.toLowerCase() === code && doc.documentElement.dir === dir &&
+        heading(doc) === strings.TOOL_PX_TO_REM && ui.copyButton.textContent.trim() === strings.PX_REM_COPY &&
+        doc.querySelector('label[for="rootSize"]').textContent.trim() === strings.PX_REM_ROOT, 'labels');
+    expect(field('rem').value === '1.75' && field('root').value === '20', 'sync');
+    await ui.copy('35px', strings.PX_REM_COPIED);
+    ui.edit('root', '0');
+    ui.invalid('root', 'px', strings.PX_REM_ROOT_ERROR);
+    ui.edit('root', '20');
+    ui.check('35px');
+    ui.edit('px', '45');
+    ui.check('2.25rem');
+    ui.clipboard(() => Promise.reject(Error('denied')));
+    const verify = ui.intercept(false);
+    ui.copyButton.click();
+    await pause(0);
+    verify('2.25rem');
+    expect(ui.status() === strings.PX_REM_SELECTED && win.getSelection().toString() === '2.25rem', 'selection');
+    ui.clipboard();
+    ui.edit('rem', '1.75');
     await help(ui, strings);
     await layout(ui);
-    expect(!win.performance.getEntriesByType('resource').some(entry =>
-        /^\/strings\/translated\/[a-z]{2}(-[a-z]{2})?\.json$/.test(new URL(entry.name).pathname)), 'translation');
-    ui.reset();
-    expect(text('Rounding') === strings.RATIO_HINT, 'translation');
-    const page = pages.find(p => p.lang === code);
-    if (page) {
-        const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once:true }));
-        option(doc, code).click();
-        await loaded;
-        const direct = await ready(frame, page);
-        expect(direct.doc !== doc && direct.doc.title !== previousTitle &&
-            heading(direct.doc) === strings.TOOL_ASPECT_RATIO_CALCULATOR, 'navigation');
-        direct.edit('NewHeight', 540);
-        await direct.copy('Size', direct.check('16:9', 960, 540).size);
-    }
+    ui.check('35px');
+    expect(!win.performance.getEntriesByType('resource').some(item =>
+        /^\/strings\/translated\/[a-z]{2}(-[a-z]{2})?\.json$/.test(new URL(item.name).pathname)), 'translation');
+    expect(get('converter').isConnected, 'navigation');
 }

@@ -1,30 +1,53 @@
-// Public entry points and the additional languages offered in the menu.
+// Use the public language selector as the supported language contract.
+const languages = 'en ar bg cs da de el en-gb es fa-ir fi fr gl hi hr hu id it ja ko lv ml nb nl pl pt-br pt-pt ro ru sk sr sv tr uk ur zh-cn zh-tw'.split(' ');
 export const pages = ['en', 'fr', 'de', 'pt-br', 'es'].map(lang => ({
-    module: '/assets/builder-tool-aspect-ratio-calculator-DKCFdTqj.js', lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + 'aspect-ratio-calculator.html'
+    lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + 'px-to-rem.html'
 }));
-const translations = 'ar bg cs da de el en-gb es fa-ir fi fr gl hi hr hu id it ja ko lv ml nb nl pl pt-br pt-pt ro ru sk sr sv tr uk ur zh-cn zh-tw'.split(' ');
 
-const actions = [
-    'quick-start', 'turn-photo', 'all-buttons', 'pixel-ties', 'pixel-ceiling', 'digit-scripts',
-    'broken-original', 'broken-scale', 'camera-axes', 'keep-photo', 'upload-bounds', 'slow-picture',
-    'legacy-write', 'select-to-copy', 'focus-order', 'reflow', 'stay-local'
+// Each visit starts with a fresh document and its own pending module request.
+const starts = [
+    { id: 'startup-rem', visits: [
+        { edits: [['rem', '2.625']], css: '42px' }
+    ] },
+    { id: 'startup-order', visits: [
+        { edits: [['px', '33'], ['rem', '1.75'], ['root', '20']], css: '35px' },
+        { edits: [['rem', '1.75'], ['px', '33'], ['root', '20']], css: '1.65rem' }
+    ] },
+    { id: 'startup-repair', visits: [
+        { edits: [['rem', '16px']], repair: ['rem', '2.25'], css: '36px' },
+        { edits: [['px', '29'], ['rem', '']], repair: ['rem', '1.75'], css: '28px' },
+        { edits: [['rem', '2.75'], ['root', '0']], repair: ['root', '20'], css: '55px' }
+    ] },
+    { id: 'startup-actions', visits: [
+        { edits: [['root', '20']], actions: true, css: '1.2rem' }
+    ] }
 ];
+pages[0].delays = [];
+for (const { visits } of starts) {
+    for (const visit of visits) {
+        visit.slot = pages[0].delays.length;
+        pages[0].delays.push('/assets/builder-tool-px-to-rem-FBfcC-Uo.js');
+    }
+}
 
-export const cases = [];
-for (const [a, b] of [[16, 9], [4, 5], [3, 2]]) {
-    for (const entry of ['fields', 'button', 'jpeg', 'webp', 'png']) {
-        for (const side of ['Width', 'Height']) {
-            for (const add of [0, 1]) {
-                cases.push({
-                    id: [entry, a + 'by' + b, side.toLowerCase(), add ? 'plus-one' : 'multiple'].join('-'),
-                    scale: { entry, a, b, side, add }
-                });
+// Sample each input style in both directions. The suite also exercises the
+// edges of the supported ranges and the half-way rounding rule separately.
+const samples = [];
+for (const from of ['rem', 'px']) {
+    for (const base of ['16', '24', '12.5']) {
+        for (const text of ['0', '18', '-2.75', '.375', '3.141593']) {
+            for (const suffix of [true, false]) {
+                samples.push({ id: 'convert-' + samples.length, values: { from, base, text, suffix } });
             }
         }
     }
 }
-for (const id of actions) cases.push({ id });
-for (const code of translations) cases.push({ id: 'interface-' + code, code });
 
-// Check the first interaction on a fresh document before any other case.
-cases.unshift({ id:'pending-picker' });
+const paths = ['start', 'direction', 'chart', 'comma', 'keypads', 'halves', 'length', 'base',
+    'repair', 'legacy', 'denied', 'interrupt', 'focus', 'widths'];
+export const cases = [
+    ...starts,
+    ...samples,
+    ...paths.map(id => ({ id })),
+    ...languages.filter(code => code !== 'en').map(code => ({ id: 'language-' + code, code }))
+];

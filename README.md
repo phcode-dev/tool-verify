@@ -1,8 +1,10 @@
 # Tool Verify
 
-Run the Aspect Ratio Calculator from the static snapshot in `site/`. It contains five pages, 37 interface dictionaries, the language list, the publishing marker and 65 assets. The server listens on loopback. The workflow has no deployment step.
+Run the PX to REM Converter from the static snapshot in `site/`. It contains five pages, 37 interface dictionaries, the language list, the publishing marker and 46 assets. The tool runs on a loopback server. The workflow has no deployment step.
 
-Previous snapshots and checks are available for [HTML Formatter](https://github.com/phcode-dev/tool-verify/tree/5c7d9530e47337de3709a94f477ffc41fc85ced4), [CSS Clip Path Generator](https://github.com/phcode-dev/tool-verify/tree/f5051cce3c08078b4d3c56025474c14e3dd859c8), [PX to REM](https://github.com/phcode-dev/tool-verify/tree/8b18428649f133838489ead0eadf9acea7a93e60) and [Box Shadow Generator](https://github.com/phcode-dev/tool-verify/tree/e9d5577eccca0c446a1878b36313266e2ca2e39b).
+Previous release checks are available for [Aspect Ratio Calculator](https://github.com/phcode-dev/tool-verify/tree/a6591061fed4deb7a0c0c03322f45711ee68bfd0).
+
+The [Box Shadow Generator snapshot and independent tests](https://github.com/phcode-dev/tool-verify/tree/e9d5577eccca0c446a1878b36313266e2ca2e39b) remain available at their tested revision.
 
 ## Publishing marker
 
@@ -31,16 +33,13 @@ Run `npm run serve` to try the tool at the printed address. For other desktop en
 
 Each browser runs 114 checks against the same snapshot.
 
-- Sixty calculations start with typed dimensions, a preset, a JPEG, a PNG or a WebP. For three proportions, the checks edit each side, compare exact and rounded results and inspect the preview and both clipboard values.
-- Seventeen interactions cover localized digits in all four fields, swapping and resetting, limits, invalid input, JPEG rotation, the bounds and corner colors of PNG and WebP images in all eight EXIF orientations, photo replacement, delayed reads, clipboard recovery, focus order, responsive layout and local image handling.
-- Thirty-six language switches keep a photo, a rounded size and a file error open. The checks compare labels with page dictionaries, toggle the guide and FAQ, measure seven viewport widths and follow the four translated routes after reset.
+- Four startup checks delay the matching JavaScript request on seven visits. They cover the first REM edit, edits in both orders, recovery from invalid values and the availability of buttons before and after startup.
+- 60 conversions cover both directions, whole and fractional roots, signed and fractional inputs, and values with and without a unit. The checks compare the equation, rounding indicator, derived field, CSS value and copy payload with an independent calculation.
+- 14 interactions exercise the type scale, reset and reload, decimal keyboards and digit sets, rounding, invalid input, clipboard recovery, delayed responses, focus and layout.
+- 36 language checks cover four translated pages and 32 languages selected on the English page. Test widths include 320, 390, 860, 861 and 1280 CSS pixels.
 
-The browser driver dispatches DOM events, generates example files and intercepts clipboard writes. It simulates file size at the 50 MiB boundary. The image dimensions come from encoded files. Native keyboard and touch input, operating system dialogs and the system clipboard need separate checks.
-
-Every expected check must pass exactly once. The runner reports totals and a SHA-256 digest of the sorted successful check IDs. The final job compares those summaries with the plan.
+The tests use a controlled clipboard receiver to inspect writes and exercise denial and delayed responses. They do not test the system clipboard or native permission dialogs. Every expected check must pass exactly once. The runner reports totals and a SHA-256 digest of the sorted successful check IDs. The final job compares those summaries with the plan.
 
 The runner checks a digest over the sorted URL paths and file bytes before serving the tool. To update the snapshot, review the public pages and their dependencies, check each file against the approved release build or its deployed URL and update the digest in `verify/snapshot.mjs` together with the reviewed files. Keep only the selected public files and their browser checks in this project.
 
 The snapshot retains the site's asset notices, including [Font Awesome Free](https://fontawesome.com/license/free) and [Bootstrap](https://getbootstrap.com/docs/4.6/about/license/). The bundled Caveat, Montserrat, Plus Jakarta Sans, Source Code Pro and Source Serif 4 fonts are distributed under the [SIL Open Font License](https://openfontlicense.org/open-font-license-official-text/).
-
-The first case delays the application module, checks that the visible label activates the file input and supplies a synthetic selection before releasing the original response. It verifies the result in the same page. This exercises DOM behavior and does not automate an operating-system picker.

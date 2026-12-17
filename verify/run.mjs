@@ -77,8 +77,8 @@ const server = createServer(async (req, res) => {
             }
             return res.writeHead(204).end();
         }
-        const slot = delays.find(item => item.path === path);
-        if (slot && !slot.released) {
+        const slot = delays.find(item => item.path === path && !item.released);
+        if (slot) {
             slot.pending = true;
             await slot.promise;
         }
