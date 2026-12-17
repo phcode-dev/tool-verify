@@ -68,7 +68,7 @@ const server = createServer(async (req, res) => {
         release();
         return res.writeHead(held ? 204 : 409).end();
     }
-    if (testing && engine !== 'serve' && path === '/assets/builder-tool-html-to-markdown-CtZB9VGy.js') {
+    if (testing && engine !== 'serve' && path === '/assets/builder-tool-svg-to-png-39PoecJU.js') {
         held = true;
         await waiting;
     }

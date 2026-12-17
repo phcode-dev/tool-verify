@@ -59,5 +59,5 @@ export async function firstPick(frame) {
 }
 
 
-const sample = () => new File(['<h2>North pier</h2>'], 'pier.html', { type:'text/html' });
-const converted = doc => doc.getElementById('markdown-result').value.trim() === '## North pier' && doc.getElementById('result-filename').textContent === 'pier.md';
+const sample = () => new File(['<svg xmlns="http://www.w3.org/2000/svg" width="27" height="19"><rect width="27" height="19" fill="olive"/></svg>'], 'hill.svg', { type:'image/svg+xml' });
+const converted = doc => doc.getElementById('pngFileName').textContent === 'hill.png' && doc.getElementById('pngSize').textContent === '27 × 19';
