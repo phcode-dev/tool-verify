@@ -13,7 +13,7 @@ export function evidence(engine, cases, rows) {
 export function evaluate(cases, rows) {
     const ids = new Set(cases.map(c => c.id));
     if (cases.some(c => typeof c.id !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(c.id)) ||
-        !ids.size || ids.size !== cases.length || !Array.isArray(rows) || rows.length !== ids.size) {
+        !ids.size || ids.size !== cases.length || !Array.isArray(rows) || rows.length > ids.size) {
         throw Error('incomplete');
     }
     for (const row of rows) {
@@ -23,6 +23,9 @@ export function evaluate(cases, rows) {
             throw Error(row.id + ' ' + (allowed.includes(row.status) ? row.status : 'invalid-result'));
         }
     }
+    // The driver stops after a timed-out case. Report the known failing ID
+    // before rejecting an otherwise successful but incomplete prefix.
+    if (ids.size) throw Error('incomplete');
     return rows.length;
 }
 

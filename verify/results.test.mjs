@@ -16,6 +16,17 @@ test('require every case exactly once with a successful result', () => {
     }
 });
 
+test('a partial run retains its first safe failure without accepting missing cases', () => {
+    const plan = [{ id:'one' }, { id:'two' }, { id:'three' }];
+    const first = { id:'one', status:'pass' };
+    const failure = status => evaluate(plan, [first, { id:'two', status }]);
+    assert.throws(() => failure('timeout'), { message:'two timeout' });
+    assert.throws(() => failure('pass'), { message:'incomplete' });
+    assert.throws(() => failure('unexpected text'), { message:'two invalid-result' });
+    assert.throws(() => evaluate(plan, [first, { id:'unknown', status:'timeout' }]),
+        { message:'unexpected-or-duplicate' });
+});
+
 test('a large synthetic run requires the exact set of successful IDs', () => {
     const ids = Array.from({ length: 150 }, (_, i) => 'check-' + i);
     const plan = ids.map(id => ({ id }));
