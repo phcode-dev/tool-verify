@@ -68,7 +68,7 @@ const server = createServer(async (req, res) => {
         release();
         return res.writeHead(held ? 204 : 409).end();
     }
-    if (testing && engine !== 'serve' && path === '/assets/builder-tool-svg-to-png-39PoecJU.js') {
+    if (testing && engine !== 'serve' && path === '/assets/builder-tool-clip-path-generator-CGTdlvYo.js') {
         held = true;
         await waiting;
     }

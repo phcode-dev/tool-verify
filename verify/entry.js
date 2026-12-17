@@ -34,6 +34,16 @@ function choose(doc, file) {
     return input;
 }
 
+async function picture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 27;
+    canvas.height = 19;
+    const pen = canvas.getContext('2d');
+    pen.fillStyle = 'olive';
+    pen.fillRect(0, 0, 27, 19);
+    return new File([await new Promise(resolve => canvas.toBlob(resolve))], 'hill.png', { type:'image/png' });
+}
+
 export async function firstPick(frame) {
     localStorage.removeItem('phcode-language');
     frame.width = 390;
@@ -59,5 +69,54 @@ export async function firstPick(frame) {
 }
 
 
-const sample = () => new File(['<svg xmlns="http://www.w3.org/2000/svg" width="27" height="19"><rect width="27" height="19" fill="olive"/></svg>'], 'hill.svg', { type:'image/svg+xml' });
-const converted = doc => doc.getElementById('pngFileName').textContent === 'hill.png' && doc.getElementById('pngSize').textContent === '27 × 19';
+const sample = picture;
+const converted = doc => !doc.getElementById('clipSample').hidden && doc.getElementById('clipImage').naturalWidth === 27 && doc.getElementById('clipImage').naturalHeight === 19;
+
+async function load(frame) {
+    localStorage.removeItem('phcode-language');
+    const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once:true }));
+    frame.width = 390;
+    frame.src = pages[0].path;
+    await loaded;
+    const doc = frame.contentDocument;
+    await until(() => doc.querySelector('button.language-option[data-lang="de"]'), 'language');
+    return doc;
+}
+async function select(doc, code) {
+    const menu = [...doc.querySelectorAll('.language-selector-btn')].find(b => b.getClientRects().length);
+    menu.click();
+    const item = doc.querySelector('.language-selector.open button[data-lang="' + code + '"]');
+    requireResult(item, 'language');
+    item.click();
+}
+
+export async function change(frame, pristine) {
+    const doc = await load(frame);
+    const byId = key => doc.getElementById(key);
+    if (pristine) {
+        const completed = new Promise(resolve => frame.addEventListener('load', resolve, {once:true}));
+        await select(doc, 'de');
+        await completed;
+        requireResult(frame.contentWindow.location.pathname === '/tools/de/clip-path-generator.html' &&
+            frame.contentDocument.documentElement.lang === 'de', 'navigation');
+        return;
+    }
+    doc.querySelector('[data-shape=diamond]').click();
+    doc.querySelector('[data-frame=wide]').click();
+    const handle = byId('clipStage').querySelectorAll('button')[1];
+    handle.focus();
+    handle.dispatchEvent(new doc.defaultView.KeyboardEvent('keydown', { key:'ArrowLeft', bubbles:true, cancelable:true }));
+    const before = byId('clipCss').textContent;
+    requireResult(before.includes('99% 50%'), 'css');
+    choose(doc, await picture());
+    await until(() => converted(doc), 'preview');
+    const url = byId('clipImage').src;
+    const point = byId('clipPoint').value;
+    for (const code of ['de', 'ar', 'en']) {
+        await select(doc, code);
+        await until(() => frame.contentDocument?.documentElement.lang === code, 'language');
+        requireResult(doc === frame.contentDocument && byId('clipCss').textContent === before &&
+            byId('clipImage').src === url && converted(doc) && byId('clipPoint').value === point &&
+            doc.querySelector('[data-frame=wide]').getAttribute('aria-pressed') === 'true', 'sync');
+    }
+}

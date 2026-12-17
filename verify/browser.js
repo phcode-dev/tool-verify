@@ -1,17 +1,22 @@
-import { firstPick } from './entry.js';
+import { firstPick, change } from './entry.js';
 import { cases, pages } from './plan.js';
-import { openPage, checkLabels } from './locales.js';
-import { checkStencil, journeys } from './journeys.js';
+import { sweep } from './controls.js';
+import { journeys } from './journeys.js';
+import { openPage, locale } from './locales.js';
 
 const frame = document.querySelector('iframe');
+let samples;
 async function check(item) {
     if (item.id === 'pending-picker') return firstPick(document.querySelector('iframe'));
-    const ui = await openPage(frame, pages[0]);
-    if (item.path) await checkStencil(ui, item);
-    else await journeys[item.id](ui);
-    ui.checkResources();
-
-    if (item.id === 'sample-art') await checkLabels(ui, pages[0]);
+    if (item.id === 'empty-route' || item.id === 'keep-drawing') return change(frame, item.id === 'empty-route');
+    if (item.values) {
+        samples ??= await openPage(frame, pages[0]);
+        return sweep(samples, item);
+    }
+    const page = pages.find(entry => entry.lang === item.code);
+    const ui = await openPage(frame, page || pages[0]);
+    if (item.code) return locale(ui, item.code, Boolean(page));
+    return journeys[item.id](ui);
 }
 
 const results = [];
