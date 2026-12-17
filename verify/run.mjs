@@ -34,9 +34,11 @@ let origin, timer, browser;
 let complete;
 let testing = false;
 const report = new Promise(resolve => { complete = resolve; });
-// Delay just the application module on the first check. Never alter a site response.
-let release, held = false;
-const waiting = new Promise(resolve => { release = resolve; });
+// Hold the first response for each configured resource independently. No
+// response is rewritten. A test must observe a pending request before release.
+const delays = (pages[0].delays ?? [pages[0].module]).map(path => ({
+    path, ...Promise.withResolvers(), pending: false, released: false
+}));
 const server = createServer(async (req, res) => {
     if (req.headers.host !== new URL(origin).host) return res.writeHead(403).end();
     const path = new URL(req.url, origin).pathname;
@@ -64,13 +66,22 @@ const server = createServer(async (req, res) => {
         testing = true;
         return res.writeHead(200, { 'content-type':'text/html' }).end(driver);
     }
-    if (testing && engine !== 'serve' && path === '/resume') {
-        release();
-        return res.writeHead(held ? 204 : 409).end();
-    }
-    if (testing && engine !== 'serve' && path === pages[0].module) {
-        held = true;
-        await waiting;
+    if (testing && engine !== 'serve') {
+        const command = /^\/(waiting|resume)(?:\/(\d+))?$/.exec(path);
+        if (command) {
+            const slot = delays[Number(command[2] || 0)];
+            if (!slot?.pending || slot.released) return res.writeHead(409).end();
+            if (command[1] === 'resume') {
+                slot.released = true;
+                slot.resolve();
+            }
+            return res.writeHead(204).end();
+        }
+        const slot = delays.find(item => item.path === path);
+        if (slot && !slot.released) {
+            slot.pending = true;
+            await slot.promise;
+        }
     }
     if (!files.has(path)) return res.writeHead(404).end();
     res.writeHead(200, { 'content-type': types[extname(path)] }).end(files.get(path));
