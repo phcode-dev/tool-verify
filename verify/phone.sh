@@ -6,12 +6,25 @@ trap 'echo "Device setup failed at $phase" >&2' ERR
 case "$1" in
   ios)
     phase=select-runtime
-    SIMULATOR_ID=$(xcrun simctl list devices available --json | jq -er '
-      [.devices | to_entries[] | select(.key | contains(".iOS-")) | .value[] |
-        select(.name | startswith("iPhone")) | .udid][0]')
+    # Use a new phone for this job. The first preinstalled device varies by
+    # image. Prefer the paired test runtime when present, then the newest one.
+    device=$(xcrun simctl list devices available --json | jq -er '
+      [.devices | to_entries[] | select(.key | test("SimRuntime[.]iOS-[0-9-]+$")) |
+        .key as $runtime | .value[] | select(.name | startswith("iPhone")) |
+        select(.deviceTypeIdentifier | type == "string") |
+        {runtime:$runtime,type:.deviceTypeIdentifier,
+         version:($runtime | split("iOS-")[1] | split("-") | map(tonumber))}] |
+      sort_by([.version == [26,2], .version, .type]) | last |
+      select(. != null) | [.runtime,.type] | @tsv')
+    IFS=$'\t' read -r runtime model <<< "$device"
+    echo "Testing ${model##*.} on ${runtime##*.}"
+    phase=create
+    SIMULATOR_ID=$(xcrun simctl create "Browser check" "$model" "$runtime")
+    [[ "$SIMULATOR_ID" =~ ^[A-Fa-f0-9-]{36}$ ]] || exit 1
     export SIMULATOR_ID
+    # Only dispose of the temporary device returned by this create call.
+    trap 'xcrun simctl shutdown "$SIMULATOR_ID" >/dev/null 2>&1 || :; xcrun simctl delete "$SIMULATOR_ID" >/dev/null 2>&1 || :' EXIT
     phase=boot
-    trap 'xcrun simctl shutdown "$SIMULATOR_ID" >/dev/null 2>&1 || :' EXIT
     xcrun simctl bootstatus "$SIMULATOR_ID" -b >"$RUNNER_TEMP/boot.log" 2>&1
     ;;
   android)
