@@ -9,5 +9,15 @@ const released = (await fetch('/resume')).ok;
 const active = await waitFor(() => button()?.disabled === false);
 button()?.click();
 const present = await waitFor(() => view.contentDocument.querySelector('output')?.textContent === 'demo-log-sentinel-83071');
-const results = [locked && released && active, present];
+const csp = (await fetch(pages[0].path)).headers.get('content-security-policy') || '';
+const preview = document.createElement('iframe');
+preview.sandbox = 'allow-scripts';
+let received = false;
+window.addEventListener('message', event => {
+    if (event.source === preview.contentWindow && event.origin === 'null' && event.data === 'ready') received = true;
+});
+preview.srcdoc = `<script>parent.postMessage('ready','*')</script>`;
+document.body.append(preview);
+const rendered = await waitFor(() => received);
+const results = [locked && released && active, present, rendered && csp.includes("worker-src 'none'")];
 await fetch('/done', { method:'POST', body: JSON.stringify(cases.map(({id}, i) => ({id, status:results[i] ? 'pass' : 'initial'}))) });
