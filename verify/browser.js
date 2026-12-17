@@ -189,7 +189,8 @@ const tests = {
                 const root = doc.documentElement;
                 check(root.scrollWidth <= root.clientWidth + 1, 'overflow');
                 for (const selector of ['#countInput', '#typeSelect', '.tool-checkbox-label',
-                    '#copyBtn', '#clearBtn', '#generateBtn']) {
+                    '#copyBtn', '#clearBtn', '#generateBtn', '.tool-guide .tool-accordion-toggle',
+                    '.tool-faq .tool-accordion-toggle']) {
                     const rect = read(doc, selector).getBoundingClientRect();
                     check(rect.width >= 44 && rect.height >= 44 && rect.left >= -1 &&
                         rect.right <= root.clientWidth + 1, 'layout');
@@ -204,6 +205,42 @@ const tests = {
         }
         press(doc, '#clearBtn');
         check(empty(doc), 'reset');
+    },
+    async 'sample-instructions'() {
+        const doc = await open();
+        const help = read(doc, '.tool-help');
+        const questions = [...help.querySelectorAll('.tool-faq details')];
+        check(questions.length === 5 && !/1500s/.test(help.textContent), 'preview');
+        const controls = [...read(doc, '#typeSelect').options].map(item => item.textContent.trim());
+        check(controls.join('/') === 'Paragraphs/Sentences/Words');
+        const example = generate(doc, 'words', 5);
+        check(example === line && example.length === 26 && read(help, '.tool-guide').textContent.includes(example), 'preview');
+        for (const enabled of [false, true]) {
+            const tokens = generate(doc, 'words', 100, enabled).trim().split(/\s+/);
+            check(tokens.length === 100, 'bounds');
+            if (enabled) check(tokens.slice(0, 5).join(' ') === line, 'preview');
+        }
+        for (const [topic, phrase] of [['characters', 'Word Counter'], ['language', 'Latin']]) {
+            const disclosure = questions.find(el => read(el, 'summary').textContent.toLowerCase().includes(topic));
+            check(disclosure, 'labels');
+            press(disclosure, 'summary');
+            const answer = read(disclosure, 'p');
+            await until(() => disclosure.open && answer.offsetHeight > 0, 'layout');
+            check(answer.textContent.includes(phrase), 'preview');
+        }
+        const original = generate(doc, 'words', 5);
+        await change(doc, 'es');
+        check(original === line && result(doc) === original, 'language');
+        press(doc, '#clearBtn');
+        check(!result(doc), 'reset');
+        press(doc, '#generateBtn');
+        check(result(doc) === original, 'recovery');
+        const translated = await labels('es');
+        for (const item of questions) {
+            for (const node of item.querySelectorAll('[data-i18n]')) {
+                check(node.textContent.trim() === translated[node.dataset.i18n], 'translation');
+            }
+        }
     },
     async 'help-groups'() {
         const doc = await open();
