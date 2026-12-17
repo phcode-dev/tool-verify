@@ -61,3 +61,23 @@ test('only select specific emulator startup controls', () => {
     assert.equal(startupButton(node('com.android.permissioncontroller:id/permission_deny_button', 'Deny')).category,
         'decline-permission');
 });
+
+import { launchIOS } from './ios.mjs';
+
+test('simulator launch requires a visit and never retries a running test', async () => {
+    for (const first of ['rejected', 'no request', 'late acknowledgement', 'arrived']) {
+        let launches = 0;
+        let started = false;
+        await launchIOS(async () => {
+            assert.equal(started, false);
+            launches++;
+            if (launches === 2 || first === 'arrived' || first === 'late acknowledgement') started = true;
+            if (first === 'rejected' || first === 'late acknowledgement') throw Error('open');
+        }, () => started, async () => {});
+        assert.equal(launches, ['arrived', 'late acknowledgement'].includes(first) ? 1 : 2);
+        assert.ok(started);
+    }
+    let launches = 0;
+    await assert.rejects(launchIOS(async () => launches++, () => false, async () => {}), /startup/);
+    assert.equal(launches, 3);
+});

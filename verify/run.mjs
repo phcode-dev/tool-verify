@@ -6,6 +6,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { browserMatches, evidence } from './results.mjs';
+import { launchIOS } from './ios.mjs';
 import { launchAndroid } from './android.mjs';
 import { checkSnapshot } from './snapshot.mjs';
 import { cases, pages } from './plan.js';
@@ -63,6 +64,7 @@ const server = createServer(async (req, res) => {
             .end('<meta charset="utf-8"><script>location.replace("/check")</script>');
     }
     if (path === '/check') {
+        if (engine === 'ios' && testing) return res.writeHead(409).end();
         testing = true;
         return res.writeHead(200, { 'content-type':'text/html' }).end(driver);
     }
@@ -98,7 +100,10 @@ if (engine === 'serve') {
     let category = 'launch';
     try {
         if (engine === 'ios') {
-            await exec('xcrun', ['simctl','openurl',process.env.SIMULATOR_ID,url], { timeout: 120000 });
+            category = 'startup';
+            await launchIOS(() => exec('xcrun', ['simctl','openurl',process.env.SIMULATOR_ID,url],
+                { timeout: 40000 }), () => testing);
+            console.log('Simulator browser reached the test page.');
         } else if (engine === 'android') {
             category = 'startup';
             await launchAndroid(exec, port, () => testing);
