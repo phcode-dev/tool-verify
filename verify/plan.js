@@ -1,22 +1,14 @@
-export const pages = ['en', 'fr', 'de', 'pt-br', 'es'].map(lang => ({
-    module: '/assets/builder-tool-html-to-markdown-Bm49jD-t.js', lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + 'html-to-markdown.html'
+export const pages = ['en', 'de', 'es', 'fr', 'pt-br'].map(lang => ({
+    lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + 'jpg-to-png.html'
 }));
+pages[0].delays = [];
 
-const actions = [
-    'recipe', 'article', 'multilingual', 'shortcut', 'inert-media', 'invalid-input',
-    'guide', 'tabs', 'native-fields', 'captions', 'table-size', 'cancel', 'guide-grid',
-    'long-page', 'compact', 'preview', 'spacers', 'badge', 'catalog', 'spans',
-    'candidate', 'jump', 'fence', 'numbering', 'nine-digits', 'literals', 'checklist',
-    'line-break', 'tooltips', 'keep-edits', 'deferred-file', 'image-addresses',
-    'resolve', 'symbols', 'live-switch', 'retry', 'newer-file', 'restore',
-    'translated-pages', 'change-language'
-];
 export const cases = [
-    ...['compose', 'html', 'htm'].flatMap(via => ['title', 'path'].map(kind => ({
-        id: via + '-' + kind, via, kind
+    { id:'example' },
+    ...['choose', 'drop'].flatMap(method => ['jpg', 'jpeg', 'jfif'].map(extension => ({
+        id: method + '-' + extension, method, extension
     }))),
-    ...actions.map(id => ({ id }))
+    ...pages.slice(1).map(page => ({ id:'page-' + page.lang, page })),
+    ...['narrow', 'switch', 'short', 'batch', 'stop', 'limits', 'privacy'].map(id => ({ id })),
+    ...['rotation', 'rotation-local', 'color', 'color-local', 'codec'].map(id => ({ id, imaging:true }))
 ];
-
-// Check the first interaction on a fresh document before any other case.
-cases.unshift({ id:'pending-picker' });

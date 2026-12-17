@@ -1,113 +1,132 @@
-import { pages } from './plan.js';
-import { expect, openPage, read, tick, until, visible } from './controls.js';
+import { controls, example, expect, picture, results, save, select, until, visible } from './controls.js';
 
-export async function resize(ui, width, height = 844) {
-    const { win, doc } = ui;
-    win.frameElement.width = width;
-    win.frameElement.height = height;
-    await until(() => win.innerWidth === width && win.innerHeight === height, 'layout');
-    await doc.fonts.ready;
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    expect(doc.documentElement.scrollWidth <= width + 1, 'overflow');
+export async function openPage(frame, page) {
+    localStorage.removeItem('phcode-language');
+    frame.width = 390;
+    frame.height = 850;
+    const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once:true }));
+    frame.src = page.path;
+    await loaded;
+    const ui = controls(frame);
+    const { doc, get, win } = ui;
+    await until(() => !get('Choose')?.disabled && !get('Sample')?.disabled &&
+        doc.querySelector('button.language-option[data-lang=en]'), 'initial');
+    expect(win.location.pathname === page.path && doc.documentElement.lang === page.lang, 'language');
+    expect(doc.title && doc.title === doc.querySelector('meta[property="og:title"]').content &&
+        doc.querySelector('link[rel="canonical"]').href.endsWith(page.path), 'labels');
+    expect(visible(get('Choose')) && visible(get('Sample')) && !visible(get('Handoff')) &&
+        !ui.rows().length, 'initial');
+    return ui;
 }
 
 async function dictionary(code) {
-    const data = JSON.parse(await read('/strings/translated/pages/tools/html-to-markdown/' + code + '.json'));
-    expect(data.lang === code, 'translation');
-    return data.strings;
+    const response = await fetch('/strings/translated/pages/tools/jpg-to-png/' + code + '.json');
+    expect(response.ok, 'translation');
+    const bundle = await response.json();
+    expect(bundle.lang === code, 'translation');
+    return bundle;
 }
 
-function labels(doc, strings) {
-    const labels = doc.querySelectorAll('main [data-i18n^="HTMD_"], main h1, .privacy-badge [data-i18n], .tools-cta [data-i18n]');
-    expect(labels.length >= 24, 'labels');
-    for (const label of labels) {
-        const text = strings[label.dataset.i18n];
-        expect(text && label.textContent.trim() === text, 'labels');
+function labels({ doc, rows }, { lang, dir, strings }) {
+    expect(doc.documentElement.lang === lang && doc.documentElement.dir === dir &&
+        doc.querySelector('main h1').textContent.trim() === strings.TOOL_JPG_TO_PNG, 'language');
+    const workspace = doc.querySelector('.image-workspace');
+    const labels = workspace.querySelectorAll('[data-i18n]');
+    expect(labels.length >= 10, 'labels');
+    for (const el of labels) {
+        const text = strings[el.dataset.i18n];
+        expect(text && el.textContent.trim() === text, 'labels');
     }
-    const badge = doc.querySelector('.privacy-badge [data-i18n="HTML_VIEWER_PRIVACY_BADGE"]');
-    const cta = doc.querySelector('.tools-cta [data-i18n="TOOLS_CTA_WEB"]');
-    expect(badge?.textContent === strings.HTML_VIEWER_PRIVACY_BADGE &&
-        cta?.getAttribute('href') === 'https://web.phcode.dev/' && cta.relList.contains('noopener'), 'navigation');
-    expect(doc.querySelector('#htmd-copy').getAttribute('aria-label') === strings.HTMD_COPY, 'labels');
+    for (const el of workspace.querySelectorAll('[data-i18n-aria-label]')) {
+        const text = strings[el.dataset.i18nAriaLabel];
+        expect(text && el.getAttribute('aria-label') === text, 'labels');
+    }
+    for (const row of rows()) {
+        const key = row.dataset.state === 'ready' ? 'WEBP_READY' : 'WEBP_ERROR_DECODE';
+        expect(row.querySelector('.image-message').textContent === strings[key], 'translation');
+    }
 }
 
-async function help(ui, strings) {
-    const sections = [...ui.doc.querySelectorAll('.tool-guide-row')].map(section => ({
-        button: section.querySelector('.tool-accordion-toggle'), items: [...section.querySelectorAll('details')]
-    }));
-    expect(sections.length === 2 && sections.every(s => s.button && s.items.length > 1), 'controls');
-    const pattern = section => section.items.map(item => item.open).join();
-    for (const [i, section] of sections.entries()) {
-        const { button, items } = section;
-        const other = pattern(sections[1 - i]);
-        for (let n = 0; n < 2; n++) {
-            const opening = !items.every(item => item.open);
-            button.focus({ preventScroll: true });
-            expect(ui.doc.activeElement === button, 'controls');
-            button.click();
-            await tick();
-            const action = opening ? strings.PRICING_FAQ_COLLAPSE_ALL : strings.PRICING_FAQ_EXPAND_ALL;
-            expect(action && button.title === action && button.getAttribute('aria-label') === action &&
-                items.every(item => item.open === opening) && pattern(sections[1 - i]) === other, 'translation');
+export async function layout({ win, doc }, width, height = 850) {
+    const frame = win.frameElement;
+    frame.width = width;
+    frame.height = height;
+    await until(() => win.innerWidth === width && win.innerHeight === height, 'layout');
+    await doc.fonts.ready;
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const limit = doc.documentElement.clientWidth;
+    expect(doc.documentElement.scrollWidth <= limit + 1, 'overflow');
+    const occupied = [];
+    const targets = [...doc.querySelectorAll('.image-workspace button, .image-workspace a')].filter(visible);
+    expect(targets.length >= 2, 'controls');
+    for (const node of targets) {
+        const box = node.getBoundingClientRect();
+        expect(box.width >= 44 && box.height >= 44 && box.left >= -1 && box.right <= limit + 1, 'bounds');
+        expect(node.scrollWidth <= node.clientWidth + 1 && node.scrollHeight <= node.clientHeight + 1, 'wrapping');
+        for (const other of occupied) {
+            expect(box.bottom <= other.top + 0.1 || box.top >= other.bottom - 0.1 ||
+                box.left >= other.right - 0.1 || box.right <= other.left + 0.1, 'layout');
         }
+        occupied.push(box);
     }
 }
 
-async function checkLanguage(ui, code, strings) {
-    const { doc, get, status, win } = ui;
-    await until(() => doc.documentElement.lang.toLowerCase() === code && status.textContent === strings.HTMD_READY, 'language');
-    expect(doc.documentElement.dir === (code === 'ar' ? 'rtl' : 'ltr'), 'language');
-    labels(doc, strings);
-    expect(visible(doc.querySelector('.privacy-badge')) && visible(doc.querySelector('.tools-cta')), 'layout');
-    for (const [editor, text] of [[ui.editor(), strings.HTMD_HTML], [ui.result(), strings.HTMD_RESULT]]) {
-        const label = get(editor.getAttribute('aria-labelledby'));
-        expect(label?.textContent.trim() === text && win.getComputedStyle(editor).direction === 'ltr', 'translation');
-    }
-    await help(ui, strings);
-    expect(!win.performance.getEntriesByType('resource').some(entry =>
-        /^\/strings\/translated\/[a-z]{2}(-[a-z]{2})?\.json$/.test(new URL(entry.name).pathname)), 'translation');
+export async function translatedPage(ui, lang) {
+    const bundle = await dictionary(lang);
+    labels(ui, bundle);
+    await layout(ui, 320);
+    await example(ui);
+    labels(ui, bundle);
+    await layout(ui, 390);
 }
 
-export async function published() {
-    for (const page of pages) {
-        const strings = await dictionary(page.lang);
-        const initial = new DOMParser().parseFromString(await read(page.path), 'text/html');
-        expect(initial.documentElement.lang.toLowerCase() === page.lang &&
-            initial.querySelector('#open').textContent.trim() === strings.HTMD_OPEN, 'language');
-        labels(initial, strings);
-        const description = initial.querySelector('meta[name=description]').content;
-        expect(description.trim() && [...description].length <= 160 &&
-            initial.querySelector('meta[property="og:description"]').content === description &&
-            initial.querySelector('meta[property="twitter:description"]').content === description, 'labels');
-        expect(initial.querySelector('link[rel=canonical]').href === 'https://phcode.dev' + page.path, 'navigation');
-        const ui = await openPage(page);
-        await ui.file('hills.htm', '<h2>Peña Alta</h2>', '## Peña Alta');
-        await checkLanguage(ui, page.lang, strings);
-        await ui.save('hills.md', '## Peña Alta');
-        await ui.copy('## Peña Alta');
-    }
+async function change(ui, bundle) {
+    const { doc, win } = ui;
+    const path = win.location.pathname;
+    const menu = [...doc.querySelectorAll('.language-selector-btn')].find(visible);
+    menu.click();
+    const item = doc.querySelector('.language-selector.open button[data-lang="' + bundle.lang + '"]');
+    expect(item, 'language');
+    item.click();
+    await until(() => {
+        expect(win.document === doc && win.location.pathname === path, 'navigation');
+        return doc.documentElement.lang === bundle.lang &&
+            doc.querySelector('main h1').textContent.trim() === bundle.strings.TOOL_JPG_TO_PNG;
+    }, 'language');
+    labels(ui, bundle);
 }
 
 export async function switchLanguage(ui) {
-    const { doc, input, output, win } = ui;
-    const markup = '<h2>Base camp</h2><p>Bring a <strong>torch</strong>.</p>';
-    const expected = '## Base camp\n\nBring a **torch**.';
-    await ui.edit(markup);
-    await ui.ready(expected);
-    for (const code of ['es', 'ar']) {
-        const strings = await dictionary(code);
-        const menu = [...doc.querySelectorAll('.language-selector-btn')].find(visible);
-        menu.click();
-        const option = doc.querySelector('.language-selector.open button[data-lang="' + code + '"]');
-        expect(visible(option), 'language');
-        option.click();
-        await checkLanguage(ui, code, strings);
-        expect(win.document === doc && input.value === markup && output.value === expected, 'navigation');
-        await resize(ui, 1101);
-        const left = doc.querySelector('.htmd-input-stage').getBoundingClientRect();
-        const right = ui.get('htmd-source-view').getBoundingClientRect();
-        expect(left.width && right.width && Math.abs(left.top - right.top) <= 1, 'alignment');
-        await resize(ui, 390);
+    const photo = await picture(ui, 'marina.jfif');
+    select(ui, [photo]);
+    const [row] = await results(ui, 'ready');
+    const before = await save(ui, row, 'marina.png');
+    for (const code of ['fr', 'ar', 'en']) {
+        await change(ui, await dictionary(code));
+        const [current] = await results(ui, 'ready');
+        expect(current.querySelector('.image-name').textContent === photo.name, 'sync');
+        const after = await save(ui, current, 'marina.png');
+        expect(after.length === before.length && before.every((b,i) => b === after[i]), 'sync');
     }
-    await ui.save('document.md', expected);
+}
+
+export async function narrow(ui) {
+    const { availableLanguages } = await (await fetch('/strings/translated/languages.json')).json();
+    const languages = availableLanguages.map(item => item.code);
+    expect(languages.length === 37 && new Set(languages).size === 37 && languages[0] === 'en', 'language');
+    const bundles = await Promise.all(languages.map(dictionary));
+    const photo = await picture(ui, 'seaside.jpg');
+    const broken = new ui.win.File([photo.slice(0, 30)], 'cracked.jpg', { type:photo.type });
+    select(ui, [photo, broken, await picture(ui, 'lantern.jpeg', true)]);
+    await results(ui, 'ready', 'error', 'ready');
+    for (const bundle of bundles) {
+        if (bundle.lang === 'en') labels(ui, bundle);
+        else await change(ui, bundle);
+        expect(visible(ui.get('DownloadAll')) && !ui.get('DownloadAll').disabled, 'controls');
+        await layout(ui, 320);
+        await layout(ui, 390);
+    }
+    expect(!ui.win.performance.getEntriesByType('resource').some(e =>
+        /^\/strings\/translated\/[a-z]{2}(-[a-z]{2})?\.json$/.test(new URL(e.name).pathname)), 'translation');
+    await save(ui, ui.rows()[2], 'lantern.png', true);
 }
