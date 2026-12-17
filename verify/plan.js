@@ -1,7 +1,7 @@
 export const pages = [
     {
         "path": "/tools/css-animation-generator.html",
-        "module": "/assets/builder-tool-css-animation-generator-C3F-6eci.js"
+        "module": "/assets/builder-tool-css-animation-generator-yJnWrTg8.js"
     },
     {
         "path": "/tools/es/css-animation-generator.html",
