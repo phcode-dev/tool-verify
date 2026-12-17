@@ -1,7 +1,5 @@
-# CSS Animation Generator browser checks
+# Lorem Ipsum Generator verification
 
-Run `npm ci`, install Playwright browsers and use `npm test`. The workflow checks Chromium, Firefox, Edge, WebKit, iOS Simulator Safari and Android Emulator Chrome. It verifies the static files and the publishing marker before accepting a result.
+Run `npm ci`, install Playwright Chromium and run `npm test` with Node 24. The runner serves the pinned site on loopback. It delays three individual responses to exercise first use and language changes during startup.
 
-The browser compares the actual preview with the CSS applied in a separate shadow root. A controlled media change tests the reduced motion branches without changing device settings. Clipboard errors and blocked windows are simulated. For a successful handoff a blank browsing context receives the project, navigates to the editor and verifies the example survives an edit and reload while the ordinary draft stays intact.
-
-The runner serves reviewed files on loopback. It delays the first module request and checks that controls stay disabled until ready. Logs contain case totals and fingerprints.
+The checks cover output shape and counts, validation, language switching, clipboard outcomes, translated control names, help and narrow layouts. They drive browser DOM controls and simulate clipboard outcomes inside an isolated frame. They do not read the system clipboard or emulate native touch gestures. Reports contain case counts and a fingerprint of successful checks.

@@ -1,33 +1,20 @@
-export const pages = [
-    {
-        "path": "/tools/css-animation-generator.html",
-        "module": "/assets/builder-tool-css-animation-generator-BzEPIq06.js"
-    },
-    {
-        "path": "/tools/es/css-animation-generator.html",
-        "locale": "es"
-    },
-    {
-        "path": "/tools/de/css-animation-generator.html",
-        "locale": "de"
-    },
-    {
-        "path": "/tools/fr/css-animation-generator.html",
-        "locale": "fr"
-    },
-    {
-        "path": "/tools/pt-br/css-animation-generator.html",
-        "locale": "pt-br"
-    }
-];
-const checks = ['boot','quiet','scale','curves','clock','restore','dimensions','switch','denied',
-    'missing','overlap','project','closed','telemetry'];
-export const cases = checks.map(id => ({id}));
-let index = 0;
-for (const repeat of [true, false]) {
-    for (const name of ['bounce','pulse','reveal','spin','zoom-in','slide-up']) {
-        for (const timing of ['ease-out','linear']) {
-            cases.push({id:'motion-' + ++index, name, timing, repeat});
+const slug = 'lorem-ipsum-generator';
+export const bundle = locale => '/strings/translated/pages/tools/' + slug + '/' + locale + '.json';
+export const pages = ['en', 'pt-br', 'es', 'fr', 'de'].map(locale => ({
+    locale,
+    path: '/tools/' + (locale === 'en' ? '' : locale + '/') + slug + '.html'
+}));
+pages[0].delays = ['/assets/tool-lorem-ipsum-QYgDdCz0.js', bundle('pt-br'), bundle('es')];
+
+export const cases = [
+    'startup', 'before-dictionary', 'static-menu', 'number-errors', 'hundred',
+    'empty-field', 'blocked-copy', 'late-rejection', 'keep-selection', 'fresh-page',
+    'names', 'narrow-screen', 'help-groups'
+].map(id => ({ id }));
+for (const unit of ['words', 'sentences', 'paragraphs']) {
+    for (const size of [1, 5, 100]) {
+        for (const fixed of [true, false]) {
+            cases.push({ id: [unit, size, fixed ? 'standard' : 'varied'].join('-'), unit, size, fixed });
         }
     }
 }

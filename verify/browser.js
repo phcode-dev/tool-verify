@@ -1,276 +1,272 @@
-import { pages, cases } from './plan.js';
-import { check, controls, openPage, until, startup, delay, copyTest, projectTest } from './entry.js';
+import { cases, pages } from './plan.js';
+import {
+    frame, check, pause, until, read, output, press, labels, open,
+    pending, setup, generate, menu, change, clipboard
+} from './entry.js';
 
-const screen = document.querySelector('iframe');
-const rendered = node => node.ownerDocument.defaultView.getComputedStyle(node);
-const near = (x,y) => Math.abs(x-y)<0.035;
-
-function validateMotion(node, {name, timing, repeat}) {
-    const animation = node.getAnimations().find(a => a.animationName === name);
-    check(animation && rendered(node).animationTimingFunction === timing, 'css');
-    const params = animation.effect.getTiming();
-    check(params.delay === 0 && params.duration === 400 && params.fill === 'both' &&
-        params.iterations === (repeat ? Infinity : 1), 'bounds');
-    animation.pause();
-    for (const t of [0,200,600]) {
-        animation.currentTime = t;
-        const css = rendered(node);
-        const done = !repeat && t > 400;
-        const phase = done ? 1 : t === 0 ? 0 : timing === 'linear' ? .5 : .68464;
-        const high = t > 0 && !done;
-        const matrix = new DOMMatrix(css.transform === 'none' ? undefined : css.transform);
-        const alpha = ['reveal','slide-up','zoom-in'].includes(name) ? phase : 1;
-        const height = name === 'slide-up' ? 36*(1-phase) : name === 'bounce' && high ? -30 : 0;
-        const factor = name === 'pulse' && high ? 1.16 : name === 'zoom-in' ? .6 + phase*.4 : 1;
-        const angle = name === 'spin' ? phase*2*Math.PI : 0;
-        check(near(Number(css.opacity),alpha) && near(matrix.f,height) && near(matrix.e,0) &&
-            near(matrix.a,factor*Math.cos(angle)) && near(matrix.d,matrix.a) && near(matrix.b,Math.sin(angle)), 'preview');
-    }
-}
-
-function applyOutput(ui,name) {
-    const host = ui.doc.createElement('div');
-    ui.doc.body.append(host);
-    const shadow = host.attachShadow({mode:'open'});
-    const sheet = ui.doc.createElement('style');
-    sheet.textContent = ui.output();
-    const demo = ui.doc.createElement('span');
-    demo.className = name;
-    demo.textContent = 'Try our sample';
-    demo.style.display = 'inline-block';
-    shadow.append(sheet,demo);
-    return {host,demo,sheet};
-}
-function motion(ui, item) {
-    const {get, doc, choose, set, toggle} = ui;
-    get('Reset').click();
-    set('Easing',item.timing);
-    if (item.repeat) toggle();
-    choose(item.name);
-    get('Replay').click();
-    const pressed = doc.querySelectorAll('[data-effect][aria-pressed=true]');
-    check(pressed.length === 1 && pressed[0].dataset.effect === item.name,'controls');
-    const {host,demo,sheet} = applyOutput(ui,item.name);
-    try {
-        const rules = [...sheet.sheet.cssRules[0].cssRules];
-        const names = new Set(rules.flatMap(rule => Array.from(rule.style)));
-        check([...names].every(key => ['transform','opacity'].includes(key)) && rules.length >= 2, 'css');
-        validateMotion(demo,item);
-        validateMotion(get('Preview'),item);
-    } finally { host.remove(); }
-}
-
-async function transport({get, set, sample, output, choose}) {
-    set('Duration',5000);
-    get('Replay').click();
-    const css = output();
-    const player = sample();
-    await until(() => player.currentTime >= 450, 'preview');
-    get('Pause').click();
-    const stopped = player.currentTime;
-    await player.ready;
-    await delay(110);
-    check(player.playState === 'paused' && near(player.currentTime,stopped) &&
-        +get('Seek').value === Math.round(stopped / 50), 'sync');
-    get('Pause').click();
-    await until(() => player.playState === 'running' && player.currentTime > stopped, 'controls');
-    get('Replay').click();
-    check(sample() !== player && sample().currentTime < stopped,'sync');
-    set('Seek',50);
-    await sample().ready;
-    check(sample().playState === 'paused' && Math.abs(sample().currentTime - 2500)<5 && output() === css,'sync');
-    // Switching away from a frozen motion must release its transform and opacity.
-    const preview = get('Preview');
-    set('Easing', 'linear');
-    choose('slide-up');
-    set('Seek', 50);
-    await sample().ready;
-    const slide = rendered(preview);
-    check(near(+slide.opacity,.5) && near(new DOMMatrix(slide.transform).f,18), 'preview');
-    choose('spin');
-    set('Seek', 50);
-    await sample().ready;
-    const turn = rendered(preview);
-    const half = new DOMMatrix(turn.transform);
-    check(preview.getAnimations().length === 1 && sample().animationName === 'spin' &&
-        near(+turn.opacity,1) && near(half.a,-1) && near(half.f,0), 'preview');
-    get('Replay').click();
-    check(preview.getAnimations().length === 1 && sample().playState === 'running', 'controls');
-}
-
-async function layout({doc,get,choose,output}) {
-    await doc.fonts.ready;
-    const defaults = output();
-    for (const [w,h] of [[320,540],[390,844],[844,390],[860,900],[861,900],[1280,840]]) {
-        screen.width = w;
-        screen.height = h;
-        await delay(60);
-        const root = doc.documentElement;
-        check(root.scrollWidth <= root.clientWidth + 1,'overflow');
-        for (const field of get('Workbench').querySelectorAll('button,input,select')) {
-            const control = field.type === 'checkbox' ? field.labels[0] : field;
-            const rect = control.getBoundingClientRect();
-            check(rect.width>=44 && rect.height>=44 && rect.left>=-1 && rect.right<=root.clientWidth+1,'layout');
+const line = 'lorem ipsum dolor sit amet';
+const result = doc => output(doc).value;
+const announcement = doc => read(doc, '.tool-sr-live').textContent;
+const noConfirmation = doc => !read(doc, '.is-copied, .tool-error[role="alert"]') && !announcement(doc);
+const empty = doc => !result(doc) && read(doc, '#copyBtn').disabled && read(doc, '#clearBtn').disabled;
+const hasMenu = doc => read(doc, 'button.language-option.active');
+const tests = {
+    async startup() {
+        const doc = await open('en', false);
+        await pending(0, () => {
+            check(empty(doc) && read(doc, '#generateBtn').disabled, 'initial');
+            setup(doc, 'words', 2);
+        });
+        await until(() => result(doc) === 'lorem ipsum' && hasMenu(doc), 'initial');
+        check(!read(doc, '#generateBtn').disabled && !read(doc, '#copyBtn').disabled);
+        await change(doc, 'fr');
+        check(result(doc) === 'lorem ipsum' && read(doc, '#countInput').value === '2', 'language');
+        press(doc, '#clearBtn');
+        check(empty(doc), 'reset');
+        press(doc, '#generateBtn');
+        check(result(doc) === 'lorem ipsum', 'recovery');
+    },
+    async 'before-dictionary'() {
+        const doc = await open('pt-br', false);
+        const writes = [];
+        clipboard(doc, async value => { writes.push(value); });
+        await pending(1, async () => {
+            await until(() => result(doc));
+            check(!hasMenu(doc) && generate(doc, 'words', 5) === line, 'initial');
+            press(doc, '#copyBtn');
+            await until(() => writes.length === 1 && announcement(doc), 'copy');
+            check(writes[0] === line && read(doc, '#copyBtn.is-copied') && announcement(doc) === 'Copiado!', 'translation');
+        });
+        await until(() => hasMenu(doc), 'language');
+        check(result(doc) === line && writes.length === 1, 'sync');
+        press(doc, '#copyBtn');
+        await until(() => writes.length === 2 && announcement(doc) === 'Copiado!', 'translation');
+        check(writes[1] === line, 'copy');
+    },
+    async 'static-menu'() {
+        const doc = await open('es', false);
+        const german = await labels('de');
+        await pending(2, async () => {
+            await until(() => result(doc));
+            check(!hasMenu(doc) && generate(doc, 'words', 5) === line, 'initial');
+            menu(doc, 'a[hreflang="de"]');
+        });
+        await until(() => doc.documentElement.lang === 'de' &&
+            read(doc, '#generateLabel').textContent === german.TOOLS_GENERATE, 'translation');
+        check(frame.contentDocument === doc && doc.location.pathname === pages.find(p => p.locale === 'es').path &&
+            result(doc) === line &&
+            read(doc, '#typeSelect').value === 'words' && read(doc, '#countInput').value === '5', 'navigation');
+    },
+    async 'number-errors'() {
+        const doc = await open();
+        const number = read(doc, '#countInput');
+        check(generate(doc, 'words', 5) === line);
+        for (const bad of [0, -3, 101, 2.5, '']) {
+            let rejected = false;
+            number.addEventListener('invalid', () => { rejected = true; }, { once: true });
+            generate(doc, 'sentences', bad);
+            check(rejected && !number.validity.valid && result(doc) === line, 'bounds');
         }
-        choose('pulse');
-        check(output().includes('@keyframes pulse'),'controls');
-        get('Reset').click();
-        check(output() === defaults,'reset');
-    }
-}
-
-// Switch the conditional branches of both existing stylesheets. Check the
-// original preference query before driving it with the frame width.
-async function quiet(ui) {
-    ui.get('Reset').click();
-    ui.toggle();
-    const {demo,sheet,host} = applyOutput(ui,'reveal');
-    const preview = ui.get('Preview');
-    const live = Array.from(ui.doc.querySelectorAll('style')).find(item => item.textContent.includes('@keyframes reveal'));
-    try {
-        for (const style of [live,sheet]) {
-            const rule = [...style.sheet.cssRules].find(r => r.media?.mediaText === '(prefers-reduced-motion: reduce)');
-            check(rule && rule.cssRules.length,'css');
-            rule.media.mediaText = '(max-width: 340px)';
+        check(generate(doc, 'words', 1) === 'lorem' && number.validity.valid, 'recovery');
+    },
+    async hundred() {
+        const doc = await open();
+        const text = generate(doc, 'words', '1e2');
+        check(read(doc, '#countInput').valueAsNumber === 100 &&
+            text.startsWith(line + ' ') && text.split(' ').length === 100, 'bounds');
+    },
+    async 'empty-field'() {
+        const doc = await open('fr');
+        const writes = [];
+        clipboard(doc, async value => { writes.push(value); });
+        const french = await labels('fr');
+        generate(doc, 'words', 5);
+        press(doc, '#copyBtn');
+        await until(() => announcement(doc) === french.TOOLS_COPIED && read(doc, '#copyBtn.is-copied'), 'copy');
+        press(doc, '#clearBtn');
+        press(doc, '#copyBtn');
+        await pause(0);
+        check(empty(doc) && noConfirmation(doc) && writes.length === 1 && writes[0] === line, 'reset');
+        check(generate(doc, 'words', 1) === 'lorem' && !read(doc, '#copyBtn').disabled, 'recovery');
+        press(doc, '#copyBtn');
+        await until(() => writes[1] === 'lorem' && announcement(doc), 'copy');
+        generate(doc, 'words', 2);
+        check(noConfirmation(doc) && result(doc) === 'lorem ipsum', 'reset');
+    },
+    async 'blocked-copy'() {
+        const doc = await open('es');
+        const failure = (await labels('es')).JSON_TREE_COPY_ERROR;
+        let attempts = 0, retries = 0;
+        clipboard(doc, async () => { attempts++; throw Error(); },
+            command => { if (command === 'copy') retries++; return false; });
+        generate(doc, 'words', 5);
+        press(doc, '#copyBtn');
+        await until(() => read(doc, '.tool-error[role="alert"]')?.textContent === failure, 'copy');
+        check(attempts === 1 && retries === 1 && !announcement(doc) && result(doc) === line, 'copy');
+        output(doc).select();
+        check(output(doc).selectionStart === 0 && output(doc).selectionEnd === line.length, 'selection');
+        press(doc, '#clearBtn');
+        check(empty(doc) && noConfirmation(doc), 'reset');
+        check(generate(doc, 'words', 2) === 'lorem ipsum', 'recovery');
+    },
+    async 'late-rejection'() {
+        const doc = await open();
+        for (const replace of [false, true]) {
+            let deny, retries = 0;
+            clipboard(doc, () => new Promise((_, reject) => { deny = reject; }),
+                () => { retries++; return false; });
+            generate(doc, 'words', 5);
+            press(doc, '#copyBtn');
+            await until(() => deny, 'copy');
+            if (replace) generate(doc, 'words', 1);
+            else press(doc, '#clearBtn');
+            deny(Error());
+            await pause(0);
+            check(noConfirmation(doc) && !retries && (replace ? result(doc) === 'lorem' : empty(doc)), 'reset');
         }
-        screen.width = 320;
-        await until(() => !ui.get('Reduced').hidden && ui.get('Pause').disabled && ui.get('Replay').disabled, 'controls');
-        for (const element of [demo,preview]) {
-            check(rendered(element).animationName === 'none' && rendered(element).opacity === '1' && !element.getAnimations().length, 'preview');
+    },
+    async 'keep-selection'() {
+        const doc = await open('es');
+        const original = generate(doc, 'words', 7, false);
+        check(original.split(' ').length === 7, 'bounds');
+        output(doc).focus();
+        output(doc).setSelectionRange(1, 6);
+        for (const locale of ['it', 'pt-br', 'es']) {
+            await change(doc, locale);
+            check(result(doc) === original && output(doc).selectionStart === 1 &&
+                output(doc).selectionEnd === 6, 'selection');
+            check(!read(doc, '#startWithLorem').checked && read(doc, '#typeSelect').value === 'words' &&
+                read(doc, '#countInput').value === '7', 'language');
         }
-        screen.width = 390;
-        await until(() => !ui.get('Replay').disabled && ui.get('Reduced').hidden, 'controls');
-        ui.get('Replay').click();
-        for (const element of [demo,preview]) {
-            check(rendered(element).animationIterationCount === 'infinite' && rendered(element).animationName === 'reveal','preview');
+        press(doc, '#clearBtn');
+        await change(doc, 'de');
+        check(empty(doc), 'reset');
+    },
+    async 'fresh-page'() {
+        const doc = await open();
+        menu(doc, 'button[data-lang="es"]');
+        const path = pages.find(page => page.locale === 'es').path;
+        await until(() => {
+            const next = frame.contentDocument;
+            return next && next !== doc && next.location.pathname === path && next.documentElement.lang === 'es' &&
+                hasMenu(next) && result(next).startsWith('Lorem ipsum');
+        }, 'navigation');
+    },
+    async names() {
+        for (const locale of ['es', 'pt-br', 'ar']) {
+            const doc = await open(locale === 'ar' ? 'en' : locale);
+            const dict = locale === 'ar' ? await change(doc, locale) : await labels(locale);
+            const menus = doc.querySelectorAll('.language-selector-btn');
+            check(menus.length === 2, 'labels');
+            for (const button of menus) {
+                check(button.getAttribute('aria-label') === dict.SELECT_LANGUAGE, 'labels');
+            }
+            check(output(doc).getAttribute('aria-label') === dict.TOOL_LOREM_OUTPUT_LABEL &&
+                read(doc, '#clearBtn').getAttribute('aria-label') === dict.TOOLS_CLEAR, 'labels');
+            const name = field => doc.getElementById(read(doc, field).getAttribute('aria-labelledby'));
+            check(name('#typeSelect')?.textContent === dict.TOOLS_GENERATE, 'labels');
+            for (const unit of ['words', 'paragraphs', 'sentences']) {
+                setup(doc, unit, 3);
+                const selected = read(doc, '#typeSelect').selectedOptions[0];
+                check(name('#countInput') === selected &&
+                    selected.textContent === dict['TOOL_LOREM_' + unit.toUpperCase()], 'labels');
+            }
         }
-    } finally { host.remove(); screen.width = 390; }
-}
-
-async function language({doc,get,set,choose,toggle,output}) {
-    choose('bounce');
-    set('Delay',200);
-    toggle();
-    const before = output();
-    screen.width = 320;
-    for (const code of ['de','ar','it','ru','en']) {
-        const option = '.language-option[data-lang="'+code+'"]';
-        await until(() => doc.querySelector('button'+option), 'language');
-        const trigger = [...doc.querySelectorAll('.language-selector-btn')].find(node => node.offsetWidth);
-        trigger.click();
-        const target = doc.querySelector('.language-selector.open '+option);
-        check(target, 'language');
-        target.click();
-        await until(() => doc.documentElement.lang === code && doc.querySelector('button'+option), 'language');
-        check(doc === screen.contentDocument && output() === before && get('Delay').value === '200' &&
-            get('Loop').checked && doc.querySelector('[data-effect="bounce"]').getAttribute('aria-pressed')==='true','sync');
-        await doc.fonts.ready;
-        if (code === 'it' || code === 'ru') {
-            for (const span of doc.querySelectorAll('[data-effect] span,#animReplay span')) {
-                const text = span.firstChild;
-                check(text && text.nodeType === 3,'labels');
-                for (const word of text.data.matchAll(/[a-zA-ZÀ-ÿА-Яа-яЁё]+/g)) {
-                    const range = doc.createRange();
-                    range.setStart(text,word.index);
-                    range.setEnd(text,word.index+word[0].length);
-                    const bounds = range.getBoundingClientRect();
-                    const button = span.closest('button').getBoundingClientRect();
-                    const line = parseFloat(rendered(span).lineHeight);
-                    check(bounds.width>0 && bounds.height<line*1.6 &&
-                        bounds.left>=button.left-1 && bounds.right<=button.right+1,'wrapping');
+    },
+    async 'narrow-screen'() {
+        const doc = await open('de');
+        const text = generate(doc, 'paragraphs', 100);
+        const field = output(doc);
+        check(field.readOnly && field.dataset.clarityMask === 'true' && text.split('\n\n').length === 100);
+        for (const locale of ['ml', 'ar']) {
+            await change(doc, locale);
+            for (const [width, height] of [[320, 640], [640, 320]]) {
+                frame.width = width;
+                frame.height = height;
+                await until(() => doc.defaultView.innerWidth === width, 'layout');
+                await doc.fonts.ready;
+                const root = doc.documentElement;
+                check(root.scrollWidth <= root.clientWidth + 1, 'overflow');
+                for (const selector of ['#countInput', '#typeSelect', '.tool-checkbox-label',
+                    '#copyBtn', '#clearBtn', '#generateBtn']) {
+                    const rect = read(doc, selector).getBoundingClientRect();
+                    check(rect.width >= 44 && rect.height >= 44 && rect.left >= -1 &&
+                        rect.right <= root.clientWidth + 1, 'layout');
                 }
+                check(field.value === text && field.dir === 'ltr' &&
+                    field.scrollWidth <= field.clientWidth + 1 && field.scrollHeight > field.clientHeight, 'wrapping');
+                field.scrollTop = 60;
+                check(field.scrollTop > 0, 'overflow');
+                field.select();
+                check(field.selectionStart === 0 && field.selectionEnd === text.length, 'selection');
             }
         }
-        const bundle = await (await fetch('/strings/translated/pages/tools/css-animation-generator/'+code+'.json')).json();
-        check(doc.querySelector('[data-i18n="ANIM_Q5"]').textContent === bundle.strings.ANIM_Q5,'translation');
-    }
-    for (const page of pages) {
-        const localized = await openPage(screen,page.path);
-        const bundle = await (await fetch('/strings/translated/pages/tools/css-animation-generator/'+(page.locale || 'en')+'.json')).json();
-        for (let k = 1; k <= 5; k++) {
-            const heading = localized.querySelector('[data-i18n="ANIM_Q'+k+'"]');
-            const item = heading.closest('details');
-            if (!item.open) heading.click();
-            check(heading.textContent === bundle.strings['ANIM_Q'+k] && item.open &&
-                item.querySelector('p').textContent === bundle.strings['ANIM_A'+k], 'translation');
+        press(doc, '#clearBtn');
+        check(empty(doc), 'reset');
+    },
+    async 'help-groups'() {
+        const doc = await open();
+        for (const locale of ['en', 'ar']) {
+            const dict = locale === 'en' ? await labels(locale) : await change(doc, locale);
+            for (const [thisGroup, otherGroup] of [['.tool-guide', '.tool-faq'], ['.tool-faq', '.tool-guide']]) {
+                const group = read(doc, thisGroup);
+                const items = Array.from(group.querySelectorAll('details'));
+                const toggle = read(group, '.tool-accordion-toggle');
+                const otherOpen = () => read(doc, otherGroup + ' details[open]');
+                const label = value => toggle.title === value && toggle.getAttribute('aria-label') === value;
+                check(items.length > 1 && label(dict.PRICING_FAQ_EXPAND_ALL), 'labels');
+                press(group, 'summary');
+                check(items[0].open && !otherOpen(), 'controls');
+                press(group, 'summary');
+                toggle.click();
+                await until(() => items.every(item => item.open) && label(dict.PRICING_FAQ_COLLAPSE_ALL), 'labels');
+                check(!otherOpen(), 'controls');
+                toggle.click();
+                await until(() => items.every(item => !item.open) && label(dict.PRICING_FAQ_EXPAND_ALL), 'labels');
+                check(!otherOpen(), 'controls');
+            }
         }
+        const paths = doc.defaultView.performance.getEntriesByType('resource').map(r => new URL(r.name).pathname);
+        check(paths.some(path => path.endsWith('/lorem-ipsum-generator/ar.json')) &&
+            !paths.some(path => /^\/strings\/translated\/(?!languages\.)[^/]+\.json$/.test(path)), 'translation');
+    }
+};
+
+let samplePage;
+async function sample({ unit, size, fixed }) {
+    samplePage ??= await open();
+    const doc = samplePage;
+    press(doc, '#clearBtn');
+    check(empty(doc), 'reset');
+    const text = generate(doc, unit, size, fixed);
+    check(text && text.trim() === text && !read(doc, '#copyBtn').disabled);
+    if (unit === 'words') {
+        check(/^[a-z]+( [a-z]+)*$/.test(text) && text.split(' ').length === size, 'bounds');
+        if (fixed) check(text.split(' ').slice(0, 5).join(' ') === line.split(' ').slice(0, size).join(' '), 'initial');
+    } else {
+        const lines = text.split('\n\n');
+        for (const block of lines) {
+            check(block.endsWith('.') && block.slice(0, -1).split('. ').every(phrase =>
+                /^[A-Z][a-z]+(?:,? [a-z]+)+$/.test(phrase)), 'preview');
+        }
+        if (unit === 'sentences') {
+            check(!text.includes('\n') && text.match(/\./g)?.length === size, 'bounds');
+        } else {
+            check(lines.length === size && lines.every(p => p.split('. ').length > 1), 'bounds');
+        }
+        check(text.startsWith('Lorem ipsum dolor sit amet,') === fixed && text.endsWith('.'), 'initial');
     }
 }
 
-async function privacy({win, doc, get, set, choose, output}) {
-    const raw = new DOMParser().parseFromString(await (await fetch(pages[0].path)).text(),'text/html');
-    for (const content of [raw,doc]) {
-        const mask = '[data-clarity-mask="true"]';
-        for (const field of ['Easing','Preview','Loop','Seek','Clock','Css','Delay','DelayValue','Duration','DurationValue','Curve']) {
-            check(content.getElementById('anim'+field).closest(mask),'labels');
-        }
-        for (const element of content.querySelectorAll('#animWorkbench :is(button,label)')) {
-            check(!element.closest(mask),'labels');
-        }
-    }
-    const calls = [];
-    let clip;
-    win.gtag = (...args) => calls.push(args);
-    Object.defineProperty(win.navigator,'clipboard',{configurable:true,value:{async writeText(t){clip=t;}}});
-    choose('zoom-in');
-    set('Delay',3000);
-    get('Copy').click();
-    await until(() => calls.some(([type,action]) => type === 'event' && action === 'tool_success'),'events');
-    check(clip === output() && clip.includes('3000ms') && !/@keyframes|zoom-in|3000|ease-out/.test(JSON.stringify(calls)),'events');
-}
-
-async function execute(item) {
-    if (item.id === 'boot') return startup(screen);
-    if (item.id === 'quiet') return quiet(controls(screen.contentDocument));
-    if (item.name) return motion(controls(screen.contentDocument),item);
-    screen.width = 1024;
-    screen.height = 820;
-    const ui = controls(await openPage(screen));
-    const {get,set,output,choose,toggle} = ui;
-    switch (item.id) {
-        case 'scale':
-            for (const [ms,start] of [[100,3000],[5000,0],[4900,100],[5000,2900]]) {
-                set('Duration',ms);
-                set('Delay',start);
-                const info = ui.sample().effect.getTiming();
-                check(info.duration === ms && info.delay === start && output().includes(ms+'ms ease-out '+start+'ms'), 'bounds');
-            }
-            break;
-        case 'curves':
-            for (const value of ['ease-in-out','ease-in','linear','ease','ease-out']) {
-                set('Easing',value);
-                check(output().includes('400ms '+value+' 0ms') && rendered(get('Preview')).animationTimingFunction === value,'sync');
-            }
-            break;
-        case 'restore': {
-            const initial = output();
-            toggle();
-            choose('pulse');
-            set('Duration',100);
-            set('Delay',3000);
-            set('Easing','ease-in-out');
-            check(output().includes('pulse 100ms ease-in-out 3000ms infinite both'),'controls');
-            get('Reset').click();
-            check(get('Duration').value==='400' && get('Delay').value==='0' && !get('Loop').checked &&
-                get('Easing').value==='ease-out' && output()===initial && initial.includes('reveal 400ms ease-out 0ms 1 both') &&
-                ui.doc.querySelector('[data-effect="reveal"]').getAttribute('aria-pressed')==='true','reset');
-            break;
-        }
-        case 'clock': return transport(ui);
-        case 'dimensions': return layout(ui);
-        case 'switch': return language(ui);
-        case 'denied': case 'missing': case 'overlap': return copyTest(ui,item.id);
-        case 'project': case 'closed': return projectTest(ui,item.id === 'closed');
-        case 'telemetry': return privacy(ui);
-        default: throw Error('browser');
-    }
-}
-
-const results = [];
+const rows = [];
 for (const item of cases) {
     let status = 'pass';
-    try { await execute(item); }
-    catch (error) { status = error.message; }
-    results.push({id:item.id,status});
+    try {
+        if (item.unit) await sample(item);
+        else await tests[item.id]();
+    } catch (error) {
+        status = error.message && error.message !== 'pass' ? error.message : 'browser';
+    }
+    rows.push({ id: item.id, status });
 }
-await fetch('/done', {method:'POST', body:JSON.stringify(results)});
+await fetch('/done', { method: 'POST', body: JSON.stringify(rows) });
