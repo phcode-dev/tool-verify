@@ -1,10 +1,10 @@
 # Tool Verify
 
-Run the CSS Clip Path Generator from the static snapshot in `site/`. It contains five pages, 37 interface dictionaries, the language list, the publishing marker and 65 assets. The server listens on loopback. The workflow has no deployment step.
+Run HTML to Markdown from the static snapshot in `site/`. It contains five pages, 37 interface dictionaries, the language list, the publishing marker and 51 assets, including both conversion and rendering workers. The server listens on loopback. The workflow has no deployment step.
 
-Previous release checks are available for [PX to REM](https://github.com/phcode-dev/tool-verify/tree/94df72435a4d04ca07bf40cd160a709b5930cf37).
+Previous release checks are available for [Clip Path Generator](https://github.com/phcode-dev/tool-verify/tree/281136e08750c0ffcbc76d9c873153c0423ed0d4).
 
-Previous snapshots and checks are available for [PX to REM](https://github.com/phcode-dev/tool-verify/tree/8b18428649f133838489ead0eadf9acea7a93e60) and [Box Shadow Generator](https://github.com/phcode-dev/tool-verify/tree/e9d5577eccca0c446a1878b36313266e2ca2e39b).
+Previous snapshots and checks are available for [CSS Clip Path Generator](https://github.com/phcode-dev/tool-verify/tree/f5051cce3c08078b4d3c56025474c14e3dd859c8), [PX to REM](https://github.com/phcode-dev/tool-verify/tree/8b18428649f133838489ead0eadf9acea7a93e60) and [Box Shadow Generator](https://github.com/phcode-dev/tool-verify/tree/e9d5577eccca0c446a1878b36313266e2ca2e39b).
 
 ## Publishing marker
 
@@ -31,14 +31,16 @@ Run `npm run serve` to try the tool at the printed address. For other desktop en
 - Linux runs Chromium, Firefox and Android Emulator Chrome.
 - A final job checks that each browser reported the expected results and that the run produced no artifacts.
 
-Each browser runs 64 checks against the same snapshot.
+Each browser runs 47 checks against the same snapshot.
 
-- Four checks cover first file selection, control availability during startup, navigation without edits and preservation of a photo and shape during a language change.
-- Twelve drawing checks cover all six shapes in both preview frames. They compare the expected coordinates with the rendered image, the dots and the CSS sent to the clipboard.
-- Twelve interactions cover keyboard movement, dragging, adding and removing points, overlapping dots, minimum and maximum vertex counts, local images, invalid files, clipboard fallbacks, hit areas and narrow layouts.
-- Thirty-six language checks use the four translated routes and 32 menu selections. They compare the visible text with the shipped language files, verify that edits survive a language change, exercise the guide and FAQ and measure controls at phone widths.
+- Six conversions compare a heading and a relative link across editor input, `.html` files and `.htm` files. They check the result text, filename and UTF-8 download bytes.
+- The image and layout checks cover responsive candidates, explicit sources and preservation of text in presentation tables.
+- The other checks cover the sample, live edits, keyboard shortcuts, responsive layouts, preview, copy, undo and recovery. A fresh rendering worker reads saved Markdown so the checks can follow heading links and table footnotes and inspect lists, code, images and captions.
+- Language checks cover all five published routes and switching a draft to Spanish and Arabic. They compare controls, privacy text and help labels with the page dictionaries.
 
-The browser driver dispatches DOM events. It supplies generated image files, simulates the capture boundary for scripted pointer events and receives clipboard writes in the test page. Native finger input, system dialogs, pointer capture outside the browser and the system clipboard require separate device checks.
+The driver dispatches DOM events and supplies synthetic files. It captures clipboard writes and the proposed download name and Blob in the page. Native taps, system dialogs, the system clipboard and saving to disk require separate device checks. The snapshot includes the Markdown renderer. It checks related links by destination only.
+
+Recovery checks deliberately make the editor module unavailable, refuse one worker launch, delay a real conversion reply and control individual file reads. Privacy checks inspect masks, local resource timing, policy violations and analytics events in the test page. External requests are restricted by the runner.
 
 Every expected check must pass exactly once. The runner reports totals and a SHA-256 digest of the sorted successful check IDs. The final job compares those summaries with the plan.
 
@@ -46,4 +48,4 @@ The runner checks a digest over the sorted URL paths and file bytes before servi
 
 The snapshot retains the site's asset notices, including [Font Awesome Free](https://fontawesome.com/license/free) and [Bootstrap](https://getbootstrap.com/docs/4.6/about/license/). The bundled Caveat, Montserrat, Plus Jakarta Sans, Source Code Pro and Source Serif 4 fonts are distributed under the [SIL Open Font License](https://openfontlicense.org/open-font-license-official-text/).
 
-The first case delays the application module, checks that the visible label activates the file input and supplies a synthetic selection before releasing the original response. It verifies the result in the same page. This exercises DOM behavior and does not automate an operating-system picker. A separate delayed visit checks shape, frame, point and copy controls before and after startup. Additional cases check navigation with no work and preservation of a photo and edited shape during language changes.
+The first case delays the application module, checks that the visible label activates the file input and supplies a synthetic selection before releasing the original response. It verifies the result in the same page. This exercises DOM behavior and does not automate an operating-system picker.
