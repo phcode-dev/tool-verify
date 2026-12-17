@@ -1,45 +1,21 @@
 export const pages = [
     {
         "lang": "en",
-        "path": "/tools/docx-markdown-converter.html"
-    },
-    {
-        "lang": "de",
-        "path": "/tools/de/docx-markdown-converter.html"
-    },
-    {
-        "lang": "es",
-        "path": "/tools/es/docx-markdown-converter.html"
-    },
-    {
-        "lang": "fr",
-        "path": "/tools/fr/docx-markdown-converter.html"
-    },
-    {
-        "lang": "pt-br",
-        "path": "/tools/pt-br/docx-markdown-converter.html"
+        "path": "/tools/markdown-to-word.html"
     }
 ];
 export const cases = [
     {
-        "id": "read-en",
-        "page": 0
+        "id": "save-md",
+        "ext": "md"
     },
     {
-        "id": "read-de",
-        "page": 1
+        "id": "save-markdown",
+        "ext": "markdown"
     },
     {
-        "id": "read-es",
-        "page": 2
-    },
-    {
-        "id": "read-fr",
-        "page": 3
-    },
-    {
-        "id": "read-pt-br",
-        "page": 4
+        "id": "save-txt",
+        "ext": "txt"
     }
 ];
 

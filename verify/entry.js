@@ -59,10 +59,34 @@ export async function firstPick(frame) {
 }
 
 
-const sample = async () => new File([await (await fetch('/sample.docx')).blob()], 'lighthouse.docx', {
-    type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-});
-const converted = doc => doc.getElementById('mdOutput').textContent.trim() === 'North pier';
+const sample = (ext = 'md') => new File(['# North pier'], 'lighthouse.' + ext, { type:'text/plain' });
+const converted = doc => doc.getElementById('mdInput').value === '# North pier';
+
+// Read the main XML part of a small generated OOXML download in the browser.
+async function wordText(buffer) {
+    const view = new DataView(buffer);
+    const u16 = p => view.getUint16(p, true);
+    const u32 = p => view.getUint32(p, true);
+    const end = buffer.byteLength - 22;
+    requireResult(end >= 0 && u32(0) === 0x04034b50 && u32(end) === 0x06054b50, 'preview');
+    let start = u32(end + 16);
+    while (start < end) {
+        requireResult(u32(start) === 0x02014b50, 'preview');
+        const length = u16(start + 28);
+        const name = new TextDecoder().decode(buffer.slice(start + 46, start + 46 + length));
+        if (name === 'word/document.xml') {
+            const local = u32(start + 42);
+            const content = local + 30 + u16(local + 26) + u16(local + 28);
+            const compressed = new Blob([buffer.slice(content, content + u32(start + 20))]);
+            const xml = u16(start + 10) === 0 ? await compressed.text() :
+                await new Response(compressed.stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+            const doc = new DOMParser().parseFromString(xml, 'application/xml');
+            return Array.from(doc.getElementsByTagNameNS('*', 't'), el => el.textContent).join('');
+        }
+        start += 46 + length + u16(start + 30) + u16(start + 32);
+    }
+    throw Error('preview');
+}
 
 export async function documentCheck(frame, item) {
     localStorage.removeItem('phcode-language');
@@ -76,7 +100,7 @@ export async function documentCheck(frame, item) {
     const file = await sample(item.ext);
     choose(doc, file);
     await until(() => converted(doc), 'sync');
-    const button = doc.getElementById('downloadMdBtn');
+    const button = doc.getElementById('convertDocxBtn');
     const link = win.HTMLAnchorElement.prototype;
     const normal = link.click;
     const create = win.URL.createObjectURL;
@@ -95,9 +119,9 @@ export async function documentCheck(frame, item) {
         };
         button.click();
         await until(() => output, 'events');
-        requireResult(output.file === 'lighthouse.md', 'labels');
+        requireResult(output.file === 'lighthouse.docx', 'labels');
         const bytes = await output.bytes;
-        requireResult(new TextDecoder().decode(bytes) === doc.getElementById('mdOutput').textContent, 'preview');
+        requireResult((await wordText(bytes)).trim() === 'North pier', 'preview');
     } finally {
         link.click = normal;
         win.URL.createObjectURL = create;

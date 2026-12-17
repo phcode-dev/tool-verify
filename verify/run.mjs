@@ -8,7 +8,6 @@ import { fileURLToPath } from 'node:url';
 import { browserMatches, evidence } from './results.mjs';
 import { launchAndroid } from './android.mjs';
 import { checkSnapshot } from './snapshot.mjs';
-import { sampleWord } from './sample.mjs';
 import { cases, pages } from './plan.js';
 
 const exec = promisify(execFile);
@@ -26,7 +25,6 @@ for (const entry of readdirSync(root, { recursive: true, withFileTypes: true }))
 }
 if (files.get('/.nojekyll')?.length !== 0) throw Error('missing-or-invalid-publishing-marker');
 checkSnapshot(files);
-files.set('/sample.docx', sampleWord());
 files.delete('/.nojekyll'); // Include the marker in the digest and keep it off the HTTP server.
 if (!pages.length || pages.some(page => !files.has(page.path))) throw Error('missing-page');
 for (const name of ['entry.js', 'browser.js', 'plan.js']) files.set('/' + name, readFileSync(new URL(name, import.meta.url)));
