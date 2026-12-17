@@ -1,0 +1,524 @@
+<!DOCTYPE html><html lang="fr" dir="ltr"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+
+    <!-- Primary Meta Tags -->
+    <title>Générateur d'UUID &amp; Générateur de GUID en ligne | UUID v4 aléatoire</title>
+    <meta name="title" content="Générateur d'UUID &amp; Générateur de GUID en ligne | UUID v4 aléatoire">
+    <meta name="description" content="Générateur d'UUID/GUID en ligne gratuit. Générez instantanément des ID UUID v4 aléatoires avec des options de génération en masse, en majuscules et sans tirets. 100 % privé — s'exécute dans votre navigateur.">
+    <meta name="keywords" content="uuid generator, guid generator, random uuid, uuid v4, random guid, generate uuid, generate guid, uuid online, guid online, uuid v4 generator">
+    <link rel="canonical" href="https://phcode.dev/tools/fr/uuid-generator.html">
+
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://phcode.dev/tools/fr/uuid-generator.html">
+    <meta property="og:title" content="Générateur d'UUID &amp; Générateur de GUID en ligne | UUID v4 aléatoire">
+    <meta property="og:description" content="Générateur d'UUID/GUID en ligne gratuit. Générez instantanément des ID UUID v4 aléatoires avec des options de génération en masse, en majuscules et sans tirets. 100 % privé — s'exécute dans votre navigateur.">
+    <meta property="og:image" content="https://phcode.dev/assets/images/tools/uuid-generator.jpg">
+
+    <!-- Twitter -->
+    <meta property="twitter:card" content="summary_large_image">
+    <meta property="twitter:url" content="https://phcode.dev/tools/fr/uuid-generator.html">
+    <meta property="twitter:title" content="Générateur d'UUID &amp; Générateur de GUID en ligne | UUID v4 aléatoire">
+    <meta property="twitter:description" content="Générateur d'UUID/GUID en ligne gratuit. Générez instantanément des ID UUID v4 aléatoires avec des options de génération en masse, en majuscules et sans tirets. 100 % privé — s'exécute dans votre navigateur.">
+    <meta property="twitter:image" content="https://phcode.dev/assets/images/tools/uuid-generator.jpg">
+
+    <!-- Structured Data -->
+    <script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "name": "Générateur d'UUID & Générateur de GUID en ligne | UUID v4 aléatoire",
+      "url": "https://phcode.dev/tools/fr/uuid-generator.html",
+      "description": "Générateur d'UUID/GUID en ligne gratuit. Générez instantanément des ID UUID v4 aléatoires avec des options de génération en masse, en majuscules et sans tirets. 100 % privé — s'exécute dans votre navigateur.",
+      "publisher": {
+        "@type": "Organization",
+        "name": "core.ai",
+        "url": "https://phcode.dev"
+      },
+      "inLanguage": "fr",
+      "primaryImageOfPage": {
+        "@type": "ImageObject",
+        "url": "https://phcode.dev/assets/images/tools/uuid-generator.jpg"
+      },
+      "dateModified": "2026-12-18"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Accueil",
+          "item": "https://phcode.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Outils",
+          "item": "https://phcode.dev/tools/fr/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Générateur d'UUID",
+          "item": "https://phcode.dev/tools/fr/uuid-generator.html"
+        }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Quelle est la différence entre UUID et GUID ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "UUID et GUID sont deux noms désignant le même format d’identifiant de 128 bits. GUID signifie identifiant globalement unique. Si un formulaire demande un GUID aléatoire, vous pouvez utiliser un UUID v4 provenant de cette page."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Comment les UUID sont-ils générés ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Ce générateur utilise crypto.randomUUID() ou crypto.getRandomValues() de votre navigateur. Un UUID de version 4 contient 122 bits aléatoires. Les six autres bits indiquent sa version et sa variante. Vous pouvez reconnaître la version 4 au chiffre 4 au début du troisième groupe."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Quelle est la différence entre les UUID v4 et v7 ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "La version 4 utilise des valeurs aléatoires. La version 7 commence par un horodatage permettant de classer les identifiants par ordre chronologique. Cet outil génère uniquement des UUID v4. Si vous avez besoin du même identifiant chaque fois que vous fournissez un nom et un espace de noms, recherchez un générateur de version 5."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Les UUID sont-ils sécurisés ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Le générateur utilise une source d’aléa cryptographiquement sûre dans votre navigateur. Il conserve les valeurs générées sur votre appareil. Utilisez les UUID pour identifier les enregistrements et vérifiez les autorisations séparément. Connaître un identifiant ne doit jamais donner accès à un enregistrement."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Deux UUID générés peuvent-ils être identiques ?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Oui. Deux UUID aléatoires peuvent être identiques, bien que cela soit extrêmement improbable. Si un doublon risque de poser problème, vérifiez son absence lors de l’enregistrement de l’identifiant et générez-en un autre si nécessaire."
+          }
+        }
+      ],
+      "inLanguage": "fr"
+    }
+  ]
+}</script>
+
+    <!-- Bootstrap CSS -->
+    <link rel="preload" href="../../assets/PlusJakartaSans-500-latin-eXO_dkmS.woff2" as="font" type="font/woff2" crossorigin="">
+
+    <!-- Font Awesome -->
+
+    <!-- Custom CSS -->
+
+    <link rel="icon" type="image/png" href="../../assets/fav-C-P3qZFj.png">
+  <script type="module" crossorigin="" src="../../assets/tool-uuid-DlFIbwHa.js"></script>
+  <link rel="modulepreload" crossorigin="" href="../../assets/modulepreload-polyfill-YP0FEG5d.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/i18n-70Z9cEw6.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/analytics-Fru-lfLB.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/navigation-disclosure-Bs2NotQ2.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/tools-page-58Fljr8A.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/black-friday-strip-DEvVV21V.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/tools-common-DX9A5p-0.js">
+  <link rel="stylesheet" crossorigin="" href="../../assets/i18n-BUZfADF5.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/tools-page-BzryJgvU.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/black-friday-strip-BTGN2p9p.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/tool-uuid-fxZEJCVM.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/footer-D15NCDW2.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/fonts-Wp9x-aTJ.css">
+<meta property="og:locale" content="fr_FR">
+    <link rel="alternate" hreflang="en" href="https://phcode.dev/tools/uuid-generator.html">
+    <link rel="alternate" hreflang="es" href="https://phcode.dev/tools/es/uuid-generator.html">
+    <link rel="alternate" hreflang="pt-BR" href="https://phcode.dev/tools/pt-br/uuid-generator.html">
+    <link rel="alternate" hreflang="de" href="https://phcode.dev/tools/de/uuid-generator.html">
+    <link rel="alternate" hreflang="fr" href="https://phcode.dev/tools/fr/uuid-generator.html">
+    <link rel="alternate" hreflang="x-default" href="https://phcode.dev/tools/uuid-generator.html">
+</head>
+<body class="tools-page-body">
+    <!-- Navigation -->
+    <a class="skip-link" href="#mainContent" data-i18n="SKIP_TO_CONTENT">Passer au contenu</a>
+
+    <!-- Black Friday 2026 strip, site-wide (css/black-friday-strip.css, js/black-friday-strip.js); the whole bar links to pricing -->
+    <a class="bf-strip" id="bfStrip" href="../../pricing.html">
+        <span class="bf-strip-text"><b data-i18n="BF_STRIP_TITLE">Promotions du Black Friday</b> · <span data-i18n="BF_STRIP_TEXT">Économisez 40 $ chaque année sur Phoenix Pro</span></span>
+        <span class="bf-strip-timer" dir="ltr"><span class="bf-strip-days" hidden=""><span id="bfStripDays"></span><span data-i18n="BF_DAY_SUFFIX">j</span> </span><span id="bfStripClock">--:--:--</span></span>
+        <span class="bf-strip-arrow" aria-hidden="true">→</span>
+    </a>
+    <nav class="navbar navbar-expand-lg" id="mainNav" data-navbar-mode="floating">
+        <a class="navbar-brand" href="../../">
+            <img src="../../assets/nav-logo-Buel7EpO.svg" alt="">
+            <span class="navFixed-text">Phoenix Code</span>
+        </a>
+        <div class="language-selector language-selector-mobile" id="languageSelectorMobile">
+            <button class="language-selector-btn" aria-label="Select language" aria-expanded="false">
+                <span class="current-lang">EN</span>
+                <svg class="chevron-icon" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2 3.5 5 6.5l3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+            </button>
+            <div class="language-dropdown">
+                <div class="language-dropdown-header" data-i18n="SELECT_LANGUAGE">Sélectionner la langue</div>
+                <div class="language-list"><a class="language-option" href="/tools/uuid-generator.html" hreflang="en" lang="en"><span class="lang-native">English</span> <span class="lang-code">en</span></a><a class="language-option" href="/tools/es/uuid-generator.html" hreflang="es" lang="es"><span class="lang-native">Español</span> <span class="lang-code">es</span></a><a class="language-option" href="/tools/pt-br/uuid-generator.html" hreflang="pt-BR" lang="pt-BR"><span class="lang-native">Português (Brasil)</span> <span class="lang-code">pt-br</span></a><a class="language-option" href="/tools/de/uuid-generator.html" hreflang="de" lang="de"><span class="lang-native">Deutsch</span> <span class="lang-code">de</span></a><a class="language-option active" href="/tools/fr/uuid-generator.html" hreflang="fr" lang="fr" aria-current="page"><span class="lang-native">Français</span> <span class="lang-code">fr</span></a></div>
+            </div>
+        </div>
+        <button class="navbar-toggler" type="button" id="navbarToggle" aria-label="Toggle navigation">
+            <svg class="nav-toggle-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>
+        </button>
+
+        <div class="navbar-collapse" id="navbarSupportedContent">
+            <ul class="navbar-nav mr-auto"></ul>
+            <div class="div-inline my-2 my-lg-0">
+                <div class="language-selector language-selector-desktop" id="languageSelectorDesktop">
+                    <button class="language-selector-btn" aria-label="Select language" aria-expanded="false">
+                        <span class="current-lang">EN</span>
+                        <svg class="chevron-icon" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2 3.5 5 6.5l3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                    </button>
+                    <div class="language-dropdown">
+                        <div class="language-dropdown-header" data-i18n="SELECT_LANGUAGE">Sélectionner la langue</div>
+                        <div class="language-list"><a class="language-option" href="/tools/uuid-generator.html" hreflang="en" lang="en"><span class="lang-native">English</span> <span class="lang-code">en</span></a><a class="language-option" href="/tools/es/uuid-generator.html" hreflang="es" lang="es"><span class="lang-native">Español</span> <span class="lang-code">es</span></a><a class="language-option" href="/tools/pt-br/uuid-generator.html" hreflang="pt-BR" lang="pt-BR"><span class="lang-native">Português (Brasil)</span> <span class="lang-code">pt-br</span></a><a class="language-option" href="/tools/de/uuid-generator.html" hreflang="de" lang="de"><span class="lang-native">Deutsch</span> <span class="lang-code">de</span></a><a class="language-option active" href="/tools/fr/uuid-generator.html" hreflang="fr" lang="fr" aria-current="page"><span class="lang-native">Français</span> <span class="lang-code">fr</span></a></div>
+                    </div>
+                </div>
+                <ul class="navbar-nav mr-auto">
+                    <li class="nav-item active">
+                        <a class="nav-link" href="../../" data-i18n="NAV_PRODUCT">Produit</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" href="../../pricing.html" data-i18n="NAV_PRICING">Tarifs</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" href="./" data-i18n="NAV_TOOLS">Outils</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" target="_blank" rel="noopener" href="https://docs.phcode.dev/" data-i18n="NAV_DOCS">Documentation</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" target="_blank" rel="noopener" href="https://account.phcode.dev/" data-i18n="NAV_ACCOUNT">Compte</a>
+                    </li>
+                </ul>
+                <ul class="social-icons-group">
+                    <li>
+                        <a class="nav-link icon" href="https://github.com/phcode-dev/phoenix" target="_blank" rel="noopener" aria-label="GitHub">
+                            <img class="navbar-nav-svg" src="../../assets/social-github-CCrP7rCh.svg" alt="GitHub">
+                        </a>
+                    </li>
+                    <li>
+                        <a class="nav-link icon" href="https://www.youtube.com/channel/UCNK2a8DKqPQQe3GlfTk-RHg" target="_blank" rel="noopener" aria-label="YouTube">
+                            <img class="navbar-nav-svg" src="../../assets/social-youtube-D-aorQBB.svg" alt="YouTube">
+                        </a>
+                    </li>
+                    <li data-hide-on-scroll-past-hero="">
+                        <a class="nav-link icon" href="https://discord.com/invite/rBpTBPttca" target="_blank" rel="noopener" aria-label="Discord">
+                            <img class="navbar-nav-svg" src="../../assets/social-discord-B-cX2zA9.svg" alt="Discord">
+                        </a>
+                    </li>
+                    <li data-hide-on-scroll-past-hero="">
+                        <a class="nav-link icon" href="https://x.com/phcodedev" target="_blank" rel="noopener" aria-label="X">
+                            <img class="navbar-nav-svg" src="../../assets/social-twitter-DT2l_gC7.svg" alt="Twitter">
+                        </a>
+                    </li>
+                    <li class="nav-download-li">
+                        <a class="nav-download-btn primary-button" href="../../" id="navDownloadBtn" aria-label="Download Phoenix Code">
+                            <svg class="bi-download" viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true"><path class="bi-download-tray" d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5"></path><path class="bi-download-arrow" d="M7.646 11.854a.5.5 0 0 0 .708 0l3-3a.5.5 0 0 0-.708-.708L8.5 10.293V1.5a.5.5 0 0 0-1 0v8.793L5.354 8.146a.5.5 0 1 0-.708.708z"></path></svg>
+                            <span data-i18n="DOWNLOAD">Télécharger</span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <main id="mainContent" tabindex="-1">
+
+    <!-- Hero Section -->
+        <section class="tools-hero">
+            <div class="container">
+                <a href="./" class="tools-hero-back"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span data-i18n="TOOLS_ALL_TOOLS">Tous les outils</span></a>
+                <h1 class="tools-hero-title" data-i18n="TOOL_UUID_GENERATOR_TITLE">Générateur d'UUID</h1>
+                <p class="tools-hero-subtitle" data-i18n="TOOL_UUID_GENERATOR_SUBTITLE">Générez instantanément des UUID/GUID v4 aléatoires. Prend en charge la génération en masse, les majuscules et le formatage sans tirets.</p>
+                <div class="privacy-badge" tabindex="0" aria-describedby="privacyTip">
+                    <i class="fa-solid fa-shield-halved"></i>
+                    <span data-i18n="TOOL_UUID_PRIVACY">Vos UUID restent sur cet appareil</span>
+                    <span class="privacy-badge-tip" id="privacyTip" role="tooltip" data-i18n="TOOL_UUID_PRIVACY_TIP">Votre navigateur génère chaque UUID localement. Le générateur n’envoie pas les valeurs à un serveur.</span>
+                </div>
+            </div>
+        </section>
+
+    <!-- Tool Workspace -->
+    <section class="tool-workspace">
+        <div class="container">
+            <div class="tool-panel uuid-generator">
+                <span class="tool-sr-live" aria-live="polite"></span>
+                <span hidden="" data-i18n="TOOLS_COPIED">Copié !</span>
+                <span hidden="" data-i18n="JSON_TREE_COPY_ERROR">La copie a été bloquée par votre navigateur. Sélectionnez et copiez le texte manuellement.</span>
+                <div class="tool-toolbar">
+                    <div class="tool-toolbar-group">
+                        <label class="tool-checkbox-label">
+                            <input type="checkbox" id="uppercaseCheckbox">
+                            <span data-i18n="TOOL_UUID_UPPERCASE">Majuscules</span>
+                        </label>
+                        <label class="tool-checkbox-label">
+                            <input type="checkbox" id="noHyphensCheckbox">
+                            <span data-i18n="TOOL_UUID_NO_HYPHENS">Sans tirets</span>
+                        </label>
+                    </div>
+                    <div class="tool-toolbar-group">
+                        <button disabled="" id="clearBtn" class="tool-btn-icon" data-i18n-aria-label="TOOLS_CLEAR" aria-label="Effacer"><i class="fa-solid fa-xmark"></i> <span data-i18n="TOOLS_CLEAR">Effacer</span></button>
+                    </div>
+                </div>
+
+                <div class="tool-actions">
+                    <button disabled="" id="generateBtn" class="tool-btn"><i class="fa-solid fa-rotate"></i> <span data-i18n="TOOL_UUID_GENERATE_NEW">Générer un nouvel UUID</span></button>
+                </div>
+
+                <div class="tool-live-display tool-stack">
+                    <div class="tool-live-label" data-i18n="TOOL_UUID_GENERATED_LABEL">UUID généré</div>
+                    <div class="tool-live-value-row">
+                        <span class="tool-live-value" id="uuidDisplay" data-clarity-mask="true">-</span>
+                        <button id="copySingleBtn" class="tool-copy-inline" data-i18n-aria-label="TOOLS_COPY" aria-label="Copier" disabled="">
+                            <i class="fa-regular fa-copy"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="tool-conversion-section tool-flush">
+                    <div class="tool-textarea-label">
+                        <span class="tool-conversion-title tool-flush" data-i18n="TOOL_UUID_BULK_GENERATION">Génération en masse</span>
+                        <button id="copyAllBtn" class="tool-btn-icon" disabled=""><i class="fa-regular fa-copy"></i> <span data-i18n="TOOL_UUID_COPY_ALL">Tout copier</span></button>
+                    </div>
+                    <div class="tool-actions">
+                        <input type="number" id="bulkCount" class="tool-number-input" value="10" min="1" max="100" step="1" required="" inputmode="numeric" data-i18n-aria-label="TOOL_UUID_BULK_COUNT" aria-label="Nombre">
+                        <button disabled="" id="bulkGenerateBtn" class="tool-btn-secondary"><i class="fa-solid fa-layer-group"></i> <span data-i18n="TOOL_UUID_GENERATE_BULK">Générer en masse</span></button>
+                    </div>
+                    <textarea id="bulkOutput" class="tool-textarea tool-stack-sm" readonly="" data-i18n-placeholder="TOOL_UUID_BULK_PLACEHOLDER" placeholder="Les UUID générés en masse s'afficheront ici..." data-clarity-mask="true"></textarea>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Tool guide and FAQ -->
+        <section class="tool-help">
+            <div class="container">
+                <div class="tool-guide-row tool-guide">
+                    <div class="tool-guide-head">
+                        <p class="tool-guide-title" data-i18n="TOOLS_GUIDE_TITLE">À propos de cet outil</p>
+                        <button type="button" class="tool-accordion-toggle" title="Tout développer" aria-label="Tout développer" data-i18n-title="PRICING_FAQ_EXPAND_ALL" data-i18n-aria-label="PRICING_FAQ_EXPAND_ALL"><i class="fa-solid fa-angles-down" aria-hidden="true"></i></button>
+                    </div>
+                    <div class="tool-accordion">
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="TOOL_UUID_SEO_TITLE">Qu'est-ce qu'un UUID (ou GUID) ?</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n="TOOL_UUID_SEO_DESC">Un UUID est un identifiant universellement unique. Vous pouvez l’utiliser pour identifier un enregistrement ou un fichier sans demander le prochain numéro à un service central. Un UUID classique comporte 32 chiffres hexadécimaux et quatre traits d’union, soit 36 caractères au total.</p>
+                            </div>
+                        </details>
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="TOOL_UUID_SEO_V4_TITLE">Comment générer un UUID ou un lot d’UUID</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n-html="TOOL_UUID_SEO_V4_DESC">Choisissez <strong>Générer un nouvel UUID</strong> pour obtenir un identifiant aléatoire. Pour un lot, saisissez un nombre entier compris entre 1 et 100, choisissez <strong>Générer en masse</strong>, puis utilisez <strong>Tout copier</strong>. Par exemple, saisissez 3 pour obtenir trois UUID sur des lignes distinctes. Un nombre invalide laisse votre lot précédent intact.</p>
+                            </div>
+                        </details>
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="TOOL_UUID_SEO_USES_TITLE">Comment modifier le format des UUID</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n="TOOL_UUID_SEO_USES_DESC">Les options Majuscules et Sans traits d’union modifient l’apparence de vos identifiants. Par exemple, les deux premiers groupes a1b2c3d4-e5f6 s’affichent sous la forme A1B2C3D4E5F6 lorsque les deux options sont activées. Désactivez-les pour rétablir le format d’origine.</p>
+                            </div>
+                        </details>
+                    </div>
+                </div>
+                <div class="tool-guide-row tool-faq">
+                    <div class="tool-guide-head">
+                        <h2 class="tool-guide-title" data-i18n="FAQ_TITLE">Foire aux questions</h2>
+                        <button type="button" class="tool-accordion-toggle" title="Tout développer" aria-label="Tout développer" data-i18n-title="PRICING_FAQ_EXPAND_ALL" data-i18n-aria-label="PRICING_FAQ_EXPAND_ALL"><i class="fa-solid fa-angles-down" aria-hidden="true"></i></button>
+                    </div>
+                    <div class="tool-accordion">
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="TOOL_UUID_SEO_FAQ_Q1">Quelle est la différence entre UUID et GUID ?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="TOOL_UUID_SEO_FAQ_A1">UUID et GUID sont deux noms désignant le même format d’identifiant de 128 bits. GUID signifie identifiant globalement unique. Si un formulaire demande un GUID aléatoire, vous pouvez utiliser un UUID v4 provenant de cette page.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="TOOL_UUID_SEO_FAQ_Q2">Comment les UUID sont-ils générés ?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="TOOL_UUID_SEO_FAQ_A2">Ce générateur utilise crypto.randomUUID() ou crypto.getRandomValues() de votre navigateur. Un UUID de version 4 contient 122 bits aléatoires. Les six autres bits indiquent sa version et sa variante. Vous pouvez reconnaître la version 4 au chiffre 4 au début du troisième groupe.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="TOOL_UUID_SEO_FAQ_Q3">Quelle est la différence entre les UUID v4 et v7 ?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="TOOL_UUID_SEO_FAQ_A3">La version 4 utilise des valeurs aléatoires. La version 7 commence par un horodatage permettant de classer les identifiants par ordre chronologique. Cet outil génère uniquement des UUID v4. Si vous avez besoin du même identifiant chaque fois que vous fournissez un nom et un espace de noms, recherchez un générateur de version 5.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="TOOL_UUID_SEO_FAQ_Q4">Les UUID sont-ils sécurisés ?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="TOOL_UUID_SEO_FAQ_A4">Le générateur utilise une source d’aléa cryptographiquement sûre dans votre navigateur. Il conserve les valeurs générées sur votre appareil. Utilisez les UUID pour identifier les enregistrements et vérifiez les autorisations séparément. Connaître un identifiant ne doit jamais donner accès à un enregistrement.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="TOOL_UUID_FAQ_DUPLICATES_Q">Deux UUID générés peuvent-ils être identiques ?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="TOOL_UUID_FAQ_DUPLICATES_A">Oui. Deux UUID aléatoires peuvent être identiques, bien que cela soit extrêmement improbable. Si un doublon risque de poser problème, vérifiez son absence lors de l’enregistrement de l’identifiant et générez-en un autre si nécessaire.</p>
+                        </details>
+                    </div>
+                </div>
+            <p class="tool-last-updated">Dernière mise à jour : <time datetime="2026-12-18">18 décembre 2026</time></p>
+</div>
+        </section>
+
+    <!-- CTA Section -->
+        <section class="tools-cta">
+            <div class="container">
+                <img class="tools-cta-logo" src="../../assets/nav-logo-Buel7EpO.svg" alt="" width="56" height="56">
+                <h2 data-i18n="TOOLS_CTA_TITLE">Créez avec Phoenix Code</h2>
+                <p data-i18n="TOOLS_CTA_DESC_UUID_GENERATOR">Insérez des identifiants dans votre JSON, votre JavaScript ou vos données de test, retrouvez-les dans tout votre projet grâce à la recherche et créez des commits avec Git intégré.</p>
+                <div class="tools-cta-actions">
+                    <a href="../../" class="primary-button" data-i18n="DOWNLOAD">Télécharger</a>
+                    <a href="https://web.phcode.dev/" class="tool-text-link" target="_blank" rel="noopener" data-i18n="TOOLS_CTA_WEB">Ouvrir dans le navigateur</a>
+                </div>
+            </div>
+        </section>
+
+    <!-- Related Tools -->
+        <section class="related-tools">
+            <div class="container">
+                <h2 data-i18n="RELATED_TOOLS">Outils associés</h2>
+                <div class="related-tools-grid">
+                    <a href="hash-generator.html" class="tool-card">
+                        <div class="tool-card-icon"><i class="fa-solid fa-hashtag" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_HASH_GENERATOR">Générateur de hachage</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_HASH_GENERATOR_DESC">Générez des hachages MD5 et SHA à partir de texte</p>
+                    </a>
+                    <a href="unix-timestamp-converter.html" class="tool-card">
+                        <div class="tool-card-icon"><i class="fa-solid fa-clock" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_TIMESTAMP_CONVERTER">Convertisseur d'horodatage Unix</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_TIMESTAMP_CONVERTER_DESC">Convertir les horodatages en dates et vice versa</p>
+                    </a>
+                    <a href="base64-encode-decode.html" class="tool-card">
+                        <div class="tool-card-icon tool-card-glyph" aria-hidden="true">64</div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_BASE64">Encodeur &amp; Décodeur Base64</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_BASE64_DESC">Encodez et décodez du texte au format Base64. Prend en charge les caractères UTF-8.</p>
+                    </a>
+                    <a href="json-formatter.html" class="tool-card">
+                        <div class="tool-card-icon tool-card-glyph" aria-hidden="true">{ }</div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_JSON_FORMATTER">Formateur JSON</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_JSON_FORMATTER_DESC">Formatez, validez et explorez du JSON. Ouvrez un fichier local, parcourez une arborescence pliable, et copiez ou téléchargez le résultat.</p>
+                    </a>
+                    <a href="lorem-ipsum-generator.html" class="tool-card">
+                        <div class="tool-card-icon"><i class="fa-solid fa-paragraph" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_LOREM_IPSUM">Générateur de Lorem Ipsum</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_LOREM_IPSUM_DESC">Générer du texte de remplissage pour les maquettes</p>
+                    </a>
+                    <a href="./" class="tool-card tool-card-all">
+                        <div class="tool-card-icon"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOLS_ALL_TOOLS">Tous les outils</h3>
+                        <p class="tool-card-description" data-i18n="TOOLS_ALL_TOOLS_DESC">Retrouvez tous les outils gratuits au même endroit</p>
+                    </a>
+                </div>
+            </div>
+        </section>
+
+    <!-- Footer -->
+    </main>
+
+    <footer class="site-footer" id="site-footer">
+        <div class="footer-inner">
+            <div class="footer-grid">
+                <div class="footer-about">
+                    <a href="../../" class="footer-brand-link"><img src="../../assets/nav-logo-Buel7EpO.svg" alt="" width="28" height="28" class="footer-brand-logo"><span data-i18n="BRAND_NAME">Phoenix Code</span></a>
+                    <p class="footer-about-text" data-i18n-html="BRAND_TAGLINE">Un <strong>éditeur visuel</strong> pour sites web, applications web et Markdown.</p>
+                </div>
+                <nav class="footer-nav" aria-labelledby="footer-heading-product">
+                    <h2 class="footer-nav-title" id="footer-heading-product" data-i18n="NAV_PRODUCT">Produit</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="../../downloads.html" data-i18n="DOWNLOAD">Télécharger</a></li>
+                        <li><a href="../../pricing.html" data-i18n="NAV_PRICING">Tarifs</a></li>
+                        <li><a href="../../fr/markdown-editor.html" data-i18n="RD_LANG_LABEL">Éditeur Markdown</a></li>
+                        <li><a href="./" data-i18n="NAV_TOOLS">Outils</a></li>
+                        <li><a href="https://account.phcode.dev" target="_blank" rel="noopener"><span data-i18n="NAV_ACCOUNT">Compte</span><span class="footer-external" aria-hidden="true">↗</span></a></li>
+                    </ul>
+                </nav>
+                <nav class="footer-nav" aria-labelledby="footer-heading-resources">
+                    <h2 class="footer-nav-title" id="footer-heading-resources" data-i18n="FOOTER_RESOURCES">Ressources</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="https://docs.phcode.dev/" target="_blank" rel="noopener"><span data-i18n="DOCUMENTATION">Documentation</span><span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://account.phcode.dev?returnUrl=https%3A%2F%2Faccount.phcode.dev%2F%23support" target="_blank" rel="noopener"><span data-i18n="SUPPORT">Assistance</span><span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="../../brackets-text-editor.html" data-i18n="MIGRATE_FROM_BRACKETS">Migrer depuis l’éditeur Brackets</a></li>
+                    </ul>
+                </nav>
+                <nav class="footer-nav" aria-labelledby="footer-heading-company">
+                    <h2 class="footer-nav-title" id="footer-heading-company" data-i18n="FOOTER_COMPANY">Entreprise</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="../../about.html" data-i18n="ABOUT">À propos</a></li>
+                        <li><a href="../../privacy.html" data-i18n="PRIVACY_POLICY">Politique de confidentialité</a></li>
+                        <li><a href="../../terms-of-service.html" data-i18n="TERMS_OF_SERVICE">Conditions d'utilisation</a></li>
+                        <li><a href="../../terms.html" data-i18n="LICENSES_TERMS">Licences et Conditions</a></li>
+                    </ul>
+                </nav>
+                <nav class="footer-nav" aria-labelledby="footer-heading-community">
+                    <h2 class="footer-nav-title" id="footer-heading-community" data-i18n="RD_FT_COMMUNITY">Communauté</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="https://github.com/phcode-dev/phoenix" target="_blank" rel="noopener">GitHub<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://www.youtube.com/channel/UCNK2a8DKqPQQe3GlfTk-RHg" target="_blank" rel="noopener">YouTube<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://discord.com/invite/rBpTBPttca" target="_blank" rel="noopener">Discord<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://x.com/phcodedev" target="_blank" rel="noopener">X<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                    </ul>
+                </nav>
+            </div>
+            <div class="footer-legal">
+                <p>© <span id="currentYear">2026</span> core.ai</p>
+                <p data-i18n-html="MADE_WITH_LOVE">Développé avec <span class="heart-icon">❤︎</span> et JavaScript dans Phoenix Code</p>
+                <p data-i18n-html="BUILT_BY_BRACKETS">Conçu pour vous par l’équipe de développement de <a href="https://brackets.io" target="_blank" rel="noopener">brackets.io</a></p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+
+    <!-- Microsoft Clarity -->
+    <script type="text/javascript">
+        (function(c,l,a,r,i,t,y){
+            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "l7tf5yjp2p");
+    </script>
+
+    <!-- Google Analytics -->
+    <!--
+      GA is ONLY loaded when the page is served from phcode.dev itself. Any
+      other host (localhost, LAN IPs, preview/staging deploys, file://) skips
+      it, so development and test runs never pollute production analytics.
+      To enable it anywhere else, run this in the devtools console and reload:
+          localStorage.setItem('enable_ga', 'true')
+      and localStorage.removeItem('enable_ga') to turn it back off.
+      The gtag() stub below is always defined, so tracking calls elsewhere on
+      the page stay harmless no-ops (queued in dataLayer, never sent) when the
+      GA library is not loaded.
+    -->
+    <script>
+        (function () {
+            var isProductionHost = location.hostname === 'phcode.dev';
+            var forceEnabled = false;
+            try {
+                forceEnabled = !!localStorage.getItem('enable_ga');
+            } catch (e) { /* storage blocked, treat as not enabled */ }
+            if (!isProductionHost && !forceEnabled) {
+                return;
+            }
+            var gaScript = document.createElement('script');
+            gaScript.async = true;
+            gaScript.src = 'https://www.googletagmanager.com/gtag/js?id=G-BC29335838';
+            document.head.appendChild(gaScript);
+        })();
+    </script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+        gtag('config', 'G-BC29335838');
+    </script>
+
+
+</body></html>

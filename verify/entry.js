@@ -13,7 +13,7 @@ export async function until(predicate, reason = 'timeout') {
     }
 }
 export const read = (doc, selector) => doc.querySelector(selector);
-export const output = doc => read(doc, '#output');
+export const output = doc => read(doc, '#bulkOutput');
 export const press = (doc, selector) => read(doc, selector).click();
 export async function labels(locale) {
     const response = await fetch(bundle(locale));
@@ -31,7 +31,7 @@ export async function open(locale = 'en', ready = true) {
         return next && next !== previous && next.location.pathname === path && output(next);
     }, 'navigation');
     const doc = frame.contentDocument;
-    if (ready) await until(() => output(doc).value && read(doc, 'button.language-option.active'));
+    if (ready) await until(() => single(doc).length === 36 && read(doc, 'button.language-option.active'));
     return doc;
 }
 export async function pending(index, run) {
@@ -49,15 +49,17 @@ export function setField(doc, selector, value) {
         field.dispatchEvent(new doc.defaultView.Event(type, { bubbles: true }));
     }
 }
-export function setup(doc, unit, size, fixed = true) {
-    setField(doc, '#typeSelect', unit);
-    setField(doc, '#countInput', size);
-    if (read(doc, '#startWithLorem').checked !== fixed) press(doc, '.tool-checkbox-label');
-    check(read(doc, '#startWithLorem').checked === fixed);
+export const single = doc => read(doc, '#uuidDisplay').textContent;
+export function setOptions(doc, uppercase, compact) {
+    for (const [id, selected] of [['#uppercaseCheckbox', uppercase], ['#noHyphensCheckbox', compact]]) {
+        const node = read(doc, id);
+        if (node.checked !== selected) node.closest('label').click();
+        check(node.checked === selected);
+    }
 }
-export function generate(doc, ...settings) {
-    setup(doc, ...settings);
-    press(doc, '#generateBtn');
+export function generate(doc, count) {
+    setField(doc, '#bulkCount', count);
+    press(doc, '#bulkGenerateBtn');
     return output(doc).value;
 }
 export function menu(doc, selector) {
@@ -72,7 +74,7 @@ export async function change(doc, locale) {
     const expected = await labels(locale);
     menu(doc, 'button[data-lang="' + locale + '"]');
     await until(() => frame.contentDocument === doc && doc.documentElement.lang.toLowerCase() === locale &&
-        read(doc, '#generateLabel').textContent === expected.TOOLS_GENERATE &&
+        read(doc, '#generateBtn').textContent.trim() === expected.TOOL_UUID_GENERATE_NEW.trim() &&
         read(doc, 'button.language-option.active').dataset.lang === locale, 'language');
     return expected;
 }

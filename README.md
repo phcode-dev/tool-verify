@@ -1,5 +1,5 @@
-# Lorem Ipsum Generator verification
+# UUID Generator verification
 
-Run `npm ci`, install Playwright Chromium and run `npm test` with Node 24. The runner serves the pinned site on loopback. It delays three individual responses to exercise first use and language changes during startup.
+With Node 24, run `npm ci`, `npx playwright install chromium` and `npm test`. The runner serves the pinned snapshot on loopback. It holds the generator module and two dictionary responses to test the first batch, language changes and copy feedback during startup.
 
-The checks cover output shape and counts, validation, language switching, clipboard outcomes, translated control names, help and narrow layouts. They drive browser DOM controls and simulate clipboard outcomes inside an isolated frame. They do not read the system clipboard or emulate native touch gestures. Reports contain case counts and a fingerprint of successful checks.
+Checks cover version and variant bits, count validation, case and separator options, clear and copy actions, active results during language changes, narrow layouts, and translated guide and FAQ controls. The driver uses DOM controls inside a separate frame. It simulates clipboard outcomes and hides the UUID shortcut for one test using the browser's own random bytes. It does not read the system clipboard or emulate native touch gestures. Only counts and a fingerprint of the executed checks appear in successful reports.
