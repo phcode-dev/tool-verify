@@ -148,8 +148,9 @@ const tests = {
         const path = pages.find(page => page.locale === 'es').path;
         await until(() => {
             const next = frame.contentDocument;
-            return next && next !== doc && next.location.pathname === path && next.documentElement.lang === 'es' &&
-                hasMenu(next) && result(next).startsWith('Lorem ipsum');
+            // Navigation can expose the new document before its first element has parsed.
+            return next && next !== doc && next.location.pathname === path && next.documentElement?.lang === 'es' &&
+                hasMenu(next) && output(next)?.value.startsWith('Lorem ipsum');
         }, 'navigation');
     },
     async names() {

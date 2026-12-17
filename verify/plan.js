@@ -4,7 +4,7 @@ export const pages = ['en', 'pt-br', 'es', 'fr', 'de'].map(locale => ({
     locale,
     path: '/tools/' + (locale === 'en' ? '' : locale + '/') + slug + '.html'
 }));
-pages[0].delays = ['/assets/tool-lorem-ipsum-QYgDdCz0.js', bundle('pt-br'), bundle('es')];
+pages[0].delays = ['/assets/tool-lorem-ipsum-jIS32EJ0.js', bundle('pt-br'), bundle('es')];
 
 export const cases = [
     'startup', 'before-dictionary', 'static-menu', 'number-errors', 'hundred',
