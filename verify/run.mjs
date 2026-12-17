@@ -68,7 +68,7 @@ const server = createServer(async (req, res) => {
         release();
         return res.writeHead(held ? 204 : 409).end();
     }
-    if (testing && engine !== 'serve' && path === '/assets/tool-docx-markdown-converter-Bdgj06J3.js') {
+    if (testing && engine !== 'serve' && path === pages[0].module) {
         held = true;
         await waiting;
     }
