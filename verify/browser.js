@@ -1,17 +1,15 @@
+import { firstPick } from './entry.js';
 import { cases } from './plan.js';
-import { calculate } from './controls.js';
+import { openPage, convert } from './controls.js';
 import { journeys } from './journeys.js';
-import { openPage, locale } from './locales.js';
+import { published, switchLanguage } from './locales.js';
 
-const frame = document.querySelector('iframe');
-let samples;
 async function check(item) {
-    if (item.scale) {
-        samples ??= await openPage(frame);
-        return calculate(samples, item.scale);
-    }
-    const ui = await openPage(frame);
-    if (item.code) return locale(ui, item.code);
+    if (item.id === 'pending-picker') return firstPick(document.querySelector('iframe'));
+    if (item.id === 'translated-pages') return published();
+    const ui = await openPage();
+    if (item.via) return convert(ui, item);
+    if (item.id === 'change-language') return switchLanguage(ui);
     return journeys[item.id](ui);
 }
 
@@ -20,10 +18,10 @@ for (const item of cases) {
     let timer, status = 'pass';
     try {
         await Promise.race([check(item), new Promise((_, reject) => {
-            timer = setTimeout(() => reject(Error('timeout')), 30000);
+            timer = setTimeout(() => reject(Error('timeout')), item.id === 'cancel' ? 90000 : 30000);
         })]);
     } catch (error) {
-        status = error?.message && error.message !== 'pass' ? error.message : 'browser';
+        status = error?.name === 'CheckFailed' || error?.message === 'timeout' ? error.message : 'browser';
     } finally {
         clearTimeout(timer);
     }

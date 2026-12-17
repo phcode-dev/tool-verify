@@ -27,13 +27,16 @@ if (files.get('/.nojekyll')?.length !== 0) throw Error('missing-or-invalid-publi
 checkSnapshot(files);
 files.delete('/.nojekyll'); // Include the marker in the digest and keep it off the HTTP server.
 if (!pages.length || pages.some(page => !files.has(page.path))) throw Error('missing-page');
-for (const name of ['browser.js', 'plan.js', 'controls.js', 'journeys.js', 'locales.js']) files.set('/' + name, readFileSync(new URL(name, import.meta.url)));
+for (const name of ['entry.js', 'browser.js', 'plan.js', 'controls.js', 'journeys.js', 'locales.js']) files.set('/' + name, readFileSync(new URL(name, import.meta.url)));
 const driver = '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<style>body{margin:0}iframe{border:0;display:block}</style><iframe height="960"></iframe><script type="module" src="/browser.js"></script>';
 let origin, timer, browser;
 let complete;
 let testing = false;
 const report = new Promise(resolve => { complete = resolve; });
+// Delay just the application module on the first check. Never alter a site response.
+let release, held = false;
+const waiting = new Promise(resolve => { release = resolve; });
 const server = createServer(async (req, res) => {
     if (req.headers.host !== new URL(origin).host) return res.writeHead(403).end();
     const path = new URL(req.url, origin).pathname;
@@ -60,6 +63,14 @@ const server = createServer(async (req, res) => {
     if (path === '/check') {
         testing = true;
         return res.writeHead(200, { 'content-type':'text/html' }).end(driver);
+    }
+    if (testing && engine !== 'serve' && path === '/resume') {
+        release();
+        return res.writeHead(held ? 204 : 409).end();
+    }
+    if (testing && engine !== 'serve' && path === '/assets/builder-tool-html-to-markdown-CtZB9VGy.js') {
+        held = true;
+        await waiting;
     }
     if (!files.has(path)) return res.writeHead(404).end();
     res.writeHead(200, { 'content-type': types[extname(path)] }).end(files.get(path));
