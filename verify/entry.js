@@ -34,16 +34,6 @@ function choose(doc, file) {
     return input;
 }
 
-async function picture() {
-    const canvas = document.createElement('canvas');
-    canvas.width = 27;
-    canvas.height = 19;
-    const pen = canvas.getContext('2d');
-    pen.fillStyle = 'olive';
-    pen.fillRect(0, 0, 27, 19);
-    return new File([await new Promise(resolve => canvas.toBlob(resolve))], 'hill.png', { type:'image/png' });
-}
-
 export async function firstPick(frame) {
     localStorage.removeItem('phcode-language');
     frame.width = 390;
@@ -69,5 +59,47 @@ export async function firstPick(frame) {
 }
 
 
-const sample = picture;
-const converted = doc => doc.getElementById('ratioValue').textContent === '27:19';
+const sample = async () => new File([await (await fetch('/sample.docx')).blob()], 'lighthouse.docx', {
+    type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+});
+const converted = doc => doc.getElementById('mdOutput').textContent.trim() === 'North pier';
+
+export async function documentCheck(frame, item) {
+    localStorage.removeItem('phcode-language');
+    const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once:true }));
+    frame.width = 390;
+    frame.src = pages[item.page || 0].path;
+    await loaded;
+    const doc = frame.contentDocument;
+    const win = frame.contentWindow;
+    await until(() => doc.documentElement.lang.toLowerCase() === pages[item.page || 0].lang, 'language');
+    const file = await sample(item.ext);
+    choose(doc, file);
+    await until(() => converted(doc), 'sync');
+    const button = doc.getElementById('downloadMdBtn');
+    const link = win.HTMLAnchorElement.prototype;
+    const normal = link.click;
+    const create = win.URL.createObjectURL;
+    const downloads = new Map();
+    let output;
+    try {
+        // A download anchor can be detached. Read the Blob when it is activated.
+        win.URL.createObjectURL = function (data) {
+            const url = create.call(this, data);
+            downloads.set(url, data);
+            return url;
+        };
+        link.click = function () {
+            if (!this.download) return normal.call(this);
+            output = { file: this.download, bytes: downloads.get(this.href).arrayBuffer() };
+        };
+        button.click();
+        await until(() => output, 'events');
+        requireResult(output.file === 'lighthouse.md', 'labels');
+        const bytes = await output.bytes;
+        requireResult(new TextDecoder().decode(bytes) === doc.getElementById('mdOutput').textContent, 'preview');
+    } finally {
+        link.click = normal;
+        win.URL.createObjectURL = create;
+    }
+}

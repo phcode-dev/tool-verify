@@ -1,0 +1,541 @@
+<!DOCTYPE html><html lang="es" dir="ltr"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+
+    <!-- Primary Meta Tags -->
+    <title>Convertidor de DOCX a Markdown y Markdown a DOCX | Word ↔ MD | Phoenix Code</title>
+    <meta name="title" content="Convertidor de DOCX a Markdown y Markdown a DOCX | Word ↔ MD | Phoenix Code">
+    <meta name="description" content="Convertidor online gratuito de DOCX ↔ Markdown. Convierte documentos de Word a Markdown o archivos Markdown a DOCX (Word) en tu navegador. Sin subidas, 100 % privado.">
+    <link rel="canonical" href="https://phcode.dev/tools/es/docx-markdown-converter.html">
+
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://phcode.dev/tools/es/docx-markdown-converter.html">
+    <meta property="og:title" content="Convertidor de DOCX a Markdown y Markdown a DOCX | Word ↔ MD | Phoenix Code">
+    <meta property="og:description" content="Convertidor online gratuito de DOCX ↔ Markdown. Convierte documentos de Word a Markdown o archivos Markdown a DOCX (Word) en tu navegador. Sin subidas, 100 % privado.">
+    <meta property="og:image" content="https://phcode.dev/assets/images/tools/docx-markdown-converter.jpg">
+
+    <!-- Twitter -->
+    <meta property="twitter:card" content="summary_large_image">
+    <meta property="twitter:url" content="https://phcode.dev/tools/es/docx-markdown-converter.html">
+    <meta property="twitter:title" content="Convertidor de DOCX a Markdown y Markdown a DOCX | Word ↔ MD | Phoenix Code">
+    <meta property="twitter:description" content="Convertidor online gratuito de DOCX ↔ Markdown. Convierte documentos de Word a Markdown o archivos Markdown a DOCX (Word) en tu navegador. Sin subidas, 100 % privado.">
+    <meta property="twitter:image" content="https://phcode.dev/assets/images/tools/docx-markdown-converter.jpg">
+
+    <!-- Structured Data -->
+    <script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "name": "Convertidor de DOCX a Markdown y Markdown a DOCX | Word ↔ MD | Phoenix Code",
+      "url": "https://phcode.dev/tools/es/docx-markdown-converter.html",
+      "description": "Convertidor online gratuito de DOCX ↔ Markdown. Convierte documentos de Word a Markdown o archivos Markdown a DOCX (Word) en tu navegador. Sin subidas, 100 % privado.",
+      "publisher": {
+        "@type": "Organization",
+        "name": "core.ai",
+        "url": "https://phcode.dev"
+      },
+      "inLanguage": "es",
+      "primaryImageOfPage": {
+        "@type": "ImageObject",
+        "url": "https://phcode.dev/assets/images/tools/docx-markdown-converter.jpg"
+      },
+      "dateModified": "2026-12-17"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Inicio",
+          "item": "https://phcode.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Herramientas",
+          "item": "https://phcode.dev/tools/es/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Convertidor DOCX-Markdown",
+          "item": "https://phcode.dev/tools/es/docx-markdown-converter.html"
+        }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "¿Qué diferencia hay entre un archivo DOCX y un archivo Markdown?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "DOCX es el formato de documento editable de Microsoft Word. Almacena texto, estilos, imágenes y diseño de página. Un archivo Markdown (.md) es texto sin formato y utiliza símbolos como # para marcar un encabezado. Puedes editar el archivo .md descargado en cualquier editor de texto."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "¿Por qué han cambiado los encabezados o el diseño de página de mi documento de Word en Markdown?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Aplica el estilo Título 1 o Título 2 en Word antes de convertir el documento para obtener los encabezados correspondientes en Markdown. Un título que hayas agrandado cambiando el tamaño de la fuente puede aparecer como texto normal. La aplicación que muestra el Markdown determina las fuentes y los márgenes de página."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "¿Puedo usar un documento de Word como README de GitHub?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Sí. Convierte el DOCX, descarga el archivo .md y cámbiale el nombre a README.md. Añádelo a la raíz de tu repositorio. El conversor incrusta las imágenes en el Markdown. Para un README con imágenes, guárdalas en el repositorio y sustituye las referencias a las imágenes incrustadas por rutas relativas."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "¿Puedo convertir un archivo .doc antiguo?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Guarda el documento como .docx en Word o LibreOffice y luego abre esa copia aquí."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "¿Son privados mis documentos?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Sí. Tu navegador lee el archivo de Word en tu dispositivo y crea el Markdown en él. No necesitas una cuenta ni subir el archivo."
+          }
+        }
+      ],
+      "inLanguage": "es"
+    }
+  ]
+}</script>
+
+    <!-- Bootstrap CSS -->
+    <link rel="preload" href="../../assets/PlusJakartaSans-500-latin-eXO_dkmS.woff2" as="font" type="font/woff2" crossorigin="">
+
+    <!-- Font Awesome -->
+
+    <!-- Custom CSS -->
+
+    <link rel="icon" type="image/png" href="../../assets/fav-C-P3qZFj.png">
+
+  <script type="module" crossorigin="" src="../../assets/modulepreload-polyfill-YP0FEG5d.js"></script>
+  <script type="module" crossorigin="" src="../../assets/i18n-DnAzRXcK.js"></script>
+  <script type="module" crossorigin="" src="../../assets/analytics-Fru-lfLB.js"></script>
+  <script type="module" crossorigin="" src="../../assets/navigation-disclosure-Bs2NotQ2.js"></script>
+  <script type="module" crossorigin="" src="../../assets/tools-page-CswDy2QN.js"></script>
+  <script type="module" crossorigin="" src="../../assets/file-selection-CNbhl1JB.js"></script>
+  <script type="module" crossorigin="" src="../../assets/black-friday-strip-DEvVV21V.js"></script>
+  <script type="module" crossorigin="" src="../../assets/preload-helper-DTdAas1V.js"></script>
+  <script type="module" crossorigin="" src="../../assets/tools-common-Cx9olIbs.js"></script>
+  <script type="module" crossorigin="" src="../../assets/tool-docx-markdown-converter-Bdgj06J3.js"></script>
+  <link rel="stylesheet" crossorigin="" href="../../assets/i18n-BUZfADF5.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/tools-page-D7KisMle.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/file-selection-D1TQ4P1l.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/black-friday-strip-BTGN2p9p.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/footer-D15NCDW2.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/fonts-Wp9x-aTJ.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/tool-docx-markdown-H-9bbYYB.css">
+<meta property="og:locale" content="es_ES">
+    <link rel="alternate" hreflang="en" href="https://phcode.dev/tools/docx-markdown-converter.html">
+    <link rel="alternate" hreflang="es" href="https://phcode.dev/tools/es/docx-markdown-converter.html">
+    <link rel="alternate" hreflang="pt-BR" href="https://phcode.dev/tools/pt-br/docx-markdown-converter.html">
+    <link rel="alternate" hreflang="de" href="https://phcode.dev/tools/de/docx-markdown-converter.html">
+    <link rel="alternate" hreflang="fr" href="https://phcode.dev/tools/fr/docx-markdown-converter.html">
+    <link rel="alternate" hreflang="x-default" href="https://phcode.dev/tools/docx-markdown-converter.html">
+</head>
+<body class="tools-page-body">
+    <!-- Navigation -->
+    <a class="skip-link" href="#mainContent" data-i18n="SKIP_TO_CONTENT">Saltar al contenido</a>
+
+    <!-- Black Friday 2026 strip, site-wide (css/black-friday-strip.css, js/black-friday-strip.js); the whole bar links to pricing -->
+    <a class="bf-strip" id="bfStrip" href="../../pricing.html">
+        <span class="bf-strip-text"><b data-i18n="BF_STRIP_TITLE">Ofertas del Black Friday</b> · <span data-i18n="BF_STRIP_TEXT">Ahorra 40 $ cada año en Phoenix Pro</span></span>
+        <span class="bf-strip-timer" dir="ltr"><span class="bf-strip-days" hidden=""><span id="bfStripDays"></span><span data-i18n="BF_DAY_SUFFIX">d</span> </span><span id="bfStripClock">--:--:--</span></span>
+        <span class="bf-strip-arrow" aria-hidden="true">→</span>
+    </a>
+    <nav class="navbar navbar-expand-lg" id="mainNav" data-navbar-mode="floating">
+        <a class="navbar-brand" href="../../">
+            <img src="../../assets/nav-logo-Buel7EpO.svg" alt="">
+            <span class="navFixed-text">Phoenix Code</span>
+        </a>
+        <div class="language-selector language-selector-mobile" id="languageSelectorMobile">
+            <button class="language-selector-btn" aria-label="Select language" aria-expanded="false">
+                <span class="current-lang">EN</span>
+                <svg class="chevron-icon" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2 3.5 5 6.5l3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+            </button>
+            <div class="language-dropdown">
+                <div class="language-dropdown-header" data-i18n="SELECT_LANGUAGE">Seleccionar idioma</div>
+                <div class="language-list"><a class="language-option" href="/tools/docx-markdown-converter.html" hreflang="en" lang="en"><span class="lang-native">English</span> <span class="lang-code">en</span></a><a class="language-option active" href="/tools/es/docx-markdown-converter.html" hreflang="es" lang="es" aria-current="page"><span class="lang-native">Español</span> <span class="lang-code">es</span></a><a class="language-option" href="/tools/pt-br/docx-markdown-converter.html" hreflang="pt-BR" lang="pt-BR"><span class="lang-native">Português (Brasil)</span> <span class="lang-code">pt-br</span></a><a class="language-option" href="/tools/de/docx-markdown-converter.html" hreflang="de" lang="de"><span class="lang-native">Deutsch</span> <span class="lang-code">de</span></a><a class="language-option" href="/tools/fr/docx-markdown-converter.html" hreflang="fr" lang="fr"><span class="lang-native">Français</span> <span class="lang-code">fr</span></a></div>
+            </div>
+        </div>
+        <button class="navbar-toggler" type="button" id="navbarToggle" aria-label="Toggle navigation">
+            <svg class="nav-toggle-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>
+        </button>
+
+        <div class="navbar-collapse" id="navbarSupportedContent">
+            <ul class="navbar-nav mr-auto"></ul>
+            <div class="div-inline my-2 my-lg-0">
+                <div class="language-selector language-selector-desktop" id="languageSelectorDesktop">
+                    <button class="language-selector-btn" aria-label="Select language" aria-expanded="false">
+                        <span class="current-lang">EN</span>
+                        <svg class="chevron-icon" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2 3.5 5 6.5l3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                    </button>
+                    <div class="language-dropdown">
+                        <div class="language-dropdown-header" data-i18n="SELECT_LANGUAGE">Seleccionar idioma</div>
+                        <div class="language-list"><a class="language-option" href="/tools/docx-markdown-converter.html" hreflang="en" lang="en"><span class="lang-native">English</span> <span class="lang-code">en</span></a><a class="language-option active" href="/tools/es/docx-markdown-converter.html" hreflang="es" lang="es" aria-current="page"><span class="lang-native">Español</span> <span class="lang-code">es</span></a><a class="language-option" href="/tools/pt-br/docx-markdown-converter.html" hreflang="pt-BR" lang="pt-BR"><span class="lang-native">Português (Brasil)</span> <span class="lang-code">pt-br</span></a><a class="language-option" href="/tools/de/docx-markdown-converter.html" hreflang="de" lang="de"><span class="lang-native">Deutsch</span> <span class="lang-code">de</span></a><a class="language-option" href="/tools/fr/docx-markdown-converter.html" hreflang="fr" lang="fr"><span class="lang-native">Français</span> <span class="lang-code">fr</span></a></div>
+                    </div>
+                </div>
+                <ul class="navbar-nav mr-auto">
+                    <li class="nav-item active">
+                        <a class="nav-link" href="../../" data-i18n="NAV_PRODUCT">Producto</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" href="../../pricing.html" data-i18n="NAV_PRICING">Precios</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" href="./" data-i18n="NAV_TOOLS">Herramientas</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" target="_blank" rel="noopener" href="https://docs.phcode.dev/" data-i18n="NAV_DOCS">Documentación</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" target="_blank" rel="noopener" href="https://account.phcode.dev/" data-i18n="NAV_ACCOUNT">Cuenta</a>
+                    </li>
+                </ul>
+                <ul class="social-icons-group">
+                    <li>
+                        <a class="nav-link icon" href="https://github.com/phcode-dev/phoenix" target="_blank" rel="noopener" aria-label="GitHub">
+                            <img class="navbar-nav-svg" src="../../assets/social-github-CCrP7rCh.svg" alt="GitHub">
+                        </a>
+                    </li>
+                    <li>
+                        <a class="nav-link icon" href="https://www.youtube.com/channel/UCNK2a8DKqPQQe3GlfTk-RHg" target="_blank" rel="noopener" aria-label="YouTube">
+                            <img class="navbar-nav-svg" src="../../assets/social-youtube-D-aorQBB.svg" alt="YouTube">
+                        </a>
+                    </li>
+                    <li data-hide-on-scroll-past-hero="">
+                        <a class="nav-link icon" href="https://discord.com/invite/rBpTBPttca" target="_blank" rel="noopener" aria-label="Discord">
+                            <img class="navbar-nav-svg" src="../../assets/social-discord-B-cX2zA9.svg" alt="Discord">
+                        </a>
+                    </li>
+                    <li data-hide-on-scroll-past-hero="">
+                        <a class="nav-link icon" href="https://x.com/phcodedev" target="_blank" rel="noopener" aria-label="X">
+                            <img class="navbar-nav-svg" src="../../assets/social-twitter-DT2l_gC7.svg" alt="Twitter">
+                        </a>
+                    </li>
+                    <li class="nav-download-li">
+                        <a class="nav-download-btn primary-button" href="../../" id="navDownloadBtn" aria-label="Download Phoenix Code">
+                            <svg class="bi-download" viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true"><path class="bi-download-tray" d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5"></path><path class="bi-download-arrow" d="M7.646 11.854a.5.5 0 0 0 .708 0l3-3a.5.5 0 0 0-.708-.708L8.5 10.293V1.5a.5.5 0 0 0-1 0v8.793L5.354 8.146a.5.5 0 1 0-.708.708z"></path></svg>
+                            <span data-i18n="DOWNLOAD">Descargar</span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <main id="mainContent" tabindex="-1">
+
+    <!-- Hero Section -->
+        <section class="tools-hero">
+            <div class="container">
+                <a href="./" class="tools-hero-back"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span data-i18n="TOOLS_ALL_TOOLS">Todas las herramientas</span></a>
+                <h1 class="tools-hero-title" data-i18n="TOOL_DOCX_MD_CONVERTER">Convertidor DOCX-Markdown</h1>
+                <p class="tools-hero-subtitle" data-i18n="TOOL_DOCX_MD_CONVERTER_SUBTITLE">Convierte documentos de Word a Markdown y de Markdown a DOCX. Todo el procesamiento se ejecuta en tu navegador.</p>
+                <div class="privacy-badge" tabindex="0" aria-describedby="privacyTip">
+                    <i class="fa-solid fa-shield-halved"></i>
+                    <span data-i18n="MPDF_PRIVACY">Tus archivos permanecen en tu dispositivo</span>
+                    <span class="privacy-badge-tip" id="privacyTip" role="tooltip" data-i18n="PRIVACY_BADGE_TIP">Todo se ejecuta directamente en tu navegador, no en nuestros servidores. Tus textos y archivos nunca se envían a ningún sitio.</span>
+                </div>
+            </div>
+        </section>
+
+    <!-- Tool Workspace -->
+    <section class="tool-workspace">
+        <div class="container">
+            <div id="documentDropzone" class="tool-panel docx-workbench" data-direction="both">
+                <span id="conversionAnnouncement" class="tool-sr-live" aria-live="polite" aria-atomic="true"></span>
+                <div class="docx-input-actions">
+                    <label for="documentFile" id="openDocument" class="tool-file-action tool-btn docx-open">
+                        <input class="tool-file-input" id="documentFile" type="file" accept=".docx,.md,.markdown,.txt" data-clarity-mask="true" aria-describedby="documentFormats">
+                        <i class="fa-regular fa-folder-open" aria-hidden="true"></i>
+                        <span data-i18n="JSON_TREE_OPEN">Abrir archivo</span>
+                    </label>
+                    <p id="documentFormats" data-i18n="TOOL_DOCX_MD_DROP_HINT">Arrastra un archivo .docx o .md aquí.</p>
+                </div>
+
+                <div id="mdEditor" class="docx-content">
+                        <label for="mdInput" class="sr-only" data-i18n="MD_VIEWER_SOURCE_LABEL">Código fuente Markdown</label>
+                        <textarea id="mdInput" data-clarity-mask="true" class="tool-textarea is-short" rows="4" placeholder="Pega tu Markdown aquí..." data-i18n-placeholder="TOOL_DOCX_MD_PASTE_PLACEHOLDER"></textarea>
+                        <div class="tool-actions">
+                            <button type="button" id="convertDocxBtn" class="tool-btn">
+                                <i class="fa-solid fa-download" aria-hidden="true"></i> <span data-i18n="TOOL_DOCX_MD_CONVERT_DOWNLOAD">Convertir y Descargar DOCX</span>
+                            </button>
+                        </div>
+                    </div>
+
+                <div id="errorDisplay" data-clarity-mask="true" class="tool-error" role="alert"></div>
+                <div id="conversionStatus" class="tool-status" role="status" hidden="">
+                    <i class="fa-solid fa-spinner" aria-hidden="true"></i>
+                    <span id="statusMessage" data-clarity-mask="true" data-i18n="P2PNG_PAGE_WORKING">Convirtiendo…</span>
+                </div>
+
+                <div id="mdOutputSection" class="docx-content" hidden="">
+                    <div class="docx-result-actions">
+                        <h2 id="mdOutputLabel" data-i18n="MD_VIEWER_SOURCE_TAB">Markdown</h2>
+                        <div class="docx-output-buttons">
+                            <button type="button" id="copyMdBtn" class="tool-btn-icon">
+                                <i class="fa-regular fa-copy" aria-hidden="true"></i> <span data-i18n="TOOLS_COPY">Copiar</span>
+                            </button>
+                            <button type="button" id="downloadMdBtn" class="tool-btn-icon">
+                                <i class="fa-solid fa-download" aria-hidden="true"></i> <span data-i18n="TOOL_DOCX_MD_DOWNLOAD_MD">Descargar .md</span>
+                            </button>
+                        </div>
+                    </div>
+                    <pre id="mdOutput" role="region" aria-labelledby="mdOutputLabel" tabindex="0" data-clarity-mask="true" class="tool-md-output"></pre>
+                </div>
+
+                <!-- Warnings -->
+                <div id="conversionWarnings" class="tool-warnings" hidden="">
+                    <details>
+                        <summary data-i18n="TOOL_DOCX_MD_WARNINGS">Advertencias de conversión</summary>
+                        <ul id="warningsList" data-clarity-mask="true"></ul>
+                    </details>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Tool guide and FAQ -->
+        <section class="tool-help">
+            <div class="container">
+                <div class="tool-guide-row tool-guide">
+                    <div class="tool-guide-head">
+                        <p class="tool-guide-title" data-i18n="TOOLS_GUIDE_TITLE">Acerca de esta herramienta</p>
+                        <button type="button" class="tool-accordion-toggle" title="Expandir todo" aria-label="Expandir todo" data-i18n-title="PRICING_FAQ_EXPAND_ALL" data-i18n-aria-label="PRICING_FAQ_EXPAND_ALL"><i class="fa-solid fa-angles-down" aria-hidden="true"></i></button>
+                    </div>
+                    <div class="tool-accordion">
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="TOOL_DOCX_MD_SEO_TITLE">Cómo Convertir DOCX a Markdown</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n="TOOL_DOCX_MD_SEO_DESC">Abre un documento de Word (.docx) o arrástralo al conversor. Su contenido en Markdown aparece automáticamente. Cópialo o elige Descargar .md para guardar un archivo. Se conservan los encabezados, las listas, las tablas, el énfasis y los enlaces, y las imágenes se incrustan en el archivo Markdown.</p>
+                                <p data-i18n-html="TOOL_DOCX_MD_SEO_COMPARE_LINK">Una vez que tu documento esté en Markdown, puedes seguir trabajando en él en un editor completo con vista previa en vivo. Mira cómo Phoenix Code <a href="/best-markdown-editor.html">se compara con Dillinger y StackEdit</a> como editor de Markdown.</p>
+                            </div>
+                        </details>
+                        <details class="tool-guide-item">
+                                <summary><h2 data-i18n="TOOL_DOCX_MD_SEO_REVERSE_TITLE">Cómo convertir Markdown a DOCX (Word)</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                                <div class="tool-guide-body">
+                                    <p data-i18n="TOOL_DOCX_MD_SEO_REVERSE_DESC">Abre un archivo Markdown (.md, .markdown o .txt) o pega tu Markdown en el cuadro de texto. Selecciona Convertir y descargar DOCX para guardar un documento de Word editable. El conversor de Markdown a Word conserva los encabezados, las listas, las tablas, los enlaces, las listas de tareas, el texto tachado y el resaltado de sintaxis en los bloques de código delimitados.</p>
+                                </div>
+                            </details>
+                    </div>
+                </div>
+                <section class="tool-guide-row tool-faq" id="faq" aria-labelledby="faqHeading">
+                    <div class="tool-guide-head">
+                        <h2 class="tool-guide-title" id="faqHeading" data-i18n="FAQ_TITLE">Preguntas frecuentes</h2>
+                        <button type="button" class="tool-accordion-toggle" title="Expandir todo" aria-label="Expandir todo" data-i18n-title="PRICING_FAQ_EXPAND_ALL" data-i18n-aria-label="PRICING_FAQ_EXPAND_ALL"><i class="fa-solid fa-angles-down" aria-hidden="true"></i></button>
+                    </div>
+                    <div class="tool-accordion">
+                        <details class="tool-faq-item" id="docx-and-markdown">
+                            <summary><h3 data-i18n="WORD_TO_MD_FAQ_FORMATS_Q">¿Qué diferencia hay entre un archivo DOCX y un archivo Markdown?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="WORD_TO_MD_FAQ_FORMATS_A">DOCX es el formato de documento editable de Microsoft Word. Almacena texto, estilos, imágenes y diseño de página. Un archivo Markdown (.md) es texto sin formato y utiliza símbolos como # para marcar un encabezado. Puedes editar el archivo .md descargado en cualquier editor de texto.</p>
+                        </details>
+                        <details class="tool-faq-item" id="word-headings">
+                            <summary><h3 data-i18n="WORD_TO_MD_FAQ_HEADINGS_Q">¿Por qué han cambiado los encabezados o el diseño de página de mi documento de Word en Markdown?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="WORD_TO_MD_FAQ_HEADINGS_A">Aplica el estilo Título 1 o Título 2 en Word antes de convertir el documento para obtener los encabezados correspondientes en Markdown. Un título que hayas agrandado cambiando el tamaño de la fuente puede aparecer como texto normal. La aplicación que muestra el Markdown determina las fuentes y los márgenes de página.</p>
+                        </details>
+                        <details class="tool-faq-item" id="github-readme">
+                            <summary><h3 data-i18n="WORD_TO_MD_FAQ_README_Q">¿Puedo usar un documento de Word como README de GitHub?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="WORD_TO_MD_FAQ_README_A">Sí. Convierte el DOCX, descarga el archivo .md y cámbiale el nombre a README.md. Añádelo a la raíz de tu repositorio. El conversor incrusta las imágenes en el Markdown. Para un README con imágenes, guárdalas en el repositorio y sustituye las referencias a las imágenes incrustadas por rutas relativas.</p>
+                        </details>
+                        <details class="tool-faq-item" id="older-word-files">
+                            <summary><h3 data-i18n="WORD_TO_MD_FORMAT_QUESTION">¿Puedo convertir un archivo .doc antiguo?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="WORD_TO_MD_FORMAT_ANSWER">Guarda el documento como .docx en Word o LibreOffice y luego abre esa copia aquí.</p>
+                        </details>
+                        <details class="tool-faq-item" id="document-privacy">
+                            <summary><h3 data-i18n="TOOL_DOCX_MD_SEO_FAQ_Q3">¿Son privados mis documentos?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="WORD_TO_MD_PRIVATE_ANSWER">Sí. Tu navegador lee el archivo de Word en tu dispositivo y crea el Markdown en él. No necesitas una cuenta ni subir el archivo.</p>
+                        </details>
+                    </div>
+                </section>
+            <p class="tool-last-updated">Última actualización: <time datetime="2026-12-17">17 de diciembre de 2026</time></p>
+</div>
+        </section>
+
+    <!-- CTA Section -->
+        <section class="tools-cta">
+            <div class="container">
+                <img class="tools-cta-logo" src="../../assets/nav-logo-Buel7EpO.svg" alt="" width="56" height="56">
+                <h2 data-i18n="TOOLS_CTA_TITLE">Desarrolla con Phoenix Code</h2>
+                <p data-i18n="TOOLS_CTA_DESC_DOCX_MARKDOWN_CONVERTER">Sigue editando el Markdown convertido con una vista previa en vivo mientras escribes y lleva un seguimiento de cada revisión con Git integrado.</p>
+                <div class="tools-cta-actions">
+                    <a href="../../" class="primary-button" data-i18n="DOWNLOAD">Descargar</a>
+                    <a href="https://web.phcode.dev/" class="tool-text-link" target="_blank" rel="noopener" data-i18n="TOOLS_CTA_WEB">Abrir en la web</a>
+                </div>
+            </div>
+        </section>
+
+    <!-- Related Tools -->
+        <section class="related-tools">
+            <div class="container">
+                <h2 data-i18n="RELATED_TOOLS">Herramientas relacionadas</h2>
+                <div class="related-tools-grid">
+                    <a href="word-to-html.html" class="tool-card">
+                        <div class="tool-card-icon tool-card-format" aria-hidden="true"><span>DOCX</span><span>HTML</span></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_WORD_TO_HTML">Conversor de Word a HTML</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_WORD_TO_HTML_DESC">Convierte un documento de Word (.docx) en HTML semántico que puedes previsualizar, copiar o guardar.</p>
+                    </a>
+                    <a href="markdown-viewer.html" class="tool-card">
+                        <div class="tool-card-icon"><i class="fa-brands fa-markdown" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_MARKDOWN_VIEWER">Visor de Markdown</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_MARKDOWN_VIEWER_DESC">Ver y previsualizar archivos Markdown y .md, renderizados como en GitHub</p>
+                    </a>
+                    <a href="markdown-to-pdf.html" class="tool-card">
+                        <div class="tool-card-icon tool-card-format" aria-hidden="true"><span>MD</span><span>PDF</span></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_MARKDOWN_TO_PDF">Markdown a PDF</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_MARKDOWN_TO_PDF_DESC">Convierte Markdown y archivos .md a PDF nítidos, de forma privada.</p>
+                    </a>
+                    <a href="../../es/markdown-editor.html" class="tool-card">
+                        <div class="tool-card-icon"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_MARKDOWN_EDITOR">Editor de Markdown</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_MARKDOWN_EDITOR_DESC">Escribe en Markdown con vista previa en vivo, diagramas y exportación a PDF</p>
+                    </a>
+                    <a href="word-counter.html" class="tool-card">
+                        <div class="tool-card-icon"><i class="fa-solid fa-arrow-up-1-9" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_WORD_COUNTER">Contador de palabras</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_WORD_COUNTER_DESC">Cuenta palabras, caracteres, frases y párrafos. Estima el tiempo de lectura al instante.</p>
+                    </a>
+                    <a href="case-converter.html" class="tool-card">
+                        <div class="tool-card-icon tool-card-glyph" aria-hidden="true">Aa</div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_CASE_CONVERTER">Conversor de mayúsculas y minúsculas</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_CASE_CONVERTER_DESC">Convierte texto entre mayúsculas, minúsculas, formato de título y formatos de código.</p>
+                    </a>
+                    <a href="json-formatter.html" class="tool-card">
+                        <div class="tool-card-icon tool-card-glyph" aria-hidden="true">{ }</div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_JSON_FORMATTER">Formateador de JSON</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_JSON_FORMATTER_DESC">Formatee, valide y explore JSON. Abra un archivo local, navegue por un árbol plegable y copie o descargue el resultado.</p>
+                    </a>
+                    <a href="base64-encode-decode.html" class="tool-card">
+                        <div class="tool-card-icon tool-card-glyph" aria-hidden="true">64</div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_BASE64">Codificador y decodificador Base64</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_BASE64_DESC">Codifica y decodifica texto a formato Base64. Admite caracteres UTF-8.</p>
+                    </a>
+                    <a href="./" class="tool-card tool-card-all">
+                        <div class="tool-card-icon"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOLS_ALL_TOOLS">Todas las herramientas</h3>
+                        <p class="tool-card-description" data-i18n="TOOLS_ALL_TOOLS_DESC">Explora todas las herramientas gratuitas en un solo lugar</p>
+                    </a>
+                </div>
+            </div>
+        </section>
+
+    <!-- Footer -->
+    </main>
+
+    <footer class="site-footer" id="site-footer">
+        <div class="footer-inner">
+            <div class="footer-grid">
+                <div class="footer-about">
+                    <a href="../../" class="footer-brand-link"><img src="../../assets/nav-logo-Buel7EpO.svg" alt="" width="28" height="28" class="footer-brand-logo"><span data-i18n="BRAND_NAME">Phoenix Code</span></a>
+                    <p class="footer-about-text" data-i18n-html="BRAND_TAGLINE">Un <strong>editor visual</strong> para sitios web, aplicaciones web y Markdown.</p>
+                </div>
+                <nav class="footer-nav" aria-labelledby="footer-heading-product">
+                    <h2 class="footer-nav-title" id="footer-heading-product" data-i18n="NAV_PRODUCT">Producto</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="../../downloads.html" data-i18n="DOWNLOAD">Descargar</a></li>
+                        <li><a href="../../pricing.html" data-i18n="NAV_PRICING">Precios</a></li>
+                        <li><a href="../../es/markdown-editor.html" data-i18n="RD_LANG_LABEL">Editor de Markdown</a></li>
+                        <li><a href="./" data-i18n="NAV_TOOLS">Herramientas</a></li>
+                        <li><a href="https://account.phcode.dev" target="_blank" rel="noopener"><span data-i18n="NAV_ACCOUNT">Cuenta</span><span class="footer-external" aria-hidden="true">↗</span></a></li>
+                    </ul>
+                </nav>
+                <nav class="footer-nav" aria-labelledby="footer-heading-resources">
+                    <h2 class="footer-nav-title" id="footer-heading-resources" data-i18n="FOOTER_RESOURCES">Recursos</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="https://docs.phcode.dev/" target="_blank" rel="noopener"><span data-i18n="DOCUMENTATION">Documentación</span><span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://account.phcode.dev?returnUrl=https%3A%2F%2Faccount.phcode.dev%2F%23support" target="_blank" rel="noopener"><span data-i18n="SUPPORT">Soporte</span><span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="../../brackets-text-editor.html" data-i18n="MIGRATE_FROM_BRACKETS">Migrar desde el editor Brackets</a></li>
+                    </ul>
+                </nav>
+                <nav class="footer-nav" aria-labelledby="footer-heading-company">
+                    <h2 class="footer-nav-title" id="footer-heading-company" data-i18n="FOOTER_COMPANY">Empresa</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="../../about.html" data-i18n="ABOUT">Acerca de</a></li>
+                        <li><a href="../../privacy.html" data-i18n="PRIVACY_POLICY">Política de privacidad</a></li>
+                        <li><a href="../../terms-of-service.html" data-i18n="TERMS_OF_SERVICE">Términos de servicio</a></li>
+                        <li><a href="../../terms.html" data-i18n="LICENSES_TERMS">Licencias y Términos</a></li>
+                    </ul>
+                </nav>
+                <nav class="footer-nav" aria-labelledby="footer-heading-community">
+                    <h2 class="footer-nav-title" id="footer-heading-community" data-i18n="RD_FT_COMMUNITY">Comunidad</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="https://github.com/phcode-dev/phoenix" target="_blank" rel="noopener">GitHub<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://www.youtube.com/channel/UCNK2a8DKqPQQe3GlfTk-RHg" target="_blank" rel="noopener">YouTube<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://discord.com/invite/rBpTBPttca" target="_blank" rel="noopener">Discord<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://x.com/phcodedev" target="_blank" rel="noopener">X<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                    </ul>
+                </nav>
+            </div>
+            <div class="footer-legal">
+                <p>© <span id="currentYear">2026</span> core.ai</p>
+                <p data-i18n-html="MADE_WITH_LOVE">Hecho con <span class="heart-icon">❤︎</span> y JavaScript en Phoenix Code</p>
+                <p data-i18n-html="BUILT_BY_BRACKETS">Creado para ti por el equipo de desarrollo de <a href="https://brackets.io" target="_blank" rel="noopener">brackets.io</a></p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+
+    <!-- Microsoft Clarity -->
+    <script type="text/javascript">
+        (function(c,l,a,r,i,t,y){
+            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "l7tf5yjp2p");
+    </script>
+
+    <!-- Google Analytics -->
+    <!--
+      GA is ONLY loaded when the page is served from phcode.dev itself. Any
+      other host (localhost, LAN IPs, preview/staging deploys, file://) skips
+      it, so development and test runs never pollute production analytics.
+      To enable it anywhere else, run this in the devtools console and reload:
+          localStorage.setItem('enable_ga', 'true')
+      and localStorage.removeItem('enable_ga') to turn it back off.
+      The gtag() stub below is always defined, so tracking calls elsewhere on
+      the page stay harmless no-ops (queued in dataLayer, never sent) when the
+      GA library is not loaded.
+    -->
+    <script>
+        (function () {
+            var isProductionHost = location.hostname === 'phcode.dev';
+            var forceEnabled = false;
+            try {
+                forceEnabled = !!localStorage.getItem('enable_ga');
+            } catch (e) { /* storage blocked, treat as not enabled */ }
+            if (!isProductionHost && !forceEnabled) {
+                return;
+            }
+            var gaScript = document.createElement('script');
+            gaScript.async = true;
+            gaScript.src = 'https://www.googletagmanager.com/gtag/js?id=G-BC29335838';
+            document.head.appendChild(gaScript);
+        })();
+    </script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+        gtag('config', 'G-BC29335838');
+    </script>
+
+
+</body></html>
