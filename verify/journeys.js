@@ -1,205 +1,234 @@
-import { action, download, example, expect, picture, results, save, select, until, visible } from './controls.js';
-import { layout, narrow, switchLanguage } from './locales.js';
+import { deny, example, expect, legacy, near, paint, rect, tick } from './controls.js';
+import { resize, switching, switchTo } from './locales.js';
 
-export async function convert(ui, { extension, method }) {
-    const file = await picture(ui, 'pier.' + extension);
-    expect(ui.get('Files').accept.split(',').includes('.' + extension), 'controls');
-    select(ui, [file], method === 'drop');
-    const [row] = await results(ui, 'ready');
-    expect(row.querySelector('.image-name').textContent === file.name && !visible(ui.get('DownloadAll')), 'selection');
-    await save(ui, row, 'pier.png');
+function reachable(ui, control) {
+    const box = rect(control);
+    const hit = ui.doc.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    expect(ui.doc.activeElement === control && hit && control.contains(hit), 'controls');
 }
 
-function crc32(bytes) {
-    let n = 0xffffffff;
-    for (const byte of bytes) {
-        n ^= byte;
-        for (let i = 0; i < 8; i++) n = (n >>> 1) ^ (n & 1 ? 0xedb88320 : 0);
+function inside(box, outer) {
+    return box.left >= outer.left - 1 && box.right <= outer.right + 1 &&
+        box.top >= outer.top - 1 && box.bottom <= outer.bottom + 1;
+}
+
+async function demo(ui) {
+    await resize(ui, 1280);
+    const children = [...ui.preview.children];
+    expect(children.map(node => node.innerText).join(' ') === 'One Two Three', 'labels');
+    const area = rect(ui.preview);
+    const [left, middle, right] = children.map(rect);
+    const style = ui.win.getComputedStyle(ui.preview);
+    const inset = parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth);
+    expect(near(left.left, area.left + inset) && near(right.right, area.right - inset) &&
+        left.right < middle.left && middle.right < right.left &&
+        [left, middle, right].every(item => near(item.top + item.height / 2, area.top + area.height / 2)), 'alignment');
+    const original = await ui.copy(example);
+    ui.edit('direction', 'column');
+    ui.verify({ ...example, direction: 'column' });
+    const [top, center, bottom] = children.map(rect);
+    expect(top.bottom < center.top && center.bottom < bottom.top, 'preview');
+    const changes = { direction: 'column', wrap: 'nowrap', justify: 'center', align: 'stretch', gap: '37', width: '220' };
+    ui.update(changes);
+    const edited = await ui.copy(changes);
+    expect(edited !== original, 'sync');
+    ui.reset();
+    expect(await ui.copy(example) === original, 'reset');
+    await resize(ui, 320);
+    const targets = [...ui.doc.querySelectorAll('.flex-workbench :is(select,input,button,[tabindex="0"])')];
+    expect(targets.length === 11, 'controls');
+    for (const element of [...targets, ...targets.slice().reverse()]) {
+        // Let the scroll settle before moving focus. A pending scroll on iOS
+        // can dismiss the selection or leave hit testing at its old position.
+        element.scrollIntoView({ block: 'start', behavior: 'instant' });
+        await paint();
+        element.focus({ preventScroll: true });
+        await paint();
+        reachable(ui, element);
     }
-    return ~n >>> 0;
-}
-
-// Read the ZIP directory and its referenced local records independently.
-// Compare every stored byte with the corresponding decoded single download.
-function checkArchive(bytes, expected) {
-    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    const short = i => view.getUint16(i, true);
-    const long = i => view.getUint32(i, true);
-    const text = (i, n) => new TextDecoder().decode(bytes.subarray(i, i+n));
-    const end = bytes.length - 22;
-    expect(long(end) === 0x06054b50 && short(end + 20) === 0 &&
-        short(end + 8) === expected.size && short(end + 10) === expected.size, 'selection');
-    let directory = long(end + 16), offset = 0;
-    expect(directory + long(end + 12) === end, 'bounds');
-    for (let i = 0; i < short(end + 10); i++) {
-        expect(long(directory) === 0x02014b50 && long(directory + 42) === offset &&
-            long(offset) === 0x04034b50, 'bounds');
-        const name = text(directory + 46, short(directory + 28));
-        const file = expected.get(name);
-        expect(file && text(offset + 30, short(offset + 26)) === name, 'selection');
-        const start = offset + 30 + short(offset + 26) + short(offset + 28);
-        const length = long(directory + 24);
-        expect(short(directory + 10) === 0 && short(offset + 8) === 0 &&
-            [long(directory + 20), long(offset + 18), long(offset + 22), file.length].every(n => n === length), 'bounds');
-        const stored = bytes.subarray(start, start + length);
-        const crc = crc32(stored);
-        expect(crc === long(directory + 16) && crc === long(offset + 14) &&
-            file.every((b,k) => b === stored[k]), 'preview');
-        expected.delete(name);
-        offset = start + length;
-        directory += 46 + short(directory + 28) + short(directory + 30) + short(directory + 32);
-    }
-    expect(!expected.size && directory === end && offset === long(end + 16), 'selection');
-}
-
-async function batch(ui) {
-    const first = await picture(ui, 'lake.jpg');
-    const second = await picture(ui, 'lake.jpeg', true);
-    const broken = new ui.win.File([first.slice(0, 30)], 'lake.jfif', { type:first.type });
-    select(ui, [broken, first, second], true);
-    const [bad, a, b] = await results(ui, 'error', 'ready', 'ready');
-    expect(bad.querySelector('.image-message').textContent.includes('could not be opened'), 'recovery');
-    const one = await save(ui, a, 'lake.png');
-    const two = await save(ui, b, 'lake (2).png', true);
-    const zip = await download(ui, ui.get('DownloadAll'), 'converted-pngs.zip');
-    checkArchive(zip, new Map([['lake.png', one], ['lake (2).png', two]]));
-    action(bad, 'remove').click();
-    const [kept, other] = await results(ui, 'ready', 'ready');
-    expect(visible(ui.get('DownloadAll')), 'controls');
-    action(other, 'remove').click();
-    await results(ui, 'ready');
-    expect(!visible(ui.get('DownloadAll')), 'controls');
-    await save(ui, kept, 'lake.png');
-    action(kept, 'remove').click();
-    expect(!ui.rows().length && visible(ui.get('Sample')) && !visible(ui.get('Handoff')), 'reset');
-}
-
-async function stop(ui) {
-    select(ui, [await picture(ui, 'blue.jpg'), await picture(ui, 'sun.jpeg', true)]);
-    const cancel = ui.get('Cancel');
-    expect(visible(cancel) && !cancel.disabled && ui.rows().map(r => r.dataset.state).join() === 'converting,queued', 'initial');
-    cancel.click();
-    const [first, second] = await results(ui, 'cancelled', 'cancelled');
-    expect(!visible(cancel) && [first, second].every(r => r.querySelector('.image-message').textContent.includes('Stopped')), 'recovery');
-    action(second, 'retry').click();
-    const [stopped, ready] = await results(ui, 'cancelled', 'ready');
-    await save(ui, ready, 'sun.png', true);
-    action(stopped, 'retry').click();
-    const [a, b] = await results(ui, 'ready', 'ready');
-    await save(ui, a, 'blue.png');
-    await save(ui, b, 'sun.png', true);
-    ui.get('Clear').click();
-    expect(!ui.rows().length && visible(ui.get('Sample')), 'reset');
 }
 
 async function limits(ui) {
-    const { win, get, rows } = ui;
-    const original = await picture(ui, 'island.jpg');
-    select(ui, [original]);
-    await results(ui, 'ready');
-    // Change just the JPEG frame header to exercise dimension validation
-    // without allocating a large image. The accepted original is the control.
-    const image = new Uint8Array(await original.arrayBuffer());
-    const start = image.findIndex((b,i) => b === 255 && [192,193,194].includes(image[i+1]));
-    expect(start >= 2, 'initial');
-    const resized = (width, height) => {
-        const copy = image.slice(), view = new DataView(copy.buffer);
-        view.setUint16(start + 5, height);
-        view.setUint16(start + 7, width);
-        return new win.File([copy], 'dimensions.jpg', { type:original.type });
-    };
-    const block = new win.Blob([new Uint8Array(1024 * 1024)]);
-    const oversized = new win.File([original, ...Array(50).fill(block)], 'large.jpg', { type:original.type });
-    select(ui, [oversized, resized(16385, 19), resized(6000, 4001), resized(0, 19)]);
-    const list = await results(ui, 'ready', 'rejected', 'rejected', 'rejected', 'error');
-    for (const [i, message] of ['50 MB', '16,384 pixels', '24 megapixels', 'could not be opened'].entries()) {
-        expect(list[i + 1].querySelector('.image-message').textContent.includes(message), 'bounds');
+    const { gap, slider } = ui.inputs;
+    expect(gap.type === 'number' && slider.type === 'range' &&
+        [gap, slider].every(input => input.min === '0' && input.max === '80'), 'bounds');
+    for (const [value, normalized] of [
+        ['-1', '0'], ['0', '0'], ['1', '1'], ['38.49', '38'], ['38.5', '39'],
+        ['79', '79'], ['80', '80'], ['81', '80'], ['9999', '80'], ['', '16']
+    ]) {
+        const state = { ...example, gap: normalized };
+        ui.edit('gap', value);
+        ui.verify(state, value);
+        gap.blur();
+        await ui.copy(state);
     }
-    await save(ui, list[0], 'island.png');
-    // Stop the accepted queue immediately, leaving exactly 100 rows.
-    select(ui, Array(100 - list.length).fill(original));
-    expect(rows().length === 100 && visible(get('Cancel')), 'bounds');
-    get('Cancel').click();
-    select(ui, [original]);
-    expect(rows().length === 100 && visible(get('Error')) && get('Error').textContent.includes('100 files'), 'bounds');
-    action(rows().at(-1), 'remove').click();
-    expect(rows().length === 99, 'bounds');
-    select(ui, [await picture(ui, 'shore.jpg', true)]);
-    await until(() => rows().length === 100 && rows().at(-1).dataset.state === 'ready', 'recovery');
-    expect(!visible(get('Error')), 'recovery');
-    await save(ui, rows()[0], 'island.png');
-    await save(ui, rows().at(-1), 'shore.png', true);
+    for (const value of ['0', '80', '13']) {
+        ui.edit('slider', value);
+        expect(!ui.status.textContent, 'sync');
+        await ui.copy({ ...example, gap: value });
+    }
+    ui.reset();
 }
 
-async function short(ui) {
-    const { doc, get, win } = ui;
-    for (const [width, height, sample] of [[320, 480, true], [640, 320, false]]) {
-        await layout(ui, width, height);
-        const trigger = get(sample ? 'Sample' : 'Choose');
-        trigger.focus();
-        expect(doc.activeElement === trigger, 'controls');
-        if (sample) trigger.click();
-        else select(ui, [await picture(ui, 'coast.jpg')]);
-        const [row] = await results(ui, 'ready');
-        const button = action(row, 'download');
-        await until(() => {
-            const box = button.getBoundingClientRect();
-            const target = doc.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-            return box.top >= 0 && box.bottom <= win.innerHeight + 1 && button.contains(target);
-        }, 'layout');
-        expect(doc.activeElement === get('Choose'), 'controls');
-        button.focus({ preventScroll:true });
-        expect(doc.activeElement === button, 'controls');
-        if (sample) await download(ui, button, 'example.png');
-        else await save(ui, row, 'coast.png');
-        action(row, 'remove').click();
-        expect(!ui.rows().length && doc.activeElement === get('Choose'), 'reset');
+async function manual(ui) {
+    await resize(ui, 320);
+    await ui.copy(example);
+    ui.edit('gap', '11');
+    const first = { ...example, gap: '11' };
+    const css = ui.verify(first);
+    ui.receiver(null);
+    expect(!ui.win.navigator.clipboard, 'recovery');
+    const fallback = legacy(ui, true);
+    ui.button.focus({ preventScroll: true });
+    ui.button.click();
+    await tick();
+    fallback(css);
+    expect(ui.status.innerText === 'CSS copied.' && ui.doc.activeElement === ui.button, 'recovery');
+    ui.edit('direction', 'column');
+    const second = { ...first, direction: 'column' };
+    ui.button.scrollIntoView({ block: 'start', behavior: 'instant' });
+    await paint();
+    await deny(ui, second, 'Your browser blocked copying. Select the CSS and copy it manually.');
+    await paint();
+    reachable(ui, ui.button);
+    expect(ui.win.getSelection().toString() === ui.verify(second), 'selection');
+    await ui.copy(second);
+    ui.edit('slider', '28');
+    expect(!ui.status.textContent, 'recovery');
+    await ui.copy({ ...second, gap: '28' });
+}
+
+async function spacing(ui) {
+    const guide = ui.doc.querySelectorAll('.tool-guide details')[1];
+    guide.querySelector('summary').click();
+    expect(guide.open && guide.innerText.includes('16 px') && guide.innerText.includes('220 px'), 'labels');
+    const grid = ui.doc.querySelector('a.tool-card[href$="/css-grid-generator.html"],a.tool-card[href="css-grid-generator.html"]');
+    expect(grid && new URL(grid.href).pathname === '/tools/css-grid-generator.html' && rect(grid).width, 'navigation');
+    await resize(ui, 760);
+    ui.edit('justify', 'flex-start');
+    ui.verify({ ...example, justify: 'flex-start' });
+    const items = () => [...ui.preview.children].map(rect);
+    const spaces = ([one, two, three]) => [two.left - one.right, three.left - two.right];
+    expect(spaces(items()).every(gap => near(gap, 16)), 'alignment');
+    ui.edit('justify', 'space-between');
+    const css = await ui.copy(example);
+    const [a, b] = spaces(items());
+    expect(near(a, b) && a > 16, 'alignment');
+    ui.edit('width', '220');
+    const narrow = { ...example, width: '220' };
+    expect(await ui.copy(narrow) === css && items()[2].top > items()[0].bottom, 'wrapping');
+    ui.edit('wrap', 'nowrap');
+    await ui.copy({ ...narrow, wrap: 'nowrap' });
+    const row = items();
+    expect(row[0].right < row[1].left && row[1].right < row[2].left &&
+        row.every(item => near(item.top + item.height / 2, row[0].top + row[0].height / 2)), 'wrapping');
+}
+
+async function stylesheet(ui) {
+    const settings = { ...example, direction: 'column', justify: 'flex-start', align: 'flex-start', gap: '21', width: '220' };
+    ui.update(settings);
+    const css = await ui.copy(settings);
+    // Paste the actual payload into an isolated stylesheet. Three 40px boxes
+    // plus two 21px gaps need 162px. Only two fit in the shorter container.
+    const host = ui.doc.createElement('div');
+    host.style.cssText = 'position:fixed;top:0;left:0;visibility:hidden';
+    const root = host.attachShadow({ mode: 'open' });
+    const style = ui.doc.createElement('style');
+    style.textContent = css;
+    const parent = ui.doc.createElement('div');
+    parent.className = 'layout';
+    parent.style.cssText = 'width:300px;height:120px';
+    for (let i = 0; i < 3; i++) {
+        const item = ui.doc.createElement('div');
+        item.style.cssText = 'width:50px;height:40px';
+        parent.append(item);
+    }
+    root.append(style, parent);
+    ui.doc.body.append(host);
+    try {
+        const [one, two, three] = [...parent.children].map(rect);
+        expect(near(one.left, two.left) && near(two.top - one.bottom, 21) &&
+            three.left >= one.right + 20 && near(three.top, one.top), 'wrapping');
+        parent.style.height = '162px';
+        const [a, b, c] = [...parent.children].map(rect);
+        expect(near(a.left, b.left) && near(b.left, c.left) && near(b.top - a.bottom, 21) &&
+            near(c.top - b.bottom, 21) && near(c.bottom, rect(parent).bottom), 'alignment');
+    } finally {
+        host.remove();
     }
 }
 
-async function privacy(ui) {
-    const { win, doc, get } = ui;
-    const masked = node => node.closest('[data-clarity-mask=true]');
-    const html = await (await fetch(win.location.pathname)).text();
-    const initial = new DOMParser().parseFromString(html, 'text/html');
-    for (const surface of [initial, doc]) {
-        for (const id of ['Files','Error','Status','RowTemplate']) {
-            expect(masked(surface.getElementById('image' + id)), 'controls');
+async function pending(ui) {
+    await ui.copy(example);
+    const noRetry = legacy(ui, true);
+    for (const rejectFirst of [true, false]) {
+        ui.edit('gap', '17');
+        const earlier = ui.verify({ ...example, gap: '17' });
+        const pendingWrites = [];
+        let finish;
+        ui.receiver(text => new Promise((resolve, reject) => {
+            pendingWrites.push(text);
+            finish = rejectFirst ? reject : resolve;
+        }));
+        ui.button.click();
+        expect(pendingWrites.length === 1 && pendingWrites[0] === earlier, 'copy');
+        ui.edit('gap', '53');
+        const current = { ...example, gap: '53' };
+        ui.receiver();
+        if (rejectFirst) await ui.copy(current);
+        const last = ui.writes.at(-1);
+        const count = ui.writes.length;
+        ui.inputs.gap.focus({ preventScroll: true });
+        const selection = ui.win.getSelection().toString();
+        finish();
+        await tick();
+        noRetry();
+        const text = ui.verify(current);
+        expect(ui.doc.activeElement === ui.inputs.gap && ui.win.getSelection().toString() === selection &&
+            ui.status.innerText === (rejectFirst ? 'CSS copied.' : '') && ui.writes.length === count &&
+            ui.writes.at(-1) === last && (!rejectFirst || last === text), 'recovery');
+    }
+    await ui.copy({ ...example, gap: '53' });
+}
+
+async function scrolling(ui, code) {
+    await resize(ui, 320);
+    ui.edit('width', '320');
+    const strings = await switchTo(ui, code);
+    const { viewport, preview } = ui;
+    const rtl = code === 'ar';
+    expect(ui.win.getComputedStyle(viewport).direction === (rtl ? 'rtl' : 'ltr'), 'language');
+    ui.verify({ ...example, width: '320' });
+    expect(near(rect(preview).width, 320) && viewport.scrollWidth > viewport.clientWidth, 'overflow');
+    for (const direction of ['row', 'column']) {
+        for (const justify of ['center', 'flex-end']) {
+            const settings = { ...example, direction, justify, gap: '80', width: '220', wrap: 'nowrap' };
+            ui.update(settings);
+            await ui.copy(settings, strings.FLEX_COPIED);
+            const across = direction === 'row';
+            expect(across ? viewport.scrollWidth > viewport.clientWidth : viewport.scrollHeight > viewport.clientHeight, 'overflow');
+            expect(ui.doc.documentElement.scrollWidth <= ui.doc.documentElement.clientWidth + 1, 'overflow');
+            for (const last of [false, true, false]) {
+                viewport.scrollTo({
+                    left: last && across ? (rtl ? -1 : 1) * viewport.scrollWidth : 0,
+                    top: last && !across ? viewport.scrollHeight : 0, behavior: 'instant'
+                });
+                await paint();
+                const box = rect(viewport);
+                const items = [...preview.children].map(rect);
+                expect(inside(items[last ? 2 : 0], box) && !inside(items[last ? 0 : 2], box), 'overflow');
+                for (const [one, two] of [[items[0], items[1]], [items[1], items[2]]]) {
+                    const space = across ? (rtl ? one.left - two.right : two.left - one.right) : two.top - one.bottom;
+                    expect(near(space, 80), 'alignment');
+                }
+            }
         }
-        const template = surface.getElementById('imageRowTemplate').content;
-        expect(masked(template.querySelector('.image-name')) && masked(template.querySelector('img')), 'controls');
     }
-    const events = () => win.dataLayer.filter(item => item[0] === 'event');
-    await example(ui);
-    expect(events().length === 0 && !visible(get('Handoff')), 'events');
-    const marker = 'limeframe72', comment = 'embertext36';
-    const file = await picture(ui, marker + '.jpg');
-    const body = new TextEncoder().encode(comment);
-    const marked = new win.File([file.slice(0,2), new Uint8Array([255,254,0,body.length+2]), body, file.slice(2)],
-        file.name, { type:file.type });
-    const start = win.performance.now();
-    select(ui, [marked, await picture(ui, 'harbor.jpeg', true)]);
-    const [a,b] = await results(ui, 'ready', 'ready');
-    expect(visible(get('Handoff')) && a.querySelector('.image-name').textContent === marked.name, 'sync');
-    for (const row of [a,b]) for (const field of ['.image-name','.image-meta','.image-message','.image-warning','img']) {
-        expect(masked(row.querySelector(field)), 'controls');
-    }
-    await save(ui, a, marker + '.png');
-    await download(ui, get('DownloadAll'), 'converted-pngs.zip');
-    const allowed = [['tool_engaged','choose_files'], ['tool_success','convert_png'],
-        ['file_downloaded','png'], ['file_downloaded','zip']];
-    const actual = events();
-    expect(actual.length === allowed.length, 'events');
-    for (const [i, [name, action]] of allowed.entries()) {
-        const event = actual[i], fields = event[2];
-        expect(event.length === 3 && event[1] === name && fields.tool_id === 'jpg_to_png' &&
-            fields.action === action && (i !== 0 || fields.input_mode === 'file') &&
-            Object.keys(fields).sort().join() === (i ? 'action,tool_id' : 'action,input_mode,tool_id'), 'events');
-    }
-    const entries = win.performance.getEntriesByType('resource').filter(r => r.startTime >= start);
-    const exposed = JSON.stringify([win.dataLayer, entries.map(entry => entry.name)]);
-    expect(!exposed.includes(marker) && !exposed.includes(comment) && !entries.some(e =>
-        ['beacon','xmlhttprequest'].includes(e.initiatorType) || new URL(e.name).origin !== win.location.origin), 'events');
+    ui.reset();
+    await ui.copy(example, strings.FLEX_COPIED);
 }
 
-export const journeys = { example, batch, stop, limits, short, privacy, narrow, switch:switchLanguage };
+export const journeys = {
+    example: demo, limits, manual, spacing, stylesheet, pending, switching,
+    scroll: ui => scrolling(ui, 'en'), reverse: ui => scrolling(ui, 'ar')
+};

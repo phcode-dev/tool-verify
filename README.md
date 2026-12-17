@@ -1,16 +1,10 @@
 # Tool Verify
 
-Run the JPG to PNG Converter from the static snapshot in `site/`. It contains five pages, 37 interface dictionaries, the language list, the publishing marker and 73 assets. The server listens on loopback. The workflow has no deployment step.
+This snapshot runs the CSS Flexbox Generator on a loopback server. The 90 files in `site/` include five pages, 37 interface dictionaries, the language list, 46 assets and the empty publishing marker. The workflow has no deployment step.
 
-Previous release checks are available for [HTML to Markdown](https://github.com/phcode-dev/tool-verify/tree/73dd4e29ee14a4c627e1579cc028d81b98e8ddda).
+Previous release checks are available for [JPG to PNG](https://github.com/phcode-dev/tool-verify/tree/5b7b7c3e49e8f0167893814a25da7b45e03d3f13).
 
-Previous release checks are available for [Clip Path Generator](https://github.com/phcode-dev/tool-verify/tree/281136e08750c0ffcbc76d9c873153c0423ed0d4).
-
-Previous snapshots and checks are available for [PX to REM](https://github.com/phcode-dev/tool-verify/tree/8b18428649f133838489ead0eadf9acea7a93e60) and [Box Shadow Generator](https://github.com/phcode-dev/tool-verify/tree/e9d5577eccca0c446a1878b36313266e2ca2e39b).
-
-## Publishing marker
-
-Every release includes the empty `site/.nojekyll` file from its production build. Copy the entire approved snapshot, including hidden files. The Linux `publishing-marker` step checks the tracked file before installing dependencies. The final evidence check requires that step to pass on the same run. The marker contributes to the snapshot digest and is never served. If it is missing, correct the source build and prepare the snapshot again.
+The [Box Shadow Generator snapshot and independent tests](https://github.com/phcode-dev/tool-verify/tree/e9d5577eccca0c446a1878b36313266e2ca2e39b) remain available at their tested revision.
 
 ## Try it locally
 
@@ -22,25 +16,26 @@ npx playwright install chromium
 npm test
 ```
 
-Run `npm run serve` to try the tool at the printed address. For other desktop engines, install the matching Playwright browsers and run `node verify/run.mjs firefox` or `node verify/run.mjs webkit`.
+Run `npm run serve` to try the generator at the printed address. For other desktop engines, install the matching Playwright browsers and run `node verify/run.mjs firefox` or `node verify/run.mjs webkit`.
 
-## Check the snapshot
+## Browser coverage
 
 [Verify](https://github.com/phcode-dev/tool-verify/actions/workflows/verify.yml) runs on pushes to main. To repeat a check for the same snapshot, choose **Run workflow** on main. It tests only the files at the selected revision.
 
 - macOS runs WebKit and iPhone Simulator Safari.
 - Windows runs Edge.
-- Linux runs Chromium, Firefox and Android Emulator Chrome.
+- Linux checks the publishing marker and runs Chromium, Firefox and Android Emulator Chrome.
 - A final job checks that each browser reported the expected results and that the run produced no artifacts.
 
-Each browser runs 23 checks against the same snapshot.
+Each browser runs 209 checks against the same snapshot.
 
-- Seven convert the example and generated JPG, JPEG and JFIF files through both file selection and drag and drop. The checks read the suggested filename, PNG signature, dimensions and decoded pixels.
-- Seven cover the four translated pages, controls in all 37 languages at phone widths, a language change with a PNG ready to download and keyboard focus on short screens.
-- Four cover damaged files mixed with two valid files of the same base name, cancellation and retry, file limits and telemetry. The ZIP check reads local and central directory records, validates checksums and compares each PNG with the corresponding single download.
-- Five check EXIF orientation, colour conversion and PNG encoding. They compare decoded previews and exports with synthetic references, compare any PNG EXIF block to a clean canvas of the same size, exercise conversion with and without a worker and simulate unavailable and failed canvas encoders.
+- Three fresh visits hold the generator module while a visitor edits the gap with both the slider and the number field. The checks reverse the order of those edits, change the layout and preview width, and test form submission and the availability of Copy CSS and Reset.
+- Fourteen journeys cover the example, reset, gap limits, the spacing guide, a pasted rule in a separate stylesheet, clipboard recovery, delayed replies, scrolling in both reading directions, and language changes. They cover all five page addresses and 37 interfaces. Narrow and wide views include fractional widths around the point where the panes stack.
+- The 192 layouts combine two directions, two wrapping choices, six justification values, four alignments and two gaps. Each check inspects the six declarations, compares the copied text with the displayed CSS and measures all three items against a separate flex container built from the chosen values.
 
-The driver supplies synthetic files through DOM events. It observes actual object URLs and reads the original blobs linked for download. Native touch input, operating system file dialogs and saving to disk require separate checks. The telemetry check inspects masking, queued events and observed resource URLs while external connections are blocked.
+The browser driver activates controls programmatically. A controlled clipboard receiver inspects writes and simulates denial and delayed responses. Native taps, the system clipboard and permission dialogs are outside these checks.
+
+## Review the results
 
 Every expected check must pass exactly once. The runner reports totals and a SHA-256 digest of the sorted successful check IDs. The final job compares those summaries with the plan.
 

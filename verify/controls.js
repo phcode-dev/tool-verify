@@ -1,160 +1,211 @@
-export function expect(ok, reason) {
-    if (!ok) throw Error(reason);
+export const example = {
+    direction: 'row', wrap: 'wrap', justify: 'space-between', align: 'center', gap: '16', width: 'fit'
+};
+
+export function expect(condition, reason) {
+    if (!condition) throw Error(reason);
 }
-export async function until(ready, reason) {
+
+export const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+export const paint = () => new Promise(resolve => requestAnimationFrame(resolve));
+export const rect = node => node.getBoundingClientRect();
+export const near = (x, y) => Math.abs(x - y) <= 1;
+
+export async function until(condition, reason) {
     const end = Date.now() + 9000;
-    while (!ready()) {
+    while (!condition()) {
         expect(Date.now() < end, reason);
         await new Promise(resolve => setTimeout(resolve, 20));
     }
 }
 
+function properties({ direction, wrap, justify, align, gap }) {
+    return {
+        'display': 'flex', 'flex-direction': direction, 'flex-wrap': wrap,
+        'justify-content': justify, 'align-items': align, 'gap': gap + 'px'
+    };
+}
+
+// Check the actual tokens before browser parsing can discard bad declarations,
+// merge duplicates or canonicalize values such as flex-start.
+function rule(css, settings) {
+    const body = /^\.layout\s*\{([^{}]+)\}$/.exec(css.trim());
+    expect(body, 'css');
+    const wanted = new Map(Object.entries(properties(settings)));
+    const declarations = body[1].trim().split(';');
+    expect(declarations.pop() === '' && declarations.length === wanted.size, 'css');
+    for (const declaration of declarations) {
+        const pair = declaration.split(':').map(token => token.trim());
+        expect(pair.length === 2 && wanted.get(pair[0]) === pair[1] && wanted.delete(pair[0]), 'css');
+    }
+    expect(!wanted.size, 'css');
+}
+
+// Use the same sample typography and box decoration. Construct a fresh parent
+// and new children, with the requested properties supplied independently.
+function measure(ui, settings) {
+    const { preview, viewport, doc, win } = ui;
+    const panel = rect(preview);
+    const requested = settings.width === 'fit' ? viewport.clientWidth : Number(settings.width);
+    expect(panel.height > 0 && requested > 0 && preview.children.length === 3, 'preview');
+    if (settings.wrap === 'nowrap' && settings.direction === 'row' && viewport.scrollWidth > requested) {
+        expect(panel.width >= requested && near(panel.width, viewport.scrollWidth), 'preview');
+    } else {
+        expect(near(panel.width, requested), 'preview');
+    }
+    const target = doc.createElement('div');
+    target.className = 'flex-preview';
+    target.style.cssText = 'position:absolute;top:0;left:0;visibility:hidden;pointer-events:none;margin:0';
+    target.style.width = panel.width + 'px';
+    target.style.height = panel.height + 'px';
+    const expected = properties(settings);
+    for (const [key, value] of Object.entries(expected)) target.style.setProperty(key, value);
+    for (const item of preview.children) {
+        const span = doc.createElement('span');
+        span.textContent = item.textContent;
+        expect(span.textContent.trim() && rect(item).width > 0 && rect(item).height > 0, 'preview');
+        target.append(span);
+    }
+    viewport.append(target);
+    try {
+        const computed = win.getComputedStyle(preview);
+        const reference = win.getComputedStyle(target);
+        for (const property of Object.keys(expected)) {
+            const value = reference.getPropertyValue(property);
+            expect(value && computed.getPropertyValue(property) === value, 'preview');
+        }
+        expect(computed.direction === doc.documentElement.dir, 'preview');
+        const base = rect(target);
+        expect(near(base.width, panel.width) && near(base.height, panel.height), 'preview');
+        for (let i = 0; i < 3; i++) {
+            const sample = rect(preview.children[i]);
+            const wanted = rect(target.children[i]);
+            expect(near(sample.left - panel.left, wanted.left - base.left) &&
+                near(sample.top - panel.top, wanted.top - base.top) &&
+                near(sample.width, wanted.width) && near(sample.height, wanted.height), 'alignment');
+        }
+    } finally {
+        target.remove();
+    }
+}
+
 export function controls(frame) {
-    const win = frame.contentWindow, doc = win.document;
-    const get = name => doc.getElementById('image' + name);
-    const rows = () => [...get('List').children];
-    // Keep the real object URLs and observe which Blob the download link uses.
-    // The loopback server disallows fetch() to blob: URLs.
-    const blobs = new Map();
-    const create = win.URL.createObjectURL.bind(win.URL);
-    win.URL.createObjectURL = blob => {
-        const url = create(blob);
-        blobs.set(url, blob);
-        return url;
+    const doc = frame.contentDocument;
+    const win = doc.defaultView;
+    const byId = id => doc.getElementById(id);
+    const inputs = {
+        direction: byId('flexDirection'), wrap: byId('flexWrap'), justify: byId('flexJustify'),
+        align: byId('flexAlign'), width: byId('flexWidth'), gap: byId('flexGap'), slider: byId('flexSlider')
     };
-    return { win, doc, get, rows, blobs };
-}
+    const button = byId('flexCopy');
+    const restore = byId('flexReset');
+    const result = byId('flexCss');
+    const status = byId('flexStatus');
+    const preview = byId('flexPreview');
+    const viewport = byId('flexViewport');
+    const writes = [];
 
-export const action = (row, name) => row.querySelector('[data-action="' + name + '"]');
-export const visible = node => Boolean(node?.getClientRects().length);
-
-export function select(ui, files, drop = false) {
-    const { win, get } = ui;
-    const transfer = new win.DataTransfer();
-    for (const file of files) transfer.items.add(file);
-    if (drop) {
-        for (const type of ['dragover', 'drop']) {
-            const event = new win.Event(type, { bubbles:true, cancelable:true });
-            Object.defineProperty(event, 'dataTransfer', { value: transfer });
-            expect(!get('Dropzone').dispatchEvent(event), 'events');
-        }
-        return;
+    function edit(name, value) {
+        const node = inputs[name];
+        expect(node && !node.matches(':disabled') && !node.readOnly && rect(node).width && rect(node).height, 'controls');
+        node.focus({ preventScroll: true });
+        node.value = value;
+        expect(node.value === value, 'controls');
+        node.dispatchEvent(new win.Event('input', { bubbles: true }));
+        node.dispatchEvent(new win.Event('change', { bubbles: true }));
     }
-    const input = get('Files');
-    expect(input.multiple && !input.disabled && visible(get('Choose')), 'controls');
-    let requested = 0;
-    const intercept = event => { event.preventDefault(); requested++; };
-    input.addEventListener('click', intercept);
-    get('Choose').click();
-    input.removeEventListener('click', intercept);
-    expect(requested === 1, 'events');
-    input.files = transfer.files;
-    input.dispatchEvent(new win.Event('change', { bubbles:true }));
-    expect(!input.files.length, 'selection');
-}
 
-export async function results(ui, ...states) {
-    // Retrying cannot change a rejected file's dimensions or size.
-    const expected = states.map(s => s === 'rejected' ? 'error' : s);
-    await until(() => {
-        const list = ui.rows();
-        return list.length === expected.length && list.every((row, i) => row.dataset.state === expected[i]);
-    }, 'sync');
-    const rows = ui.rows();
-    for (const [i,row] of rows.entries()) {
-        const ready = row.dataset.state === 'ready';
-        const button = action(row, 'download');
-        expect(visible(row) && visible(action(row, 'remove')) && button.disabled !== ready &&
-            visible(button) === ready && visible(action(row, 'retry')) === (!ready && states[i] !== 'rejected'), 'controls');
-        if (ready) {
-            const img = row.querySelector('img');
-            await until(() => visible(img) && img.complete && img.naturalWidth && img.naturalHeight, 'preview');
-        }
+    function update(changes) {
+        for (const [name, value] of Object.entries(changes)) edit(name, value);
     }
-    return rows;
-}
 
-export async function download({ doc, blobs }, button, name) {
-    expect(visible(button) && !button.disabled, 'controls');
-    const links = [];
-    const observe = event => {
-        const link = event.target.closest('a[download]');
-        if (!link) return;
-        event.preventDefault();
-        links.push({ name:link.download, blob:blobs.get(link.href) });
-    };
-    doc.addEventListener('click', observe, true);
-    try {
+    function verify(settings, typed = settings.gap) {
+        const values = { ...settings, gap: typed, slider: settings.gap };
+        for (const [name, node] of Object.entries(inputs)) {
+            expect(!node.matches(':disabled') && node.value === values[name], 'sync');
+        }
+        expect(!button.disabled && !restore.disabled && result.isConnected &&
+            rect(result).width && win.getComputedStyle(result).direction === 'ltr', 'controls');
+        const css = result.textContent;
+        expect(css === result.innerText, 'css');
+        rule(css, settings);
+        measure(ui, settings);
+        return css;
+    }
+
+    function receiver(writeText = text => { writes.push(text); return Promise.resolve(); }) {
+        Object.defineProperty(win.navigator, 'clipboard', { configurable: true, value: writeText && { writeText } });
+    }
+
+    async function copy(settings, confirmation = 'CSS copied.') {
+        const css = verify(settings);
+        const before = writes.length;
+        button.focus({ preventScroll: true });
         button.click();
-        await until(() => links.length, 'events');
-        const { name:actual, blob } = links[0];
-        expect(links.length === 1 && actual === name && blob?.size > 0, 'selection');
-        expect(blob.type === (name.endsWith('.zip') ? 'application/zip' : 'image/png'), 'preview');
-        return new Uint8Array(await blob.arrayBuffer());
-    } finally {
-        doc.removeEventListener('click', observe, true);
+        await tick();
+        expect(writes.length === before + 1 && writes[before] === css && result.textContent === css, 'copy');
+        expect(confirmation && status.innerText === confirmation && rect(status).height > 0, 'copy');
+        return writes[before];
     }
+
+    function reset() {
+        restore.focus({ preventScroll: true });
+        restore.click();
+        expect(!status.textContent, 'reset');
+        verify(example);
+    }
+
+    receiver();
+    const ui = { frame, doc, win, inputs, button, restore, viewport, preview, result, status,
+        writes, edit, update, verify, receiver, copy, reset };
+    return ui;
 }
 
-export async function pixels(bytes) {
-    expect([137,80,78,71,13,10,26,10].every((byte,i) => bytes[i] === byte), 'preview');
-    const image = new Image();
-    image.src = URL.createObjectURL(new Blob([bytes], { type:'image/png' }));
-    try {
-        await image.decode();
-        const canvas = document.createElement('canvas');
-        canvas.width = image.naturalWidth;
-        canvas.height = image.naturalHeight;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(image, 0, 0);
-        return ctx.getImageData(0, 0, canvas.width, canvas.height);
-    } finally {
-        URL.revokeObjectURL(image.src);
-    }
+export async function sample(ui, values) {
+    const settings = { ...example, ...values };
+    ui.update(values);
+    expect(!ui.status.textContent, 'sync');
+    await ui.copy(settings);
 }
 
-// Distinct shapes and colours let each check detect a swapped or stale output.
-const bands = [[31, 146, 178], [220, 104, 24]];
-export async function picture({ win, doc }, name, alternate = false) {
-    const canvas = doc.createElement('canvas');
-    canvas.width = alternate ? 28 : 44;
-    canvas.height = alternate ? 36 : 19;
-    const ctx = canvas.getContext('2d');
-    for (const i of [0, 1]) {
-        ctx.fillStyle = 'rgb(' + bands[alternate ? 1 - i : i].join(',') + ')';
-        ctx.fillRect(i * canvas.width / 2, 0, canvas.width / 2, canvas.height);
-    }
-    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.94));
-    expect(blob?.type === 'image/jpeg', 'initial');
-    return new win.File([blob], name, { type:blob.type });
+// The legacy API reads the selection. Capture that specific range while the
+// temporary field still exists, and check that it disappears afterwards.
+export function legacy(ui, succeeds) {
+    const attempts = [];
+    ui.doc.execCommand = command => {
+        const field = ui.doc.activeElement;
+        attempts.push({
+            command, hidden: field.getAttribute('aria-hidden') === 'true',
+            masked: field.hasAttribute('data-clarity-mask'), readOnly: field.readOnly,
+            text: field.value?.slice(field.selectionStart, field.selectionEnd)
+        });
+        return succeeds;
+    };
+    return expected => {
+        expect(!ui.doc.querySelector('textarea') && attempts.length === (expected ? 1 : 0), 'recovery');
+        if (!expected) return;
+        const [attempt] = attempts;
+        expect(attempt.command === 'copy' && attempt.hidden && attempt.masked &&
+            attempt.readOnly && attempt.text === expected, 'recovery');
+    };
 }
 
-export async function verifyPicture(bytes, alternate = false) {
-    const { width, height, data } = await pixels(bytes);
-    expect(width === (alternate ? 28 : 44) && height === (alternate ? 36 : 19), 'bounds');
-    for (const i of [0, 1]) {
-        const p = 4 * (Math.floor(height / 2) * width + (i ? width - 5 : 4));
-        const rgb = bands[alternate ? 1 - i : i];
-        expect(data[p + 3] === 255 && rgb.every((v,c) => Math.abs(data[p + c] - v) <= 10), 'preview');
-    }
-}
-
-export async function save(ui, row, name, alternate = false) {
-    const bytes = await download(ui, action(row, 'download'), name);
-    await verifyPicture(bytes, alternate);
-    return bytes;
-}
-
-export async function example(ui) {
-    const { get } = ui;
-    expect(visible(get('Sample')) && !get('Sample').disabled, 'initial');
-    get('Sample').click();
-    const [row] = await results(ui, 'ready');
-    const { data, width, height } = await pixels(await download(ui, action(row,'download'), 'example.png'));
-    expect(width === 480 && height === 320, 'bounds');
-    for (const p of [0, width - 1, width * (height - 1), width * height - 1]) {
-        const i = p * 4;
-        expect(data[i] >= 250 && data[i+1] >= 250 && data[i+2] >= 250 && data[i+3] === 255, 'preview');
-    }
-    expect(data.some((v,i) => i % 4 !== 3 && v < 100), 'preview');
+export async function deny(ui, settings, notice) {
+    const css = ui.verify(settings);
+    const attempts = [];
+    ui.receiver(text => {
+        attempts.push(text);
+        return Promise.reject(new Error('denied'));
+    });
+    const checkLegacy = legacy(ui, false);
+    ui.button.focus({ preventScroll: true });
+    ui.button.click();
+    await tick();
+    expect(attempts.length === 1 && attempts[0] === css, 'copy');
+    checkLegacy(css);
+    const selection = ui.win.getSelection();
+    expect(ui.doc.activeElement === ui.button && selection.toString() === css &&
+        ui.result.contains(selection.anchorNode) && ui.result.contains(selection.focusNode), 'selection');
+    expect(notice && ui.status.innerText === notice && rect(ui.status).height, 'recovery');
+    ui.receiver();
 }

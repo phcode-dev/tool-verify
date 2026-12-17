@@ -1,137 +1,189 @@
-import { pages } from './plan.js';
-import { controls, example, expect, picture, results, save, select, until, visible } from './controls.js';
+import { controls, deny, example, expect, near, paint, rect, until } from './controls.js';
+import { languages, pages } from './plan.js';
 
-export async function openPage(frame, page) {
-    localStorage.removeItem('phcode-language');
-    frame.width = 390;
-    frame.height = 850;
-    const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once:true }));
-    frame.src = page.path;
-    await loaded;
-    const ui = controls(frame);
-    const { doc, get, win } = ui;
-    await until(() => !get('Choose')?.disabled && !get('Sample')?.disabled &&
-        doc.querySelector('button.language-option[data-lang=en]'), 'initial');
-    expect(win.location.pathname === page.path && doc.documentElement.lang === page.lang, 'language');
+const choice = (doc, lang) => doc.querySelector('button.language-option[data-lang="' + lang + '"]');
+const language = doc => doc.documentElement.lang.toLowerCase();
+
+export async function ready(ui, page) {
+    const { doc, win } = ui;
+    await until(() => choice(doc, 'en') && ui.result.textContent &&
+        !ui.button.disabled && !ui.restore.disabled, 'initial');
+    expect(win.location.pathname === page.path && language(doc) === page.lang, 'language');
     expect(doc.title && doc.title === doc.querySelector('meta[property="og:title"]').content &&
+        doc.querySelector('meta[name="description"]').content === doc.querySelector('meta[property="og:description"]').content &&
         doc.querySelector('link[rel="canonical"]').href.endsWith(page.path), 'labels');
-    expect(visible(get('Choose')) && visible(get('Sample')) && !visible(get('Handoff')) &&
-        !ui.rows().length, 'initial');
+    for (const route of pages) {
+        const alternate = [...doc.querySelectorAll('link[hreflang]')].find(node => node.hreflang.toLowerCase() === route.lang);
+        expect(alternate?.href.endsWith(route.path), 'navigation');
+    }
+    await doc.fonts.ready;
+}
+
+async function visit(frame, page, action) {
+    const old = frame.contentDocument;
+    const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
+    action();
+    await loaded;
+    expect(old !== frame.contentDocument, 'navigation');
+    const ui = controls(frame);
+    await ready(ui, page);
+    ui.verify(example);
+    expect(!ui.status.textContent, 'initial');
     return ui;
 }
 
-async function dictionary(code) {
-    const response = await fetch('/strings/translated/pages/tools/jpg-to-png/' + code + '.json');
+export function openPage(frame, page) {
+    localStorage.removeItem('phcode-language');
+    frame.style.width = '390px';
+    return visit(frame, page, () => { frame.src = page.path; });
+}
+
+async function bundle(lang) {
+    const response = await fetch('/strings/translated/pages/tools/flexbox-generator/' + lang + '.json');
     expect(response.ok, 'translation');
-    const bundle = await response.json();
-    expect(bundle.lang === code, 'translation');
-    return bundle;
+    const data = await response.json();
+    expect(data.lang.toLowerCase() === lang && ['ltr', 'rtl'].includes(data.dir), 'translation');
+    return data;
 }
 
-function labels({ doc, rows }, { lang, dir, strings }) {
-    expect(doc.documentElement.lang === lang && doc.documentElement.dir === dir &&
-        doc.querySelector('main h1').textContent.trim() === strings.TOOL_JPG_TO_PNG, 'language');
-    const workspace = doc.querySelector('.image-workspace');
-    const labels = workspace.querySelectorAll('[data-i18n]');
-    expect(labels.length >= 10, 'labels');
-    for (const el of labels) {
-        const text = strings[el.dataset.i18n];
-        expect(text && el.textContent.trim() === text, 'labels');
+function labels(ui, { lang, dir, strings }) {
+    const { doc, inputs } = ui;
+    expect(doc.documentElement.dir === dir && language(doc) === lang.toLowerCase() &&
+        doc.querySelector('main h1').textContent.trim() === strings.TOOL_FLEXBOX_GENERATOR, 'labels');
+    for (const element of doc.querySelectorAll('.tool-workspace [data-i18n], .tool-help [data-i18n^="FLEX_"]')) {
+        const wanted = strings[element.dataset.i18n];
+        expect(wanted && element.textContent.trim() === wanted, 'translation');
     }
-    for (const el of workspace.querySelectorAll('[data-i18n-aria-label]')) {
-        const text = strings[el.dataset.i18nAriaLabel];
-        expect(text && el.getAttribute('aria-label') === text, 'labels');
+    expect(ui.button.innerText.trim() === strings.FLEX_COPY && ui.restore.innerText.trim() === strings.FLEX_RESET &&
+        inputs.width.getAttribute('aria-label') === strings.FLEX_WIDTH &&
+        inputs.slider.getAttribute('aria-label') === strings.FLEX_GAP, 'labels');
+    for (const [index, key] of ['FLEX_ONE', 'FLEX_TWO', 'FLEX_THREE'].entries()) {
+        expect(ui.preview.children[index].innerText.trim() === strings[key], 'translation');
     }
-    for (const row of rows()) {
-        const key = row.dataset.state === 'ready' ? 'WEBP_READY' : 'WEBP_ERROR_DECODE';
-        expect(row.querySelector('.image-message').textContent === strings[key], 'translation');
-    }
+    expect(!ui.win.performance.getEntriesByType('resource').some(resource =>
+        /^\/strings\/translated\/[a-z]{2}(?:-[a-z]{2})?\.json$/.test(new URL(resource.name).pathname)), 'translation');
 }
 
-export async function layout({ win, doc }, width, height = 850) {
-    const frame = win.frameElement;
-    frame.width = width;
-    frame.height = height;
-    await until(() => win.innerWidth === width && win.innerHeight === height, 'layout');
-    await doc.fonts.ready;
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    const limit = doc.documentElement.clientWidth;
-    expect(doc.documentElement.scrollWidth <= limit + 1, 'overflow');
-    const occupied = [];
-    const targets = [...doc.querySelectorAll('.image-workspace button, .image-workspace a')].filter(visible);
-    expect(targets.length >= 2, 'controls');
-    for (const node of targets) {
-        const box = node.getBoundingClientRect();
-        expect(box.width >= 44 && box.height >= 44 && box.left >= -1 && box.right <= limit + 1, 'bounds');
-        expect(node.scrollWidth <= node.clientWidth + 1 && node.scrollHeight <= node.clientHeight + 1, 'wrapping');
-        for (const other of occupied) {
-            expect(box.bottom <= other.top + 0.1 || box.top >= other.bottom - 0.1 ||
-                box.left >= other.right - 0.1 || box.right <= other.left + 0.1, 'layout');
-        }
-        occupied.push(box);
-    }
-}
-
-export async function translatedPage(ui, lang) {
-    const bundle = await dictionary(lang);
-    labels(ui, bundle);
-    await layout(ui, 320);
-    await example(ui);
-    labels(ui, bundle);
-    await layout(ui, 390);
-}
-
-async function change(ui, bundle) {
+export async function switchTo(ui, code) {
     const { doc, win } = ui;
-    const path = win.location.pathname;
-    const menu = [...doc.querySelectorAll('.language-selector-btn')].find(visible);
-    menu.click();
-    const item = doc.querySelector('.language-selector.open button[data-lang="' + bundle.lang + '"]');
-    expect(item, 'language');
-    item.click();
-    await until(() => {
-        expect(win.document === doc && win.location.pathname === path, 'navigation');
-        return doc.documentElement.lang === bundle.lang &&
-            doc.querySelector('main h1').textContent.trim() === bundle.strings.TOOL_JPG_TO_PNG;
-    }, 'language');
-    labels(ui, bundle);
+    const before = win.location.href;
+    const resources = bundle(code);
+    if (language(doc) !== code) {
+        choice(doc, code).click();
+        await until(() => language(doc) === code && choice(doc, code)?.classList.contains('active'), 'language');
+    }
+    const data = await resources;
+    expect(doc === ui.frame.contentDocument && win.location.href === before, 'navigation');
+    await doc.fonts.ready;
+    labels(ui, data);
+    return data.strings;
 }
 
-export async function switchLanguage(ui) {
-    const photo = await picture(ui, 'marina.jfif');
-    select(ui, [photo]);
-    const [row] = await results(ui, 'ready');
-    const before = await save(ui, row, 'marina.png');
-    for (const code of ['fr', 'ar', 'en']) {
-        await change(ui, await dictionary(code));
-        const [current] = await results(ui, 'ready');
-        expect(current.querySelector('.image-name').textContent === photo.name, 'sync');
-        const after = await save(ui, current, 'marina.png');
-        expect(after.length === before.length && before.every((b,i) => b === after[i]), 'sync');
+function help(ui, text) {
+    const groups = [...ui.doc.querySelectorAll('.tool-guide-row')].map(section => ({
+        toggle: section.querySelector('.tool-accordion-toggle'), details: [...section.querySelectorAll('details')]
+    }));
+    expect(groups.length === 2 && groups[0].details.length === 2 && groups[1].details.length === 4, 'controls');
+    for (const [index, { toggle, details }] of groups.entries()) {
+        const untouched = groups[1 - index].details;
+        expect(details.every(item => !item.open) && toggle.title === text.PRICING_FAQ_EXPAND_ALL, 'controls');
+        for (const open of [true, false]) {
+            const name = open ? text.PRICING_FAQ_COLLAPSE_ALL : text.PRICING_FAQ_EXPAND_ALL;
+            toggle.focus({ preventScroll: true });
+            toggle.click();
+            expect(details.every(item => item.open === open) && untouched.every(item => !item.open), 'controls');
+            expect(ui.doc.activeElement === toggle && name && toggle.title === name &&
+                toggle.getAttribute('aria-label') === name, 'translation');
+        }
     }
 }
 
-export async function narrow(ui, group = 0) {
-    const { availableLanguages } = await (await fetch('/strings/translated/languages.json')).json();
-    const languages = availableLanguages.map(item => item.code);
-    expect(languages.length === 37 && new Set(languages).size === 37 && languages[0] === 'en', 'language');
-    // The default visit and the four localized visits share the full menu.
-    // Each group starts in English with a fresh three-file batch.
-    expect(group >= 0 && group < pages.length, 'language');
-    const codes = languages.filter((_, index) => index % pages.length === group);
-    const bundles = await Promise.all(codes.map(dictionary));
-    const photo = await picture(ui, 'seaside.jpg');
-    const broken = new ui.win.File([photo.slice(0, 30)], 'cracked.jpg', { type:photo.type });
-    select(ui, [photo, broken, await picture(ui, 'lantern.jpeg', true)]);
-    await results(ui, 'ready', 'error', 'ready');
-    for (const bundle of bundles) {
-        if (bundle.lang === 'en') labels(ui, bundle);
-        else await change(ui, bundle);
-        expect(visible(ui.get('DownloadAll')) && !ui.get('DownloadAll').disabled, 'controls');
-        await layout(ui, 320);
-        await layout(ui, 390);
+export async function resize(ui, width) {
+    ui.frame.style.width = width + 'px';
+    await paint();
+    await ui.doc.fonts.ready;
+    expect(near(ui.win.innerWidth, width) && near(rect(ui.frame).width, width), 'layout');
+}
+
+function bounds(ui) {
+    const { doc } = ui;
+    const max = doc.documentElement.clientWidth;
+    expect(doc.documentElement.scrollWidth <= max + 1, 'overflow');
+    for (const element of doc.querySelectorAll('.flex-workbench :is(select, input, button, label, h2)')) {
+        const box = rect(element);
+        expect(box.left >= -1 && box.right <= max + 1 && box.height && box.width, 'bounds');
+        if (element.matches('input, select, button')) {
+            expect(box.width >= 44 && box.height >= 44, 'bounds');
+        }
+        if (element.matches('button, label, h2')) {
+            expect(element.scrollWidth <= element.clientWidth + 1, 'overflow');
+        }
     }
-    expect(!ui.win.performance.getEntriesByType('resource').some(e =>
-        /^\/strings\/translated\/[a-z]{2}(-[a-z]{2})?\.json$/.test(new URL(e.name).pathname)), 'translation');
-    await save(ui, ui.rows()[2], 'lantern.png', true);
+    const preview = rect(doc.querySelector('.flex-surface'));
+    const source = rect(doc.querySelector('.flex-source'));
+    const sideBySide = source.left >= preview.right - 1 || preview.left >= source.right - 1;
+    const stacked = ui.win.matchMedia('(max-width: 900px)').matches;
+    expect(sideBySide !== stacked, 'layout');
+    if (sideBySide) {
+        expect(near(preview.top, source.top) && near(preview.bottom, source.bottom), 'alignment');
+    } else {
+        expect(preview.bottom <= source.top && near(preview.width, source.width), 'layout');
+    }
+}
+
+async function exercise(ui, code) {
+    const state = { direction: 'column', wrap: 'nowrap', justify: 'center', align: 'flex-end', gap: '26', width: '320' };
+    ui.update(state);
+    const strings = await switchTo(ui, code);
+    await ui.copy(state, strings.FLEX_COPIED);
+    ui.edit('gap', '29');
+    const revised = { ...state, gap: '29' };
+    await deny(ui, revised, strings.FLEX_BLOCKED);
+    await ui.copy(revised, strings.FLEX_COPIED);
+    const sizes = ['cs', 'el', 'ml'].includes(code)
+        ? [320, 390, 899, 900, 900.25, 900.5, 900.75, 901, 902, 1280]
+        : [320, 390, 900, 901, 1280];
+    for (const width of sizes) {
+        await resize(ui, width);
+        bounds(ui);
+        ui.verify(revised);
+        if (width === 320 || width === 1280) help(ui, strings);
+    }
+    ui.reset();
+}
+
+export async function interfaces(ui, codes) {
+    const menu = new Set([...ui.doc.querySelectorAll('button.language-option')].map(button => button.dataset.lang));
+    expect(menu.size === languages.length && languages.every(code => menu.has(code)), 'language');
+    for (const code of codes) await exercise(ui, code);
+}
+
+export async function translatedPage(ui, page) {
+    const data = await bundle(page.lang);
+    labels(ui, data);
+    expect(ui.doc.title.includes(data.strings.TOOL_FLEXBOX_GENERATOR), 'labels');
+    await ui.copy(example, data.strings.FLEX_COPIED);
+    await exercise(ui, page.lang);
+    await ui.copy(example, data.strings.FLEX_COPIED);
+}
+
+export async function switching(ui) {
+    // Each individual change should be enough to keep a translated visit in
+    // the same document. Alternate ordinary page links and menu-only languages.
+    for (const [key, value, code] of [
+        ['gap', '31', 'de'], ['wrap', 'nowrap', 'fr'], ['width', '220', 'es'],
+        ['justify', 'flex-end', 'pt-br'], ['align', 'stretch', 'de'], ['direction', 'column', 'es']
+    ]) {
+        ui.edit(key, value);
+        const state = { ...example, [key]: value };
+        for (const lang of [code, 'ar', 'en']) {
+            const text = await switchTo(ui, lang);
+            await ui.copy(state, text.FLEX_COPIED);
+        }
+        ui.reset();
+    }
+    const french = pages.find(page => page.lang === 'fr');
+    const clean = await visit(ui.frame, french, () => choice(ui.doc, 'fr').click());
+    const english = await visit(ui.frame, pages[0], () => choice(clean.doc, 'en').click());
+    await english.copy(example);
 }

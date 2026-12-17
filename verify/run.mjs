@@ -15,7 +15,7 @@ const engine = process.argv[2];
 const root = fileURLToPath(new URL('../site/', import.meta.url));
 const files = new Map();
 const types = { '.gz':'application/octet-stream', '.docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document', '.html':'text/html; charset=utf-8', '.js':'text/javascript', '.json':'application/json',
-    '.wasm':'application/wasm', '.css':'text/css', '.jpg':'image/jpeg', '.png':'image/png', '.webp':'image/webp', '.svg':'image/svg+xml', '.woff':'font/woff', '.woff2':'font/woff2', '.ttf':'font/ttf' };
+    '.wasm':'application/wasm', '.css':'text/css', '.png':'image/png', '.webp':'image/webp', '.svg':'image/svg+xml', '.woff':'font/woff', '.woff2':'font/woff2', '.ttf':'font/ttf' };
 for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
     if (entry.isDirectory()) continue;
     const file = resolve(entry.parentPath, entry.name);
@@ -43,7 +43,7 @@ const server = createServer(async (req, res) => {
     if (req.headers.host !== new URL(origin).host) return res.writeHead(403).end();
     const path = new URL(req.url, origin).pathname;
     res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('Content-Security-Policy', "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src 'self'; form-action 'none'; worker-src 'self' blob:");
+    res.setHeader('Content-Security-Policy', "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src 'self'; form-action 'none'; worker-src 'none'");
     if (req.method === 'POST' && path === '/done' && req.headers.origin === origin && engine !== 'serve') {
         const agent = req.headers['user-agent'] || '';
         let body = '';
@@ -106,7 +106,7 @@ if (engine === 'serve') {
             const playwright = await import('playwright');
             browser = engine === 'edge' ? await playwright.chromium.launch({ channel: 'msedge' })
                 : await playwright[engine].launch();
-            // The converter can use a local worker. Injecting a serviceWorker stub into
+            // The loopback CSP blocks workers. Injecting a serviceWorker stub into
             // a sandboxed document can itself raise a SecurityError in the preview.
             const context = await browser.newContext();
             await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
