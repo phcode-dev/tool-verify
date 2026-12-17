@@ -1,53 +1,24 @@
 // Use the public language selector as the supported language contract.
 const languages = 'en ar bg cs da de el en-gb es fa-ir fi fr gl hi hr hu id it ja ko lv ml nb nl pl pt-br pt-pt ro ru sk sr sv tr uk ur zh-cn zh-tw'.split(' ');
 export const pages = ['en', 'fr', 'de', 'pt-br', 'es'].map(lang => ({
-    lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + 'px-to-rem.html'
+    lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + 'clip-path-generator.html'
 }));
 
-// Each visit starts with a fresh document and its own pending module request.
-const starts = [
-    { id: 'startup-rem', visits: [
-        { edits: [['rem', '2.625']], css: '42px' }
-    ] },
-    { id: 'startup-order', visits: [
-        { edits: [['px', '33'], ['rem', '1.75'], ['root', '20']], css: '35px' },
-        { edits: [['rem', '1.75'], ['px', '33'], ['root', '20']], css: '1.65rem' }
-    ] },
-    { id: 'startup-repair', visits: [
-        { edits: [['rem', '16px']], repair: ['rem', '2.25'], css: '36px' },
-        { edits: [['px', '29'], ['rem', '']], repair: ['rem', '1.75'], css: '28px' },
-        { edits: [['rem', '2.75'], ['root', '0']], repair: ['root', '20'], css: '55px' }
-    ] },
-    { id: 'startup-actions', visits: [
-        { edits: [['root', '20']], actions: true, css: '1.2rem' }
-    ] }
-];
-pages[0].delays = [];
-for (const { visits } of starts) {
-    for (const visit of visits) {
-        visit.slot = pages[0].delays.length;
-        pages[0].delays.push('/assets/builder-tool-px-to-rem-FBfcC-Uo.js');
-    }
-}
+const modulePath = '/assets/builder-tool-clip-path-generator-Bqm1G0Dr.js';
+pages[0].delays = [modulePath, modulePath];
 
-// Sample each input style in both directions. The suite also exercises the
-// edges of the supported ranges and the half-way rounding rule separately.
-const samples = [];
-for (const from of ['rem', 'px']) {
-    for (const base of ['16', '24', '12.5']) {
-        for (const text of ['0', '18', '-2.75', '.375', '3.141593']) {
-            for (const suffix of [true, false]) {
-                samples.push({ id: 'convert-' + samples.length, values: { from, base, text, suffix } });
-            }
-        }
-    }
-}
-
-const paths = ['start', 'direction', 'chart', 'comma', 'keypads', 'halves', 'length', 'base',
-    'repair', 'legacy', 'denied', 'interrupt', 'focus', 'widths'];
+const presets = ['diamond', 'arrow', 'triangle', 'star', 'banner', 'hexagon'];
+const actions = ['nudge', 'corners', 'grip', 'subdivide', 'capacity', 'local-pictures', 'reject-files',
+    'compat-copy', 'manual-copy', 'resize', 'finger-space', 'stacked'];
 export const cases = [
-    ...starts,
-    ...samples,
-    ...paths.map(id => ({ id })),
-    ...languages.filter(code => code !== 'en').map(code => ({ id: 'language-' + code, code }))
+    ...presets.flatMap(shape => ['wide', 'square'].map(frame => ({
+        id: shape + '-' + frame, values: { shape, frame }
+    }))),
+    ...actions.map(id => ({ id })),
+    ...languages.filter(code => code !== 'en').map(code => ({ id: 'display-' + code, code }))
 ];
+
+cases.push({ id:'keep-drawing' }, { id:'empty-route' });
+
+// Use a fresh document for each startup check.
+cases.unshift({ id:'pending-picker' }, { id:'pending-controls' });

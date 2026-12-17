@@ -1,5 +1,5 @@
+import { firstPick, pendingControls, change } from './entry.js';
 import { cases, pages } from './plan.js';
-import { entry } from './entry.js';
 import { sweep } from './controls.js';
 import { journeys } from './journeys.js';
 import { openPage, locale } from './locales.js';
@@ -7,7 +7,9 @@ import { openPage, locale } from './locales.js';
 const frame = document.querySelector('iframe');
 let samples;
 async function check(item) {
-    if (item.visits) return entry(frame, pages[0], item.visits);
+    if (item.id === 'pending-picker') return firstPick(frame);
+    if (item.id === 'pending-controls') return pendingControls(frame);
+    if (item.id === 'empty-route' || item.id === 'keep-drawing') return change(frame, item.id === 'empty-route');
     if (item.values) {
         samples ??= await openPage(frame, pages[0]);
         return sweep(samples, item);
