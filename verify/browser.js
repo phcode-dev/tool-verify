@@ -1,13 +1,16 @@
 import { imaging } from './entry.js';
 import { cases, pages } from './plan.js';
 import { convert, journeys } from './journeys.js';
-import { openPage, translatedPage } from './locales.js';
+import { narrow, openPage, translatedPage } from './locales.js';
 
 const frame = document.querySelector('iframe');
 async function check(item) {
     if (item.imaging) return imaging(frame, pages[0].path, item.id);
     const ui = await openPage(frame, item.page || pages[0]);
-    if (item.page) return translatedPage(ui, item.page.lang);
+    if (item.page) {
+        await translatedPage(ui, item.page.lang);
+        return narrow(await openPage(frame, pages[0]), pages.indexOf(item.page));
+    }
     if (item.method) return convert(ui, item);
     return journeys[item.id](ui);
 }

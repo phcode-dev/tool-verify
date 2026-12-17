@@ -1,3 +1,4 @@
+import { pages } from './plan.js';
 import { controls, example, expect, picture, results, save, select, until, visible } from './controls.js';
 
 export async function openPage(frame, page) {
@@ -110,11 +111,15 @@ export async function switchLanguage(ui) {
     }
 }
 
-export async function narrow(ui) {
+export async function narrow(ui, group = 0) {
     const { availableLanguages } = await (await fetch('/strings/translated/languages.json')).json();
     const languages = availableLanguages.map(item => item.code);
     expect(languages.length === 37 && new Set(languages).size === 37 && languages[0] === 'en', 'language');
-    const bundles = await Promise.all(languages.map(dictionary));
+    // The default visit and the four localized visits share the full menu.
+    // Each group starts in English with a fresh three-file batch.
+    expect(group >= 0 && group < pages.length, 'language');
+    const codes = languages.filter((_, index) => index % pages.length === group);
+    const bundles = await Promise.all(codes.map(dictionary));
     const photo = await picture(ui, 'seaside.jpg');
     const broken = new ui.win.File([photo.slice(0, 30)], 'cracked.jpg', { type:photo.type });
     select(ui, [photo, broken, await picture(ui, 'lantern.jpeg', true)]);
