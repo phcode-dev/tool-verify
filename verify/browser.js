@@ -5,10 +5,24 @@ import { journeys } from './journeys.js';
 import { openPage, locale } from './locales.js';
 
 const frame = document.querySelector('iframe');
+// Use the page's own Clear and Ignore case controls between data samples.
+// Each sample starts with an asserted blank document and the default options.
+// Startup, locales and individual interaction cases still get fresh documents.
+let samplePage;
 async function check(item) {
     if (item.start) return entry(frame, item);
+    if (item.values) {
+        samplePage ??= await openPage(frame, pages[0]);
+        samplePage.empty();
+        samplePage.masks();
+        await sweep(samplePage, item.values);
+        samplePage.clear.click();
+        if (samplePage.option.checked) samplePage.toggle();
+        samplePage.empty();
+        return;
+    }
+    samplePage = undefined;
     const ui = await openPage(frame, item.page || pages[0]);
-    if (item.values) return sweep(ui, item.values);
     if (item.page) return locale(ui, item.page, item.more);
     return journeys[item.check](ui);
 }

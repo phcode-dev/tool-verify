@@ -1,4 +1,4 @@
-import { expect, matchesBytes, pause, publicSample } from './controls.js';
+import { expect, matchesBytes, pause, publicSample, until } from './controls.js';
 import { changeLanguage, help, refused, untouched, widths } from './locales.js';
 
 async function option(ui) {
@@ -284,8 +284,12 @@ async function local(ui) {
     const response = await win.fetch('/strings/translated/languages.json?check=SeaGlass472');
     await response.arrayBuffer();
     await pause(0);
-    expect(response.ok && resources().some(contains), 'events');
-    const start = resources().length;
+    expect(response.ok, 'events');
+    await until(() => resources().some(contains), 'events');
+    // An earlier request can finish after this control and sort ahead of it.
+    // Remove the known probe, then inspect the entire recording, even its first entry.
+    win.performance.clearResourceTimings();
+    expect(!resources().some(contains), 'events');
     const violations = [];
     win.addEventListener('securitypolicyviolation', e => violations.push(e.blockedURI));
     ui.masks();
@@ -296,7 +300,7 @@ async function local(ui) {
     ui.masks();
     ui.edit(content + '\n' + content);
     await ui.both(content, title + '_cleaned.txt');
-    expect(!resources().slice(start).some(contains) && !violations.length, 'events');
+    expect(!resources().some(contains) && !violations.length, 'events');
     expect(!contains(JSON.stringify([win.dataLayer, win.localStorage, win.sessionStorage])), 'events');
     expect(!matchesBytes(new TextEncoder().encode('Dock\n' + content), content + '\nDock'), 'sync');
 }
