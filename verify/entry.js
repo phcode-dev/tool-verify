@@ -38,16 +38,30 @@ async function picture() {
     const canvas = document.createElement('canvas');
     canvas.width = 27;
     canvas.height = 19;
-    const pen = canvas.getContext('2d');
+    const pen = canvas.getContext('2d', { willReadFrequently: true });
     pen.fillStyle = 'olive';
     pen.fillRect(0, 0, 27, 19);
-    return new File([await new Promise(resolve => canvas.toBlob(resolve))], 'hill.png', { type:'image/png' });
+    const png = await new Promise(resolve => canvas.toBlob(resolve));
+    requireResult(png?.type === 'image/png', 'preview');
+    const url = URL.createObjectURL(png);
+    try {
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        requireResult(image.naturalWidth === 27 && image.naturalHeight === 19, 'preview');
+    } finally {
+        URL.revokeObjectURL(url);
+    }
+    return new File([png], 'hill.png', { type: png.type });
 }
 
 export async function firstPick(frame) {
     localStorage.removeItem('phcode-language');
     frame.width = 390;
     frame.height = 850;
+    // Verify the generated input independently before opening the tool.
+    // File selection still happens while its application module is blocked.
+    const file = await sample();
     let doc, input;
     const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once:true }));
     frame.src = pages[0].path;
@@ -57,7 +71,7 @@ export async function firstPick(frame) {
             return doc?.readyState === 'interactive' && doc.querySelector('main input[type=file]');
         }, 'initial');
         await until(() => Array.from(doc.querySelectorAll('link[rel=stylesheet]')).every(el => el.sheet), 'layout');
-        input = choose(doc, await sample());
+        input = choose(doc, file);
         requireResult(input.files.length === 1, 'selection');
     } finally {
         const response = await fetch('/resume');
@@ -65,7 +79,15 @@ export async function firstPick(frame) {
     }
     await loaded;
     requireResult(frame.contentDocument === doc, 'navigation');
-    await until(() => input.files.length === 0 && converted(doc), 'sync');
+    try {
+        await until(() => input.files.length === 0 && converted(doc), 'sync');
+    } catch (error) {
+        // Only report the failed stage. Never print the page or file contents.
+        requireResult(input.files.length === 0, 'selection');
+        requireResult(!doc.querySelector('.tool-panel[aria-busy="true"]'), 'action-timeout');
+        requireResult(!doc.getElementById('ratioError').textContent, 'preview');
+        throw error;
+    }
 }
 
 

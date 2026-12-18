@@ -22,7 +22,7 @@ export async function imageBytes(w, h, kind = 'png') {
     const canvas = document.createElement('canvas');
     canvas.width = w;
     canvas.height = h;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     ctx.fillStyle = '#4435be';
     ctx.fillRect(0, 0, w, h);
     const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/' + kind));

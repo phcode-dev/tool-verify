@@ -165,7 +165,7 @@ function checkQuadrants(ui, order) {
     const axes = css === 'none' ? new DOMMatrix() : new DOMMatrix(css);
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 2;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     ctx.imageSmoothingEnabled = false;
     ctx.setTransform(axes.a, axes.b, axes.c, axes.d, 1, 1);
     ctx.drawImage(img, -1, -1, 2, 2);
