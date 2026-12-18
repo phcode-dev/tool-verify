@@ -1,12 +1,28 @@
 export const pages = [
     {
         "lang": "en",
-        "path": "/tools/markdown-to-word.html",
+        "path": "/tools/docx-markdown-converter.html",
         "delays": [
             "/assets/tool-docx-markdown-converter-CDsMeVXY.js",
             "/assets/tool-docx-markdown-converter-CDsMeVXY.js",
             "/assets/tool-docx-markdown-converter-CDsMeVXY.js"
         ]
+    },
+    {
+        "lang": "de",
+        "path": "/tools/de/docx-markdown-converter.html"
+    },
+    {
+        "lang": "es",
+        "path": "/tools/es/docx-markdown-converter.html"
+    },
+    {
+        "lang": "fr",
+        "path": "/tools/fr/docx-markdown-converter.html"
+    },
+    {
+        "lang": "pt-br",
+        "path": "/tools/pt-br/docx-markdown-converter.html"
     }
 ];
 export const cases = [
@@ -14,30 +30,39 @@ export const cases = [
         "id": "picker-at-load"
     },
     {
-        "id": "typing-order"
+        "id": "typing-order",
+        "page": 3
     },
     {
-        "id": "open-md",
-        "ext": "md"
+        "id": "read-en",
+        "page": 0
     },
     {
-        "id": "open-markdown",
-        "ext": "markdown"
+        "id": "read-de",
+        "page": 1
     },
     {
-        "id": "open-txt",
-        "ext": "txt"
+        "id": "read-es",
+        "page": 2
     },
     {
-        "id": "protect-work"
+        "id": "read-fr",
+        "page": 3
     },
     {
-        "id": "replace-draft"
+        "id": "read-pt-br",
+        "page": 4
     },
     {
-        "id": "pictures"
+        "id": "protect-work",
+        "page": 3
     },
     {
-        "id": "symbols"
+        "id": "replace-draft",
+        "page": 2
+    },
+    {
+        "id": "cells",
+        "page": 3
     }
 ];
