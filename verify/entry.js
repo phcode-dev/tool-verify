@@ -71,6 +71,24 @@ export async function firstPick(frame) {
             return doc?.readyState === 'interactive' && doc.querySelector('main input[type=file]');
         }, 'initial');
         await until(() => Array.from(doc.querySelectorAll('link[rel=stylesheet]')).every(el => el.sheet), 'layout');
+        // A file picker cannot be clicked before the tool is visible. Wait
+        // for the iframe's own paint, not the parent or a blank animation
+        // frame. The case deadline stays active and the module stays held.
+        const win = doc.defaultView;
+        if (win.PerformanceObserver?.supportedEntryTypes?.includes('paint')) {
+            await new Promise(resolve => {
+                const observer = new win.PerformanceObserver(records => {
+                    if (!records.getEntries().some(e => e.name === 'first-contentful-paint')) return;
+                    observer.disconnect();
+                    resolve();
+                });
+                observer.observe({ type: 'paint', buffered: true });
+            });
+        } else {
+            await new Promise(resolve => win.requestAnimationFrame(() => win.requestAnimationFrame(resolve)));
+        }
+        requireResult(doc.visibilityState === 'visible' && doc.readyState === 'interactive', 'initial');
+        requireResult((await fetch('/waiting')).status === 204, 'initial');
         input = choose(doc, file);
         requireResult(input.files.length === 1, 'selection');
     } finally {
