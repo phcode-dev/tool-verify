@@ -1,16 +1,17 @@
-import { firstPick } from './entry.js';
 import { cases } from './plan.js';
-import { calculate } from './controls.js';
+import { welcome, basic, order, boot } from './entry.js';
+import { convert } from './controls.js';
 import { journeys } from './journeys.js';
-import { openPage, locale } from './locales.js';
+import { openPage, locale, help } from './locales.js';
 
 const frame = document.querySelector('iframe');
-let samples;
+const start = { 'welcome-file':welcome, 'plain-input':basic, 'edit-order':order, 'early-actions':boot, 'help-and-files':help };
+let sample;
 async function check(item) {
-    if (item.id === 'pending-picker') return firstPick(document.querySelector('iframe'));
-    if (item.scale) {
-        samples ??= await openPage(frame);
-        return calculate(samples, item.scale);
+    if (start[item.id]) return start[item.id](frame);
+    if (item.entry) {
+        sample ??= await openPage(frame);
+        return convert(sample, item);
     }
     const ui = await openPage(frame);
     if (item.code) return locale(ui, item.code);
@@ -31,5 +32,6 @@ for (const item of cases) {
     }
     results.push({ id: item.id, status });
     if (status === 'timeout') break;
+    if (results.length % 12 === 0) await fetch('/progress/' + results.length);
 }
 await fetch('/done', { method: 'POST', body: JSON.stringify(results) });
