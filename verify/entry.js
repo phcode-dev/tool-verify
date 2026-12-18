@@ -74,4 +74,20 @@ export async function boot(frame) {
     await waitFor(() => ui.value('jsonOutput').includes('9007199254740993'));
     ui.hit('clearBtn');
     ensure(!ui.value('jsonInput') && !ui.value('jsonOutput'), 'reset');
+
+    // Begin with a prerendered page before its small dictionary arrives.
+    const spanish = pages.find(item => item.lang === 'es');
+    frame.src = spanish.path;
+    await waitFor(async () => (await fetch('/waiting/5')).status === 204, 'startup-timeout');
+    const pending = view(frame);
+    try {
+        await waitFor(() => pending.get('jsonWorkbench').hasAttribute('aria-busy'));
+        pending.choose('[7]');
+        await pending.done('[\n  7\n]');
+    } finally { await resume(5); }
+    await waitFor(pending.loaded, 'load-timeout');
+    const language = await fetch(pages[0].delays[5]).then(r => r.json());
+    ensure(pending.get('jsonStatus').textContent === language.strings.TOOL_JSON_FORMATTER_VALID, 'labels');
+    const resources = pending.w.performance.getEntriesByType('resource');
+    ensure(!resources.some(r => /^\/strings\/translated\/(en|es)\.json$/.test(new URL(r.name).pathname)), 'labels');
 }

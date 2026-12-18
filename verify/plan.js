@@ -1,8 +1,8 @@
-const app = '/assets/tool-json-formatter-BWIeF2UT.js';
+const app = '/assets/tool-json-formatter-Cfvd2Qpj.js';
 const editor = '/assets/json-code-editor-CFvGZkVZ.js';
 export const pages = ['en','es','fr','de','pt-br'].map(lang => ({
     lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + 'json-formatter.html',
-    delays: [app, editor, app, app, app]
+    delays: [app, editor, app, app, app, '/strings/translated/pages/tools/json-formatter/es.json']
 }));
 export const cases = [
     { id:'welcome-file' }, { id:'plain-input' }, { id:'edit-order' }, { id:'early-actions' }

@@ -53,6 +53,12 @@ export const journeys = {
         await ui.d.fonts.ready;
         for (const width of [320, 390, 901]) {
             await resize(ui, width);
+            const menu = ui.get('jsonIndent');
+            menu.scrollIntoView({ block:'center' });
+            await frameTick(ui.w);
+            const area = menu.getBoundingClientRect();
+            ensure(Math.min(area.width, area.height) >= 44, 'bounds');
+            ensure(menu.contains(ui.d.elementFromPoint(area.left + area.width / 2, Math.floor(area.top + 43))), 'bounds');
             for (const key of ['Code','Tree']) {
                 const tab = ui.get('json' + key + 'Tab');
                 tab.scrollIntoView({ block:'center' });
