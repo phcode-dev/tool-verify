@@ -1,137 +1,73 @@
-import { pages, bundle } from './plan.js';
+import { pages } from './plan.js';
 
-export const frame = document.querySelector('iframe');
-export const read = (root, selector) => root.querySelector(selector);
-export const source = doc => read(doc, '#htmlFormatterInput');
-export const result = doc => read(doc, '#htmlFormatterOutput');
-export const editor = doc => read(doc, '#htmlFormatterInputPane .cm-content');
-export const rendered = doc => read(doc, '#htmlFormatterOutputPane .cm-content');
-export const state = doc => read(doc, '#htmlFormatterStatus');
-export const ready = doc => read(doc, 'button.language-option.active');
-
-export function check(condition, reason = 'controls') {
-    if (!condition) throw Error(reason);
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+function requireResult(ok, code) {
+    if (!ok) throw Error(code);
 }
-
-export async function until(predicate, reason = 'timeout') {
-    const deadline = Date.now() + 12000;
-    while (!await predicate()) {
-        check(Date.now() < deadline, reason);
-        await new Promise(resolve => setTimeout(resolve, 40));
+async function until(test, code) {
+    const start = Date.now();
+    while (!test()) {
+        requireResult(Date.now() - start < 12000, code);
+        await wait(25);
     }
 }
 
-export function press(root, selector) {
-    const button = read(root, selector);
-    check(button && button.offsetWidth && !button.disabled);
-    button.click();
-}
-
-export async function open({ locale = 'en', width = 1180, delayed = false } = {}) {
-    frame.width = width;
-    frame.height = 880;
-    const previous = frame.contentDocument;
-    const { path } = pages.find(page => page.locale === locale);
-    frame.src = path;
-    await until(() => {
-        const next = frame.contentDocument;
-        return next && next !== previous && next.location.pathname === path && source(next);
-    }, 'navigation');
-    const doc = frame.contentDocument;
-    if (!delayed) await until(() => ready(doc) && editor(doc) && rendered(doc), 'initial');
-    return doc;
-}
-
-// The loopback server gates one resource at a time without altering its bytes.
-export async function pending(slot, inspect) {
-    await until(async () => (await fetch('/waiting/' + slot)).ok, 'initial');
-    try {
-        await inspect();
-    } finally {
-        check((await fetch('/resume/' + slot)).ok, 'sync');
-    }
-}
-
-export async function labels(locale) {
-    const response = await fetch(bundle(locale));
-    check(response.ok, 'translation');
-    return (await response.json()).strings;
-}
-
-export async function change(doc, locale) {
-    const toggle = Array.from(doc.querySelectorAll('.language-selector-btn')).find(node => node.offsetWidth);
-    check(toggle, 'language');
-    toggle.click();
-    press(doc, '.language-selector.open button[data-lang="' + locale + '"]');
-    await until(() => frame.contentDocument === doc && doc.documentElement.lang === locale &&
-        ready(doc)?.dataset.lang === locale, 'language');
-    return labels(locale);
-}
-
-export function pageBundlesOnly(doc, locale) {
-    const paths = doc.defaultView.performance.getEntriesByType('resource').map(row => new URL(row.name).pathname);
-    check(paths.includes(bundle(locale)) &&
-        !paths.some(path => /^\/strings\/translated\/(?!languages\.)[^/]+\.json$/.test(path)), 'translation');
-}
-
-// Every sample fits in the viewport. Compare the visible text line by line,
-// including leading spaces, instead of relying on a hidden field alone.
-export function lines(content) {
-    return Array.from(content.querySelectorAll('.cm-line'), line => line.textContent).join('\n');
-}
-
-// Send a synthetic paste event to the actual editable surface. No system
-// clipboard access, editor internals or external resources are required.
-export async function paste(doc, text) {
-    const target = editor(doc);
+// This uses the browser's native label activation, then supplies an in-memory
+// file. No OS dialog or real files on the device are used by this driver.
+function choose(doc, file) {
     const win = doc.defaultView;
-    check(target.isContentEditable && target.offsetWidth, 'selection');
-    const expected = source(doc).value + text;
-    target.focus();
-    const event = new win.Event('paste', { bubbles: true, cancelable: true });
-    const data = new win.DataTransfer();
-    data.setData('text/plain', text);
-    Object.defineProperty(event, 'clipboardData', { value: data });
-    check(!target.dispatchEvent(event), 'events');
-    await until(() => lines(target) === expected, 'sync');
+    const input = doc.querySelector('main input[type=file]');
+    const label = input.labels[0];
+    const box = label.getBoundingClientRect();
+    requireResult(input && input.accept && !input.disabled && box.width >= 44 && box.height >= 44, 'controls');
+    let clicks = 0;
+    const intercept = event => { clicks++; event.preventDefault(); };
+    input.addEventListener('click', intercept);
+    label.click();
+    input.removeEventListener('click', intercept);
+    requireResult(clicks === 1, 'events');
+    const transfer = new win.DataTransfer();
+    // Keep the File and its ArrayBuffer in the same browser realm as the tool.
+    transfer.items.add(new win.File([file], file.name, { type: file.type }));
+    input.files = transfer.files;
+    input.dispatchEvent(new win.Event('change', { bubbles: true }));
+    return input;
 }
 
-export async function assertResult(doc, input, expected, warning = false) {
-    await until(() => state(doc).dataset.state === (warning ? 'warning' : 'success') &&
-        result(doc).value === expected && rendered(doc).offsetWidth && lines(rendered(doc)) === expected, 'preview');
-    check(source(doc).value === input && lines(editor(doc)) === input, 'sync');
-    check(result(doc).readOnly && !rendered(doc).isContentEditable, 'selection');
-    check(!!read(doc, '#htmlFormatterAdvisory').offsetWidth === warning, 'recovery');
-    check(!read(doc, '#htmlFormatterDownloadBtn').disabled);
+async function picture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 27;
+    canvas.height = 19;
+    const pen = canvas.getContext('2d');
+    pen.fillStyle = 'olive';
+    pen.fillRect(0, 0, 27, 19);
+    return new File([await new Promise(resolve => canvas.toBlob(resolve))], 'hill.png', { type:'image/png' });
 }
 
-// Inspect the exact generated file at the download boundary. Suppress the
-// native save dialog only for this synthetic action, then restore both APIs.
-export async function checkFile(doc, expected) {
-    const win = doc.defaultView;
-    const anchor = win.HTMLAnchorElement.prototype;
-    const originalClick = anchor.click;
-    const makeURL = win.URL.createObjectURL;
-    const blobs = new Map();
-    const files = [];
+export async function firstPick(frame) {
+    localStorage.removeItem('phcode-language');
+    frame.width = 390;
+    frame.height = 850;
+    let doc, input;
+    const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once:true }));
+    frame.src = pages[0].path;
     try {
-        win.URL.createObjectURL = function (data) {
-            const url = makeURL.call(this, data);
-            blobs.set(url, data);
-            return url;
-        };
-        anchor.click = function () {
-            files.push({ name: this.download, data: blobs.get(this.href) });
-        };
-        press(doc, '#htmlFormatterDownloadBtn');
-        check(files.length === 1 && files[0].name === 'formatted.html', 'controls');
-        const { data } = files[0];
-        check(data instanceof win.Blob && data.type.startsWith('text/html'), 'preview');
-        const file = new Uint8Array(await data.arrayBuffer());
-        const bytes = new TextEncoder().encode(expected);
-        check(file.length === bytes.length && bytes.every((byte, i) => file[i] === byte), 'preview');
+        await until(() => {
+            doc = frame.contentDocument;
+            return doc?.readyState === 'interactive' && doc.querySelector('main input[type=file]');
+        }, 'initial');
+        await until(() => Array.from(doc.querySelectorAll('link[rel=stylesheet]')).every(el => el.sheet), 'layout');
+        input = choose(doc, await sample());
+        requireResult(input.files.length === 1, 'selection');
     } finally {
-        anchor.click = originalClick;
-        win.URL.createObjectURL = makeURL;
+        const response = await fetch('/resume');
+        requireResult(response.status === 204, 'initial');
     }
+    await loaded;
+    requireResult(frame.contentDocument === doc, 'navigation');
+    await until(() => input.files.length === 0 && converted(doc), 'sync');
 }
+
+
+const sample = picture;
+const converted = doc => doc.getElementById('ratioValue').textContent === '27:19';
