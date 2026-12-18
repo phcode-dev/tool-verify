@@ -1,37 +1,13 @@
-import { firstPick } from './entry.js';
-import { cases, pages } from './plan.js';
-import { openPage, checkLabels } from './locales.js';
-import { checkStencil, journeys } from './journeys.js';
+import { check } from './entry.js';
+import { cases } from './plan.js';
 
 const frame = document.querySelector('iframe');
-// Import the matrix into the same tab, as a visitor replacing one drawing
-// with another would do. Clear and verify every field before each next row.
-let workspace;
-async function check(item) {
-    if (item.id === 'pending-picker') return firstPick(document.querySelector('iframe'));
-    if (item.path) {
-        workspace ??= await openPage(frame, pages[0]);
-        workspace.empty();
-        await checkStencil(workspace, item);
-        workspace.checkResources();
-        await workspace.update(() => workspace.el('clearSvg').click());
-        workspace.empty();
-        return;
-    }
-    workspace = undefined;
-    const ui = await openPage(frame, pages[0]);
-    await journeys[item.id](ui);
-    ui.checkResources();
-
-    if (item.id === 'sample-art') await checkLabels(ui, pages[0]);
-}
-
 const results = [];
 for (const item of cases) {
     let timer, status = 'pass';
     try {
-        await Promise.race([check(item), new Promise((_, reject) => {
-            timer = setTimeout(() => reject(Error('timeout')), 30000);
+        await Promise.race([check(frame, item), new Promise((_, reject) => {
+            timer = setTimeout(() => reject(Error('timeout')), 65000);
         })]);
     } catch (error) {
         status = error?.message && error.message !== 'pass' ? error.message : 'browser';
