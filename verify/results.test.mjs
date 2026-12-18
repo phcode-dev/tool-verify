@@ -83,3 +83,23 @@ test('simulator launch requires a visit and never retries a running test', async
     await assert.rejects(launchIOS(async () => launches++, () => false, async () => {}), /startup/);
     assert.equal(launches, 3);
 });
+
+test('a late first visit can finish startup without reopening a running test', async () => {
+    let elapsed = 0, attempts = 0;
+    const visited = () => elapsed >= 75000;
+    await launchIOS(async () => {
+        assert.equal(visited(), false);
+        attempts++;
+    }, visited, async ms => { elapsed += ms; });
+    assert.equal(attempts, 3);
+    assert.equal(elapsed, 75000);
+});
+
+test('a missing first visit stays a bounded startup failure', async () => {
+    let elapsed = 0, attempts = 0;
+    await assert.rejects(launchIOS(async () => { attempts++; }, () => false, async ms => {
+        elapsed += ms;
+        assert.ok(elapsed <= 200000);
+    }), /startup/);
+    assert.equal(attempts, 3);
+});
