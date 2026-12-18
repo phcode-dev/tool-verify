@@ -1,13 +1,28 @@
-import { check } from './entry.js';
+import { firstPick } from './entry.js';
 import { cases } from './plan.js';
+import { calculate } from './controls.js';
+import { journeys } from './journeys.js';
+import { openPage, locale } from './locales.js';
 
 const frame = document.querySelector('iframe');
+let samples;
+async function check(item) {
+    if (item.id === 'pending-picker') return firstPick(document.querySelector('iframe'));
+    if (item.scale) {
+        samples ??= await openPage(frame);
+        return calculate(samples, item.scale);
+    }
+    const ui = await openPage(frame);
+    if (item.code) return locale(ui, item.code);
+    return journeys[item.id](ui);
+}
+
 const results = [];
 for (const item of cases) {
     let timer, status = 'pass';
     try {
-        await Promise.race([check(frame, item), new Promise((_, reject) => {
-            timer = setTimeout(() => reject(Error('timeout')), 65000);
+        await Promise.race([check(item), new Promise((_, reject) => {
+            timer = setTimeout(() => reject(Error('timeout')), 30000);
         })]);
     } catch (error) {
         status = error?.message && error.message !== 'pass' ? error.message : 'browser';
@@ -15,7 +30,6 @@ for (const item of cases) {
         clearTimeout(timer);
     }
     results.push({ id: item.id, status });
-    void fetch('/progress/' + results.length).catch(() => {});
     if (status === 'timeout') break;
 }
 await fetch('/done', { method: 'POST', body: JSON.stringify(results) });

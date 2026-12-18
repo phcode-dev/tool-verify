@@ -10,7 +10,6 @@ import { browserMatches, evidence } from './results.mjs';
 import { launchIOS } from './ios.mjs';
 import { launchAndroid } from './android.mjs';
 import { checkSnapshot } from './snapshot.mjs';
-import { sampleWord } from './sample.mjs';
 import { cases, pages } from './plan.js';
 
 const exec = promisify(execFile);
@@ -28,13 +27,7 @@ if (files.get('/.nojekyll')?.length !== 0) throw Error('missing-or-invalid-publi
 checkSnapshot(files);
 files.delete('/.nojekyll'); // Include the marker in the digest and keep it off the HTTP server.
 if (!pages.length || pages.some(page => !files.has(page.path))) throw Error('missing-page');
-files.set('/sample.docx', sampleWord());
-// Only synthetic responses can be used as linked pictures. Count visits to
-// these known paths without recording arbitrary URLs, headers or content.
-const blue = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAIAAAASFvFNAAAAEElEQVR4nGNQrjgMQQxwFgBOXAg1Lpb1IQAAAABJRU5ErkJggg==', 'base64');
-const visits = [0, 0, 0, 0];
-const requests = ['/media-blue.png', '/media-note.png', '/media-path.png', '/media-link'];
-for (const name of ['entry.js', 'browser.js', 'plan.js']) files.set('/' + name, readFileSync(new URL(name, import.meta.url)));
+for (const name of ['entry.js', 'browser.js', 'plan.js', 'controls.js', 'journeys.js', 'locales.js']) files.set('/' + name, readFileSync(new URL(name, import.meta.url)));
 const driver = '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<style>body{margin:0}iframe{border:0;display:block}</style><iframe height="960"></iframe><script type="module" src="/browser.js"></script>';
 let origin, timer, browser;
@@ -51,7 +44,7 @@ const server = createServer(async (req, res) => {
     if (req.headers.host !== new URL(origin).host) return res.writeHead(403).end();
     const path = new URL(req.url, origin).pathname;
     res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('Content-Security-Policy', "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src 'self'; form-action 'none'; worker-src 'self'");
+    res.setHeader('Content-Security-Policy', "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src 'self'; form-action 'none'; worker-src 'none'");
     if (req.method === 'POST' && path === '/done' && req.headers.origin === origin && engine !== 'serve') {
         const agent = req.headers['user-agent'] || '';
         let body = '';
@@ -88,13 +81,6 @@ const server = createServer(async (req, res) => {
             }
             return res.writeHead(204).end();
         }
-        const image = requests.indexOf(path);
-        if (image >= 0) {
-            visits[image]++;
-            const type = image === 0 ? 'application/octet-stream' : 'image/png';
-            return res.writeHead(200, { 'content-type':type }).end(image === 0 ? blue : '<title>Note</title>');
-        }
-        if (path === '/counts') return res.writeHead(200, { 'content-type':'application/json' }).end(JSON.stringify(visits));
         const command = /^\/(waiting|resume)(?:\/(\d+))?$/.exec(path);
         if (command) {
             const slot = delays[Number(command[2] || 0)];
@@ -148,8 +134,9 @@ if (engine === 'serve') {
             const playwright = await import('playwright');
             browser = engine === 'edge' ? await playwright.chromium.launch({ channel: 'msedge' })
                 : await playwright[engine].launch();
-            // Both writers run in dedicated workers on the loopback origin.
-            const context = await browser.newContext({ serviceWorkers:'block' });
+            // The loopback CSP blocks workers. Injecting a serviceWorker stub into
+            // a sandboxed document can itself raise a SecurityError in the preview.
+            const context = await browser.newContext();
             await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
             await (await context.newPage()).goto(url, { waitUntil: 'domcontentloaded' });
         }
