@@ -10,11 +10,11 @@ export async function until(ready, reason) {
     }
 }
 
-export const plainName = 'alphabetized-list.txt';
+export const plainName = 'cleaned-lines.txt';
 export const publicSample = {
-    input: 'Room 10\nStudio B\nRoom 2\nAtrium\nStudio A\nRoom 1\nLibrary',
-    up: 'Atrium\nLibrary\nRoom 1\nRoom 2\nRoom 10\nStudio A\nStudio B',
-    down: 'Studio B\nStudio A\nRoom 10\nRoom 2\nRoom 1\nLibrary\nAtrium'
+    original: 'src/app.js\nREADME.md\ndocs/guide.md\nsrc/app.js\nreadme.md\ntest/app.js\ndocs/guide.md',
+    exact: 'src/app.js\nREADME.md\ndocs/guide.md\nreadme.md\ntest/app.js',
+    folded: 'src/app.js\nREADME.md\ndocs/guide.md\ntest/app.js'
 };
 
 export function matchesBytes(bytes, text) {
@@ -26,28 +26,31 @@ export function controls(frame) {
     const win = frame.contentWindow;
     const doc = win.document;
     const get = name => doc.getElementById(name);
-    const input = get('sortInput'), output = get('sortOutput');
-    const file = get('sortFile'), open = get('sortOpen'), option = get('sortOrder');
-    const sample = get('sortExample'), clear = get('sortClear');
-    const copy = get('sortCopy'), download = get('sortDownload');
-    const status = () => get('sortStatus').textContent.trim();
+    const input = get('linesInput'), output = get('linesOutput'), counts = get('linesCounts');
+    const file = get('linesFile'), open = get('openLines'), option = get('ignoreCase');
+    const sample = get('exampleLines'), clear = get('clearLines');
+    const copy = get('copyLines'), download = get('downloadLines');
+    const status = () => get('linesStatus').textContent.trim();
     const visible = element => element.getClientRects().length && win.getComputedStyle(element).visibility === 'visible';
-    const ui = { win, doc, get, input, output, file, open, option, sample, clear, copy, download, status, visible };
+    const ui = { win, doc, get, input, output, counts, file, open, option, sample, clear, copy, download, status, visible };
 
     function masks() {
-        for (const el of [file, input, output, get('sortStatus')]) {
+        for (const el of [file, input, output, counts, get('linesStatus')]) {
             expect(el.dataset.clarityMask === 'true', 'controls');
         }
     }
 
-    function result(source, sorted, order = 'asc') {
-        expect(input.value === source && output.value === sorted && option.value === order, 'sync');
-        expect(visible(input) && !input.readOnly && visible(output) && output.readOnly, 'controls');
-        expect(copy.disabled === !sorted && download.disabled === !sorted &&
-            clear.disabled === !source && !sample.disabled, 'controls');
+    function result(original, cleaned, kept, removed, folded = false) {
+        const pattern = ui.words?.RDL_COUNTS ?? 'Kept {0} · Removed {1}';
+        expect(input.value === original && output.value === cleaned && option.checked === folded, 'sync');
+        expect(counts.textContent === pattern.replace('{0}', kept).replace('{1}', removed), 'preview');
+        expect(visible(input) && !input.readOnly && visible(output) && output.readOnly && visible(counts), 'controls');
+        expect(copy.disabled === !cleaned && download.disabled === !cleaned &&
+            Boolean(visible(sample)) === !original && Boolean(visible(clear)) === Boolean(original) &&
+            (original ? !clear.disabled : !sample.disabled), 'controls');
     }
-    function empty(order) {
-        result('', '', order);
+    function empty(folded = false) {
+        result('', '', 0, 0, folded);
         expect(!status(), 'reset');
     }
     function edit(text) {
@@ -57,8 +60,9 @@ export function controls(frame) {
         input.dispatchEvent(new win.Event('input', { bubbles: true }));
     }
     function toggle() {
-        option.value = option.value === 'asc' ? 'desc' : 'asc';
-        option.dispatchEvent(new win.Event('change', { bubbles: true }));
+        const was = option.checked;
+        option.labels[0].click();
+        expect(option.checked !== was, 'controls');
     }
 
     // Let the native label activate its associated file control. Cancel the
@@ -114,7 +118,7 @@ export function controls(frame) {
         copy.click();
         await pause(0);
         expect(writes.length === previous + 1 && writes[previous] === text &&
-            status() === (ui.words?.ALPHA_COPIED ?? 'Sorted list copied.'), 'copy');
+            status() === (ui.words?.TOOLS_COPIED ?? 'Copied!'), 'copy');
     }
     async function saved(text, name = plainName) {
         const previous = saves.length;
@@ -133,22 +137,26 @@ export function controls(frame) {
     return Object.assign(ui, { masks, result, empty, edit, toggle, pick, read, writes, saves, clipboard, copied, saved, both });
 }
 
-// The input includes a gap and two equal labels. State the order explicitly
-// so the check does not use the implementation's collation algorithm.
-export async function sweep(ui, { source, direction, lineBreak, digits }) {
-    const width = digits === 'extended' ? 254 : 1;
-    const high = 'Gate 1' + '0'.repeat(width);
-    const low = 'Gate ' + '9'.repeat(width);
-    const first = 'Gate 2', second = 'gate 02';
-    const sep = { LF: '\n', CR: '\r', CRLF: '\r\n' }[lineBreak];
-    const values = [high, '', first, low, '  ', second, high, ''];
-    const raw = values.join(sep);
-    const input = values.join('\n');
-    const output = (direction === 'asc' ? [first, second, low, high, high] :
-        [high, high, low, first, second]).join('\n');
-    if (direction === 'desc') ui.toggle();
-    if (source === 'file') await ui.read('Gate.1.TXT', raw, input);
-    else ui.edit(raw);
-    ui.result(input, output, direction);
-    await ui.both(output, source === 'file' ? 'Gate.1_sorted.txt' : plainName);
+// The expected lines are listed explicitly. No sorting, case conversion or
+// duplicate-removal code is shared with the page.
+export async function sweep(ui, { entry, mode, delimiter, final }) {
+    const items = ['Zürich', ' kiwi', 'α', 'kiwi', '', 'Zürich', 'Α', 'kiwi ', 'α',
+        'zürich', '\tkiwi', '', '🍑', ' kiwi', 'final'];
+    const exact = ['Zürich', ' kiwi', 'α', 'kiwi', '', 'Α', 'kiwi ', 'zürich', '\tkiwi', '🍑', 'final'];
+    const folded = ['Zürich', ' kiwi', 'α', 'kiwi', '', 'kiwi ', '\tkiwi', '🍑', 'final'];
+    const boundary = { LF: '\n', CR: '\r', CRLF: '\r\n' }[delimiter];
+    const lines = (rows, separator) => rows.join(separator) + (final === 'terminated' ? separator : '');
+    const raw = lines(items, boundary), normalized = lines(items, '\n');
+    const insensitive = mode === 'folded';
+    const answer = insensitive ? folded : exact;
+    const expected = lines(answer, '\n');
+    expect(boundary && ['terminated','unterminated'].includes(final) && ['exact','folded'].includes(mode), 'bounds');
+    if (insensitive) ui.toggle();
+    if (entry === 'file') await ui.read('Cargo.7.TXT', raw, normalized);
+    else {
+        expect(entry === 'paste', 'bounds');
+        ui.edit(raw);
+    }
+    ui.result(normalized, expected, answer.length, items.length - answer.length, insensitive);
+    await ui.both(expected, entry === 'file' ? 'Cargo.7_cleaned.txt' : plainName);
 }

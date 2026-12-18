@@ -9,15 +9,11 @@ export async function translated(ui, code) {
     const response = await fetch(bundles + code + '.json');
     expect(response.ok, 'translation');
     const { lang, dir, strings } = await response.json();
-    expect(lang.toLowerCase() === code && strings.TOOL_ALPHABETIZE_LIST, 'translation');
+    expect(lang.toLowerCase() === code && strings.TOOL_REMOVE_DUPLICATE_LINES, 'translation');
     await until(() => doc.documentElement.lang.toLowerCase() === code &&
-        option(doc, code)?.classList.contains('active') && heading(doc) === strings.TOOL_ALPHABETIZE_LIST, 'language');
+        option(doc, code)?.classList.contains('active') && heading(doc) === strings.TOOL_REMOVE_DUPLICATE_LINES, 'language');
     expect(win.document === doc && doc.documentElement.dir === dir, 'language');
     ui.words = strings;
-    expect(strings.TOOL_ALPHABETIZE_LIST_INTRO &&
-        doc.querySelector('.tools-hero-subtitle').textContent.trim() === strings.TOOL_ALPHABETIZE_LIST_INTRO &&
-        strings.TOOL_ALPHABETIZE_LIST_INTRO !== doc.querySelector('meta[name="description"]').content, 'translation');
-    labels(ui);
 }
 
 export async function openPage(frame, page) {
@@ -60,9 +56,9 @@ export async function untouched(ui) {
 
 function labels(ui) {
     const pairs = [
-        [ui.input.labels[0], 'ALPHA_INPUT'], [ui.output.labels[0], 'ALPHA_OUTPUT'],
+        [ui.input.labels[0], 'ALPHA_INPUT'], [ui.output.labels[0], 'RDL_OUTPUT'],
         [ui.open, 'ALPHA_OPEN'], [ui.sample, 'ALPHA_EXAMPLE'], [ui.clear, 'ALPHA_CLEAR'],
-        [ui.option.labels[0], 'ALPHA_ORDER'], [ui.copy, 'ALPHA_COPY'], [ui.download, 'ALPHA_DOWNLOAD']
+        [ui.option.labels[0], 'RDL_IGNORE'], [ui.copy, 'ALPHA_COPY'], [ui.download, 'ALPHA_DOWNLOAD']
     ];
     for (const [element, key] of pairs) {
         expect(ui.words[key] && element.textContent.trim() === ui.words[key], 'labels');
@@ -74,7 +70,7 @@ export function help(ui) {
     const groups = [...ui.doc.querySelectorAll('.tool-guide-row')].map(group => ({
         button: group.querySelector('.tool-accordion-toggle'), items: [...group.querySelectorAll('details')]
     }));
-    expect(groups.length === 2 && groups.every(g => g.items.length >= 1), 'controls');
+    expect(groups.length === 2 && groups.every(g => g.items.length >= 2), 'controls');
     function action(button, key) {
         expect(ui.words[key] && button.title === ui.words[key] &&
             button.getAttribute('aria-label') === ui.words[key], 'translation');
@@ -108,7 +104,7 @@ export async function refused(ui, expected) {
         await pause(0);
         expect(attempted.length === 1 && attempted[0] === expected &&
             legacy.length === 1 && legacy[0] === 'copy', 'copy');
-        expect(ui.status() === ui.words.ALPHA_COPY_ERROR && ui.output.value === expected, 'recovery');
+        expect(ui.status() === ui.words.JSON_TREE_COPY_ERROR && ui.output.value === expected, 'recovery');
         ui.output.focus({ preventScroll: true });
         ui.output.select();
         expect(ui.output.value.slice(ui.output.selectionStart, ui.output.selectionEnd) === expected, 'selection');
@@ -124,14 +120,55 @@ export async function refused(ui, expected) {
         ui.download.click();
         await pause(0);
         expect(attempts === 1 && ui.saves.length === before &&
-            ui.status() === ui.words.ALPHA_DOWNLOAD_ERROR && ui.output.value === expected, 'recovery');
+            ui.status() === ui.words.JSON_TREE_DOWNLOAD_ERROR && ui.output.value === expected, 'recovery');
     } finally {
         ui.win.URL.createObjectURL = create;
     }
-    await ui.both(expected, 'Ferry_sorted.txt');
+    await ui.both(expected, 'Cruise_cleaned.txt');
 }
 
-export function geometry(ui) {
+export async function locale(ui, page, more) {
+    expect(ui.doc.documentElement.lang.toLowerCase() === page.lang, 'initial');
+    const original = 'Arco\narco\nMonte\nArco';
+    const exact = 'Arco\narco\nMonte', folded = 'Arco\nMonte';
+    labels(ui);
+    ui.edit(original);
+    ui.result(original, exact, 3, 1);
+    await ui.both(exact);
+    ui.toggle();
+    ui.result(original, folded, 2, 2, true);
+    await ui.both(folded);
+    ui.clear.click();
+    ui.empty(true);
+    ui.toggle();
+    await ui.read('Cruise.txt', original, original);
+    ui.result(original, exact, 3, 1);
+    await ui.both(exact, 'Cruise_cleaned.txt');
+    ui.toggle();
+    for (const code of [page.lang, ...more]) {
+        if (code !== page.lang) await changeLanguage(ui, code);
+        labels(ui);
+        ui.result(original, folded, 2, 2, true);
+        ui.toggle();
+        ui.result(original, exact, 3, 1);
+        ui.toggle();
+        ui.result(original, folded, 2, 2, true);
+        await ui.both(folded, 'Cruise_cleaned.txt');
+        await refused(ui, folded);
+        await ui.read('unreadable.txt', new Uint8Array([0xff]), original, ui.words.ALPHA_FILE_ERROR);
+        ui.result(original, folded, 2, 2, true);
+        await ui.saved(folded, 'Cruise_cleaned.txt');
+        help(ui);
+        ui.masks();
+    }
+    ui.clear.click();
+    ui.empty(true);
+    labels(ui);
+    expect(!ui.win.performance.getEntriesByType('resource').some(item =>
+        /^\/strings\/translated\/[a-z]{2}(-[a-z]{2})?\.json$/.test(new URL(item.name).pathname)), 'translation');
+}
+
+function geometry(ui) {
     const { win, doc, input, output } = ui;
     const limit = doc.documentElement.clientWidth;
     expect(doc.documentElement.scrollWidth <= limit + 1, 'overflow');
@@ -143,7 +180,7 @@ export function geometry(ui) {
         expect(a.bottom <= b.top && a.width > 0 && b.width > 0, 'alignment');
     }
     const top = a.top + win.scrollY;
-    const buttons = [ui.open, ui.clear, ui.sample, ui.copy, ui.download, ui.option];
+    const buttons = [ui.open, ui.input.value ? ui.clear : ui.sample, ui.copy, ui.download, ui.option.labels[0]];
     for (const target of buttons) {
         const rect = target.getBoundingClientRect();
         expect(ui.visible(target) && rect.width >= 44 && rect.height >= 44, 'layout');
@@ -166,7 +203,7 @@ export async function widths(ui) {
             ui.clear.click();
         }
         for (const [width, height] of [[320, 640], [390, 844], [720, 390], [721, 390],
-            [768, 1024], [844, 390], [1024, 768], [1366, 780]]) {
+            [768, 1024], [844, 390], [1024, 768], [1366, 780], [721, 780], [1280, 780], [721, 780]]) {
             win.frameElement.width = width;
             win.frameElement.height = height;
             await until(() => win.innerWidth === width && win.innerHeight === height, 'layout');
@@ -175,11 +212,11 @@ export async function widths(ui) {
             ui.empty();
             const top = geometry(ui);
             ui.sample.click();
-            ui.result(publicSample.input, publicSample.up);
+            ui.result(publicSample.original, publicSample.exact, 5, 2);
             expect(Math.abs(geometry(ui) - top) <= 1, 'alignment');
             ui.toggle();
-            ui.result(publicSample.input, publicSample.down, 'desc');
-            await ui.both(publicSample.down);
+            ui.result(publicSample.original, publicSample.folded, 4, 3, true);
+            await ui.both(publicSample.folded);
             ui.toggle();
             ui.clear.click();
             ui.empty();

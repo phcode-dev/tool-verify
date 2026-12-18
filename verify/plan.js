@@ -1,44 +1,46 @@
+const languages = 'ar bg cs da el en-gb fa-ir fi gl hi hr hu id it ja ko lv ml nb nl pl pt-pt ro ru sk sr sv tr uk ur zh-cn zh-tw'.split(' ');
 export const pages = ['en', 'es', 'pt-br', 'de', 'fr'].map(lang => ({
-    lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + 'alphabetize-list.html'
+    lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + 'remove-duplicate-lines.html'
 }));
-export const bundles = '/strings/translated/pages/tools/alphabetize-list/';
-const modulePath = '/assets/builder-tool-alphabetize-list-JN1VNqsz.js';
-pages[0].delays = ['/strings/translated/languages.json', modulePath, modulePath, modulePath];
+export const bundles = '/strings/translated/pages/tools/remove-duplicate-lines/';
+const modulePath = '/assets/builder-tool-remove-duplicate-lines-F4ogTyO8.js';
 
-const combinations = [];
-for (const source of ['text', 'file']) {
-    for (const direction of ['asc', 'desc']) {
-        for (const lineBreak of ['LF', 'CR', 'CRLF']) {
-            for (const digits of ['short', 'extended']) {
-                const id = 'A' + String(1 + combinations.length).padStart(2, '0');
-                combinations.push({ id, values: { source, direction, lineBreak, digits } });
+// Each slot belongs to one navigation. The first visit also holds the language menu.
+pages[0].delays = [modulePath, '/strings/translated/languages.json', modulePath, modulePath, bundles + 'fr.json'];
+
+const samples = [];
+for (const entry of ['paste', 'file']) {
+    for (const mode of ['exact', 'folded']) {
+        for (const delimiter of ['LF', 'CR', 'CRLF']) {
+            for (const final of ['terminated', 'unterminated']) {
+                const id = 'Q' + String(samples.length + 1).padStart(2, '0');
+                samples.push({ id, values: { entry, mode, delimiter, final } });
             }
         }
     }
 }
 
 export const cases = [
-    { id: 'A41', start: 'menu', slot: 0 },
-    { id: 'A39', start: 'picker', slot: 2 },
-    { id: 'A40', start: 'typing', slot: 3 },
-    ...combinations,
-    { id: 'A25', check: 'sample' },
-    { id: 'A26', check: 'instructions' },
-    { id: 'A27', check: 'translations' },
-    { id: 'A28', check: 'spelling' },
-    { id: 'A29', check: 'equalKeys' },
-    { id: 'A30', check: 'bytes' },
-    { id: 'A31', check: 'events' },
-    { id: 'A32', check: 'local' },
-    { id: 'A33', check: 'select' },
-    { id: 'A34', check: 'limits' },
-    { id: 'A35', check: 'delay' },
-    { id: 'A36', check: 'names' },
-    { id: 'A37', check: 'widths' },
-    { id: 'A38', check: 'languages' },
-    { id: 'A42', check: 'direction' },
-    { id: 'A43', check: 'targets' },
-    { id: 'A44', check: 'lengths' },
-    { id: 'A45', check: 'replace' },
-    { id: 'A46', check: 'recovery' }
+    { id: 'Q30', start: 'links', slot: 0, menu: 1 },
+    { id: 'Q25', start: 'picker', slot: 2 },
+    { id: 'Q26', start: 'typing', slot: 3 },
+    { id: 'Q29', start: 'counts', slot: 4 },
+    ...samples,
+    { id: 'Q27', check: 'option' },
+    { id: 'Q28', check: 'widths' },
+    { id: 'Q31', check: 'example' },
+    ...pages.map((page, index) => ({
+        id: 'Q' + (32 + index), page,
+        more: languages.filter((_, i) => i % pages.length === index)
+    })),
+    { id: 'Q37', check: 'translate' },
+    { id: 'Q38', check: 'recovery' },
+    { id: 'Q39', check: 'blanks' },
+    { id: 'Q40', check: 'spelling' },
+    { id: 'Q41', check: 'guide' },
+    { id: 'Q42', check: 'change' },
+    { id: 'Q43', check: 'size' },
+    { id: 'Q44', check: 'pending' },
+    { id: 'Q45', check: 'reset' },
+    { id: 'Q46', check: 'local' }
 ];

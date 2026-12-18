@@ -1,5 +1,5 @@
 import { pages } from './plan.js';
-import { controls, expect, pause, until } from './controls.js';
+import { controls, expect, pause, publicSample, until } from './controls.js';
 import { translated } from './locales.js';
 
 async function hold(slot, action) {
@@ -22,68 +22,110 @@ function blocked(ui) {
         !ui.option.disabled && !ui.file.disabled, 'controls');
 }
 
-export async function entry(frame, { start, slot }) {
+async function initialLinks(ui) {
+    await until(() => !ui.sample.disabled, 'initial');
+    ui.empty();
+    const link = ui.doc.querySelector('a.language-option[hreflang="es"]');
+    expect(link && link.pathname === pages[1].path, 'navigation');
+    ui.edit('Tide\ntide\nTide');
+    ui.toggle();
+    ui.result('Tide\ntide\nTide', 'Tide', 1, 2, true);
+    link.click();
+}
+
+async function lateCounts(ui) {
+    await until(() => !ui.sample.disabled, 'initial');
+    await ui.doc.fonts.ready;
+    const pattern = 'Lignes conservées : {0} · Lignes supprimées : {1}';
+    expect(ui.get('linesCountPattern').textContent === pattern, 'translation');
+    ui.words = { RDL_COUNTS: pattern };
+    ui.empty();
+    await ui.read('NotText.txt', new Uint8Array([0xc3, 0x28]), '',
+        'Impossible de lire ce fichier en tant que texte brut UTF-8. Essayez un autre fichier ou collez votre liste.');
+    ui.edit('');
+    ui.empty();
+    const top = ui.input.getBoundingClientRect().top + ui.win.scrollY;
+    function stationary() {
+        expect(Math.abs(ui.input.getBoundingClientRect().top + ui.win.scrollY - top) <= 1, 'alignment');
+    }
+    ui.sample.click();
+    ui.result(publicSample.original, publicSample.exact, 5, 2);
+    stationary();
+    const many = 'écho\n'.repeat(1001);
+    ui.edit(many);
+    ui.result(many, 'écho\n', 1, 1000);
+    stationary();
+    ui.clear.click();
+    ui.empty();
+    stationary();
+}
+
+export async function entry(frame, { start, slot, menu }) {
     localStorage.removeItem('phcode-language');
     const previous = frame.contentDocument;
-    const page = pages[start === 'menu' ? 1 : 0];
-    frame.width = 390;
+    const page = start === 'counts' ? pages[4] : pages[0];
+    frame.width = start === 'counts' ? 320 : 390;
     frame.height = 844;
     const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
     frame.src = page.path;
     let ui;
-    const source = 'Pier 11\nPier 2', ordered = 'Pier 2\nPier 11';
-    if (start === 'menu') await hold(1, async () => {
-        await until(() => frame.contentDocument !== previous && frame.contentDocument?.readyState === 'interactive' &&
-            frame.contentDocument?.getElementById('sortInput'), 'initial');
-        const sample = frame.contentDocument.getElementById('sortExample');
-        expect(sample.disabled, 'controls');
-    });
+    const source = 'Port\nport\nPort\nJetty';
+    const filename = 'North pier.TXT';
     await hold(slot, async () => {
         await until(() => frame.contentDocument !== previous &&
-            frame.contentDocument?.readyState !== 'loading' && frame.contentDocument?.getElementById('sortInput'), 'initial');
+            frame.contentDocument?.readyState !== 'loading' && frame.contentDocument?.getElementById('linesInput'), 'initial');
         ui = controls(frame);
-        ui.masks();
-        if (start === 'menu') {
-            await until(() => !ui.sample.disabled, 'initial');
-            ui.edit(source);
-            const label = ui.doc.querySelector('[data-i18n="ALPHA_COPIED"]').textContent;
-            ui.copy.click();
-            await until(() => ui.status() === label && ui.writes[0] === ordered, 'copy');
-            const link = ui.doc.querySelector('a.language-option[hreflang="fr"]');
-            expect(link?.pathname === pages[4].path, 'navigation');
-            link.click();
-            return;
-        }
+        expect(ui.win.location.pathname === page.path, 'navigation');
+        if (start === 'counts') return lateCounts(ui);
         expect(ui.doc.readyState === 'interactive', 'initial');
+        ui.masks();
         blocked(ui);
-        ui.file.focus({ preventScroll: true });
-        expect(ui.doc.activeElement === ui.file, 'controls');
-        ui.pick('South.TXT', source);
-        expect(ui.file.files.length === 1 && !ui.input.value, 'initial');
-        if (start === 'typing') {
-            ui.edit('Loft\nTower');
+        if (start === 'picker') {
+            ui.file.focus({ preventScroll: true });
+            expect(ui.doc.activeElement === ui.file, 'controls');
+            ui.pick(filename, source);
+            expect(ui.file.files.length === 1 && !ui.input.value, 'initial');
+        } else if (start === 'typing') {
+            ui.pick('Previous.txt', 'Old');
+            ui.edit(source);
+            expect(!ui.file.files.length, 'recovery');
             ui.toggle();
-            expect(!ui.file.files.length && ui.option.value === 'desc' && !ui.output.value, 'initial');
-        }
+            expect(ui.input.value === source && ui.option.checked && !ui.output.value, 'initial');
+        } else expect(start === 'links', 'initial');
         blocked(ui);
     });
+    if (start === 'links') await hold(menu, () => initialLinks(ui));
     await loaded;
     expect(frame.contentDocument === ui.doc, 'navigation');
-    await translated(ui, start === 'menu' ? 'fr' : page.lang);
-    if (start === 'menu') {
-        ui.result(source, ordered);
-        expect(ui.status() === ui.words.ALPHA_COPIED, 'translation');
-        await ui.saved(ordered);
-        ui.edit('Gull');
-        expect(ui.status() === '', 'reset');
-    } else if (start === 'picker') {
-        await until(() => ui.input.value === source, 'initial');
-        ui.result(source, ordered);
-        await ui.saved(ordered, 'South_sorted.txt');
-        await ui.read('New.txt', 'Q\nK', 'Q\nK');
-        await ui.saved('K\nQ', 'New_sorted.txt');
-    } else {
-        ui.result('Loft\nTower', 'Tower\nLoft', 'desc');
-        await ui.both('Tower\nLoft');
+    const code = start === 'links' ? 'es' : page.lang;
+    await translated(ui, code);
+    if (start === 'links') {
+        ui.result('Tide\ntide\nTide', 'Tide', 1, 2, true);
+        return ui.both('Tide');
     }
+    if (start === 'counts') {
+        ui.empty();
+        ui.edit('fraise\nfraise');
+        ui.result('fraise\nfraise', 'fraise', 1, 1);
+        return ui.both('fraise');
+    }
+    if (start === 'picker') {
+        await until(() => ui.input.value === source && !ui.file.files.length, 'initial');
+        ui.result(source, 'Port\nport\nJetty', 3, 1);
+        await ui.both('Port\nport\nJetty', 'North pier_cleaned.txt');
+        ui.pick();
+        ui.result(source, 'Port\nport\nJetty', 3, 1);
+        ui.edit('later');
+        await ui.read(filename, source, source);
+        ui.result(source, 'Port\nport\nJetty', 3, 1);
+        await ui.saved('Port\nport\nJetty', 'North pier_cleaned.txt');
+    } else {
+        ui.result(source, 'Port\nJetty', 2, 2, true);
+        await ui.both('Port\nJetty');
+    }
+    ui.clear.click();
+    ui.empty(start === 'typing');
+    ui.sample.click();
+    if (start === 'typing') ui.toggle();
+    ui.result(publicSample.original, publicSample.exact, 5, 2);
 }
