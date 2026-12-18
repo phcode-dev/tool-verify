@@ -1,0 +1,721 @@
+<!--
+DIRECTION CONTRACT
+1. Intent: Let visitors inspect rendered HTML immediately, then offer a truthful path into Phoenix Code.
+2. Audience: Developers, students, and template authors checking a snippet or local HTML file.
+3. Hierarchy: Compact context, paired source/preview workbench, practical guidance, then product proof.
+4. Interaction: Live local rendering by default, explicit safety controls, reversible actions, and mobile tabs.
+5. Constraints: Extend the Phoenix tool system, keep claims evidence-led, and never imply automatic project import.
+Concept seed: 4a0d45f0 — responsive paired workbench, grounded form position 4.
+--><!DOCTYPE html><html lang="en" dir="ltr"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+
+    <title>HTML Viewer Online – Preview HTML Instantly | Phoenix Code</title>
+    <meta name="title" content="HTML Viewer Online – Preview HTML Instantly | Phoenix Code">
+    <meta name="description" content="Free HTML viewer to render and preview HTML online. Paste code or open an HTML file to see the result. 100% private — renders in your browser.">
+    <link rel="canonical" href="https://phcode.dev/tools/html-viewer.html">
+
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://phcode.dev/tools/html-viewer.html">
+    <meta property="og:title" content="HTML Viewer Online – Preview HTML Instantly | Phoenix Code">
+    <meta property="og:description" content="Free HTML viewer to render and preview HTML online. Paste code or open an HTML file to see the result. 100% private — renders in your browser.">
+    <meta property="og:image" content="https://phcode.dev/assets/images/tools/html-viewer.jpg">
+
+    <meta property="twitter:card" content="summary_large_image">
+    <meta property="twitter:url" content="https://phcode.dev/tools/html-viewer.html">
+    <meta property="twitter:title" content="HTML Viewer Online – Preview HTML Instantly | Phoenix Code">
+    <meta property="twitter:description" content="Free HTML viewer to render and preview HTML online. Paste code or open an HTML file to see the result. 100% private — renders in your browser.">
+    <meta property="twitter:image" content="https://phcode.dev/assets/images/tools/html-viewer.jpg">
+
+    <script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "name": "HTML Viewer Online – Preview HTML Instantly | Phoenix Code",
+      "url": "https://phcode.dev/tools/html-viewer.html",
+      "description": "Free HTML viewer to render and preview HTML online. Paste code or open an HTML file to see the result. 100% private — renders in your browser.",
+      "publisher": {
+        "@type": "Organization",
+        "name": "core.ai",
+        "url": "https://phcode.dev"
+      },
+      "inLanguage": "en",
+      "primaryImageOfPage": {
+        "@type": "ImageObject",
+        "url": "https://phcode.dev/assets/images/tools/html-viewer.jpg"
+      },
+      "dateModified": "2026-11-27"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://phcode.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Tools",
+          "item": "https://phcode.dev/tools/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "HTML Viewer Online",
+          "item": "https://phcode.dev/tools/html-viewer.html"
+        }
+      ]
+    }
+  ]
+}</script>
+
+    <link rel="preload" href="../assets/PlusJakartaSans-500-latin-eXO_dkmS.woff2" as="font" type="font/woff2" crossorigin="">
+
+    <link rel="icon" type="image/png" href="../assets/fav-C-P3qZFj.png">
+  <script type="module" crossorigin="" src="../assets/tool-html-viewer-CiEf7S5-.js"></script>
+  <link rel="modulepreload" crossorigin="" href="../assets/modulepreload-polyfill-YP0FEG5d.js">
+  <link rel="modulepreload" crossorigin="" href="../assets/i18n-CROR90dk.js">
+  <link rel="modulepreload" crossorigin="" href="../assets/analytics-Fru-lfLB.js">
+  <link rel="modulepreload" crossorigin="" href="../assets/navigation-disclosure-Bs2NotQ2.js">
+  <link rel="modulepreload" crossorigin="" href="../assets/tools-page-BtAeAmXW.js">
+  <link rel="modulepreload" crossorigin="" href="../assets/black-friday-strip-DEvVV21V.js">
+  <link rel="modulepreload" crossorigin="" href="../assets/tools-common-B_nlt2EY.js">
+  <link rel="modulepreload" crossorigin="" href="../assets/html-preview-transfer-BM16t-XF.js">
+  <link rel="stylesheet" crossorigin="" href="../assets/i18n-BUZfADF5.css">
+  <link rel="stylesheet" crossorigin="" href="../assets/tools-page-BzryJgvU.css">
+  <link rel="stylesheet" crossorigin="" href="../assets/black-friday-strip-BTGN2p9p.css">
+  <link rel="stylesheet" crossorigin="" href="../assets/footer-D15NCDW2.css">
+  <link rel="stylesheet" crossorigin="" href="../assets/fonts-Wp9x-aTJ.css">
+<meta property="og:locale" content="en_US">
+    <link rel="alternate" hreflang="en" href="https://phcode.dev/tools/html-viewer.html">
+    <link rel="alternate" hreflang="es" href="https://phcode.dev/tools/es/html-viewer.html">
+    <link rel="alternate" hreflang="pt-BR" href="https://phcode.dev/tools/pt-br/html-viewer.html">
+    <link rel="alternate" hreflang="de" href="https://phcode.dev/tools/de/html-viewer.html">
+    <link rel="alternate" hreflang="fr" href="https://phcode.dev/tools/fr/html-viewer.html">
+    <link rel="alternate" hreflang="x-default" href="https://phcode.dev/tools/html-viewer.html">
+</head>
+<body class="tools-page-body">
+    <a class="skip-link" href="#mainContent" data-i18n="SKIP_TO_CONTENT">Skip to content</a>
+    <!-- Black Friday 2026 strip, site-wide (css/black-friday-strip.css, js/black-friday-strip.js); the whole bar links to pricing -->
+    <a class="bf-strip" id="bfStrip" href="../pricing.html">
+        <span class="bf-strip-text"><b data-i18n="BF_STRIP_TITLE">Black Friday Sale</b> · <span data-i18n="BF_STRIP_TEXT">Save $40 every year on Phoenix Pro</span></span>
+        <span class="bf-strip-timer" dir="ltr"><span class="bf-strip-days" hidden=""><span id="bfStripDays"></span><span data-i18n="BF_DAY_SUFFIX">d</span> </span><span id="bfStripClock">--:--:--</span></span>
+        <span class="bf-strip-arrow" aria-hidden="true">→</span>
+    </a>
+    <nav class="navbar navbar-expand-lg" id="mainNav" data-navbar-mode="floating">
+        <a class="navbar-brand" href="../">
+            <img src="../assets/nav-logo-Buel7EpO.svg" alt="">
+            <span class="navFixed-text">Phoenix Code</span>
+        </a>
+        <div class="language-selector language-selector-mobile" id="languageSelectorMobile">
+            <button class="language-selector-btn" aria-label="Select language" aria-expanded="false">
+                <span class="current-lang">EN</span>
+                <svg class="chevron-icon" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2 3.5 5 6.5l3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+            </button>
+            <div class="language-dropdown">
+                <div class="language-dropdown-header" data-i18n="SELECT_LANGUAGE">Select Language</div>
+                <div class="language-list"><a class="language-option active" href="/tools/html-viewer.html" hreflang="en" lang="en" aria-current="page"><span class="lang-native">English</span> <span class="lang-code">en</span></a><a class="language-option" href="/tools/es/html-viewer.html" hreflang="es" lang="es"><span class="lang-native">Español</span> <span class="lang-code">es</span></a><a class="language-option" href="/tools/pt-br/html-viewer.html" hreflang="pt-BR" lang="pt-BR"><span class="lang-native">Português (Brasil)</span> <span class="lang-code">pt-br</span></a><a class="language-option" href="/tools/de/html-viewer.html" hreflang="de" lang="de"><span class="lang-native">Deutsch</span> <span class="lang-code">de</span></a><a class="language-option" href="/tools/fr/html-viewer.html" hreflang="fr" lang="fr"><span class="lang-native">Français</span> <span class="lang-code">fr</span></a></div>
+            </div>
+        </div>
+        <button class="navbar-toggler" type="button" id="navbarToggle" aria-label="Toggle navigation">
+            <svg class="nav-toggle-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>
+        </button>
+
+        <div class="navbar-collapse" id="navbarSupportedContent">
+            <ul class="navbar-nav mr-auto"></ul>
+            <div class="div-inline my-2 my-lg-0">
+                <div class="language-selector language-selector-desktop" id="languageSelectorDesktop">
+                    <button class="language-selector-btn" aria-label="Select language" aria-expanded="false">
+                        <span class="current-lang">EN</span>
+                        <svg class="chevron-icon" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2 3.5 5 6.5l3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                    </button>
+                    <div class="language-dropdown">
+                        <div class="language-dropdown-header" data-i18n="SELECT_LANGUAGE">Select Language</div>
+                        <div class="language-list"><a class="language-option active" href="/tools/html-viewer.html" hreflang="en" lang="en" aria-current="page"><span class="lang-native">English</span> <span class="lang-code">en</span></a><a class="language-option" href="/tools/es/html-viewer.html" hreflang="es" lang="es"><span class="lang-native">Español</span> <span class="lang-code">es</span></a><a class="language-option" href="/tools/pt-br/html-viewer.html" hreflang="pt-BR" lang="pt-BR"><span class="lang-native">Português (Brasil)</span> <span class="lang-code">pt-br</span></a><a class="language-option" href="/tools/de/html-viewer.html" hreflang="de" lang="de"><span class="lang-native">Deutsch</span> <span class="lang-code">de</span></a><a class="language-option" href="/tools/fr/html-viewer.html" hreflang="fr" lang="fr"><span class="lang-native">Français</span> <span class="lang-code">fr</span></a></div>
+                    </div>
+                </div>
+                <ul class="navbar-nav mr-auto">
+                    <li class="nav-item active">
+                        <a class="nav-link" href="../" data-i18n="NAV_PRODUCT">Product</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" href="../pricing.html" data-i18n="NAV_PRICING">Pricing</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" href="./" data-i18n="NAV_TOOLS">Tools</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" target="_blank" rel="noopener" href="https://docs.phcode.dev/" data-i18n="NAV_DOCS">Docs</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" target="_blank" rel="noopener" href="https://account.phcode.dev/" data-i18n="NAV_ACCOUNT">Account</a>
+                    </li>
+                </ul>
+                <ul class="social-icons-group">
+                    <li>
+                        <a class="nav-link icon" href="https://github.com/phcode-dev/phoenix" target="_blank" rel="noopener" aria-label="GitHub">
+                            <img class="navbar-nav-svg" src="../assets/social-github-CCrP7rCh.svg" alt="GitHub">
+                        </a>
+                    </li>
+                    <li>
+                        <a class="nav-link icon" href="https://www.youtube.com/channel/UCNK2a8DKqPQQe3GlfTk-RHg" target="_blank" rel="noopener" aria-label="YouTube">
+                            <img class="navbar-nav-svg" src="../assets/social-youtube-D-aorQBB.svg" alt="YouTube">
+                        </a>
+                    </li>
+                    <li data-hide-on-scroll-past-hero="">
+                        <a class="nav-link icon" href="https://discord.com/invite/rBpTBPttca" target="_blank" rel="noopener" aria-label="Discord">
+                            <img class="navbar-nav-svg" src="../assets/social-discord-B-cX2zA9.svg" alt="Discord">
+                        </a>
+                    </li>
+                    <li data-hide-on-scroll-past-hero="">
+                        <a class="nav-link icon" href="https://x.com/phcodedev" target="_blank" rel="noopener" aria-label="X">
+                            <img class="navbar-nav-svg" src="../assets/social-twitter-DT2l_gC7.svg" alt="Twitter">
+                        </a>
+                    </li>
+                    <li class="nav-download-li">
+                        <a class="nav-download-btn primary-button" href="../" id="navDownloadBtn" aria-label="Download Phoenix Code">
+                            <svg class="bi-download" viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true"><path class="bi-download-tray" d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5"></path><path class="bi-download-arrow" d="M7.646 11.854a.5.5 0 0 0 .708 0l3-3a.5.5 0 0 0-.708-.708L8.5 10.293V1.5a.5.5 0 0 0-1 0v8.793L5.354 8.146a.5.5 0 1 0-.708.708z"></path></svg>
+                            <span data-i18n="DOWNLOAD">Download</span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <main id="mainContent" tabindex="-1">
+        <section class="tools-hero">
+            <div class="container">
+                <a href="./" class="tools-hero-back"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span data-i18n="TOOLS_ALL_TOOLS">All tools</span></a>
+                <h1 id="htmlViewerTitle" class="tools-hero-title" data-i18n="TOOL_HTML_VIEWER_TITLE">HTML Viewer Online</h1>
+                <p class="tools-hero-subtitle" data-i18n="TOOL_HTML_VIEWER_SUBTITLE">Paste HTML or open an .html file to see its rendered output instantly.</p>
+                <div class="privacy-badge" tabindex="0" aria-describedby="privacyTip">
+                    <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+                    <span data-i18n="HTML_VIEWER_PRIVACY_BADGE">Privacy first — your HTML never leaves your device</span>
+                    <span class="privacy-badge-tip" id="privacyTip" role="tooltip" data-i18n="HTML_VIEWER_PRIVACY_TIP">Your HTML is rendered directly in your browser, not on our servers. External resources and scripts stay off unless you turn them on.</span>
+                </div>
+            </div>
+        </section>
+
+        <section class="tool-workspace html-viewer-workspace" aria-labelledby="htmlViewerWorkspaceTitle">
+            <div class="container html-viewer-container">
+                <h2 id="htmlViewerWorkspaceTitle" class="tool-sr-only" data-i18n="HTML_VIEWER_WORKSPACE_TITLE">HTML viewer workspace</h2>
+                <div class="tool-panel html-viewer-panel">
+                    <span class="tool-sr-live" id="viewerLiveRegion" aria-live="polite"></span>
+                    <div class="tool-sr-only" id="htmlViewerMessages" aria-hidden="true">
+                        <span data-message="HTML_VIEWER_STATUS_WAITING" data-i18n="HTML_VIEWER_STATUS_WAITING">Waiting for HTML</span>
+                        <span data-message="HTML_VIEWER_STATUS_RENDERING" data-i18n="HTML_VIEWER_STATUS_RENDERING">Rendering preview...</span>
+                        <span data-message="HTML_VIEWER_STATUS_UPDATED" data-i18n="HTML_VIEWER_STATUS_UPDATED">Preview updated</span>
+                        <span data-message="HTML_VIEWER_STATUS_PAUSED" data-i18n="HTML_VIEWER_STATUS_PAUSED">Changes waiting — press Refresh preview</span>
+                        <span data-message="HTML_VIEWER_STATUS_TOO_LARGE" data-i18n="HTML_VIEWER_STATUS_TOO_LARGE">Input exceeds the 2 million character limit</span>
+                        <span data-message="HTML_VIEWER_FILE_TOO_LARGE" data-i18n="HTML_VIEWER_FILE_TOO_LARGE">Choose an HTML file smaller than 2 MB.</span>
+                        <span data-message="HTML_VIEWER_FILE_TYPE_ERROR" data-i18n="HTML_VIEWER_FILE_TYPE_ERROR">Choose a file ending in .html or .htm.</span>
+                        <span data-message="HTML_VIEWER_FILE_READ_ERROR" data-i18n="HTML_VIEWER_FILE_READ_ERROR">This file could not be read. Try again, or paste the HTML instead.</span>
+                        <span data-message="HTML_VIEWER_INPUT_TOO_LARGE" data-i18n="HTML_VIEWER_INPUT_TOO_LARGE">Keep pasted HTML under 2 million characters.</span>
+                        <span data-message="HTML_VIEWER_STATUS_SLOW" data-i18n="HTML_VIEWER_STATUS_SLOW">Preview still loading</span>
+                        <span data-message="HTML_VIEWER_RENDER_TIMEOUT" data-i18n="HTML_VIEWER_RENDER_TIMEOUT">The preview is taking longer than expected. External content or scripts may still be loading. Press Refresh preview to retry, or Clear to start over.</span>
+                        <span data-message="HTML_VIEWER_RENDER_ERROR" data-i18n="HTML_VIEWER_RENDER_ERROR">This HTML could not be prepared for preview. Clear it or try simpler markup.</span>
+                        <span data-message="HTML_VIEWER_CLEARED" data-i18n="HTML_VIEWER_CLEARED">HTML cleared.</span>
+                        <span data-message="HTML_VIEWER_RESTORED" data-i18n="HTML_VIEWER_RESTORED">HTML restored.</span>
+                        <span data-message="HTML_VIEWER_SETTINGS_SAFE" data-i18n="HTML_VIEWER_SETTINGS_SAFE">Safe defaults</span>
+                        <span data-message="HTML_VIEWER_SETTINGS_EXTERNAL_ON" data-i18n="HTML_VIEWER_SETTINGS_EXTERNAL_ON">External resources on</span>
+                        <span data-message="HTML_VIEWER_SETTINGS_SCRIPTS_ON" data-i18n="HTML_VIEWER_SETTINGS_SCRIPTS_ON">Scripts and external resources on</span>
+                        <span data-message="HTML_VIEWER_SAFETY_NOTE" data-i18n="HTML_VIEWER_SAFETY_NOTE">External resources and scripts are off.</span>
+                        <span data-message="HTML_VIEWER_SAFETY_EXTERNAL" data-i18n="HTML_VIEWER_SAFETY_EXTERNAL">External resources can contact third-party servers. Scripts remain off.</span>
+                        <span data-message="HTML_VIEWER_SAFETY_SCRIPTS" data-i18n="HTML_VIEWER_SAFETY_SCRIPTS">Scripts may contact or navigate to other sites and can make this tab unresponsive. Run only code you trust.</span>
+                        <span data-message="HTML_VIEWER_TAB_RENDERING" data-i18n="HTML_VIEWER_TAB_RENDERING">Preview is rendering</span>
+                        <span data-message="HTML_VIEWER_TAB_UPDATED" data-i18n="HTML_VIEWER_TAB_UPDATED">Preview has been updated</span>
+                        <span data-message="HTML_VIEWER_TAB_PENDING" data-i18n="HTML_VIEWER_TAB_PENDING">Preview has unrendered changes</span>
+                        <span data-message="HTML_VIEWER_TAB_ERROR" data-i18n="HTML_VIEWER_TAB_ERROR">Preview needs attention</span>
+                        <span data-message="HTML_VIEWER_ACTUAL_SIZE" data-i18n="HTML_VIEWER_ACTUAL_SIZE">Show preview at actual size</span>
+                        <span data-message="HTML_VIEWER_FIT_PREVIEW" data-i18n="HTML_VIEWER_FIT_PREVIEW">Fit preview to canvas</span>
+                        <span data-message="HTML_VIEWER_EXPAND_PREVIEW" data-i18n="HTML_VIEWER_EXPAND_PREVIEW">Expand preview</span>
+                        <span data-message="HTML_VIEWER_EXIT_EXPANDED_PREVIEW" data-i18n="HTML_VIEWER_EXIT_EXPANDED_PREVIEW">Return to split view</span>
+                        <span data-message="HTML_VIEWER_SPLITTER_LABEL" data-i18n="HTML_VIEWER_SPLITTER_LABEL">Resize source and preview panels</span>
+                    </div>
+
+                    <div class="html-viewer-command-bar">
+                        <div class="html-viewer-entry">
+                            <div class="tool-controls html-viewer-primary-actions">
+                                <input id="htmlFileInput" data-clarity-mask="true" class="tool-file-input" type="file" accept=".html,.htm,text/html" hidden="">
+                                <button id="openFileBtn" class="tool-btn-secondary" type="button">
+                                    <i class="fa-solid fa-folder-open" aria-hidden="true"></i>
+                                    <span data-i18n="HTML_VIEWER_OPEN_FILE">Open .html file</span>
+                                </button>
+                                <button id="loadSampleBtn" class="tool-btn-secondary" type="button">
+                                    <i class="fa-solid fa-code" aria-hidden="true"></i>
+                                    <span data-i18n="HTML_VIEWER_LOAD_SAMPLE">Load sample</span>
+                                </button>
+                                <a id="phoenixEditorBtn" class="html-viewer-phoenix-cta html-viewer-track-handoff" href="../" target="_blank" rel="noopener" data-destination="downloads" data-surface="command_bar" hidden="">
+                                    <svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5"></path><path d="M7.646 11.854a.5.5 0 0 0 .708 0l3-3a.5.5 0 0 0-.708-.708L8.5 10.293V1.5a.5.5 0 0 0-1 0v8.793L5.354 8.146a.5.5 0 1 0-.708.708z"></path></svg>
+                                    <span data-i18n="HTML_VIEWER_DOWNLOAD_EDITOR">Get the HTML editor</span>
+                                </a>
+                            </div>
+                            <div id="fileError" class="tool-error html-viewer-file-error" role="alert" tabindex="-1"></div>
+                        </div>
+
+                        <div id="desktopSettingsSlot"></div>
+                    </div>
+
+                    <div class="html-viewer-mobile-tabs" role="tablist" aria-label="HTML viewer panels" data-i18n-aria-label="HTML_VIEWER_PANELS_LABEL">
+                        <button id="sourceTab" class="html-viewer-mobile-tab active" type="button" role="tab" aria-selected="true" aria-controls="sourcePanel" tabindex="0">
+                            <i class="fa-solid fa-code" aria-hidden="true"></i>
+                            <span data-i18n="HTML_VIEWER_SOURCE_TAB">Source</span>
+                        </button>
+                        <button id="previewTab" class="html-viewer-mobile-tab" type="button" role="tab" aria-selected="false" aria-controls="previewPanel" aria-describedby="previewTabState" tabindex="-1">
+                            <i class="fa-regular fa-window-maximize" aria-hidden="true"></i>
+                            <span data-i18n="HTML_VIEWER_PREVIEW_TAB">Preview</span>
+                            <span id="previewTabIndicator" class="html-viewer-tab-indicator" aria-hidden="true"></span>
+                        </button>
+                    </div>
+                    <span id="previewTabState" class="tool-sr-only"></span>
+
+                    <div class="html-viewer-grid">
+                        <section id="sourcePanel" class="html-viewer-pane html-viewer-source is-mobile-active" role="region" aria-labelledby="sourcePaneTitle">
+                            <div class="html-viewer-pane-header">
+                                <label id="sourcePaneTitle" for="htmlInput" data-i18n="HTML_VIEWER_SOURCE_LABEL">HTML source</label>
+                                <span id="sourceCount" class="html-viewer-meta">
+                                    <span id="sourceCountValue">0</span>
+                                    <span data-i18n="HTML_VIEWER_CHARACTERS">characters</span>
+                                </span>
+                                <div id="desktopSourceActionsSlot"></div>
+                            </div>
+                            <div id="htmlSourceEditor" class="html-viewer-editor">
+                                <div class="html-viewer-editor-bar">
+                                    <span class="html-viewer-editor-file">
+                                        <i class="fa-solid fa-code" aria-hidden="true"></i>
+                                        <span id="sourceFilename" data-clarity-mask="true" aria-live="polite">phoenix-html-preview.html</span>
+                                    </span>
+                                    <span class="html-viewer-editor-language">HTML</span>
+                                </div>
+                                <div class="html-viewer-editor-body" dir="ltr">
+                                    <div id="htmlLineNumberGutter" class="html-viewer-line-gutter" aria-hidden="true">
+                                        <span id="htmlLineNumbers">1</span>
+                                    </div>
+                                    <div id="htmlCodeSurface" class="html-viewer-code-surface">
+                                        <pre id="htmlHighlightLayer" class="html-viewer-highlight" aria-hidden="true" data-clarity-mask="true"><code id="htmlHighlightCode"></code></pre>
+                                        <textarea id="htmlInput" class="tool-textarea html-viewer-input" rows="20" wrap="off" dir="ltr" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" translate="no" data-gramm="false" data-gramm_editor="false" data-enable-grammarly="false" data-clarity-mask="true" aria-errormessage="sourceError" placeholder="Paste a complete HTML document or snippet here..." data-i18n-placeholder="HTML_VIEWER_SOURCE_PLACEHOLDER"></textarea>
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="sourceError" class="tool-error html-viewer-source-error" role="alert"></div>
+                            <div class="html-viewer-mobile-source-tools" hidden="">
+                                <div id="mobileSourceActionsSlot">
+                                    <div id="sourceActions" class="tool-controls html-viewer-source-actions" hidden="">
+                                        <button id="copyHtmlBtn" class="tool-btn-icon" type="button" title="Copy HTML" data-i18n-title="HTML_VIEWER_COPY" disabled="">
+                                            <i class="fa-regular fa-copy" aria-hidden="true"></i>
+                                            <span data-i18n="HTML_VIEWER_COPY">Copy HTML</span>
+                                        </button>
+                                        <button id="downloadHtmlBtn" class="tool-btn-icon" type="button" title="Download .html" data-i18n-title="HTML_VIEWER_DOWNLOAD" disabled="">
+                                            <i class="fa-solid fa-download" aria-hidden="true"></i>
+                                            <span data-i18n="HTML_VIEWER_DOWNLOAD">Download .html</span>
+                                        </button>
+                                        <button id="clearBtn" class="tool-btn-icon" type="button" title="Clear" data-i18n-title="TOOL_CLEAR" disabled="">
+                                            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                                            <span data-i18n="TOOL_CLEAR">Clear</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="clearUndoNotice" class="html-viewer-undo" hidden="">
+                                <span id="clearUndoStatus" role="status" data-i18n="HTML_VIEWER_CLEARED">HTML cleared.</span>
+                                <button id="undoClearBtn" type="button" class="tool-text-link" data-i18n="HTML_VIEWER_UNDO_CLEAR">Undo clear</button>
+                            </div>
+                        </section>
+
+                        <div id="viewerSplitter" class="html-viewer-splitter" role="separator" aria-orientation="vertical" aria-controls="sourcePanel previewPanel" aria-label="Resize source and preview panels" data-i18n-aria-label="HTML_VIEWER_SPLITTER_LABEL" aria-valuemin="30" aria-valuemax="70" aria-valuenow="47" tabindex="0">
+                            <span aria-hidden="true"></span>
+                        </div>
+
+                        <section id="previewPanel" class="html-viewer-pane html-viewer-output" role="region" aria-labelledby="previewPaneTitle">
+                            <div class="html-viewer-pane-header html-viewer-preview-header">
+                                <div class="html-viewer-preview-heading">
+                                    <span id="previewPaneTitle" class="html-viewer-pane-title" data-i18n="HTML_VIEWER_PREVIEW_LABEL">Rendered preview</span>
+                                    <div class="html-viewer-preview-meta">
+                                        <span id="previewStatus" class="html-viewer-preview-status" data-state="waiting" data-i18n="HTML_VIEWER_STATUS_WAITING">Waiting for HTML</span>
+                                        <span id="previewViewportMeta" class="html-viewer-viewport-meta" hidden=""></span>
+                                    </div>
+                                </div>
+                                <div class="html-viewer-preview-actions">
+                                    <label class="html-viewer-viewport-control" for="previewWidthSelect">
+                                        <span data-i18n="HTML_VIEWER_DEVICE_LABEL">Viewport</span>
+                                        <select id="previewWidthSelect" aria-label="Preview viewport" data-i18n-aria-label="HTML_VIEWER_WIDTH_LABEL">
+                                            <option value="fit" data-i18n="HTML_VIEWER_DEVICE_FIT">Responsive</option>
+                                            <option value="1280" data-i18n="HTML_VIEWER_DEVICE_DESKTOP">Desktop</option>
+                                            <option value="768" data-i18n="HTML_VIEWER_DEVICE_TABLET">Tablet</option>
+                                            <option value="390" data-i18n="HTML_VIEWER_DEVICE_MOBILE">Mobile</option>
+                                            <option value="custom" data-i18n="HTML_VIEWER_DEVICE_CUSTOM">Custom</option>
+                                        </select>
+                                    </label>
+                                    <label id="customWidthField" class="html-viewer-custom-width" for="customWidthInput" hidden="">
+                                        <span data-i18n="HTML_VIEWER_CUSTOM_WIDTH">Width</span>
+                                        <span class="html-viewer-custom-width-input">
+                                            <input id="customWidthInput" type="number" min="320" max="1920" step="1" value="1024" required="" inputmode="numeric" aria-label="Custom viewport width in pixels" data-i18n-aria-label="HTML_VIEWER_CUSTOM_WIDTH_LABEL">
+                                            <span aria-hidden="true">px</span>
+                                        </span>
+                                    </label>
+                                    <details id="previewDisplayMenu" class="html-viewer-display-menu">
+                                        <summary aria-label="Canvas background" data-i18n-aria-label="HTML_VIEWER_CANVAS_BACKGROUND" title="Canvas background" data-i18n-title="HTML_VIEWER_CANVAS_BACKGROUND">
+                                            <i class="fa-solid fa-fill-drip" aria-hidden="true"></i>
+                                            <span class="html-viewer-display-menu-label" data-i18n="HTML_VIEWER_CANVAS">Canvas</span>
+                                        </summary>
+                                        <fieldset>
+                                            <legend data-i18n="HTML_VIEWER_CANVAS_BACKGROUND">Canvas background</legend>
+                                            <label>
+                                                <input type="radio" name="previewCanvasBackground" value="white" checked="">
+                                                <span class="html-viewer-canvas-swatch html-viewer-canvas-swatch--white" aria-hidden="true"></span>
+                                                <span data-i18n="HTML_VIEWER_CANVAS_WHITE">White</span>
+                                            </label>
+                                            <label>
+                                                <input type="radio" name="previewCanvasBackground" value="dark">
+                                                <span class="html-viewer-canvas-swatch html-viewer-canvas-swatch--dark" aria-hidden="true"></span>
+                                                <span data-i18n="HTML_VIEWER_CANVAS_DARK">Dark</span>
+                                            </label>
+                                            <label>
+                                                <input type="radio" name="previewCanvasBackground" value="checkerboard">
+                                                <span class="html-viewer-canvas-swatch html-viewer-canvas-swatch--checkerboard" aria-hidden="true"></span>
+                                                <span data-i18n="HTML_VIEWER_CANVAS_CHECKERBOARD">Checkerboard</span>
+                                            </label>
+                                        </fieldset>
+                                    </details>
+                                    <button id="previewActualSizeBtn" class="html-viewer-preview-action" type="button" aria-pressed="false" aria-label="Show preview at actual size" data-i18n-aria-label="HTML_VIEWER_ACTUAL_SIZE" title="Show preview at actual size" data-i18n-title="HTML_VIEWER_ACTUAL_SIZE" disabled="">
+                                        <span aria-hidden="true">1:1</span>
+                                    </button>
+                                    <button id="expandPreviewBtn" class="html-viewer-preview-action html-viewer-expand" type="button" aria-pressed="false" aria-label="Expand preview" data-i18n-aria-label="HTML_VIEWER_EXPAND_PREVIEW" title="Expand preview" data-i18n-title="HTML_VIEWER_EXPAND_PREVIEW">
+                                        <i class="fa-solid fa-expand" aria-hidden="true"></i>
+                                        <span class="tool-sr-only" data-i18n="HTML_VIEWER_EXPAND_PREVIEW">Expand preview</span>
+                                    </button>
+                                    <span id="desktopRefreshSlot">
+                                        <button id="refreshPreviewBtn" class="tool-btn-secondary html-viewer-refresh" type="button" title="Refresh preview" data-i18n-title="HTML_VIEWER_REFRESH" disabled="" hidden="">
+                                            <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+                                            <span data-i18n="HTML_VIEWER_REFRESH">Refresh preview</span>
+                                        </button>
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div id="previewError" data-clarity-mask="true" class="tool-error html-viewer-preview-error" role="alert"></div>
+
+                            <div id="previewShell" class="html-preview-shell" data-clarity-mask="true" data-scale-mode="fit" data-canvas-background="white" aria-busy="false">
+                                <div id="previewEmpty" class="html-preview-empty">
+                                    <span class="html-preview-empty-icon" aria-hidden="true">
+                                        <i class="fa-regular fa-window-maximize"></i>
+                                    </span>
+                                    <p data-i18n="HTML_VIEWER_EMPTY">Your rendered page will appear here.</p>
+                                </div>
+                                <div id="previewLoading" class="html-preview-loading" role="status" hidden="">
+                                    <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+                                    <span data-i18n="HTML_VIEWER_STATUS_RENDERING">Rendering preview...</span>
+                                </div>
+                                <div id="previewViewport" class="html-preview-viewport" hidden="">
+                                    <div id="previewScaleCanvas" class="html-preview-scale-canvas">
+                                        <iframe id="htmlPreview" data-clarity-mask="true" title="Rendered HTML preview" data-i18n-title="HTML_VIEWER_PREVIEW_TITLE" sandbox="" referrerpolicy="no-referrer" credentialless="" allow="camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'; usb 'none'; serial 'none'; clipboard-read 'none'; clipboard-write 'none'; fullscreen 'none'"></iframe>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+
+                    <div id="mobileSettingsSlot">
+                        <details id="previewSettings" class="html-viewer-settings-disclosure">
+                            <summary id="previewSettingsSummary">
+                                <span class="html-viewer-settings-summary-main">
+                                    <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+                                    <span data-i18n="HTML_VIEWER_SETTINGS_LABEL">Preview settings</span>
+                                </span>
+                                <span id="previewSettingsState" class="html-viewer-settings-state" data-i18n="HTML_VIEWER_SETTINGS_SAFE">Safe defaults</span>
+                                <i class="fa-solid fa-chevron-down html-viewer-settings-chevron" aria-hidden="true"></i>
+                            </summary>
+                            <div class="html-viewer-settings" role="group" aria-labelledby="previewSettingsSummary">
+                                <label class="tool-checkbox-label html-viewer-toggle">
+                                    <input id="livePreviewToggle" type="checkbox" checked="">
+                                    <span data-i18n="HTML_VIEWER_LIVE_PREVIEW">Live preview</span>
+                                </label>
+                                <label class="tool-checkbox-label html-viewer-toggle">
+                                    <input id="allowExternalToggle" type="checkbox" aria-describedby="viewerSafetyNote">
+                                    <span data-i18n="HTML_VIEWER_ALLOW_EXTERNAL">Allow external resources</span>
+                                </label>
+                                <label class="tool-checkbox-label html-viewer-toggle html-viewer-toggle--scripts">
+                                    <input id="allowScriptsToggle" type="checkbox" aria-describedby="viewerSafetyNote" disabled="">
+                                    <span data-i18n="HTML_VIEWER_ALLOW_SCRIPTS">Run scripts — enable external resources first</span>
+                                </label>
+                                <div id="desktopSafetySlot"></div>
+                                <div id="mobileSafetySlot">
+                                    <p id="viewerSafetyNote" class="html-viewer-safety-note" data-state="safe" aria-live="polite">
+                                        <i class="fa-solid fa-shield" aria-hidden="true"></i>
+                                        <span data-i18n="HTML_VIEWER_SAFETY_NOTE">External resources and scripts are off.</span>
+                                    </p>
+                                </div>
+                            </div>
+                        </details>
+                    </div>
+
+                </div>
+
+                <aside id="phoenixBridge" class="html-viewer-context-cta" aria-labelledby="phoenixBridgeTitle" hidden="">
+                    <div>
+                        <h2 id="phoenixBridgeTitle" data-i18n="HTML_VIEWER_HANDOFF_TITLE">Want to change this page?</h2>
+                        <p data-i18n="HTML_VIEWER_HANDOFF_DESC">Edit it visually, or code it for free, in Phoenix Code — with complete projects and Live Preview.</p>
+                    </div>
+                    <div class="html-viewer-context-actions">
+                        <a id="downloadPhoenixBtn" class="tool-btn" href="../" target="_blank" rel="noopener" data-destination="downloads" data-surface="context_bridge">
+                            <svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5"></path><path d="M7.646 11.854a.5.5 0 0 0 .708 0l3-3a.5.5 0 0 0-.708-.708L8.5 10.293V1.5a.5.5 0 0 0-1 0v8.793L5.354 8.146a.5.5 0 1 0-.708.708z"></path></svg>
+                            <span data-i18n="HTML_VIEWER_DOWNLOAD_EDITOR">Get the HTML editor</span>
+                        </a>
+                    </div>
+                </aside>
+            </div>
+        </section>
+
+        <section class="tool-help html-viewer-guide">
+            <div class="container">
+                <div class="tool-guide-row tool-guide">
+                    <div class="tool-guide-head">
+                        <p class="tool-guide-title" data-i18n="TOOLS_GUIDE_TITLE">About this tool</p>
+                        <button type="button" class="tool-accordion-toggle" title="Expand all" aria-label="Expand all" data-i18n-title="PRICING_FAQ_EXPAND_ALL" data-i18n-aria-label="PRICING_FAQ_EXPAND_ALL"><i class="fa-solid fa-angles-down" aria-hidden="true"></i></button>
+                    </div>
+                    <div class="tool-accordion">
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="HTML_VIEWER_SEO_PREVIEW_TITLE">Preview and render HTML online</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n="HTML_VIEWER_SEO_PREVIEW_DESC">Paste a complete document or a small snippet to check the rendered result. The HTML code viewer is useful for reviewing saved examples, email markup, generated templates, and quick UI ideas. It is an HTML visualizer, not a validator — it renders the markup without checking whether it follows a standard.</p>
+                            </div>
+                        </details>
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="HTML_VIEWER_SEO_FILE_TITLE">View a local HTML file</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n="HTML_VIEWER_SEO_FILE_DESC">Open an .html or .htm file up to 2 MB — an HTML file viewer and online HTML reader for pages you have saved or received. The file is read and rendered locally and is not uploaded to Phoenix Code. Relative files are not imported with it, while absolute images, styles, fonts, frames, and media load only when you enable external resources.</p>
+                                <p><a href="https://docs.phcode.dev/blog/html-preview-missing-css-images-javascript" hreflang="en" target="_blank" rel="noopener" data-i18n="HTML_VIEWER_MISSING_ASSETS_GUIDE">Fix missing CSS, images or JavaScript in an HTML preview</a></p>
+                            </div>
+                        </details>
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="HTML_VIEWER_SEO_SUPPORT_TITLE">What this HTML viewer supports</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n="HTML_VIEWER_SEO_SUPPORT_DESC">HTML and inline CSS work by default. External images, styles, fonts, frames, or media require their control. JavaScript becomes available only with external access because scripts can contact or navigate to other sites and may make the tab unresponsive. The HTML renderer uses a restricted iframe without same-origin access; forms, popups, preview downloads, and top-level navigation remain blocked.</p>
+                            </div>
+                        </details>
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="HTML_VIEWER_SEO_DEVICE_TITLE">Check the web preview at device widths</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n="HTML_VIEWER_SEO_DEVICE_DESC">Switch the viewport between Responsive, Desktop, Tablet, and Mobile presets, or enter a custom pixel width to see how a layout adapts. The tool also runs on phones, so it doubles as a mobile HTML viewer when you need to check a page away from your desk.</p>
+                            </div>
+                        </details>
+                    </div>
+                </div>
+                <div class="tool-guide-row tool-faq">
+                    <div class="tool-guide-head">
+                        <h2 class="tool-guide-title" data-i18n="FAQ_TITLE">Frequently Asked Questions</h2>
+                        <button type="button" class="tool-accordion-toggle" title="Expand all" aria-label="Expand all" data-i18n-title="PRICING_FAQ_EXPAND_ALL" data-i18n-aria-label="PRICING_FAQ_EXPAND_ALL"><i class="fa-solid fa-angles-down" aria-hidden="true"></i></button>
+                    </div>
+                    <div class="tool-accordion">
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="HTML_VIEWER_FAQ_Q1">How do I view HTML output online?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="HTML_VIEWER_FAQ_A1">Paste HTML into the source panel. Live preview is on by default, so the rendered result updates after you pause typing. Turn live preview off if you prefer to use the Refresh preview button manually.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="HTML_VIEWER_FAQ_Q2">Can I open an .html file from my computer?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="HTML_VIEWER_FAQ_A2">Yes. Choose Open .html file and select an .html or .htm file up to 2 MB. The HTML code reader works entirely in your browser; the file itself is not uploaded to Phoenix Code.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="HTML_VIEWER_FAQ_Q3">Does the HTML viewer run CSS and JavaScript?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="HTML_VIEWER_FAQ_A3">Inline CSS is enabled. External page resources are blocked until you select Allow external resources. To run JavaScript, enable external resources first; preview scripts can contact or navigate to other sites and may make the tab unresponsive. Only run code you trust.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="HTML_VIEWER_FAQ_Q4">What is the difference between an HTML viewer and an HTML editor?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="HTML_VIEWER_FAQ_A4">A viewer is for quickly rendering a document or snippet. An editor supports longer authoring work such as managing project files, code hints, and synchronized preview. Phoenix Code provides HTML and CSS editing with Live Preview, while Phoenix Pro adds direct visual editing and richer device preview tools.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="HTML_VIEWER_FAQ_Q5">Is this HTML viewer free to use?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="HTML_VIEWER_FAQ_A5">Yes. It is a free HTML viewer with no sign-up or install, and the only limits are the 2 MB file size and 2 million character caps. Because rendering happens locally, nothing is uploaded and it stays fast on slow connections.</p>
+                        </details>
+                    </div>
+                </div>
+            <p class="tool-last-updated">Last updated: <time datetime="2026-11-27">November 27, 2026</time></p>
+</div>
+        </section>
+
+        <section class="html-viewer-phoenix-proof" aria-labelledby="htmlViewerPhoenixTitle">
+            <div class="container">
+                <div class="html-viewer-proof-grid">
+                    <div class="html-viewer-proof-media">
+                        <video width="1920" height="1080" controls="" muted="" playsinline="" preload="none" poster="../assets/html-viewer-highlight-mode-CWEzLu6p.webp" aria-describedby="htmlViewerVideoCaption">
+                            <source src="https://docs-images.phcode.dev/videos/live-preview/highlight-mode.mp4" type="video/mp4">
+                        </video>
+                        <p id="htmlViewerVideoCaption" data-i18n="HTML_VIEWER_VIDEO_CAPTION">Highlight Mode connects an element in Live Preview to its HTML source.</p>
+                    </div>
+                    <div class="html-viewer-proof-copy">
+                        <span class="html-viewer-proof-kicker" data-i18n="BRAND_NAME">Phoenix Code</span>
+                        <h2 id="htmlViewerPhoenixTitle" data-i18n="HTML_VIEWER_PHOENIX_TITLE">Go beyond viewing in Phoenix Code</h2>
+                        <p data-i18n="HTML_VIEWER_PHOENIX_DESC">Move from a quick preview to writing and testing HTML code in a complete web project, without losing the connection between source and rendered page.</p>
+                        <div class="html-viewer-plan-facts">
+                            <div>
+                                <strong data-i18n="HTML_VIEWER_FREE_LABEL">Free</strong>
+                                <span data-i18n="HTML_VIEWER_FREE_DESC">Edit HTML and CSS with Live Preview and source-linked Highlight Mode.</span>
+                            </div>
+                            <div>
+                                <strong data-i18n="HTML_VIEWER_PRO_LABEL">Phoenix Pro</strong>
+                                <span data-i18n="HTML_VIEWER_PRO_DESC">Edit text in the rendered page, rearrange elements, style visually, and test device widths.</span>
+                            </div>
+                        </div>
+                        <div class="html-viewer-proof-actions tools-cta-actions">
+                            <a href="../" class="primary-button html-viewer-track-handoff" data-destination="downloads" data-surface="product_proof" data-i18n="DOWNLOAD">Download</a>
+                            <a href="https://web.phcode.dev/" class="tool-text-link html-viewer-track-handoff" target="_blank" rel="noopener" data-destination="phcode_dev" data-surface="product_proof" data-i18n="TOOLS_CTA_WEB">Open in web</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="related-tools">
+            <div class="container">
+                <h2 data-i18n="RELATED_TOOLS">Related Tools</h2>
+                <div class="related-tools-grid">
+                    <a href="html-editor.html" class="tool-card">
+                        <div class="tool-card-icon"><i class="fa-brands fa-html5" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_HTML_EDITOR">HTML Editor</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_HTML_EDITOR_DESC">Write HTML, CSS and JavaScript with a live preview</p>
+                    </a>
+                    <a href="html-formatter.html" class="tool-card" data-tool-locales="en es pt-br de fr">
+                        <div class="tool-card-icon"><i class="fa-solid fa-indent" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_HTML_FORMATTER">HTML Formatter</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_HTML_FORMATTER_DESC">Format, beautify, and minify valid or broken HTML</p>
+                    </a>
+                    <a href="css-grid-generator.html" class="tool-card">
+                        <div class="tool-card-icon"><i class="fa-solid fa-table-cells" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_CSS_GRID">CSS Grid Generator</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_CSS_GRID_DESC">Build responsive grid layouts visually and export HTML and CSS</p>
+                    </a>
+                    <a href="markdown-viewer.html" class="tool-card">
+                        <div class="tool-card-icon"><i class="fa-brands fa-markdown" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_MARKDOWN_VIEWER">Markdown Viewer</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_MARKDOWN_VIEWER_DESC">View and preview Markdown and .md files, rendered like GitHub</p>
+                    </a>
+                    <a href="react-playground.html" class="tool-card">
+                        <div class="tool-card-icon"><i class="fa-brands fa-react" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_REACT_PLAYGROUND">React Playground</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_REACT_PLAYGROUND_DESC">Write JSX and preview React components instantly</p>
+                    </a>
+                    <a href="json-formatter.html" class="tool-card">
+                        <div class="tool-card-icon tool-card-glyph" aria-hidden="true">{ }</div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_JSON_FORMATTER">JSON Formatter</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_JSON_FORMATTER_DESC">Format, validate and explore JSON. Open a local file, browse a collapsible tree, and copy or download the result.</p>
+                    </a>
+                    <a href="html-to-markdown.html" class="tool-card" data-tool-locales="en es pt-br de fr">
+                        <div class="tool-card-icon"><i class="fa-brands fa-markdown" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_HTML_TO_MARKDOWN">HTML to Markdown</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_HTML_TO_MARKDOWN_DESC">Paste HTML or open a local HTML file to convert headings, lists, links and code into Markdown. Copy the result or save a .md file in your browser.</p>
+                    </a>
+                    <a href="./" class="tool-card tool-card-all">
+                        <div class="tool-card-icon"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOLS_ALL_TOOLS">All tools</h3>
+                        <p class="tool-card-description" data-i18n="TOOLS_ALL_TOOLS_DESC">Browse every free tool in one place</p>
+                    </a>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="site-footer" id="site-footer">
+        <div class="footer-inner">
+            <div class="footer-grid">
+                <div class="footer-about">
+                    <a href="../" class="footer-brand-link"><img src="../assets/nav-logo-Buel7EpO.svg" alt="" width="28" height="28" class="footer-brand-logo"><span data-i18n="BRAND_NAME">Phoenix Code</span></a>
+                    <p class="footer-about-text" data-i18n-html="BRAND_TAGLINE">A <strong>visual editor</strong> for websites, web apps, and Markdown.</p>
+                </div>
+                <nav class="footer-nav" aria-labelledby="footer-heading-product">
+                    <h2 class="footer-nav-title" id="footer-heading-product" data-i18n="NAV_PRODUCT">Product</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="../downloads.html" data-i18n="DOWNLOAD">Download</a></li>
+                        <li><a href="../pricing.html" data-i18n="NAV_PRICING">Pricing</a></li>
+                        <li><a href="../markdown-editor.html" data-i18n="RD_LANG_LABEL">Markdown Editor</a></li>
+                        <li><a href="./" data-i18n="NAV_TOOLS">Tools</a></li>
+                        <li><a href="https://account.phcode.dev" target="_blank" rel="noopener"><span data-i18n="NAV_ACCOUNT">Account</span><span class="footer-external" aria-hidden="true">↗</span></a></li>
+                    </ul>
+                </nav>
+                <nav class="footer-nav" aria-labelledby="footer-heading-resources">
+                    <h2 class="footer-nav-title" id="footer-heading-resources" data-i18n="FOOTER_RESOURCES">Resources</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="https://docs.phcode.dev/" target="_blank" rel="noopener"><span data-i18n="DOCUMENTATION">Documentation</span><span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://account.phcode.dev?returnUrl=https%3A%2F%2Faccount.phcode.dev%2F%23support" target="_blank" rel="noopener"><span data-i18n="SUPPORT">Support</span><span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="../brackets-text-editor.html" data-i18n="MIGRATE_FROM_BRACKETS">Migrate from Brackets editor</a></li>
+                    </ul>
+                </nav>
+                <nav class="footer-nav" aria-labelledby="footer-heading-company">
+                    <h2 class="footer-nav-title" id="footer-heading-company" data-i18n="FOOTER_COMPANY">Company</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="../about.html" data-i18n="ABOUT">About</a></li>
+                        <li><a href="../privacy.html" data-i18n="PRIVACY_POLICY">Privacy Policy</a></li>
+                        <li><a href="../terms-of-service.html" data-i18n="TERMS_OF_SERVICE">Terms of Service</a></li>
+                        <li><a href="../terms.html" data-i18n="LICENSES_TERMS">Licenses &amp; Terms</a></li>
+                    </ul>
+                </nav>
+                <nav class="footer-nav" aria-labelledby="footer-heading-community">
+                    <h2 class="footer-nav-title" id="footer-heading-community" data-i18n="RD_FT_COMMUNITY">Community</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="https://github.com/phcode-dev/phoenix" target="_blank" rel="noopener">GitHub<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://www.youtube.com/channel/UCNK2a8DKqPQQe3GlfTk-RHg" target="_blank" rel="noopener">YouTube<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://discord.com/invite/rBpTBPttca" target="_blank" rel="noopener">Discord<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://x.com/phcodedev" target="_blank" rel="noopener">X<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                    </ul>
+                </nav>
+            </div>
+            <div class="footer-legal">
+                <p>© <span id="currentYear">2026</span> core.ai</p>
+                <p data-i18n-html="MADE_WITH_LOVE">Made with <span class="heart-icon">❤︎</span> and JavaScript in Phoenix Code</p>
+                <p data-i18n-html="BUILT_BY_BRACKETS">Built for you by the <a href="https://brackets.io" target="_blank" rel="noopener">brackets.io</a> development team</p>
+            </div>
+        </div>
+    </footer>
+
+
+    <!--
+      GA is ONLY loaded when the page is served from phcode.dev itself. Any
+      other host (localhost, LAN IPs, preview/staging deploys, file://) skips
+      it, so development and test runs never pollute production analytics.
+      To enable it anywhere else, run this in the devtools console and reload:
+          localStorage.setItem('enable_ga', 'true')
+      and localStorage.removeItem('enable_ga') to turn it back off.
+      The gtag() stub below is always defined, so tracking calls elsewhere on
+      the page stay harmless no-ops (queued in dataLayer, never sent) when the
+      GA library is not loaded.
+    -->
+    <script>
+        (function () {
+            var isProductionHost = location.hostname === 'phcode.dev';
+            var forceEnabled = false;
+            try {
+                forceEnabled = !!localStorage.getItem('enable_ga');
+            } catch (e) { /* storage blocked, treat as not enabled */ }
+            if (!isProductionHost && !forceEnabled) {
+                return;
+            }
+            var gaScript = document.createElement('script');
+            gaScript.async = true;
+            gaScript.src = 'https://www.googletagmanager.com/gtag/js?id=G-BC29335838';
+            document.head.appendChild(gaScript);
+        })();
+    </script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+        gtag('config', 'G-BC29335838');
+    </script>
+
+    <!-- Microsoft Clarity -->
+    <script type="text/javascript">
+        (function(c,l,a,r,i,t,y){
+            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "l7tf5yjp2p");
+    </script>
+
+
+
+</body></html>
