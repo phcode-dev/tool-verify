@@ -47,6 +47,10 @@ for (const test of cases) {
         status = error?.message && error.message !== 'pass' ? error.message : 'browser';
     }
     results.push({ id: test.id, status });
+    // Progress is diagnostic only. Only the complete /done payload can pass.
+    if (!test.values || results.length % 24 === 0 || results.length === cases.length) {
+        void fetch('/progress/' + results.length).catch(() => {});
+    }
     if (status === 'timeout') break;
 }
 await fetch('/done', { method: 'POST', body: JSON.stringify(results) });

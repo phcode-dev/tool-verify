@@ -34,6 +34,7 @@ const driver = '<!doctype html><meta name="viewport" content="width=device-width
 let origin, timer, browser;
 let complete;
 let testing = false;
+let reported = 0;
 const report = new Promise(resolve => { complete = resolve; });
 // Hold the first response for each configured resource independently. No
 // response is rewritten. A test must observe a pending request before release.
@@ -64,11 +65,23 @@ const server = createServer(async (req, res) => {
             .end('<meta charset="utf-8"><script>location.replace("/check")</script>');
     }
     if (path === '/check') {
-        if (engine === 'ios' && testing) return res.writeHead(409).end();
+        if (engine === 'ios' && testing) {
+            console.log('Rejected a second simulator visit.');
+            return res.writeHead(409).end();
+        }
         testing = true;
         return res.writeHead(200, { 'content-type':'text/html' }).end(driver);
     }
     if (testing && engine !== 'serve') {
+        // Accept bounded case counts, never log browser text or payloads.
+        const count = Number(/^\/progress\/(\d{1,6})$/.exec(path)?.[1]);
+        if (Number.isInteger(count) && count > 0 && count <= cases.length) {
+            if (count > reported && (engine === 'android' || engine === 'ios')) {
+                reported = count;
+                console.log('Completed checks ' + count + '/' + cases.length);
+            }
+            return res.writeHead(204).end();
+        }
         const command = /^\/(waiting|resume)(?:\/(\d+))?$/.exec(path);
         if (command) {
             const slot = delays[Number(command[2] || 0)];
