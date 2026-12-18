@@ -1,309 +1,272 @@
-import { expect, matchesBytes, pause, publicSample, until } from './controls.js';
-import { changeLanguage, help, refused, untouched, widths } from './locales.js';
+import { expect } from './controls.js';
 
-async function option(ui) {
-    ui.toggle();
-    ui.empty(true);
-    await changeLanguage(ui, 'es');
-    ui.empty(true);
-    await changeLanguage(ui, 'ml');
-    ui.empty(true);
-    ui.edit('Tall\ntall');
-    ui.result('Tall\ntall', 'Tall', 1, 1, true);
-    await ui.both('Tall');
-    ui.clear.click();
-    ui.empty(true);
-    ui.toggle();
-    ui.empty();
-    await untouched(ui);
-}
+const amber = [216, 113, 9, 255], mint = [12, 152, 124, 255];
+const white = [255, 255, 255, 255], clear = [0, 0, 0, 0], blue = [29, 78, 216, 255];
+const svg = (w, h, body) => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + h + '">' + body + '</svg>';
+const colorField = '<rect width="100%" height="100%" fill="#0c987c"/>';
+const stencil = svg(64, 64, '<path d="M0 0h16v64H0z" fill="#d87109"/><path d="M32 0h32v32H32z" fill="#0c987c"/>');
+const stencilPixel = (side, paper = false) => (x, y) => {
+    if (x < side / 4) return amber;
+    if (x >= side / 2 && y < side / 2) return mint;
+    return paper ? white : clear;
+};
 
-async function example(ui) {
-    ui.sample.focus({ preventScroll: true });
-    expect(ui.doc.activeElement === ui.sample, 'controls');
-    ui.sample.click();
-    expect(ui.doc.activeElement === ui.option, 'controls');
-    ui.result(publicSample.original, publicSample.exact, 5, 2);
-    await ui.both(publicSample.exact);
-    ui.toggle();
-    ui.result(publicSample.original, publicSample.folded, 4, 3, true);
-    await ui.both(publicSample.folded);
-    ui.toggle();
-    ui.result(publicSample.original, publicSample.exact, 5, 2);
-    await ui.both(publicSample.exact);
-    ui.clear.click();
-    ui.empty();
-    expect(ui.doc.activeElement === ui.input, 'controls');
-}
-
-async function translate(ui) {
-    const text = 'Pôle\npôle\nOak\nOak';
-    await ui.read('Harbor.TXT', text, text);
-    ui.toggle();
-    await ui.copied('Pôle\nOak');
-    ui.input.focus({ preventScroll: true });
-    ui.input.setSelectionRange(1, 4);
-    for (const code of ['ar', 'es']) {
-        await changeLanguage(ui, code);
-        ui.result(text, 'Pôle\nOak', 2, 2, true);
-        expect(ui.input.selectionStart === 1 && ui.input.selectionEnd === 4, 'selection');
-        expect(ui.status() === ui.words.TOOLS_COPIED, 'translation');
+export async function checkStencil(ui, { path, width, paper }) {
+    const name = path === 'clipboard' ? 'icon.png' : 'print.card.png';
+    if (path === 'clipboard') await ui.paste(stencil);
+    else {
+        const file = ui.transfer('print.card.SVG', stencil);
+        if (path === 'drag') await ui.drop(file);
+        else if (path === 'picker') await ui.open(file);
+        else throw Error('selection');
     }
-    await ui.saved('Pôle\nOak', 'Harbor_cleaned.txt');
-    await ui.read('binary.txt', 'a\0b', text, ui.words.ALPHA_FILE_ERROR);
-    await changeLanguage(ui, 'fr');
-    expect(ui.status() === ui.words.ALPHA_FILE_ERROR, 'translation');
-    ui.result(text, 'Pôle\nOak', 2, 2, true);
-    ui.toggle();
-    await ui.both('Pôle\npôle\nOak', 'Harbor_cleaned.txt');
-    ui.clear.click();
-    ui.empty();
-    await untouched(ui);
+    expect(ui.source.value === stencil && ui.width.value === '64' &&
+        ui.el('pngSize').textContent === '64 × 64', 'initial');
+    if (paper) await ui.update(() => ui.paper.click());
+    expect(ui.paper.checked === paper, 'controls');
+    await ui.setWidth(width === 64 ? '' : width);
+    await ui.picture(name, width, width, stencilPixel(width, paper));
 }
 
-async function recovery(ui) {
-    const old = 'Drum\nDrum';
-    await ui.read('Cruise.txt', old, old);
-    await ui.both('Drum', 'Cruise_cleaned.txt');
-    ui.edit('Waltz\nViola\nWaltz');
-    const next = 'Waltz\nViola';
-    ui.result('Waltz\nViola\nWaltz', next, 2, 1);
-
-    const calls = [];
-    const command = ui.doc.execCommand;
-    ui.clipboard(null);
-    ui.doc.execCommand = verb => {
-        const area = ui.doc.querySelector('textarea[aria-hidden="true"]');
-        calls.push([verb, area?.value.slice(area.selectionStart, area.selectionEnd), area?.dataset.clarityMask]);
-        return true;
-    };
-    try {
-        expect(!ui.win.navigator.clipboard, 'initial');
-        ui.copy.click();
-        await pause(0);
-        expect(calls.length === 1 && calls[0][0] === 'copy' && calls[0][1] === next && calls[0][2] === 'true' &&
-            ui.status() === ui.words.TOOLS_COPIED && !ui.doc.querySelector('textarea[aria-hidden="true"]'), 'copy');
-    } finally {
-        ui.doc.execCommand = command;
-        ui.clipboard();
-    }
-
-    const create = ui.win.URL.createObjectURL;
-    const before = ui.saves.length;
-    ui.win.URL.createObjectURL = undefined;
-    try {
-        expect(!ui.win.URL.createObjectURL, 'initial');
-        ui.download.click();
-        await pause(0);
-        expect(ui.saves.length === before && ui.status() === ui.words.JSON_TREE_DOWNLOAD_ERROR, 'recovery');
-        await ui.copied(next);
-    } finally {
-        ui.win.URL.createObjectURL = create;
-    }
-    await ui.saved(next, 'Cruise_cleaned.txt');
-    await refused(ui, next);
-    ui.result('Waltz\nViola\nWaltz', next, 2, 1);
+async function sample(ui, side = 64, paper = false) {
+    expect(ui.paper.checked === paper && !ui.el('clearSvg').hidden && ui.el('exampleSvg').hidden, 'selection');
+    await ui.picture('icon.png', side, side, (x, y) => {
+        if (x === 0 && y === 0) return paper ? white : clear;
+        if (y === side / 2 && x === side / 2) return white;
+        if (y === side / 2 && x === side / 8) return blue;
+    });
 }
 
-async function blanks(ui) {
-    for (const [source, retained, kept, removed] of [
-        ['\n', '\n', 1, 0],
-        ['\n\n\n', '\n', 1, 2],
-        ['roof\n\nroof', 'roof\n\n', 2, 1],
-        ['\nroof\n\nroof\n', '\nroof\n', 2, 2],
-        [' \n\t\n \n\n\t', ' \n\t\n\n', 3, 2],
-        ['solo\n', 'solo\n', 1, 0]
-    ]) {
-        ui.edit(source);
-        ui.result(source, retained, kept, removed);
-        await ui.both(retained);
-        await ui.read('reopen.txt', retained, retained);
-        ui.result(retained, retained, kept, 0);
-        await ui.saved(retained, 'reopen_cleaned.txt');
-        ui.clear.click();
+async function loadSample(ui) {
+    await ui.update(() => ui.el('exampleSvg').click());
+    expect(ui.doc.activeElement === ui.el('clearSvg'), 'controls');
+    const drawing = new DOMParser().parseFromString(ui.source.value, 'image/svg+xml');
+    expect(drawing.documentElement.getAttribute('viewBox') === '0 0 64 64' &&
+        drawing.querySelector('rect')?.getAttribute('fill') === '#1d4ed8' &&
+        drawing.querySelector('circle')?.getAttribute('r') === '14', 'initial');
+    await sample(ui);
+}
+
+function tinyPng() {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#d87109';
+    ctx.fillRect(0, 0, 1, 1);
+    return canvas;
+}
+
+async function invalidWidth(ui, value, w, h) {
+    await ui.setWidth(value, true);
+    expect(ui.status.textContent.includes('4096') && ui.canvas.width === w && ui.canvas.height === h &&
+        ui.el('pngSize').textContent === w + ' × ' + h && ui.save.disabled, 'bounds');
+}
+
+export const journeys = {
+    async 'sample-art'(ui) {
+        const { win, doc, el } = ui;
+        const frame = win.frameElement;
+        frame.height = 900;
+        for (const width of [1280, 721, 1280, 721]) {
+            frame.width = width;
+            await doc.fonts.ready;
+            await new Promise(resolve => win.requestAnimationFrame(() => win.requestAnimationFrame(resolve)));
+            expect(win.innerWidth === width, 'layout');
+            const example = el('exampleSvg');
+            example.scrollIntoView({block: 'center'});
+            const box = example.getBoundingClientRect();
+            const hit = doc.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+            expect(example.contains(hit), 'layer');
+            expect(box.bottom <= el('svgEditor').getBoundingClientRect().top + 1, 'wrapping');
+        }
+        await loadSample(ui);
+    },
+
+    async 'switch-paper'(ui) {
+        await loadSample(ui);
+        for (const checked of [true, false]) {
+            await ui.update(() => ui.paper.click());
+            await sample(ui, 64, checked);
+        }
+        await ui.setWidth(128);
+        await sample(ui, 128);
+        await ui.setWidth('');
+        await sample(ui);
+    },
+
+    async 'change-drawing'(ui) {
+        await loadSample(ui);
+        await ui.paste(svg(64, 64, colorField));
+        await ui.picture('icon.png', 64, 64, () => mint);
+        await ui.open(ui.transfer('draft.svg', stencil));
+        expect(ui.source.value === stencil, 'sync');
+        await ui.picture('draft.png', 64, 64, stencilPixel(64));
+        const banner = svg(48, 32, '<rect width="24" height="16" fill="#d87109"/>' +
+            '<rect x="24" y="16" width="24" height="16" fill="#0c987c"/>');
+        await ui.open(ui.transfer('banner.rev3.SVG', banner));
+        expect(ui.source.value === banner, 'sync');
+        await ui.setWidth(96);
+        await ui.picture('banner.rev3.png', 96, 64, (x, y) => {
+            if (x < 48 && y < 32) return amber;
+            if (x >= 48 && y >= 32) return mint;
+            return clear;
+        });
+    },
+
+    async 'keep-last-picture'(ui) {
+        await loadSample(ui);
+        const before = ui.source.value;
+        let paper = false;
+        const swatch = await new Promise(resolve => tinyPng().toBlob(resolve, 'image/png'));
+        for (const bad of [
+            stencil.padEnd(1048577), stencil.replace('<path', '\0<path'),
+            new Uint8Array([0xc3, 0x28]), '<label>caption</label>',
+            swatch.slice(0, 24),
+            '<!DOCTYPE svg [<!ENTITY one "ink"><!ENTITY two "&one;">]>' + stencil
+        ]) {
+            const attempt = bad instanceof Blob ? ui.transfer('partial.png', bad, 'image/png') :
+                ui.transfer('unusable.svg', bad);
+            await ui.open(attempt, true);
+            expect(ui.source.value === before, 'recovery');
+            await sample(ui, 64, paper);
+            // Redrawing must keep the active name even after a failed import.
+            await ui.update(() => ui.paper.click());
+            paper = !paper;
+            await sample(ui, 64, paper);
+        }
+        // The unavailable reference must leave no pixels in the output.
+        await ui.paste(svg(40, 20, '<image width="20" height="20" href="https://picture.invalid/sky.png"/>' +
+            '<rect x="24" width="16" height="20" fill="#0c987c"/>'));
+        await ui.picture('icon.png', 40, 20, x => x >= 24 ? mint : clear);
+        await ui.paste(svg(9, 27, colorField));
+        await ui.picture('icon.png', 9, 27, () => mint);
+        await invalidWidth(ui, 4096, 9, 27);
+        await ui.paste('');
+        expect(ui.save.disabled && ui.canvas.hidden && !ui.el('exampleSvg').hidden, 'reset');
+    },
+
+    async 'mixed-markup'(ui) {
+        for (const ref of ['href="photos/sky.jpg"', 'href="https://picture.invalid/tile.png"',
+            'xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://picture.invalid/tile.png"']) {
+            const drawing = svg(28, 28, colorField + '<image width="28" height="28" ' + ref + '/>');
+            await ui.paste(drawing);
+            expect(ui.source.value === drawing, 'sync');
+            await ui.picture('icon.png', 28, 28, () => mint);
+        }
+        for (const [example, extra] of [
+            ['script', '<script>window.sampleScriptRan = true</script>'],
+            ['link', '<link xmlns="http://www.w3.org/1999/xhtml" rel="help" href="https://picture.invalid/help"/>'],
+            ['comment', '<!-- notes on <!ENTITY and <script> -->'],
+            ['foreign', '<foreignObject width="18" height="12"><p xmlns="http://www.w3.org/1999/xhtml">Sample</p></foreignObject>']
+        ]) {
+            await ui.paste(svg(18, 12, colorField + extra));
+            await ui.picture('icon.png', 18, 12, () => mint, example);
+        }
+        await ui.paste('<!DOCTYPE svg [<!ENTITY ink "ochre">]>' + svg(23, 16, colorField));
+        await ui.picture('icon.png', 23, 16, () => mint, 'entity');
+        await ui.paste('<svg xmlns="http://www.w3.org/2000/svg">' + colorField + '</svg>');
+        await ui.picture('icon.png', 300, 150, () => mint, 'unsized');
+        await ui.paste(svg(1, 1, '<image width="1" height="1" href="' + tinyPng().toDataURL() + '"/>'));
+        await ui.picture('icon.png', 1, 1, () => amber, 'inline-png');
+        const inline = '<image width="1" height="1" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="' +
+            tinyPng().toDataURL() + '"/>';
+        await ui.paste(svg(2, 1, colorField + inline));
+        await ui.picture('icon.png', 2, 1, x => x === 0 ? amber : mint, 'inline-png');
+    },
+
+    async 'legacy-drawing'(ui) {
+        const legacy = '<?xml version="1.0" encoding="UTF-8"?>\n' +
+            '<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">\n' +
+            svg(36, 18, colorField);
+        await ui.open(ui.transfer('old-artwork.svg', legacy));
+        expect(ui.source.value === legacy, 'sync');
+        await ui.picture('old-artwork.png', 36, 18, () => mint);
+
+        // Lose access to the native image URL and exercise the local fallback.
+        // A different size and color make a stale preview observable.
+        const api = ui.win.URL, original = api.createObjectURL;
+        let revoked = false;
+        try {
+            api.createObjectURL = function (blob) {
+                const url = original.call(this, blob);
+                if (!revoked && blob.type.startsWith('image/svg+xml')) {
+                    api.revokeObjectURL(url);
+                    revoked = true;
+                }
+                return url;
+            };
+            await ui.open(ui.transfer('new-card.svg', svg(12, 8, '<rect width="12" height="8" fill="#d87109"/>')));
+        } finally {
+            api.createObjectURL = original;
+        }
+        expect(revoked, 'events');
+        await ui.picture('new-card.png', 12, 8, () => amber);
+    },
+
+    async 'drop-zone'(ui) {
+        const location = ui.doc.location.href;
+        await ui.drop(ui.transfer('canvas.svg', stencil));
+        await ui.picture('canvas.png', 64, 64, stencilPixel(64));
+        expect(ui.drag(ui.doc.querySelector('h1'), 'drop', ui.transfer('other.svg', svg(8, 4, colorField))), 'events');
+        const note = new ui.win.DataTransfer();
+        note.setData('text/plain', 'A text selection');
+        expect(!ui.drag(ui.area, 'dragover', note) && !ui.area.classList.contains('is-drop-target'), 'events');
+        await ui.picture('canvas.png', 64, 64, stencilPixel(64));
+        expect(ui.source.value === stencil && ui.doc.location.href === location, 'navigation');
+    },
+
+    async 'raster-input'(ui) {
+        const png = await new Promise(resolve => tinyPng().toBlob(resolve, 'image/png'));
+        await ui.open(ui.transfer('swatch.png', png, 'image/png'));
+        expect(!ui.source.value, 'sync');
+        await ui.picture('swatch.png', 1, 1, () => amber);
+    },
+
+    async 'empty-workspace'(ui) {
+        await ui.paste(stencil);
+        expect(ui.el('exampleSvg').hidden && ui.source.value === stencil, 'selection');
+        await ui.setWidth(128);
+        await ui.update(() => ui.paper.click());
+        await ui.picture('icon.png', 128, 128, stencilPixel(128, true));
+        await ui.open(ui.transfer('named.svg', stencil));
+        await ui.picture('named.png', 128, 128, stencilPixel(128, true));
+        await ui.update(() => ui.el('clearSvg').click());
+        ui.empty();
+        expect(ui.doc.activeElement === ui.el('exampleSvg'), 'controls');
+        await ui.paste(stencil);
+        await ui.picture('icon.png', 64, 64, stencilPixel(64));
+    },
+
+    async 'pixel-limits'(ui) {
+        await loadSample(ui);
+        await ui.setWidth(128);
+        await sample(ui, 128);
+        await ui.open(ui.transfer('wash.svg', svg(28, 28, colorField)));
+        await ui.picture('wash.png', 128, 128, () => mint);
+        await ui.setWidth(1);
+        await ui.picture('wash.png', 1, 1, () => mint);
+        for (const width of [4097, 0, 1.5]) await invalidWidth(ui, width, 1, 1);
+        await ui.setWidth('');
+        await ui.picture('wash.png', 28, 28, () => mint);
+        await ui.open(ui.transfer('line.svg', svg(256, 1, colorField)));
+        await ui.setWidth(4096);
+        await ui.picture('line.png', 4096, 16, () => mint);
+    },
+
+    async 'focus-cycle'(ui) {
+        // An untrusted keydown has no default action. Dispatch the native
+        // button's keyboard-style click only after an uncancelled Enter.
+        const button = ui.el('exampleSvg');
+        button.focus();
+        expect(ui.doc.activeElement === button && button.matches('button:enabled') && button.tabIndex >= 0, 'controls');
+        const enter = type => new ui.win.KeyboardEvent(type, { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true });
+        expect(button.dispatchEvent(enter('keydown')), 'events');
+        await ui.update(() => button.click());
+        ui.doc.activeElement.dispatchEvent(enter('keyup'));
+        expect(ui.doc.activeElement === ui.el('clearSvg'), 'selection');
+        await sample(ui);
+        await ui.update(() => ui.el('clearSvg').click());
+        expect(ui.doc.activeElement === button, 'selection');
         ui.empty();
     }
-}
-
-async function spelling(ui) {
-    const exact = 'É\nE\u0301\né\ne\u0301\nİ\ni\u0307\ni\nß\nSS\nΘΟΣ\nθος\nθοσ\n  É\né\t\n🛶';
-    const source = exact + '\nİ\n🛶';
-    const folded = 'É\nE\u0301\nİ\ni\nß\nSS\nΘΟΣ\nθοσ\n  É\né\t\n🛶';
-    ui.edit(source);
-    ui.result(source, exact, 15, 2);
-    ui.toggle();
-    ui.result(source, folded, 11, 6, true);
-    await ui.both(folded);
-    ui.toggle();
-    ui.result(source, exact, 15, 2);
-    await ui.both(exact);
-}
-
-async function guide(ui) {
-    help(ui);
-    const groups = ui.doc.querySelectorAll('.tool-guide-row');
-    expect(groups[1].textContent.includes('paths_cleaned.txt') && groups[1].textContent.includes('Plum'), 'labels');
-    const source = 'Plum\nApple\nPlum\nPear', answer = 'Plum\nApple\nPear';
-    ui.edit(source);
-    ui.result(source, answer, 3, 1);
-    await ui.both(answer);
-    const paths = 'files/d\nfiles/b\nfiles/d\nfiles/c';
-    await ui.read('paths.txt', paths, paths);
-    ui.result(paths, 'files/d\nfiles/b\nfiles/c', 3, 1);
-    await ui.both('files/d\nfiles/b\nfiles/c', 'paths_cleaned.txt');
-}
-
-async function change(ui) {
-    const source = 'Delta\r\nEcho\rDelta\nCoda\r';
-    const normalized = 'Delta\nEcho\nDelta\nCoda\n';
-    const expected = 'Delta\nEcho\nCoda\n';
-    await ui.read('Blue coast.6.TXT', source, normalized);
-    ui.result(normalized, expected, 3, 1);
-    await ui.both(expected, 'Blue coast.6_cleaned.txt');
-    ui.pick();
-    ui.result(normalized, expected, 3, 1);
-    ui.edit('Piano\nForte\nPiano');
-    await ui.saved('Piano\nForte', 'Blue coast.6_cleaned.txt');
-    await ui.read('Blue coast.6.TXT', source, normalized);
-    await ui.saved(expected, 'Blue coast.6_cleaned.txt');
-    await ui.read('Dawn.txt', 'north\nnorth', 'north\nnorth');
-    await ui.saved('north', 'Dawn_cleaned.txt');
-    ui.clear.click();
-    ui.empty();
-    ui.edit('west\nwest');
-    await ui.saved('west');
-    await ui.read('blank.txt', '', '');
-    ui.empty();
-    ui.edit('south\nsouth');
-    await ui.saved('south');
-}
-
-async function size(ui) {
-    const line = 'λ'.repeat(1023) + 'z';
-    const full = (line + '\n').repeat(512);
-    const short = full.slice(0, -1);
-    expect(new TextEncoder().encode(full).length === 1048576, 'bounds');
-    await ui.read('smaller.txt', short, short);
-    ui.result(short, line, 1, 511);
-    await ui.saved(line, 'smaller_cleaned.txt');
-    await ui.read('limit.txt', full, full);
-    ui.result(full, line + '\n', 1, 511);
-    await ui.saved(line + '\n', 'limit_cleaned.txt');
-    for (const [bad, message] of [
-        [full + '!', ui.words.ALPHA_FILE_SIZE],
-        ['high\0low', ui.words.ALPHA_FILE_ERROR],
-        [new Uint8Array([0xc3, 0x28]), ui.words.ALPHA_FILE_ERROR]
-    ]) {
-        await ui.read('other.txt', bad, full, message);
-        ui.result(full, line + '\n', 1, 511);
-        await ui.saved(line + '\n', 'limit_cleaned.txt');
-    }
-    await ui.read('return.txt', '\ufeffHarp\nHarp', 'Harp\nHarp');
-    ui.result('Harp\nHarp', 'Harp', 1, 1);
-    await ui.both('Harp', 'return_cleaned.txt');
-}
-
-function delayRead(ui) {
-    const proto = ui.win.File.prototype;
-    const original = proto.arrayBuffer;
-    let release;
-    let attempts = 0;
-    proto.arrayBuffer = function () {
-        if (this.name !== 'late.txt') return original.call(this);
-        attempts++;
-        return new Promise((resolve, reject) => {
-            release = async fail => fail ? reject(Error('read')) : resolve(await original.call(this));
-        });
-    };
-    ui.pick('late.txt', 'Sleet\nSleet');
-    expect(attempts === 1 && ui.status() === ui.words.RDL_READING, 'initial');
-    return async fail => {
-        proto.arrayBuffer = original;
-        await release(fail);
-        await pause(0);
-        expect(attempts === 1, 'recovery');
-    };
-}
-
-async function pending(ui) {
-    const first = 'Snow\nSnow';
-    await ui.read('cloud.txt', first, first);
-    await ui.saved('Snow', 'cloud_cleaned.txt');
-    let complete = delayRead(ui);
-    await complete(true);
-    expect(ui.status() === ui.words.ALPHA_FILE_ERROR, 'recovery');
-    ui.result(first, 'Snow', 1, 1);
-    complete = delayRead(ui);
-    ui.edit('Rain\nRain');
-    await complete();
-    ui.result('Rain\nRain', 'Rain', 1, 1);
-    await ui.saved('Rain', 'cloud_cleaned.txt');
-    for (const rejected of [false, true]) {
-        complete = delayRead(ui);
-        const current = rejected ? 'Dew' : 'Hail';
-        await ui.read(current + '.txt', current, current);
-        await complete(rejected);
-        expect(!ui.status(), 'recovery');
-        ui.result(current, current, 1, 0);
-        await ui.saved(current, current + '_cleaned.txt');
-    }
-    complete = delayRead(ui);
-    ui.clear.click();
-    await complete();
-    ui.empty();
-    ui.edit('Fog\nFog');
-    await ui.saved('Fog');
-}
-
-async function reset(ui) {
-    await ui.read('Hydro.txt', '8\n8', '8\n8');
-    ui.toggle();
-    ui.clear.click();
-    ui.empty(true);
-    ui.sample.click();
-    ui.result(publicSample.original, publicSample.folded, 4, 3, true);
-    await ui.both(publicSample.folded);
-    ui.clear.click();
-    ui.empty(true);
-    ui.edit('Rail\nrail');
-    ui.result('Rail\nrail', 'Rail', 1, 1, true);
-    ui.toggle();
-    ui.result('Rail\nrail', 'Rail\nrail', 2, 0);
-    await ui.saved('Rail\nrail');
-    ui.edit('');
-    ui.empty();
-    ui.sample.click();
-    ui.result(publicSample.original, publicSample.exact, 5, 2);
-}
-
-async function local(ui) {
-    const { win } = ui;
-    const content = 'SeaGlass472', title = 'Wharf582';
-    const contains = value => value.includes(content) || value.includes(title);
-    const resources = () => win.performance.getEntriesByType('resource').map(item => item.name);
-    const response = await win.fetch('/strings/translated/languages.json?check=SeaGlass472');
-    await response.arrayBuffer();
-    await pause(0);
-    expect(response.ok, 'events');
-    await until(() => resources().some(contains), 'events');
-    // An earlier request can finish after this control and sort ahead of it.
-    // Remove the known probe, then inspect the entire recording, even its first entry.
-    win.performance.clearResourceTimings();
-    expect(!resources().some(contains), 'events');
-    const violations = [];
-    win.addEventListener('securitypolicyviolation', e => violations.push(e.blockedURI));
-    ui.masks();
-    const text = content + '\nDock\n' + content;
-    await ui.read(title + '.txt', text, text);
-    ui.result(text, content + '\nDock', 2, 1);
-    await ui.both(content + '\nDock', title + '_cleaned.txt');
-    ui.masks();
-    ui.edit(content + '\n' + content);
-    await ui.both(content, title + '_cleaned.txt');
-    expect(!resources().some(contains) && !violations.length, 'events');
-    expect(!contains(JSON.stringify([win.dataLayer, win.localStorage, win.sessionStorage])), 'events');
-    expect(!matchesBytes(new TextEncoder().encode('Dock\n' + content), content + '\nDock'), 'sync');
-}
-
-export const journeys = { option, widths, example, translate, recovery, blanks, spelling,
-    guide, change, size, pending, reset, local };
+};
