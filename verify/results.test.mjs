@@ -3,6 +3,16 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { evaluate, browserMatches, evidence } from './results.mjs';
 import { cases } from './plan.js';
+import { contentType } from './content-type.mjs';
+
+test('serve PDF samples only at fixed example paths', () => {
+    assert.equal(contentType('/assets/samples/lesson-2.pdf'), 'application/pdf');
+    assert.equal(contentType('/assets/image.png'), 'image/png');
+    for (const name of ['/notes.pdf', '/assets/unsupported.pdf', '/assets/samples/sub/file.pdf',
+        '/assets/samples/../file.pdf', '/assets/samples/.pdf', '/assets/samples/file.pdf.map']) {
+        assert.equal(contentType(name), undefined, name);
+    }
+});
 
 test('require every case exactly once with a successful result', () => {
     const rows = cases.map(({ id }) => ({ id, status:'pass' }));

@@ -3,7 +3,8 @@ import { once } from 'node:events';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { readFileSync, readdirSync } from 'node:fs';
-import { extname, resolve } from 'node:path';
+import { resolve } from 'node:path';
+import { contentType } from './content-type.mjs';
 import { fileURLToPath } from 'node:url';
 import { browserMatches, evidence } from './results.mjs';
 import { launchIOS } from './ios.mjs';
@@ -16,13 +17,11 @@ const exec = promisify(execFile);
 const engine = process.argv[2];
 const root = fileURLToPath(new URL('../site/', import.meta.url));
 const files = new Map();
-const types = { '.gz':'application/octet-stream', '.docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document', '.html':'text/html; charset=utf-8', '.js':'text/javascript', '.json':'application/json',
-    '.wasm':'application/wasm', '.css':'text/css', '.png':'image/png', '.webp':'image/webp', '.svg':'image/svg+xml', '.woff':'font/woff', '.woff2':'font/woff2', '.ttf':'font/ttf' };
 for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
     if (entry.isDirectory()) continue;
     const file = resolve(entry.parentPath, entry.name);
     const key = '/' + file.slice(root.length).replaceAll('\\', '/');
-    if (!entry.isFile() || (key !== '/.nojekyll' && !types[extname(entry.name)])) throw Error('unexpected-site-file');
+    if (!entry.isFile() || (key !== '/.nojekyll' && !contentType(key))) throw Error('unexpected-site-file');
     files.set(key, readFileSync(file));
 }
 if (files.get('/.nojekyll')?.length !== 0) throw Error('missing-or-invalid-publishing-marker');
@@ -113,7 +112,7 @@ const server = createServer(async (req, res) => {
         }
     }
     if (!files.has(path)) return res.writeHead(404).end();
-    res.writeHead(200, { 'content-type': types[extname(path)] }).end(files.get(path));
+    res.writeHead(200, { 'content-type': contentType(path) }).end(files.get(path));
 });
 
 server.listen(0, '127.0.0.1');
