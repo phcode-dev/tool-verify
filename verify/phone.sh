@@ -35,7 +35,22 @@ case "$1" in
     mkdir -p "$ANDROID_AVD_HOME"
     phase=install
     sdk='system-images;android-35;google_apis;x86_64'
-    sdkmanager --install emulator "$sdk" >"$RUNNER_TEMP/sdk.log" 2>&1
+    if sdkmanager --install emulator "$sdk" >"$RUNNER_TEMP/sdk.log" 2>&1; then
+      echo "Emulator packages installed"
+    else
+      result=$?
+      # Report only a category. Tool output can include environment details.
+      log="$RUNNER_TEMP/sdk.log"
+      if grep -Eiq 'no space left|disk quota' "$log"; then reason=storage
+      elif grep -Eiq 'license.*not accepted' "$log"; then reason=license
+      elif grep -Eiq 'failed to find package|package.*not available' "$log"; then reason=package
+      elif grep -Eiq 'timed out|connection (reset|refused)|UnknownHostException|HTTP (403|429|5[0-9][0-9])' "$log"; then reason=connection
+      elif grep -Eiq 'invalid zip|checksum|archive.*corrupt' "$log"; then reason=archive
+      else reason=unknown
+      fi
+      echo "Emulator installation failed ($reason, exit $result)" >&2
+      exit "$result"
+    fi
     phase=create
     avdmanager create avd -n preview -k "$sdk" -d pixel_6 --force <<<no >"$RUNNER_TEMP/avd.log" 2>&1
     phase=boot

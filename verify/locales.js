@@ -8,7 +8,7 @@ export async function ready(ui, page) {
     const { doc, win } = ui;
     await until(() => choice(doc, 'en') && ui.result.textContent &&
         !ui.button.disabled && !ui.restore.disabled, 'initial');
-    expect(win.location.pathname === page.path && language(doc) === page.lang, 'language');
+    expect(win.location.pathname === page.path && language(doc) === page.lang, 'page-language');
     expect(doc.title && doc.title === doc.querySelector('meta[property="og:title"]').content &&
         doc.querySelector('meta[name="description"]').content === doc.querySelector('meta[property="og:description"]').content &&
         doc.querySelector('link[rel="canonical"]').href.endsWith(page.path), 'labels');
@@ -69,9 +69,14 @@ export async function switchTo(ui, code) {
     const before = win.location.href;
     const resources = bundle(code);
     if (language(doc) !== code) {
+        // Register before the click, including cached or synchronous changes.
+        // This interaction already has a deadline in the browser driver.
+        const changed = new Promise(resolve => win.addEventListener('languagechange', resolve, { once: true }));
         choice(doc, code).click();
-        await until(() => language(doc) === code && choice(doc, code)?.classList.contains('active'), 'language');
+        const event = await changed;
+        expect(event.detail?.language?.toLowerCase() === code, 'switch-language');
     }
+    expect(language(doc) === code && choice(doc, code)?.classList.contains('active'), 'active-language');
     const data = await resources;
     expect(doc === ui.frame.contentDocument && win.location.href === before, 'navigation');
     await doc.fonts.ready;
@@ -154,7 +159,7 @@ async function exercise(ui, code) {
 
 export async function interfaces(ui, codes) {
     const menu = new Set([...ui.doc.querySelectorAll('button.language-option')].map(button => button.dataset.lang));
-    expect(menu.size === languages.length && languages.every(code => menu.has(code)), 'language');
+    expect(menu.size === languages.length && languages.every(code => menu.has(code)), 'language-menu');
     for (const code of codes) await exercise(ui, code);
 }
 
