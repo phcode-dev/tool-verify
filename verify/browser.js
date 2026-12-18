@@ -7,32 +7,44 @@ import { interfaces, openPage, translatedPage } from './locales.js';
 const frame = document.querySelector('iframe');
 let workbench;
 
-async function check(test) {
-    if (test.slot !== undefined) return start(frame, pages[0], test);
-    if (test.values) {
-        workbench ??= await openPage(frame, pages[0]);
-        return sample(workbench, test.values);
+// A localized page and a menu-selected interface are independent visits.
+// Give each exercise its own deadline. Every visit is mandatory and the
+// runner still enforces its overall deadline for the complete result.
+async function timed(action) {
+    let timer;
+    try {
+        return await Promise.race([action(), new Promise((_, reject) => {
+            timer = setTimeout(() => reject(Error('timeout')), 30000);
+        })]);
+    } finally {
+        clearTimeout(timer);
     }
+}
+
+async function check(test) {
+    if (test.slot !== undefined) return timed(() => start(frame, pages[0], test));
+    if (test.values) {
+        return timed(async () => {
+            workbench ??= await openPage(frame, pages[0]);
+            await sample(workbench, test.values);
+        });
+    }
+    if (!test.codes) return timed(async () => journeys[test.check](await openPage(frame, pages[0])));
     if (test.lang) {
         const page = pages.find(item => item.lang === test.lang);
-        await translatedPage(await openPage(frame, page), page);
+        await timed(async () => translatedPage(await openPage(frame, page), page));
     }
-    const ui = await openPage(frame, pages[0]);
-    if (test.codes) return interfaces(ui, test.codes);
-    return journeys[test.check](ui);
+    const ui = await timed(() => openPage(frame, pages[0]));
+    for (const code of test.codes) await timed(() => interfaces(ui, [code]));
 }
 
 const results = [];
 for (const test of cases) {
-    let timer, status = 'pass';
+    let status = 'pass';
     try {
-        await Promise.race([check(test), new Promise((_, reject) => {
-            timer = setTimeout(() => reject(Error('timeout')), 30000);
-        })]);
+        await check(test);
     } catch (error) {
         status = error?.message && error.message !== 'pass' ? error.message : 'browser';
-    } finally {
-        clearTimeout(timer);
     }
     results.push({ id: test.id, status });
     if (status === 'timeout') break;
