@@ -132,7 +132,12 @@ async function save(doc, id, name) {
         button.click();
         await until(() => output || !doc.getElementById('errorDisplay').hidden &&
             doc.getElementById('errorDisplay').offsetHeight > 0, 'events');
-        requireResult(output?.data && output.name === name, 'labels');
+        // Separate a visible export error from the browser capture and the
+        // suggested name. Only fixed categories leave this page.
+        const fresh = name === 'document.docx';
+        requireResult(output, fresh ? 'recovery' : 'initial');
+        requireResult(output.data, fresh ? 'events' : 'selection');
+        requireResult(output.name === name, fresh ? 'reset' : 'labels');
         return await output.data.arrayBuffer();
     } finally {
         link.click = normal;
