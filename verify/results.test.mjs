@@ -20,7 +20,9 @@ test('a partial run retains its first safe failure without accepting missing cas
     const plan = [{ id:'one' }, { id:'two' }, { id:'three' }];
     const first = { id:'one', status:'pass' };
     const failure = status => evaluate(plan, [first, { id:'two', status }]);
-    assert.throws(() => failure('timeout'), { message:'two timeout' });
+    for (const category of ['timeout', 'startup-timeout', 'load-timeout', 'action-timeout', 'switch-timeout']) {
+        assert.throws(() => failure(category), { message: 'two ' + category });
+    }
     assert.throws(() => failure('pass'), { message:'incomplete' });
     assert.throws(() => failure('unexpected text'), { message:'two invalid-result' });
     assert.throws(() => evaluate(plan, [first, { id:'unknown', status:'timeout' }]),

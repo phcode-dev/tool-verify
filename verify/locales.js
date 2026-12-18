@@ -172,7 +172,7 @@ export async function translatedPage(ui, page) {
     await ui.copy(example, data.strings.FLEX_COPIED);
 }
 
-export async function switching(ui) {
+export async function switching(ui, timed) {
     // Each individual change should be enough to keep a translated visit in
     // the same document. Alternate ordinary page links and menu-only languages.
     for (const [key, value, code] of [
@@ -182,13 +182,13 @@ export async function switching(ui) {
         ui.edit(key, value);
         const state = { ...example, [key]: value };
         for (const lang of [code, 'ar', 'en']) {
-            const text = await switchTo(ui, lang);
-            await ui.copy(state, text.FLEX_COPIED);
+            const text = await timed(() => switchTo(ui, lang), 'switch-timeout');
+            await timed(() => ui.copy(state, text.FLEX_COPIED), 'action-timeout');
         }
         ui.reset();
     }
     const french = pages.find(page => page.lang === 'fr');
-    const clean = await visit(ui.frame, french, () => choice(ui.doc, 'fr').click());
-    const english = await visit(ui.frame, pages[0], () => choice(clean.doc, 'en').click());
-    await english.copy(example);
+    const clean = await timed(() => visit(ui.frame, french, () => choice(ui.doc, 'fr').click()), 'load-timeout');
+    const english = await timed(() => visit(ui.frame, pages[0], () => choice(clean.doc, 'en').click()), 'load-timeout');
+    await timed(() => english.copy(example), 'action-timeout');
 }
