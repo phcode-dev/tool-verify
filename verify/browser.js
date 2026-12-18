@@ -1,20 +1,27 @@
-import { firstPick } from './entry.js';
-import { cases } from './plan.js';
-import { calculate } from './controls.js';
+import { cases, pages } from './plan.js';
+import { entry } from './entry.js';
+import { sweep } from './controls.js';
 import { journeys } from './journeys.js';
-import { openPage, locale } from './locales.js';
+import { openPage } from './locales.js';
 
 const frame = document.querySelector('iframe');
-let samples;
+let workspace;
 async function check(item) {
-    if (item.id === 'pending-picker') return firstPick(document.querySelector('iframe'));
-    if (item.scale) {
-        samples ??= await openPage(frame);
-        return calculate(samples, item.scale);
+    if (item.start) return entry(frame, item);
+    if (item.values) {
+        // Clear through the page and check the reset before each new list.
+        // Repeated imports must work in the same document.
+        if (!workspace) workspace = await openPage(frame, pages[0]);
+        else {
+            workspace.clear.click();
+            if (workspace.option.value !== 'asc') workspace.toggle();
+            workspace.empty();
+        }
+        return sweep(workspace, item.values);
     }
-    const ui = await openPage(frame);
-    if (item.code) return locale(ui, item.code);
-    return journeys[item.id](ui);
+    workspace = undefined;
+    const ui = await openPage(frame, pages[0]);
+    return journeys[item.check](ui);
 }
 
 const results = [];
@@ -30,6 +37,9 @@ for (const item of cases) {
         clearTimeout(timer);
     }
     results.push({ id: item.id, status });
+    if (results.length % 8 === 0 || status !== 'pass' || results.length === cases.length) {
+        void fetch('/progress/' + results.length).catch(() => {});
+    }
     if (status === 'timeout') break;
 }
 await fetch('/done', { method: 'POST', body: JSON.stringify(results) });

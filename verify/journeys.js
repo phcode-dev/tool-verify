@@ -1,429 +1,291 @@
-import { expect, imageBytes, pause, presets, until } from './controls.js';
-import { layout } from './locales.js';
+import { expect, matchesBytes, pause, publicSample, until } from './controls.js';
+import { changeLanguage, geometry, help, openPage, refused, untouched, widths } from './locales.js';
+import { pages } from './plan.js';
 
-async function quickStart(ui) {
-    ui.edit('NewWidth', 1200);
-    ui.check('16:9', 1200, 675);
-    await ui.copy('Size', '1200 × 675 px');
-    await ui.copy('Css', 'aspect-ratio: 16 / 9;');
-    const sample = ui.doc.createElement('div');
-    sample.style.cssText = 'position:absolute;width:320px;' + ui.writes[1];
-    ui.doc.body.append(sample);
-    expect(sample.offsetHeight === 180, 'css');
-    sample.remove();
-    ui.edit('NewHeight', 900);
-    ui.check('16:9', 1600, 900);
+async function sample(ui) {
+    ui.sample.click();
+    ui.result(publicSample.input, publicSample.up);
+    ui.toggle();
+    ui.result(publicSample.input, publicSample.down, 'desc');
+    ui.clear.click();
+    ui.empty('desc');
+    expect(ui.doc.activeElement === ui.input, 'selection');
+    ui.sample.click();
+    await ui.both(publicSample.down);
 }
 
-async function turnPhoto(ui) {
-    ui.edit('NewHeight', 514);
-    await ui.photo(75, 50);
-    ui.check('3:2', 771, 514, 'Hint', true);
-    ui.get('Swap').click();
-    ui.source(50, 75);
-    ui.check('2:3', 514, 771, 'Hint', true);
-    const picture = ui.get('Image').getBoundingClientRect();
-    expect(picture.width > 0 && Math.abs(picture.width - picture.height * 2 / 3) < 1, 'preview');
-    ui.choose('4:5');
-    ui.check('4:5', 514, 643, 'Round');
-    await ui.photo(112, 63, 'webp', true);
-    ui.check('16:9', 514, 289, 'Round', true);
-    ui.reset();
-}
-
-function allButtons(ui) {
-    ui.edit('NewWidth', 864);
-    for (const [name, h] of [['4:3', 648], ['3:2', 576], ['1:1', 864], ['4:5', 1080], ['9:16', 1536], ['16:9', 486]]) {
-        ui.choose(name);
-        ui.source(...presets[name]);
-        ui.check(name, 864, h);
+async function instructions(ui) {
+    help(ui);
+    for (const lines of [
+        ['Apple', 'Peach', 'Pear'],
+        ['File 1', 'File 2', 'File 10'],
+        ['1', '2', '10'],
+        ['Hopper, Grace', 'Lovelace, Ada']
+    ]) {
+        const raw = [...lines].reverse().join('\n');
+        ui.edit(raw);
+        ui.result(raw, lines.join('\n'));
+        ui.toggle();
+        ui.result(raw, raw, 'desc');
+        ui.toggle();
     }
 }
 
-function pixelTies(ui) {
-    // Half up, just under a half, scaling from the other axis and a 1px floor.
-    for (const [width, height] of [[24, 14], [22, 12], [25, 14]]) {
-        ui.edit('NewWidth', width);
-        ui.check('16:9', width, height, 'Round');
+async function translations(ui) {
+    const frame = ui.win.frameElement;
+    const seen = new Set();
+    for (const page of pages) {
+        const current = page.lang === 'en' ? ui : await openPage(frame, page);
+        current.sample.click();
+        current.result(publicSample.input, publicSample.up);
+        await current.both(publicSample.up);
+        seen.add(page.lang);
     }
-    ui.choose('3:2');
-    ui.edit('NewHeight', 117);
-    ui.check('3:2', 176, 117, 'Round');
-    ui.original(2, 4096);
-    ui.edit('NewHeight', 13);
-    ui.check('1:2048', 1, 13, 'Minimum');
-    ui.original(4096, 2);
-    ui.edit('NewWidth', 3);
-    ui.check('2048:1', 3, 1, 'Minimum');
-    ui.original(2732, 1536);
-    ui.edit('NewWidth', 683);
-    ui.check('683:384', 683, 384);
+    const current = await openPage(frame, pages[0]);
+    const codes = [...current.doc.querySelectorAll('button.language-option[data-lang]')]
+        .map(button => button.dataset.lang);
+    expect(new Set(codes).size === 37, 'language-menu');
+    current.edit('10\n2');
+    for (const code of new Set(codes)) {
+        if (seen.has(code)) continue;
+        await changeLanguage(current, code);
+        current.result('10\n2', '2\n10');
+        seen.add(code);
+    }
+    expect(seen.size === 37, 'translation');
 }
 
-async function pixelCeiling(ui) {
-    const cap = 9999999, near = cap - 1;
-    ui.original(1, 1);
-    for (const n of [1, cap]) {
-        ui.edit('NewWidth', n);
-        ui.check('1:1', n, n);
-    }
-    ui.original(cap, near);
-    ui.check(cap + ':' + near, cap, near);
-    ui.edit('NewHeight', cap);
-    expect(!ui.get('NewWidth').value && !ui.text('Size') && ui.get('CopySize').disabled &&
-        ui.text('Rounding') === ui.text('Overflow') && !ui.get('CopyCss').disabled, 'bounds');
-    await ui.copy('Css', 'aspect-ratio: 9999999 / 9999998;');
-    ui.edit('NewHeight', near);
-    ui.check(cap + ':' + near, cap, near);
+function spelling(ui) {
+    const text = 'Zebra\nÉlan\nElan\nE\u0301lan\nAnt\nÉlan\nElan';
+    ui.edit(text);
+    ui.result(text, 'Ant\nElan\nElan\nÉlan\nE\u0301lan\nÉlan\nZebra');
+    ui.toggle();
+    ui.result(text, 'Zebra\nÉlan\nE\u0301lan\nÉlan\nElan\nElan\nAnt', 'desc');
 }
 
-async function scripts(ui) {
-    const n = 257;
-    const spellings = ['257', '٢٥٧', '۲۵۷', '२५७', '２５７', '൨൫൭', '𝟚𝟝𝟟', '2۵७', '২৫৭'];
-    // Use the same prime in every field. The source factors are coprime to it.
-    const examples = [
-        ['Width', '257:1080', 1280, Math.round(1280 * 1080 / n)],
-        ['Height', '1920:257', 1280, Math.round(1280 * n / 1920)],
-        ['NewWidth', '16:9', n, Math.round(n * 9 / 16)],
-        ['NewHeight', '16:9', Math.round(n * 16 / 9), n]
-    ];
-    for (const [field, ratio, x, y] of examples) {
-        ui.reset();
-        for (const spelling of spellings) {
-            ui.edit(field, spelling);
-            const output = ui.check(ratio, x, y, 'Round', false, { [field]:spelling });
-            expect(ui.get(field).getAttribute('aria-invalid') === 'false', 'controls');
-            await ui.copy('Size', output.size);
-            await ui.copy('Css', output.css);
+function equalKeys(ui) {
+    const keys = ['unit 02', 'Unit 2', 'UNIT 002'];
+    for (const first of keys) {
+        const [a, b] = keys.filter(k => k !== first);
+        for (const order of [[a, b], [b, a]]) {
+            const cluster = [first, ...order].join('\n');
+            const input = cluster + '\nA\nZ';
+            ui.edit(input);
+            ui.result(input, 'A\n' + cluster + '\nZ');
+            ui.toggle();
+            ui.result(input, 'Z\n' + cluster + '\nA', 'desc');
+            ui.toggle();
         }
     }
 }
 
-function invalid(ui, target) {
-    for (const axis of ['Width', 'Height']) {
-        const name = (target ? 'New' : '') + axis;
-        for (const bad of ['', '0', ' 27', '-5', '+9', '10.3', '⅞', '1e3', '1,007', '١٢٫٥', '٠', '10000000']) {
-            ui.reset();
-            ui.edit(name, bad);
-            expect(ui.get(name).getAttribute('aria-invalid') === 'true' &&
-                ui.text(target ? 'Rounding' : 'InputHint') === ui.text('Range'), 'bounds');
-            expect(!ui.text('Size') && ui.get('CopySize').disabled && ui.get('CopyCss').disabled === !target &&
-                ui.text('Value') === (target ? '16:9' : '') && ui.get('Frame').hidden === !target &&
-                ui.text('Css') === (target ? 'aspect-ratio: 16 / 9;' : ''), 'recovery');
-            if (target) expect(!ui.get(axis === 'Width' ? 'NewHeight' : 'NewWidth').value, 'sync');
-            ui.edit(name, ui.get(name).defaultValue);
-            ui.check('16:9', 1280, 720);
-        }
-    }
+async function bytes(ui) {
+    ui.edit('Box 8 🍐\nBox 1 café\n\n');
+    await ui.both('Box 1 café\nBox 8 🍐');
+    ui.toggle();
+    await ui.both('Box 8 🍐\nBox 1 café');
+    ui.edit('\t\n \n');
+    ui.result('\t\n \n', '', 'desc');
 }
 
-// APP1 carries a big-endian TIFF directory with one orientation tag.
-function cameraTag(turn) {
-    return new Uint8Array([255, 225, 0, 34, 69, 120, 105, 102, 0, 0,
-        77, 77, 0, 42, 0, 0, 0, 8, 0, 1, 1, 18, 0, 3, 0, 0, 0, 1, 0, turn, 0, 0, 0, 0, 0, 0]);
+async function events(ui) {
+    const capture = () => Array.from(ui.win.dataLayer || []).filter(
+        row => row[0] === 'event' && ['tool_engaged', 'tool_success'].includes(row[1]));
+    ui.sample.click();
+    await ui.both(publicSample.up);
+    expect(!capture().length, 'events');
+    await ui.read('Reef73.txt', 'Island624', 'Island624');
+    ui.edit('Island624\nBay');
+    for (let i = 0; i < 2; i++) await ui.both('Bay\nIsland624', 'Reef73_sorted.txt');
+    const rows = capture();
+    expect(rows.length === 3 && rows[0][1] === 'tool_engaged' && rows[0][2].input_mode === 'file', 'events');
+    expect(['copy', 'download'].every((action, i) => rows[i + 1][1] === 'tool_success' &&
+        rows[i + 1][2].action === action && rows[i + 1][2].input_mode === 'text'), 'events');
+    expect(!/Island624|Reef73/.test(JSON.stringify(ui.win.dataLayer)), 'events');
 }
 
-// The same lossless 60 × 40 bitmap in both formats, red/green above blue/yellow.
-// Include encoded WebP so the check also runs on browsers without a WebP encoder.
-const quadrants = {
-    png: 'iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAIAAAAt2Q6oAAAAUUlEQVRYw+3XwQkAMQwDwfj679nXQX4CBWYLEIN/' +
-        'nj2pJjb9xczBoKGhC4KGhi4IGhq6IGjoS3NO6pXbndDyk5eGhoYuCBoauiBoaOiCoKEv/SwtBUzBVLppAAAAAElFTkSuQmCC',
-    webp: 'UklGRkAAAABXRUJQVlA4TDMAAAAvO8AJAB8gEEjaH3qN+RcQFPk/2vwHXyRATSMpECapsUaNyXcFXBnR/wloDmdxGGexOAAA'
-};
-
-function taggedQuadrants(kind, turn) {
-    const bytes = Uint8Array.from(atob(quadrants[kind]), c => c.charCodeAt(0));
-    const tiff = cameraTag(turn).slice(10);
-    if (kind === 'png') {
-        // Insert eXIf after IHDR. PNG checksums include the chunk name and data.
-        const chunk = new Uint8Array([101, 88, 73, 102, ...tiff]);
-        let crc = 0xffffffff;
-        for (const byte of chunk) {
-            crc ^= byte;
-            for (let i = 0; i < 8; i++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
-        }
-        const checksum = new DataView(new ArrayBuffer(4));
-        checksum.setUint32(0, ~crc);
-        return new Blob([bytes.slice(0, 33), new Uint8Array([0, 0, 0, tiff.length]), chunk, checksum, bytes.slice(33)]);
-    }
-    // Extend the tiny lossless RIFF with VP8X (EXIF flag, canvas minus one) and EXIF.
-    const vp8x = new Uint8Array([10, 0, 0, 0, 8, 0, 0, 0, 59, 0, 0, 39, 0, 0]);
-    const length = bytes.length - 8 + 18 + 8 + tiff.length;
-    return new Blob(['RIFF', new Uint8Array([length, 0, 0, 0]), 'WEBPVP8X', vp8x, bytes.slice(12),
-        'EXIF', new Uint8Array([tiff.length, 0, 0, 0]), tiff]);
+async function select(ui) {
+    ui.pick();
+    ui.empty();
+    await ui.read('north.txt', '\ufeffMétéo\r\nFjord\r\n', 'Météo\nFjord\n');
+    ui.result('Météo\nFjord\n', 'Fjord\nMétéo');
+    ui.pick();
+    await ui.both('Fjord\nMétéo', 'north_sorted.txt');
+    await ui.read('north.txt', 'C\nA', 'C\nA');
+    ui.result('C\nA', 'A\nC');
 }
 
-function checkQuadrants(ui, order) {
-    const img = ui.get('Image');
-    const picture = img.getBoundingClientRect(), frame = ui.get('Frame').getBoundingClientRect();
-    expect(picture.width > 0 && picture.height > 0 && ['left', 'right', 'top', 'bottom'].every(side =>
-        Math.abs(picture[side] - frame[side]) < 1), 'preview');
-
-    // drawImage includes any native orientation. Apply the remaining CSS axes
-    // about the center and read the four colors in display order.
-    const css = ui.win.getComputedStyle(img).transform;
-    const axes = css === 'none' ? new DOMMatrix() : new DOMMatrix(css);
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 2;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    ctx.imageSmoothingEnabled = false;
-    ctx.setTransform(axes.a, axes.b, axes.c, axes.d, 1, 1);
-    ctx.drawImage(img, -1, -1, 2, 2);
-    const pixels = ctx.getImageData(0, 0, 2, 2).data;
-    const palette = { R:[255, 0, 0], G:[0, 255, 0], B:[0, 0, 255], Y:[255, 255, 0] };
-    for (let i = 0; i < 4; i++) {
-        expect(pixels[4 * i + 3] > 240 && palette[order[i]].every((value, channel) =>
-            Math.abs(pixels[4 * i + channel] - value) < 32), 'preview');
+async function limits(ui) {
+    const block = 'Δ'.repeat(1023) + 'a\n';
+    const max = block.repeat(512);
+    expect(new TextEncoder().encode(max).length === 1048576, 'bounds');
+    const output = max.slice(0, -1);
+    await ui.read('Short.txt', output, output);
+    ui.result(output, output);
+    await ui.read('Edge.txt', max, max);
+    ui.result(max, output);
+    await ui.saved(output, 'Edge_sorted.txt');
+    for (const [bad, message] of [
+        [max + '0', ui.words.ALPHA_FILE_SIZE],
+        ['North\0Bay', ui.words.ALPHA_FILE_ERROR],
+        [new Uint8Array([0xf0, 0x80, 0x20]), ui.words.ALPHA_FILE_ERROR]
+    ]) {
+        await ui.read('other.txt', bad, max, message);
+        ui.result(max, output);
     }
+    await ui.saved(output, 'Edge_sorted.txt');
+    await ui.read('Try.txt', 'C\nA', 'C\nA');
+    await ui.both('A\nC', 'Try_sorted.txt');
 }
-
-async function cameraAxes(ui) {
-    const bytes = await imageBytes(81, 54, 'jpeg');
-    const single = Array.from({ length:8 }, (_, index) => [index + 1]);
-    for (const tags of [...single, [6, 1], [1, 6]]) {
-        const data = new Blob([bytes.slice(0, 2), ...tags.map(cameraTag), bytes.slice(2)]);
-        await ui.load([ui.file(data, 'jpeg')]);
-        const img = ui.get('Image');
-        // For competing tags, judge the dimensions by the photo actually shown.
-        const tall = tags.length === 1 ? tags[0] >= 5 : img.naturalHeight > img.naturalWidth;
-        const [w, h] = tall ? [54, 81] : [81, 54];
-        expect(img.naturalWidth === w && img.naturalHeight === h, 'preview');
-        ui.source(w, h);
-        ui.check(tall ? '2:3' : '3:2', 1280, tall ? 1920 : 853, tall ? 'Hint' : 'Round', true);
-    }
-    ui.reset();
-
-    // EXIF 1–8, reading each row left to right. Test transpose and clockwise
-    // rotation first: they have the same dimensions but different corners.
-    const orders = ['RGBY', 'GRYB', 'YBGR', 'BYRG', 'RBGY', 'BRYG', 'YGBR', 'GYRB'];
-    for (const kind of ['png', 'webp']) {
-        for (const turn of [5, 6, 7, 8, 1, 2, 3, 4]) {
-            const order = orders[turn - 1], tall = turn >= 5;
-            const [w, h] = tall ? [40, 60] : [60, 40];
-            const side = tall ? 1920 : 853, hint = tall ? 'Hint' : 'Round';
-            await ui.load([ui.file(taggedQuadrants(kind, turn), kind)], kind === 'webp');
-            ui.source(w, h);
-            ui.check(tall ? '2:3' : '3:2', 1280, side, hint, true);
-            checkQuadrants(ui, order);
-            ui.get('Swap').click();
-            ui.source(h, w);
-            ui.check(tall ? '3:2' : '2:3', side, 1280, hint, true);
-            checkQuadrants(ui, order[2] + order[0] + order[3] + order[1]);
-            ui.reset();
-        }
-    }
-}
-
-async function keepPhoto(ui) {
-    await ui.photo(75, 50, 'jpeg');
-    ui.check('3:2', 1280, 853, 'Round', true);
-    const gif = Uint8Array.from(atob('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='), x => x.charCodeAt(0));
-    await ui.load([]);
-    ui.check('3:2', 1280, 853, 'Round', true);
-    await ui.load([ui.file(gif, 'gif')], true, 'FileError');
-    ui.check('3:2', 1280, 853, 'Round', true);
-    await ui.photo(28, 35, 'webp', true);
-    const png = await imageBytes(9, 7);
-    for (const files of [[ui.file(png.slice(0, 23))], [ui.file(png), ui.file(png)]]) {
-        await ui.load(files, false, 'FileError');
-        ui.check('4:5', 1280, 1600, 'Hint', true);
-    }
-    await ui.load([ui.file(png, 'jpeg')]);
-    ui.check('9:7', 1280, 996, 'Round', true);
-}
-
-async function uploadBounds(ui) {
-    const cap = 50 * 1024 * 1024;
-    // Simulate only the reported size, keeping actual file reads small.
-    const file = ui.file(await imageBytes(75, 50));
-    let bytes = cap, observed = 0;
+function delayRead(ui) {
     const proto = ui.win.File.prototype;
-    Object.defineProperty(proto, 'size', { configurable:true, get() { observed++; return bytes; } });
-    try {
-        await ui.load([file]);
-        ui.check('3:2', 1280, 853, 'Round', true);
-        expect(observed > 0, 'bounds');
-        observed = 0;
-        bytes++;
-        await ui.load([file], false, 'Large');
-        expect(observed > 0, 'bounds');
-        ui.check('3:2', 1280, 853, 'Round', true);
-    } finally {
-        delete proto.size;
-    }
-    // One-bit PNGs of 16384 x 1, 16385 x 1 and 6001 x 4000 pixels.
-    const pictures = [
-        'iVBORw0KGgoAAAANSUhEUgAAQAAAAAABAQAAAAAO5Iv1AAAAF0lEQVRIx2NgGAWjYBSMglEwCkbBiAMACAEAAaz54RgAAAAASUVORK5CYII=',
-        'iVBORw0KGgoAAAANSUhEUgAAQAEAAAABAQAAAADhJuDLAAAAF0lEQVRIx2NgGAWjYBSMglEwCkbByAMACAIAAeq0KjgAAAAASUVORK5CYII=',
-        'iVBORw0KGgoAAAANSUhEUgAAF3EAAA+gAQAAAABi4h9WAAALeUlEQVR4nO3BAQEAAACCIP+vbkhAAQ' +
-            'A'.repeat(3883) + 'MCPAeijAAHVnsApAAAAAElFTkSuQmCC'
-    ];
-    for (const [i, encoded] of pictures.entries()) {
-        await ui.load([ui.file(Uint8Array.from(atob(encoded), x => x.charCodeAt(0)))], true, i ? 'Large' : '');
-        ui.source(16384, 1);
-        ui.check('16384:1', 1280, 1, 'Minimum', true);
-    }
-}
-
-async function slowPicture(ui) {
-    const { win, get, text, panel, check } = ui;
-    const old = ui.file(await imageBytes(91, 35)), recent = ui.file(await imageBytes(28, 35));
-    const changes = [
-        [() => ui.edit('Width', 1080), ['1:1', 576, 576]],
-        [() => ui.edit('NewHeight', 360), ['16:9', 640, 360]],
-        [() => ui.choose('4:3'), ['4:3', 576, 432]],
-        [() => get('Swap').click(), ['9:16', 324, 576]],
-        [() => ui.reset(), ['16:9', 1280, 720]],
-        [() => ui.load([recent], true), ['4:5', 576, 720, 'Hint', true]]
-    ];
-    for (const [change, result] of changes) {
-        ui.reset();
-        ui.edit('NewWidth', 576);
-        let release;
-        const suspended = new Promise(resolve => { release = resolve; });
-        const read = win.File.prototype.arrayBuffer;
-        let held = false;
-        win.File.prototype.arrayBuffer = function () {
-            held = true;
-            return suspended;
-        };
-        try {
-            ui.send([old]);
-            expect(held && panel.getAttribute('aria-busy') === 'true' && text('Status') === text('Busy'), 'events');
-        } finally {
-            delete win.File.prototype.arrayBuffer;
-        }
-        await change();
-        expect(!text('Status') && !panel.hasAttribute('aria-busy'), 'recovery');
-        const before = get('Image').src;
-        let allocations = 0;
-        const create = win.URL.createObjectURL;
-        win.URL.createObjectURL = blob => { allocations++; return create(blob); };
-        try {
-            release(await read.call(old));
-            await suspended;
-            await pause(20);
-            expect(!allocations && !text('Error') && get('Image').src === before, 'recovery');
-            check(...result);
-        } finally {
-            win.URL.createObjectURL = create;
-        }
-    }
-}
-
-async function blocked(ui, reject) {
-    const { win, doc, get, text, clipboard, writes } = ui;
-    ui.edit('NewWidth', 1024);
-    await ui.copy('Size', '1024 × 576 px');
-    ui.edit('NewHeight', 630);
-    const { css, size } = ui.check('16:9', 1120, 630);
-    const expected = reject ? size : css, button = get(reject ? 'CopySize' : 'CopyCss');
-    const denied = [], commands = [];
-    clipboard(reject ? async data => { denied.push(data); throw Error('denied'); } : null);
-    doc.execCommand = action => {
-        const box = doc.querySelector('textarea[readonly][aria-hidden=true]');
-        commands.push([action, box?.dataset.clarityMask, box?.value.slice(box.selectionStart, box.selectionEnd)]);
-        return !reject;
+    const original = proto.arrayBuffer;
+    let release;
+    let attempts = 0;
+    proto.arrayBuffer = function () {
+        if (this.name !== 'late.txt') return original.call(this);
+        attempts++;
+        return new Promise((resolve, reject) => {
+            release = async fail => fail ? reject(Error('read')) : resolve(await original.call(this));
+        });
     };
-    button.focus({ preventScroll:true });
-    button.click();
-    await until(() => text('Status') === text(reject ? 'Blocked' : 'Copied'), 'copy');
-    expect(commands.length === 1 && commands[0].join('|') === 'copy|true|' + expected &&
-        !doc.querySelector('textarea') && button.classList.contains('is-copied') === !reject, 'copy');
-    expect(doc.activeElement === button && denied.length === Number(reject), 'selection');
-    if (reject) expect(denied[0] === expected && win.getSelection().toString() === expected, 'selection');
-
-    // Hold a new write, then let a later edit and successful copy overtake it.
-    let fail, pending;
-    clipboard(value => {
-        pending = value;
-        return new Promise((_, rejectWrite) => { fail = rejectWrite; });
-    });
-    get('CopyCss').click();
-    expect(pending === css && !text('Status'), 'copy');
-    ui.choose('1:1');
-    clipboard();
-    await ui.copy('Size', '630 × 630 px');
-    get('NewWidth').focus({ preventScroll:true });
-    fail(Error('denied'));
-    await pause(20);
-    expect(commands.length === 1 && writes.length === 2 && writes[1] === '630 × 630 px' &&
-        doc.activeElement === get('NewWidth') && text('Status') === text('Copied') &&
-        get('CopySize').classList.contains('is-copied') && !doc.querySelector('textarea') &&
-        win.getSelection().toString() !== 'aspect-ratio: 1 / 1;', 'recovery');
-    ui.check('1:1', 630, 630);
-    await ui.copy('Css', 'aspect-ratio: 1 / 1;');
+    ui.pick('late.txt', 'Sleet\nSleet');
+    expect(attempts === 1 && ui.copy.disabled && ui.download.disabled, 'initial');
+    return async fail => {
+        proto.arrayBuffer = original;
+        await release(fail);
+        await pause(0);
+        expect(attempts === 1, 'recovery');
+    };
 }
 
-async function focusOrder(ui) {
-    const { get, doc, panel } = ui;
-    const stops = [...panel.querySelectorAll('button,input:not([hidden]),[tabindex]')];
-    const order = ['File', 'Width', 'Swap', 'Height', '16:9', '4:3', '3:2', '1:1', '4:5', '9:16',
-        'CopySize', 'NewWidth', 'NewHeight', 'Reset', 'Css', 'CopyCss'];
-    expect(stops.length === order.length, 'controls');
-    for (const [i, stop] of stops.entries()) {
-        expect((stop.dataset.ratio || stop.id.slice(5)) === order[i] && stop.tabIndex === 0, 'controls');
-        stop.focus({ preventScroll:true });
-        expect(doc.activeElement === stop, 'controls');
+async function delay(ui) {
+    for (const action of ['edit', 'clear', 'sample', 'replace', 'cancel']) {
+        ui.edit('Q');
+        const finish = delayRead(ui);
+        let input, result;
+        switch (action) {
+        case 'edit': ui.edit('D\nA'); input = 'D\nA'; result = 'A\nD'; break;
+        case 'clear': ui.clear.click(); input = result = ''; break;
+        case 'sample': ui.sample.click(); input = publicSample.input; result = publicSample.up; break;
+        case 'replace': await ui.read('Early.txt', 'B\nA', 'B\nA'); input = 'B\nA'; result = 'A\nB'; break;
+        case 'cancel': ui.pick(); input = result = 'Q'; break;
+        }
+        await finish(action === 'clear');
+        ui.result(input, result);
+        expect(!ui.status(), 'recovery');
     }
-    let requests = 0;
-    get('File').addEventListener('click', event => { event.preventDefault(); requests++; });
-    get('Open').click();
-    expect(requests === 1, 'events');
-    ui.edit('NewWidth', 1360);
-    get('Swap').focus();
-    get('Swap').click();
-    const output = ui.check('9:16', 765, 1360);
-    await ui.copy('Size', output.size);
-    await ui.copy('Css', output.css);
-    get('Reset').focus();
-    ui.reset();
-    expect(doc.activeElement === get('Reset'), 'controls');
 }
 
-async function stayLocal(ui) {
-    const { win, doc, get } = ui;
-    const raw = await (await fetch(win.location.pathname)).text();
-    const html = new DOMParser().parseFromString(raw, 'text/html');
-    const masked = ['File', 'Image', 'Width', 'Height', 'NewWidth', 'NewHeight', 'Css', 'Size', 'Value', 'Error', 'Status'];
-    const verifyMask = tree => expect(masked.every(name =>
-        tree.getElementById('ratio' + name)?.closest('[data-clarity-mask=true]')), 'controls');
-    verifyMask(html);
-    verifyMask(doc);
-    const name = 'violet-frame-492.png', marker = 'violet-pixels-739';
-    const attempts = [], events = [];
-    // Record requests inside the tool frame only and stop them before transport.
-    win.fetch = async (url, options) => { attempts.push([url, options?.body]); return new win.Response(); };
-    win.XMLHttpRequest.prototype.send = body => { attempts.push([null, body]); };
-    win.navigator.sendBeacon = (url, data) => { attempts.push([url, data]); return true; };
-    await win.fetch('/' + name, { method:'POST', body:marker });
-    expect(attempts.length === 1 && attempts[0][0].includes(name) && attempts[0][1] === marker, 'events');
-    attempts.length = 0;
-    win.gtag = (...args) => events.push(args);
-    const start = win.performance.now();
-    const file = new win.File([await imageBytes(44, 55), marker], name, { type:'image/png' });
-    await ui.load([file]);
-    ui.check('4:5', 1280, 1600, 'Hint', true);
-    expect(get('Image').src.startsWith('blob:' + win.location.origin), 'preview');
-    verifyMask(doc);
-    await pause(30);
-    const requests = win.performance.getEntriesByType('resource').filter(entry => entry.startTime >= start);
-    expect(!attempts.length && !requests.some(r => r.name.includes(name) || r.name.includes(marker) ||
-        new URL(r.name).protocol.startsWith('http') && new URL(r.name).origin !== win.location.origin), 'events');
-    for (const [event, action] of [['tool_engaged', 'calculator'], ['tool_success', 'calculate']]) {
-        const hits = events.filter(call => call[0] === 'event' && call[1] === event);
-        const details = hits[0]?.[2];
-        expect(hits.length === 1 && details?.tool_id === 'aspect_ratio_calculator' &&
-            details.action === action && Object.keys(details).length === 2, 'events');
+async function names(ui) {
+    await ui.read('Ports.v4.TXT', 'Z\nG', 'Z\nG');
+    ui.edit('T\nA');
+    await ui.saved('A\nT', 'Ports.v4_sorted.txt');
+    ui.toggle();
+    await ui.saved('T\nA', 'Ports.v4_sorted.txt');
+    await ui.read('Bays', 'A\nC', 'A\nC');
+    await ui.saved('C\nA', 'Bays_sorted.txt');
+    ui.clear.click();
+    ui.edit('New');
+    await ui.saved('New');
+}
+
+async function languages(ui) {
+    const source = 'Åke\nZelda';
+    await ui.read('North.txt', source, source);
+    ui.result(source, source);
+    await changeLanguage(ui, 'sv');
+    ui.result(source, 'Zelda\nÅke');
+    await ui.both('Zelda\nÅke', 'North_sorted.txt');
+    await changeLanguage(ui, 'en');
+    ui.result(source, source);
+    expect(!ui.status(), 'reset');
+    ui.clear.click();
+    await untouched(ui);
+}
+
+async function direction(ui) {
+    ui.toggle();
+    await changeLanguage(ui, 'es');
+    ui.empty('desc');
+    await changeLanguage(ui, 'ml');
+    ui.empty('desc');
+    ui.edit('2\n8');
+    ui.result('2\n8', '8\n2', 'desc');
+}
+
+async function targets(ui) {
+    ui.win.frameElement.width = 320;
+    await until(() => ui.win.innerWidth === 320, 'layout');
+    await ui.doc.fonts.ready;
+    geometry(ui);
+    ui.sample.click();
+    geometry(ui);
+    ui.toggle();
+    await ui.both(publicSample.down);
+    ui.clear.click();
+    ui.empty('desc');
+}
+
+function lengths(ui) {
+    for (const n of [1, 251, 252, 253, 254, 255, 256, 257, 508, 512, 1024, 4096]) {
+        const lower = '9'.repeat(n), upper = '1' + '0'.repeat(n);
+        const group = ['L' + lower + 'X2', 'L' + '٩'.repeat(n) + 'X02', 'L' + lower + 'X20'];
+        const first = 'L' + upper + 'X1';
+        const input = [first, group[2], group[0], group[1]].join('\n');
+        ui.edit(input);
+        ui.result(input, [...group, first].join('\n'));
+        ui.toggle();
+        ui.result(input, [first, group[2], group[0], group[1]].join('\n'), 'desc');
+        ui.toggle();
     }
-    expect(!JSON.stringify(events).includes(name) && !JSON.stringify(events).includes(marker), 'events');
 }
 
-export const journeys = {
-    'quick-start':quickStart, 'turn-photo':turnPhoto, 'all-buttons':allButtons,
-    'pixel-ties':pixelTies, 'pixel-ceiling':pixelCeiling, 'digit-scripts':scripts,
-    'broken-original':ui => invalid(ui, false), 'broken-scale':ui => invalid(ui, true),
-    'camera-axes':cameraAxes, 'keep-photo':keepPhoto, 'upload-bounds':uploadBounds,
-    'slow-picture':slowPicture, 'legacy-write':ui => blocked(ui, false), 'select-to-copy':ui => blocked(ui, true),
-    'focus-order':focusOrder, reflow:layout, 'stay-local':stayLocal
-};
+async function replace(ui) {
+    await ui.read('Old.txt', 'P', 'P');
+    ui.edit('');
+    ui.edit('Q');
+    await ui.saved('Q');
+    await ui.read('New.txt', 'S', 'S');
+    await ui.read('Blank.txt', '', '');
+    ui.empty();
+    ui.edit('T');
+    await ui.saved('T');
+}
+
+async function recovery(ui) {
+    await ui.read('Ferry.txt', 'B\nA', 'B\nA');
+    await refused(ui, 'A\nB');
+    ui.result('B\nA', 'A\nB');
+}
+async function local(ui) {
+    const { win } = ui;
+    const content = 'SeaGlass472', title = 'Wharf582';
+    const contains = value => value.includes(content) || value.includes(title);
+    const resources = () => win.performance.getEntriesByType('resource').map(item => item.name);
+    const response = await win.fetch('/strings/translated/languages.json?check=SeaGlass472');
+    await response.arrayBuffer();
+    await pause(0);
+    expect(response.ok, 'events');
+    await until(() => resources().some(contains), 'events');
+    // An earlier request can finish after this control and sort ahead of it.
+    // Remove the known probe, then inspect the entire recording, even its first entry.
+    win.performance.clearResourceTimings();
+    expect(!resources().some(contains), 'events');
+    const violations = [];
+    win.addEventListener('securitypolicyviolation', e => violations.push(e.blockedURI));
+    ui.masks();
+    const text = content + '\nDock\n' + content;
+    await ui.read(title + '.txt', text, text);
+    ui.result(text, 'Dock\n' + content + '\n' + content);
+    await ui.both('Dock\n' + content + '\n' + content, title + '_sorted.txt');
+    ui.masks();
+    ui.edit(content + '\n' + content);
+    await ui.both(content + '\n' + content, title + '_sorted.txt');
+    expect(!resources().some(contains) && !violations.length, 'events');
+    expect(!contains(JSON.stringify([win.dataLayer, win.localStorage, win.sessionStorage])), 'events');
+    expect(!matchesBytes(new TextEncoder().encode('Dock\n' + content), content + '\nDock'), 'sync');
+}
+
+export const journeys = { sample, instructions, translations, spelling, equalKeys, bytes, events, local,
+    select, limits, delay, names, widths, languages, direction, targets, lengths, replace, recovery };

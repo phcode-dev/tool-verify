@@ -113,19 +113,8 @@ if (engine === 'serve') {
     try {
         if (engine === 'ios') {
             category = 'startup';
-            const start = Date.now();
-            await launchIOS(async attempt => {
-                let outcome = 'accepted';
-                try {
-                    await exec('xcrun', ['simctl','openurl',process.env.SIMULATOR_ID,url], { timeout: 40000 });
-                } catch (error) {
-                    outcome = error.killed ? 'timeout' : 'rejected';
-                    throw error;
-                } finally {
-                    // Never log simulator output, URLs, or device identifiers.
-                    console.log('Open attempt', attempt, outcome, 'after', Math.round((Date.now() - start) / 1000), 's');
-                }
-            }, () => testing);
+            await launchIOS(() => exec('xcrun', ['simctl','openurl',process.env.SIMULATOR_ID,url],
+                { timeout: 40000 }), () => testing);
             console.log('Simulator browser reached the test page.');
         } else if (engine === 'android') {
             category = 'startup';
