@@ -1,68 +1,21 @@
-export const pages = [
-    {
-        "lang": "en",
-        "path": "/tools/docx-markdown-converter.html",
-        "delays": [
-            "/assets/tool-docx-markdown-converter-CDsMeVXY.js",
-            "/assets/tool-docx-markdown-converter-CDsMeVXY.js",
-            "/assets/tool-docx-markdown-converter-CDsMeVXY.js"
-        ]
-    },
-    {
-        "lang": "de",
-        "path": "/tools/de/docx-markdown-converter.html"
-    },
-    {
-        "lang": "es",
-        "path": "/tools/es/docx-markdown-converter.html"
-    },
-    {
-        "lang": "fr",
-        "path": "/tools/fr/docx-markdown-converter.html"
-    },
-    {
-        "lang": "pt-br",
-        "path": "/tools/pt-br/docx-markdown-converter.html"
-    }
-];
+const slug = 'uuid-generator';
+export const bundle = locale => '/strings/translated/pages/tools/' + slug + '/' + locale + '.json';
+export const pages = ['en', 'pt-br', 'es', 'fr', 'de'].map(locale => ({
+    locale,
+    path: '/tools/' + (locale === 'en' ? '' : locale + '/') + slug + '.html'
+}));
+pages[0].delays = [bundle('pt-br'), bundle('es'), '/assets/tool-uuid-5zWs94Yy.js'];
+
 export const cases = [
-    {
-        "id": "picker-at-load"
-    },
-    {
-        "id": "typing-order",
-        "page": 3
-    },
-    {
-        "id": "read-en",
-        "page": 0
-    },
-    {
-        "id": "read-de",
-        "page": 1
-    },
-    {
-        "id": "read-es",
-        "page": 2
-    },
-    {
-        "id": "read-fr",
-        "page": 3
-    },
-    {
-        "id": "read-pt-br",
-        "page": 4
-    },
-    {
-        "id": "protect-work",
-        "page": 3
-    },
-    {
-        "id": "replace-draft",
-        "page": 2
-    },
-    {
-        "id": "cells",
-        "page": 3
+    'first-batch', 'menu-during-startup', 'copy-at-launch', 'copied-example', 'quantity-notation', 'reject-bad-input',
+    'change-appearance', 'independent-buttons', 'copy-and-reset', 'permission-error',
+    'expired-request', 'small-screen', 'random-bytes', 'translated-sections'
+].map(id => ({ id }));
+for (const size of [1, 10, 100]) {
+    for (const uppercase of [false, true]) {
+        for (const compact of [false, true]) {
+            const id = ['generate', size, uppercase ? 'caps' : 'lower', compact ? 'plain' : 'grouped'].join('-');
+            cases.push({ id, size, uppercase, compact });
+        }
     }
-];
+}
