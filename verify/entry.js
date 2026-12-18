@@ -1,131 +1,81 @@
-import { pages } from './plan.js';
-import { controls, expect, pause, publicSample, until } from './controls.js';
-import { translated } from './locales.js';
+import { controls, example, expect, tick, until } from './controls.js';
+import { ready } from './locales.js';
 
-async function hold(slot, action) {
+async function waitForRequest(slot) {
     const end = Date.now() + 9000;
-    while (true) {
+    while (Date.now() < end) {
         const response = await fetch('/waiting/' + slot);
-        if (response.status === 204) break;
-        expect(response.status === 409 && Date.now() < end, 'initial');
-        await pause(20);
+        if (response.status === 204) return;
+        expect(response.status === 409, 'initial');
+        await new Promise(resolve => setTimeout(resolve, 20));
     }
-    try {
-        await action();
-    } finally {
-        expect((await fetch('/resume/' + slot)).status === 204, 'navigation');
-    }
+    throw Error('initial');
 }
 
-function blocked(ui) {
-    expect(ui.sample.disabled && ui.copy.disabled && ui.download.disabled && !ui.input.disabled &&
-        !ui.option.disabled && !ui.file.disabled, 'controls');
+function tryActions(ui) {
+    expect(ui.button.matches(':disabled') && ui.restore.matches(':disabled'), 'controls');
+    const before = Object.values(ui.inputs).map(node => node.value);
+    ui.button.click();
+    ui.restore.click();
+    expect(!ui.writes.length && Object.values(ui.inputs).every((node, index) => node.value === before[index]), 'controls');
 }
 
-async function initialLinks(ui) {
-    await until(() => !ui.sample.disabled, 'initial');
-    ui.empty();
-    const link = ui.doc.querySelector('a.language-option[hreflang="es"]');
-    expect(link && link.pathname === pages[1].path, 'navigation');
-    ui.edit('Tide\ntide\nTide');
-    ui.toggle();
-    ui.result('Tide\ntide\nTide', 'Tide', 1, 2, true);
-    link.click();
+async function submit(ui) {
+    const form = ui.inputs.gap.form;
+    let count = 0;
+    let submitted;
+    form.addEventListener('submit', event => {
+        count++;
+        submitted = event;
+    });
+    const before = ui.win.location.href;
+    ui.inputs.gap.focus({ preventScroll: true });
+    form.requestSubmit();
+    await tick();
+    expect(count === 1 && submitted.defaultPrevented && ui.frame.contentDocument === ui.doc &&
+        ui.win.location.href === before, 'navigation');
 }
 
-async function lateCounts(ui) {
-    await until(() => !ui.sample.disabled, 'initial');
-    await ui.doc.fonts.ready;
-    const pattern = 'Lignes conservées : {0} · Lignes supprimées : {1}';
-    expect(ui.get('linesCountPattern').textContent === pattern, 'translation');
-    ui.words = { RDL_COUNTS: pattern };
-    ui.empty();
-    await ui.read('NotText.txt', new Uint8Array([0xc3, 0x28]), '',
-        'Impossible de lire ce fichier en tant que texte brut UTF-8. Essayez un autre fichier ou collez votre liste.');
-    ui.edit('');
-    ui.empty();
-    const top = ui.input.getBoundingClientRect().top + ui.win.scrollY;
-    function stationary() {
-        expect(Math.abs(ui.input.getBoundingClientRect().top + ui.win.scrollY - top) <= 1, 'alignment');
-    }
-    ui.sample.click();
-    ui.result(publicSample.original, publicSample.exact, 5, 2);
-    stationary();
-    const many = 'écho\n'.repeat(1001);
-    ui.edit(many);
-    ui.result(many, 'écho\n', 1, 1000);
-    stationary();
-    ui.clear.click();
-    ui.empty();
-    stationary();
-}
-
-export async function entry(frame, { start, slot, menu }) {
+export async function start(frame, page, test) {
     localStorage.removeItem('phcode-language');
+    frame.style.width = '390px';
     const previous = frame.contentDocument;
-    const page = start === 'counts' ? pages[4] : pages[0];
-    frame.width = start === 'counts' ? 320 : 390;
-    frame.height = 844;
-    const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
     frame.src = page.path;
+    await waitForRequest(test.slot);
+
     let ui;
-    const source = 'Port\nport\nPort\nJetty';
-    const filename = 'North pier.TXT';
-    await hold(slot, async () => {
+    const layout = { direction: 'column', wrap: 'nowrap', justify: 'flex-end', align: 'stretch', width: '220' };
+    try {
         await until(() => frame.contentDocument !== previous &&
-            frame.contentDocument?.readyState !== 'loading' && frame.contentDocument?.getElementById('linesInput'), 'initial');
+            frame.contentDocument?.readyState === 'interactive', 'initial');
         ui = controls(frame);
         expect(ui.win.location.pathname === page.path, 'navigation');
-        if (start === 'counts') return lateCounts(ui);
-        expect(ui.doc.readyState === 'interactive', 'initial');
-        ui.masks();
-        blocked(ui);
-        if (start === 'picker') {
-            ui.file.focus({ preventScroll: true });
-            expect(ui.doc.activeElement === ui.file, 'controls');
-            ui.pick(filename, source);
-            expect(ui.file.files.length === 1 && !ui.input.value, 'initial');
-        } else if (start === 'typing') {
-            ui.pick('Previous.txt', 'Old');
-            ui.edit(source);
-            expect(!ui.file.files.length, 'recovery');
-            ui.toggle();
-            expect(ui.input.value === source && ui.option.checked && !ui.output.value, 'initial');
-        } else expect(start === 'links', 'initial');
-        blocked(ui);
-    });
-    if (start === 'links') await hold(menu, () => initialLinks(ui));
-    await loaded;
-    expect(frame.contentDocument === ui.doc, 'navigation');
-    const code = start === 'links' ? 'es' : page.lang;
-    await translated(ui, code);
-    if (start === 'links') {
-        ui.result('Tide\ntide\nTide', 'Tide', 1, 2, true);
-        return ui.both('Tide');
+        if (test.submit) tryActions(ui);
+        for (const [name, value] of test.edits) ui.edit(name, value);
+        ui.update(layout);
+        if (test.submit) {
+            tryActions(ui);
+            await submit(ui);
+            tryActions(ui);
+        }
+        expect((await fetch('/waiting/' + test.slot)).status === 204, 'initial');
+    } finally {
+        // Release the response even when an early assertion fails. Later
+        // visits have their own slot and must observe their own pending load.
+        const done = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
+        expect((await fetch('/resume/' + test.slot)).status === 204, 'initial');
+        await done;
     }
-    if (start === 'counts') {
-        ui.empty();
-        ui.edit('fraise\nfraise');
-        ui.result('fraise\nfraise', 'fraise', 1, 1);
-        return ui.both('fraise');
+
+    expect(ui.doc === frame.contentDocument && ui.win.location.pathname === page.path, 'navigation');
+    await ready(ui, page);
+    const edited = { ...layout, gap: test.edits.at(-1)[1] };
+    expect(!ui.status.textContent && !ui.writes.length, 'initial');
+    await ui.copy(edited);
+    if (test.submit) {
+        await submit(ui);
+        ui.verify(edited);
+        ui.reset();
+        await ui.copy(example);
     }
-    if (start === 'picker') {
-        await until(() => ui.input.value === source && !ui.file.files.length, 'initial');
-        ui.result(source, 'Port\nport\nJetty', 3, 1);
-        await ui.both('Port\nport\nJetty', 'North pier_cleaned.txt');
-        ui.pick();
-        ui.result(source, 'Port\nport\nJetty', 3, 1);
-        ui.edit('later');
-        await ui.read(filename, source, source);
-        ui.result(source, 'Port\nport\nJetty', 3, 1);
-        await ui.saved('Port\nport\nJetty', 'North pier_cleaned.txt');
-    } else {
-        ui.result(source, 'Port\nJetty', 2, 2, true);
-        await ui.both('Port\nJetty');
-    }
-    ui.clear.click();
-    ui.empty(start === 'typing');
-    ui.sample.click();
-    if (start === 'typing') ui.toggle();
-    ui.result(publicSample.original, publicSample.exact, 5, 2);
 }
