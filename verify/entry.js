@@ -75,10 +75,12 @@ export async function boot(frame) {
     const pending = await hold(frame, 5);
     try {
         await waitFor(() => !pending.get('ExampleBtn').disabled);
-        const button = pending.d.querySelector('.tool-guide .tool-accordion-toggle');
-        const initial = button.title;
-        button.click();
-        ensure(!pending.d.querySelector('.tool-guide details:not([open])') && initial !== button.title, 'controls');
+        const help = [...pending.d.querySelectorAll('.tool-guide-row .tool-accordion-toggle')];
+        ensure(help.length === 2, 'controls');
+        for (const action of help) {
+            action.click();
+            ensure(!action.closest('.tool-guide-row').querySelector('details:not([open])'), 'controls');
+        }
         pending.choose(sample);
         await pending.done();
     } finally { await resume(5); }
@@ -90,4 +92,8 @@ export async function boot(frame) {
     ensure(toggle.title === strings.PRICING_FAQ_COLLAPSE_ALL && toggle.getAttribute('aria-label') === toggle.title, 'labels');
     ensure(!pending.w.performance.getEntriesByType('resource').some(r =>
         /^\/strings\/translated\/(en|es)\.json$/.test(new URL(r.name).pathname)), 'labels');
+    for (const action of pending.d.querySelectorAll('.tool-guide-row .tool-accordion-toggle')) {
+        ensure(action.title === strings.PRICING_FAQ_COLLAPSE_ALL && action.getAttribute('aria-label') === action.title &&
+            !action.closest('.tool-guide-row').querySelector('details:not([open])'), 'labels');
+    }
 }

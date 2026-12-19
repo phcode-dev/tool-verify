@@ -5,9 +5,15 @@ export async function openPage(frame, page = pages[0]) {
     localStorage.removeItem('phcode-language');
     frame.width = 390;
     frame.height = 850;
-    const ready = new Promise(resolve => frame.addEventListener('load', resolve, { once:true }));
+    // The previous navigation can finish after we request the next page.
+    // Bind controls only to the new document at the requested path.
+    const previous = frame.contentDocument;
     frame.src = page.path;
-    await ready;
+    await waitFor(() => {
+        const current = frame.contentDocument;
+        return current && current !== previous && current.location.pathname === page.path &&
+            current.readyState === 'complete';
+    }, 'load-timeout');
     const ui = view(frame);
     await waitFor(ui.loaded, 'load-timeout');
     ensure(ui.w.location.pathname === page.path && ui.d.documentElement.lang === page.lang, 'page-language');

@@ -1,6 +1,6 @@
 // One direction is served in each run.
-export const slug = 'json-to-csv';
-const app = '/assets/tool-csv-json-C9GG4w9t.js';
+export const slug = 'csv-to-json';
+const app = '/assets/tool-csv-json-BTr-xHWR.js';
 const editor = '/assets/json-code-editor-CFvGZkVZ.js';
 export const toJson = slug === 'csv-to-json';
 export const pages = ['en','es','de','pt-br','fr'].map(lang => ({
