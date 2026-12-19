@@ -1,39 +1,34 @@
 import { cases } from './plan.js';
-import { welcome, basic, order, boot } from './entry.js';
+import { welcome, basic, order, boot, messages } from './entry.js';
 import { convert } from './controls.js';
 import { journeys } from './journeys.js';
-import { openPage, locale, help } from './locales.js';
+import { openPage, locale } from './locales.js';
 
 const frame = document.querySelector('iframe');
-const start = { 'welcome-file':welcome, 'plain-input':basic, 'edit-order':order, 'early-actions':boot, 'help-and-files':help };
+const start = { 'first-selection':welcome, 'plain-fields':basic, supersede:order, unready:boot, 'slow-messages':messages };
 let sample, session;
 async function check(item) {
-    if (start[item.id]) {
-        session = undefined;
-        return start[item.id](frame);
-    }
+    if (start[item.id]) return start[item.id](frame);
     if (item.entry) {
         sample ??= await openPage(frame);
         return convert(sample, item);
     }
     sample = undefined;
-    // Keep cases that instrument browser APIs, count events or navigate
-    // isolated. Use Clear between ordinary edits and language changes.
-    if (['save-exact','worker-unavailable','load-denied','copy-declined',
-        'data-boundary','clean-navigation'].includes(item.id)) {
+    // Keep the navigation and clipboard tests isolated. For edits and
+    // language changes exercise an existing session, including Clear.
+    if (['sample','navigate','copy-refused'].includes(item.id)) {
         session = undefined;
         return journeys[item.id](await openPage(frame));
     }
     if (!session) session = await openPage(frame);
     else {
         if (session.d.documentElement.lang !== 'en') await session.language('en');
-        session.hit('clearBtn');
-        session.hit('jsonCodeTab');
-        session.set('jsonIndent', '2');
+        session.click('ClearBtn');
+        session.indent(2);
         frame.width = 390;
         frame.height = 850;
-        if (['jsonInput','jsonOutput','jsonSearch','jsonPointer'].some(id => session.value(id)) ||
-            !session.get('jsonDownloadBtn').disabled || !session.get('jsonTreePanel').hidden) throw Error('reset');
+        if (session.val('Input') || session.val('Output') || !session.get('DownloadBtn').disabled ||
+            session.get('CodeTab').getAttribute('aria-selected') !== 'true') throw Error('reset');
     }
     if (item.code) return locale(session, item.code);
     return journeys[item.id](session);
