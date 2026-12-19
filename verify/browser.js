@@ -17,21 +17,23 @@ async function check(item) {
         return convert(sample, item);
     }
     sample = undefined;
-    // A fresh page is essential for navigation, permissions and counting
-    // events. Use the visitor's Clear action for repeated conversions.
-    if (['clean-navigation','copy-declined','data-boundary'].includes(item.id)) {
+    // Keep cases that instrument browser APIs, count events or navigate
+    // isolated. Use Clear between ordinary edits and language changes.
+    if (['save-exact','worker-unavailable','load-denied','copy-declined',
+        'data-boundary','clean-navigation'].includes(item.id)) {
         session = undefined;
         return journeys[item.id](await openPage(frame));
     }
     if (!session) session = await openPage(frame);
     else {
         if (session.d.documentElement.lang !== 'en') await session.language('en');
-        session.click('ClearBtn');
-        session.select('Delimiter',',');
+        session.hit('clearBtn');
+        session.hit('jsonCodeTab');
+        session.set('jsonIndent', '2');
         frame.width = 390;
         frame.height = 850;
-        if (session.val('Input') || session.val('Output') || !session.get('DownloadBtn').disabled ||
-            !session.get('CopyBtn').disabled || session.rows().length) throw Error('reset');
+        if (['jsonInput','jsonOutput','jsonSearch','jsonPointer'].some(id => session.value(id)) ||
+            !session.get('jsonDownloadBtn').disabled || !session.get('jsonTreePanel').hidden) throw Error('reset');
     }
     if (item.code) return locale(session, item.code);
     return journeys[item.id](session);
