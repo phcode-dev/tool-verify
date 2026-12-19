@@ -1,37 +1,21 @@
 import { cases } from './plan.js';
-import { welcome, basic, order, boot, messages } from './entry.js';
+import { welcome, basic, order, boot } from './entry.js';
 import { convert } from './controls.js';
 import { journeys } from './journeys.js';
-import { openPage, locale } from './locales.js';
+import { openPage, locale, help } from './locales.js';
 
 const frame = document.querySelector('iframe');
-const start = { 'first-selection':welcome, 'plain-fields':basic, supersede:order, unready:boot, 'slow-messages':messages };
-let sample, session;
+const start = { 'welcome-file':welcome, 'plain-input':basic, 'edit-order':order, 'early-actions':boot, 'help-and-files':help };
+let sample;
 async function check(item) {
     if (start[item.id]) return start[item.id](frame);
     if (item.entry) {
         sample ??= await openPage(frame);
         return convert(sample, item);
     }
-    sample = undefined;
-    // Keep the navigation and clipboard tests isolated. For edits and
-    // language changes exercise an existing session, including Clear.
-    if (['sample','navigate','copy-refused'].includes(item.id)) {
-        session = undefined;
-        return journeys[item.id](await openPage(frame));
-    }
-    if (!session) session = await openPage(frame);
-    else {
-        if (session.d.documentElement.lang !== 'en') await session.language('en');
-        session.click('ClearBtn');
-        session.indent(2);
-        frame.width = 390;
-        frame.height = 850;
-        if (session.val('Input') || session.val('Output') || !session.get('DownloadBtn').disabled ||
-            session.get('CodeTab').getAttribute('aria-selected') !== 'true') throw Error('reset');
-    }
-    if (item.code) return locale(session, item.code);
-    return journeys[item.id](session);
+    const ui = await openPage(frame);
+    if (item.code) return locale(ui, item.code);
+    return journeys[item.id](ui);
 }
 
 const results = [];

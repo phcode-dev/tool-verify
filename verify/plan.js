@@ -1,23 +1,27 @@
-export const slug = 'xml-formatter';
-const app = '/assets/tool-xml-formatter-BmiKql3u.js', editor = '/assets/xml-code-editor-xje8CliB.js';
+// One direction is served in each run.
+export const slug = 'csv-to-json';
+const app = '/assets/tool-csv-json-BTr-xHWR.js';
+const editor = '/assets/json-code-editor-CFvGZkVZ.js';
+export const toJson = slug === 'csv-to-json';
 export const pages = ['en','es','de','pt-br','fr'].map(lang => ({
     lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + slug + '.html',
     delays: [app, editor, app, app, app, '/strings/translated/pages/tools/' + slug + '/es.json']
 }));
 export const cases = [
-    { id:'first-selection' }, { id:'plain-fields' }, { id:'supersede' }, { id:'unready' },
-    { id:'slow-messages' }
+    { id:'welcome-file' }, { id:'plain-input' }, { id:'edit-order' }, { id:'early-actions' }
 ];
 for (const entry of ['paste','choose','drop']) {
-    for (const columns of [2,4]) {
-        for (const style of ['expand','reduce']) cases.push({
-            id: [entry, columns, style].join('-'), entry, columns, style
-        });
+    for (const delimiter of ['comma','semicolon','tab']) {
+        for (const style of toJson ? ['flat','objects','numbers','deep'] : ['split','keep']) {
+            cases.push({ id:[entry,delimiter,style].join('-'), entry, delimiter, style });
+        }
     }
 }
+
 for (const id of [
-    'sample','spacing','translate','navigate','keep-good-file','copy-refused','overtake',
-    'roundtrip','repair','landscape'
+    'reverse-choice','keep-language','clean-navigation','form-edges','import-errors',
+    'delayed-import','select-format','start-over','repair','copy-declined','help-and-files',
+    'data-boundary','distinct-columns','preserve-arrays','save-as','preview-boundary'
 ]) cases.push({ id });
 const languages = 'ar bg cs da de el en-gb es fa-ir fi fr gl hi hr hu id it ja ko lv ml nb nl pl pt-br pt-pt ro ru sk sr sv tr uk ur zh-cn zh-tw';
 for (const code of languages.split(' ')) cases.push({ id:'locale-' + code, code });

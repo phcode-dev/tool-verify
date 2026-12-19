@@ -3,21 +3,19 @@ export function ensure(valid, code = 'sync') {
     if (!valid) throw Error(code);
 }
 export async function waitFor(predicate, code = 'action-timeout') {
-    const until = performance.now() + 9000;
+    const until = performance.now() + 10500;
     while (!await predicate()) {
         ensure(performance.now() < until, code);
         await pause(24);
     }
 }
-export const sample = '<shelf><item>Ink &amp; paper</item><tag/></shelf>';
-export function spaced(n = 2) {
-    const pad = ' '.repeat(n);
-    return '<shelf>\n' + pad + '<item>Ink &amp; paper</item>\n' + pad + '<tag/>\n</shelf>\n';
-}
 
+import { toJson } from './plan.js';
+export const sample = toJson ? 'code,home.port,pieces\n091,Bonn,8' : '{"code":"091","stops":[{"port":"Bonn"},{"port":"Metz"}]}';
+export const suffix = toJson ? '.json' : '.csv';
 export function view(frame) {
     const d = frame.contentDocument, w = d.defaultView;
-    const get = part => d.getElementById('xml' + part);
+    const get = part => d.getElementById('cj' + part);
     const val = part => get(part).value;
     function click(part) {
         const node = get(part);
@@ -25,32 +23,25 @@ export function view(frame) {
         node.click();
     }
     function event(part, name) { get(part).dispatchEvent(new w.Event(name, { bubbles:true })); }
-    function indent(n) {
-        get('Indent').value = String(n);
-        event('Indent', 'change');
+    function select(part, choice) {
+        get(part).value = choice;
+        ensure(val(part) === choice, 'selection');
+        event(part, 'change');
     }
-    function write(text) {
-        get('Input').value = text;
-        event('Input','input');
+    function write(body) {
+        get('Input').value = body;
+        event('Input', 'input');
     }
-    function paste(text) {
-        const field = get('InputCode').querySelector('.cm-content');
-        field.focus();
-        const e = new w.Event('paste', { bubbles:true, cancelable:true });
-        const data = new w.DataTransfer();
-        data.setData('text/plain', text);
-        Object.defineProperty(e, 'clipboardData', {value:data});
-        field.dispatchEvent(e);
-        field.blur();
-    }
-    function choose(body = sample, method = 'choose', name = 'shelf.pack.xml') {
+    function choose(text, method = 'choose', stem = 'harbor.log') {
         const input = get('File');
         const bin = new w.DataTransfer();
-        bin.items.add(body instanceof w.File ? body : new w.File([body], name, {type:'application/xml'}));
+        for (const chunk of [].concat(text)) {
+            bin.items.add(new w.File([chunk], stem + (toJson ? '.csv' : '.json'), { type:'text/plain' }));
+        }
         if (method === 'drop') {
             const transfer = new w.Event('drop', { bubbles:true, cancelable:true });
-            Object.defineProperty(transfer, 'dataTransfer', {value:bin});
-            d.querySelector('.tool-panel').dispatchEvent(transfer);
+            Object.defineProperty(transfer, 'dataTransfer', { value:bin });
+            get('Workbench').dispatchEvent(transfer);
             return;
         }
         let taps = 0;
@@ -65,61 +56,64 @@ export function view(frame) {
         input.files = bin.files;
         event('File', 'change');
     }
-    async function done(text = spaced()) {
-        await waitFor(() => !get('DownloadBtn').disabled && !get('CopyBtn').disabled &&
-            val('Output') === text && !get('Error').getClientRects().length);
+    async function paste(text) {
+        if (toJson) {
+            get('Source').open = true;
+            get('Input').focus();
+            write(text);
+            get('Input').blur();
+        } else {
+            const node = get('InputCode').querySelector('.cm-content');
+            node.focus();
+            const data = new w.DataTransfer();
+            data.setData('text/plain', text);
+            const action = new w.Event('paste', { bubbles:true, cancelable:true });
+            Object.defineProperty(action, 'clipboardData', { value:data });
+            node.dispatchEvent(action);
+            node.blur();
+        }
+        await waitFor(() => val('Input') === text, 'selection');
     }
-    const loaded = () => !get('ExampleBtn')?.disabled && get('InputCode')?.querySelector('.cm-content') &&
-        get('OutputCode')?.querySelector('.cm-content') && d.querySelector('button.language-option[data-lang=es]');
+    const rows = () => [...get('Table').rows].map(r => [...r.cells].slice(1).map(n => n.textContent));
+    const done = async (keyword = 'Bonn') => {
+        await waitFor(() => !get('DownloadBtn').disabled && !get('CopyBtn').disabled && get('Table').textContent.includes(keyword));
+        ensure(!get('Error').getClientRects().length, 'recovery');
+    };
+    const loaded = () => get('ExampleBtn') && !get('ExampleBtn').disabled &&
+        d.querySelector('.cj-cm .cm-content') && d.querySelector('button.language-option[data-lang=es]');
     async function language(code) {
-        const option = d.querySelector('button.language-option[data-lang="' + code + '"]');
-        ensure(option, 'language-menu');
-        option.click();
+        const trigger = d.querySelector('button.language-option[data-lang="' + code + '"]');
+        ensure(trigger, 'language-menu');
+        trigger.click();
         await waitFor(() => d.documentElement.lang === code, 'switch-timeout');
     }
-    async function save(name, expected) {
-        const urls = new Map();
-        const original = w.URL.createObjectURL;
-        const proto = w.HTMLAnchorElement.prototype;
-        const clickLink = proto.click;
-        let link;
-        try {
-            w.URL.createObjectURL = blob => {
-                const url = original.call(w.URL, blob);
-                urls.set(url, blob);
-                return url;
-            };
-            proto.click = function() { link = { name:this.download, data:urls.get(this.href) }; };
-            click('DownloadBtn');
-            await waitFor(() => link, 'events');
-            ensure(link.name === name && link.data?.type.startsWith('application/xml'), 'selection');
-            const bytes = await link.data.arrayBuffer();
-            const text = new TextDecoder('utf-8', {fatal:true}).decode(bytes);
-            ensure(text === expected && text.length, 'preview');
-            return text;
-        } finally {
-            proto.click = clickLink;
-            w.URL.createObjectURL = original;
-        }
-    }
-    return {frame,d,w,get,val,click,indent,write,paste,choose,done,loaded,language,save};
+    return { frame, d, w, get, val, click, select, write, choose, paste, rows, done, loaded, language };
 }
 
 export async function convert(ui, item) {
     ui.click('ClearBtn');
-    ensure(!ui.val('Input') && ui.get('DownloadBtn').disabled, 'reset');
-    ui.indent(item.columns);
-    const pasted = item.entry === 'paste';
-    if (pasted) ui.paste(sample);
-    else ui.choose(sample, item.entry);
-    const formatted = spaced(item.columns);
-    await ui.done(formatted);
-    ensure(ui.val('Input') === sample, 'selection');
-    const expand = item.style === 'expand';
-    ui.click(expand ? 'FormatBtn' : 'MinifyBtn');
-    const expected = expand ? formatted : sample + '\n';
-    await ui.done(expected);
-    const saved = await ui.save((pasted ? '' : 'shelf.pack_') + (expand ? 'formatted' : 'minified') + '.xml', expected);
-    const doc = new DOMParser().parseFromString(saved, 'application/xml');
-    ensure(doc.querySelector('shelf > item')?.textContent === 'Ink & paper' && doc.querySelector('shelf > tag'), 'preview');
+    ensure(!ui.val('Input') && ui.get('CopyBtn').disabled, 'reset');
+    const sep = { comma:',', semicolon:';', tab:'\t' }[item.delimiter];
+    const choice = sep === '\t' ? 'tab' : sep;
+    if (!toJson || item.entry === 'paste') ui.select('Delimiter', choice);
+    const body = toJson ? sample.replaceAll(',', sep) : sample;
+    if (item.entry === 'paste') await ui.paste(body);
+    else ui.choose(body, item.entry);
+    await ui.done();
+    ensure(ui.val('Delimiter') === choice, 'selection');
+    if (toJson) {
+        const nest = ['deep','objects'].includes(item.style), number = ['deep','numbers'].includes(item.style);
+        if (ui.get('Rebuild').checked !== nest) ui.d.querySelector('label[for=cjRebuild]').click();
+        if (ui.get('ParseTypes').checked !== number) ui.d.querySelector('label[for=cjParseTypes]').click();
+        const [r] = JSON.parse(ui.val('Output'));
+        ensure(r.code === '091' && r.pieces === (number ? 8 : '8') &&
+            (nest ? r.home.port : r['home.port']) === 'Bonn' && Object.keys(r).length === 3, 'preview');
+    } else {
+        if (item.style === 'keep') ui.select('RowPath', '');
+        const expected = item.style === 'keep'
+            ? [['code','stops'],['091','[{"port":"Bonn"},{"port":"Metz"}]']]
+            : [['code','port'],['091','Bonn'],['091','Metz']];
+        ensure(JSON.stringify(ui.rows()) === JSON.stringify(expected), 'preview');
+    }
+    ensure(ui.val('Input') === body && !ui.get('CopyBtn').disabled, 'selection');
 }
