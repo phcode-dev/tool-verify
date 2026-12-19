@@ -1,4 +1,4 @@
-const app = '/assets/tool-json-formatter-D1zsnE8_.js';
+const app = '/assets/tool-json-formatter-njeLlJL5.js';
 const editor = '/assets/json-code-editor-CFvGZkVZ.js';
 export const pages = ['en','es','fr','de','pt-br'].map(lang => ({
     lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + 'json-formatter.html',

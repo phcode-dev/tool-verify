@@ -44,13 +44,13 @@ export async function locale(ui, code) {
     await d.fonts.ready;
     const panel = get('jsonTreePanel').getBoundingClientRect();
     const bottom = d.querySelector('.json-selection').getBoundingClientRect().bottom;
-    ensure(bottom <= panel.bottom + 1 && get('jsonTree').clientHeight >= 98, 'tree-size');
+    ensure(bottom <= panel.bottom + 1 && get('jsonTree').clientHeight >= 98, 'layout');
     const actions = ['jsonOpenBtn','jsonCodeTab','jsonTreeTab','formatBtn','validateBtn','minifyBtn','jsonCollapseBtn'];
     for (const id of actions) {
         const button = get(id), rect = button.getBoundingClientRect();
         ensure(rect.height >= 44 && rect.width >= 44, 'bounds');
         ensure(button.scrollWidth <= button.clientWidth + 1 && rect.left >= 0 &&
-            rect.right <= d.documentElement.clientWidth + 1, 'action-label');
+            rect.right <= d.documentElement.clientWidth + 1, 'wrapping');
     }
     ensure(d.documentElement.scrollWidth <= d.documentElement.clientWidth + 1, 'overflow');
 }
