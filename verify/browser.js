@@ -31,5 +31,8 @@ for (const item of cases) {
     }
     results.push({ id: item.id, status });
     if (status === 'timeout') break;
+    if (results.length === 1 || results.length % 8 === 0 || results.length === cases.length) {
+        await fetch('/progress/' + results.length);
+    }
 }
 await fetch('/done', { method: 'POST', body: JSON.stringify(results) });
