@@ -1,20 +1,29 @@
-import { firstPick } from './entry.js';
 import { cases } from './plan.js';
-import { calculate } from './controls.js';
-import { journeys } from './journeys.js';
-import { openPage, locale } from './locales.js';
-
+import { visit, opening } from './entry.js';
+import { idle, switchActive } from './locales.js';
+import { exercise } from './journeys.js';
 const frame = document.querySelector('iframe');
-let samples;
+let ui;
 async function check(item) {
-    if (item.id === 'pending-picker') return firstPick(document.querySelector('iframe'));
-    if (item.scale) {
-        samples ??= await openPage(frame);
-        return calculate(samples, item.scale);
+    if (item.delay != null) return opening(frame,item);
+    if (item.id === 'visit-link') {
+        ui = null;
+        return idle(frame);
     }
-    const ui = await openPage(frame);
-    if (item.code) return locale(ui, item.code);
-    return journeys[item.id](ui);
+    if (item.code) {
+        ui ??= await visit(frame);
+        if (ui.doc.documentElement.lang !== 'en') await ui.language('en');
+        ui.reset();
+        return switchActive(ui,item.code);
+    }
+    if (item.pair) {
+        ui ??= await visit(frame);
+        ui.reset();
+        return ui.run(item.pair,!!item.back);
+    }
+    ui = null;
+    if (item.id === 'change-after-input') return switchActive(await visit(frame),'es');
+    return exercise(await visit(frame),item.id);
 }
 
 const results = [];
