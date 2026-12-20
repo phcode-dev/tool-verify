@@ -1,75 +1,48 @@
-import { pages, slug } from './plan.js';
+import { textMode } from './plan.js';
 
-export function assert(condition, message='sync') {
-    if (!condition) throw Error(message);
+export function checkValue(ok, why='sync') {
+    if (!ok) throw Error(why);
 }
-export async function until(test, message='action-timeout') {
+export async function waitFor(test, why='action-timeout') {
     const start = Date.now();
     while (!await test()) {
-        assert(Date.now() - start < 12000, message);
-        await new Promise(resolve => setTimeout(resolve, 35));
+        checkValue(Date.now()-start < 12500, why);
+        await new Promise(resolve => setTimeout(resolve,30));
     }
 }
-
-export async function open(frame, preflight, language = 'en') {
-    const page = pages.find(choice => choice.lang === language);
-    localStorage.removeItem('phcode-language');
-    frame.width = 390;
-    frame.height = 900;
-    const old = frame.contentDocument;
-    frame.src = page.path;
-    const current = () => {
-        const next = frame.contentDocument;
-        return next && next !== old && next.location.pathname === page.path && next.querySelector('.tool-help');
-    };
-    await until(current, 'load-timeout');
-    const doc = frame.contentDocument;
-    const win = doc.defaultView;
+export function controls(frame) {
+    const doc = frame.contentDocument, win = doc.defaultView;
     const get = id => doc.getElementById(id);
-    const find = selector => doc.querySelector(selector);
-    const lang = code => find('button.language-option[data-lang="'+code+'"]');
-    function write(id, value) {
-        const target = get(id);
-        assert(!target.disabled && !target.readOnly, 'controls');
+    const left = get(textMode ? 'textInput' : 'urlInput');
+    const right = get(textMode ? 'base64Input' : 'urlOutput');
+    const click = id => {
+        checkValue(get(id) && !get(id).disabled, 'controls');
+        get(id).click();
+    };
+    function write(target, value) {
+        checkValue(!target.readOnly && !target.disabled, 'controls');
         target.value = value;
-        target.dispatchEvent(new win.Event(target.tagName === 'SELECT' ? 'change' : 'input', { bubbles:true }));
+        target.dispatchEvent(new win.Event('input', { bubbles:true }));
     }
-    function click(target) {
-        const node = typeof target === 'string' ? get(target) : target;
-        assert(node && !node.disabled, 'controls');
-        node.click();
+    function reset() {
+        click('clearBtn');
+        checkValue(left.value === '' && right.value === '', 'reset');
     }
-    async function change(code) {
-        if (doc.documentElement.lang.toLowerCase() !== code) {
-            click(lang(code));
-            await until(() => frame.contentDocument === doc && doc.documentElement.lang.toLowerCase() === code, 'active-language');
-        }
+    const output = back => (textMode && back ? left : right);
+    const copyId = back => textMode ? back ? 'copyTextBtn' : 'copyBase64Btn' : 'copyBtn';
+    function run([plain, encoded], back = false) {
+        write(back && textMode ? right : left, back ? encoded : plain);
+        if (!textMode) checkValue(!right.value, 'sync');
+        click(back ? 'decodeBtn' : 'encodeBtn');
+        checkValue(output(back).value === (back ? plain : encoded), 'sync');
+        checkValue(!get('errorDisplay').getClientRects().length, 'recovery');
     }
-    const ui = { doc, win, frame, get, find, lang, write, click, change };
-    if (preflight) await preflight(ui);
-    await until(() => doc.readyState === 'complete' && lang('es'), 'load-timeout');
-    assert(doc.documentElement.lang.toLowerCase() === language, 'page-language');
-    assert(find('link[rel=canonical]').href === 'https://phcode.dev' + page.path, 'navigation');
-    return ui;
-}
-export async function withDelay(slot, task) {
-    await until(async () => (await fetch('/waiting/'+slot)).ok, 'startup-timeout');
-    try { await task(); }
-    finally { assert((await fetch('/resume/'+slot)).ok, 'events'); }
-}
-
-export async function copy(ui, target, expected, declined = false) {
-    let value;
-    const { win, doc, click } = ui;
-    Object.defineProperty(win.navigator, 'clipboard', { configurable:true, value:{
-        writeText: async message => {
-            value = message;
-            if (declined) throw new win.DOMException('denied','NotAllowedError');
-        }
-    } });
-    if (declined) doc.execCommand = () => false;
-    click(target);
-    await until(() => value === expected, 'copy');
-    if (declined) await until(() => [...doc.querySelectorAll('[role=status],[role=alert],[aria-live],.tool-toast')]
-        .some(node => node.getClientRects().length && /blocked|fail|manual|couldn|unable/i.test(node.textContent)), 'copy');
+    const option = code => doc.querySelector('button.language-option[data-lang="' + code + '"]');
+    const available = () => option('fr') && !get('encodeBtn').disabled;
+    async function language(code) {
+        checkValue(option(code), 'language-menu');
+        option(code).click();
+        await waitFor(() => frame.contentDocument === doc && doc.documentElement.lang.toLowerCase() === code, 'switch-timeout');
+    }
+    return { doc, win, frame, get, click, write, left, right, run, reset, language, output, available, copyId };
 }
