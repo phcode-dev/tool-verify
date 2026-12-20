@@ -1,26 +1,29 @@
 import { cases } from './plan.js';
-import { open } from './controls.js';
-import { first } from './entry.js';
-import { idle } from './locales.js';
-import { tryExample, retain, action } from './journeys.js';
-
+import { visit, opening } from './entry.js';
+import { idle, switchActive } from './locales.js';
+import { exercise } from './journeys.js';
 const frame = document.querySelector('iframe');
 let ui;
 async function check(item) {
-    if (item.delay != null) return first(frame,item);
-    if (item.code || item.sample != null) {
-        ui ??= await open(frame);
-        if (item.code) {
-            await ui.change('en');
-            return retain(ui,item.code);
-        }
-        return tryExample(ui,item);
+    if (item.delay != null) return opening(frame,item);
+    if (item.id === 'visit-link') {
+        ui = null;
+        return idle(frame);
+    }
+    if (item.code) {
+        ui ??= await visit(frame);
+        if (ui.doc.documentElement.lang !== 'en') await ui.language('en');
+        ui.reset();
+        return switchActive(ui,item.code);
+    }
+    if (item.pair) {
+        ui ??= await visit(frame);
+        ui.reset();
+        return ui.run(item.pair,!!item.back);
     }
     ui = null;
-    if (item.id === 'direct-language') return idle(frame);
-    const fresh = await open(frame);
-    if (item.id === 'retain-input') return retain(fresh,'es');
-    return action(fresh,item.id);
+    if (item.id === 'change-after-input') return switchActive(await visit(frame),'es');
+    return exercise(await visit(frame),item.id);
 }
 
 const results = [];
