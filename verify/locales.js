@@ -1,6 +1,6 @@
 import { pages, slug, textMode } from './plan.js';
 import { checkValue, waitFor } from './controls.js';
-import { visit } from './entry.js';
+import { visit, readyPage } from './entry.js';
 
 export const visitor = textMode ? ['Sail', 'U2FpbA=='] : ['Ca + Fe', 'Ca%20%2B%20Fe'];
 export async function idle(frame) {
@@ -9,9 +9,7 @@ export async function idle(frame) {
     const french = ui.doc.querySelector('.language-option[data-lang=fr]');
     checkValue(french, 'language-menu');
     french.click();
-    await waitFor(() => frame.contentDocument !== ui.doc && frame.contentDocument?.location.pathname === page.path &&
-        frame.contentDocument.documentElement.lang === 'fr', 'navigation');
-    const frenchUI = await visit(frame,page);
+    const frenchUI = await readyPage(frame, page, ui.doc);
     frenchUI.run(visitor);
 }
 

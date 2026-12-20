@@ -7,6 +7,12 @@ export async function visit(frame, page = pages[0], before) {
     frame.width = 390;
     frame.height = 864;
     frame.src = page.path;
+    return readyPage(frame, page, old, before);
+}
+
+// Navigation can commit before the parser has created the document element.
+// Reuse the destination reached by the visitor, including its real load state.
+export async function readyPage(frame, page, old, before) {
     const current = () => {
         const doc = frame.contentDocument;
         return doc && doc !== old && doc.location.pathname === page.path &&
@@ -15,7 +21,7 @@ export async function visit(frame, page = pages[0], before) {
     await waitFor(current, 'load-timeout');
     const ui = controls(frame);
     if (before) await before(ui);
-    await waitFor(() => current() && ui.doc.readyState === 'complete' && ui.available(), 'load-timeout');
+    await waitFor(() => current() && frame.contentDocument === ui.doc && ui.doc.readyState === 'complete' && ui.available(), 'load-timeout');
     checkValue(ui.doc.documentElement.lang.toLowerCase() === page.lang, 'page-language');
     checkValue(ui.doc.querySelector('link[rel=canonical]').href === 'https://phcode.dev' + page.path, 'navigation');
     return ui;
