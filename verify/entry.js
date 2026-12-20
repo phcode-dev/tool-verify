@@ -1,20 +1,12 @@
-import { assert, open, until, withDelay } from './controls.js';
+import { assert, open, withDelay } from './controls.js';
+import { run } from './journeys.js';
 
-export async function first(frame,item) {
-    const part = 'eyJ0eXA';
-    const ui = await open(frame, early => withDelay(item.delay, async () => {
-        for (const id of ['clearBtn','sampleChip','tabDecode','tabEncode','copyPayloadBtn']) {
-            assert(early.get(id).disabled,'controls');
-        }
-        if (item.id !== 'before') early.write('jwtInput',part);
+export async function first(frame, item) {
+    const ui = await open(frame, early => withDelay(item.delay, () => {
+        const buttons = early.doc.querySelectorAll('#clearBtn, [data-target^=hash]');
+        assert(buttons.length === 5 && [...buttons].every(node => node.disabled), 'controls');
+        if (item.id === 'paste') early.write('hashInput','Açaí 🎧');
     }));
-    if (item.id !== 'before') {
-        assert(ui.get('jwtInput').value === part, 'initial');
-        if (item.id === 'editing-locale') {
-            await ui.change('de');
-            assert(ui.get('jwtInput').value === part, 'active-language');
-        }
-    }
-    ui.click('sampleChip');
-    await until(() => ui.get('jwtPayload').value && ui.get('jwtHeader').value, 'recovery');
+    if (item.id === 'paste') assert(ui.get('hashInput').value === 'Açaí 🎧', 'initial');
+    await run(ui,'Açaí 🎧',3);
 }

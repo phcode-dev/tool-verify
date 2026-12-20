@@ -69,7 +69,7 @@ export async function copy(ui, target, expected, declined = false) {
     } });
     if (declined) doc.execCommand = () => false;
     click(target);
-    await until(() => typeof expected === 'function' ? expected(value) : value === expected, 'copy');
+    await until(() => value === expected, 'copy');
     if (declined) await until(() => [...doc.querySelectorAll('[role=status],[role=alert],[aria-live],.tool-toast')]
         .some(node => node.getClientRects().length && /blocked|fail|manual|couldn|unable/i.test(node.textContent)), 'copy');
 }
