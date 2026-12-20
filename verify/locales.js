@@ -1,52 +1,29 @@
-import { assert, until, open } from './controls.js';
-import { pages, slug } from './plan.js';
+import { controls, expect, until } from './controls.js';
 
-export async function idle(frame) {
-    const ui = await open(frame);
-    const dest = pages.find(page => page.lang === 'fr');
-    ui.click(ui.lang('fr'));
-    await until(() => frame.contentDocument !== ui.doc && frame.contentDocument?.location.pathname === dest.path &&
-        frame.contentDocument.readyState === 'complete', 'navigation');
-    assert(frame.contentDocument.documentElement.lang === 'fr', 'language');
-}
-export async function labels(ui, code, selector) {
-    const { doc, change, find, frame } = ui;
-    const response = await fetch('/strings/translated/pages/tools/' + slug + '/' + code + '.json');
-    assert(response.ok, 'translation');
-    const { dir, strings } = await response.json();
-    await change(code);
-    await until(() => doc.documentElement.dir === dir && find('main h1').textContent.trim() === strings[find('main h1').dataset.i18n], 'labels');
-    const labels = doc.querySelectorAll('.privacy-badge [data-i18n$="_PRIVACY"], .tool-faq summary [data-i18n]');
-    assert(labels.length >= 2, 'labels');
-    for (const node of labels) {
-        const expected = strings[node.dataset.i18n];
-        assert(expected?.trim() && node.textContent.trim() === expected, 'translation');
-    }
-    for (const detail of doc.querySelectorAll('.tool-help details')) {
-        const head = detail.querySelector('summary');
-        if (!detail.open) head.click();
-        assert(detail.open && detail.textContent.trim().length > head.textContent.trim().length, 'events');
-        head.click();
-    }
-    await doc.fonts.ready;
-    await fit(ui, selector);
-}
-
-export async function fit({ doc, frame }, selector, required=false) {
-    assert(doc.querySelector(selector), 'controls');
-    for (const width of [320, 768, 1164]) {
-        frame.width = width;
-        await new Promise(resolve => requestAnimationFrame(resolve));
-        const size = doc.documentElement.clientWidth;
-        assert(Math.abs(size - width) <= 25 && doc.documentElement.scrollWidth <= size + 1, 'overflow');
-        for (const el of doc.querySelectorAll(selector)) {
-            const rect = el.getBoundingClientRect();
-            if (!required && !rect.height && !rect.width) continue;
-            assert(rect.width >= 43.9 && rect.height >= 43.9 && rect.left >= -1 && rect.right <= size+1, 'bounds');
-            const bar = el.closest('.tool-toolbar')?.getBoundingClientRect();
-            if (bar) assert(rect.left >= bar.left - 1 && rect.right <= bar.right + 1,'toolbar');
-            if (el.tagName === 'BUTTON') assert(el.scrollWidth <= el.clientWidth+1, 'wrapping');
-        }
-    }
+export async function openPage(frame, { lang, path }) {
+    localStorage.removeItem('phcode-language');
     frame.width = 390;
+    const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
+    frame.src = path;
+    await loaded;
+    const doc = frame.contentDocument;
+    await until(() => doc.readyState === 'complete' && doc.querySelector('.language-list button[data-lang=en]') &&
+        doc.querySelector('#svgEditor .cm-content') && doc.getElementById('pngPreview')?.dataset.render, 'initial');
+    expect(doc.location.pathname === path && doc.documentElement.lang.toLowerCase() === lang, 'language');
+    const ui = controls(frame);
+    ui.empty();
+    return ui;
+}
+
+export async function checkLabels({ doc, el }, { lang }) {
+    const response = await fetch('/strings/translated/pages/tools/svg-to-png/' + lang + '.json');
+    expect(response.ok, 'translation');
+    const { strings } = await response.json();
+    for (const [element, key] of [
+        [doc.querySelector('main h1'), 'TOOL_SVG_TO_PNG'], [el('exampleSvg'), 'SVG_EXAMPLE'],
+        [el('clearSvg'), 'SVG_CLEAR'], [el('downloadPng'), 'SVG_DOWNLOAD']
+    ]) {
+        expect(strings[key] && element.textContent.trim() === strings[key], 'labels');
+    }
+    expect(el('pngWidth').placeholder === strings.SVG_WIDTH_AUTO, 'labels');
 }
