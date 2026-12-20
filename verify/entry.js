@@ -1,120 +1,53 @@
-import { pages } from './plan.js';
+import { pages, textMode } from './plan.js';
+import { controls, checkValue, waitFor } from './controls.js';
 
-const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-function requireResult(ok, code) {
-    if (!ok) throw Error(code);
-}
-async function until(test, code) {
-    const start = Date.now();
-    while (!test()) {
-        requireResult(Date.now() - start < 12000, code);
-        await wait(25);
-    }
-}
-
-// This uses the browser's native label activation, then supplies an in-memory
-// file. No OS dialog or real files on the device are used by this driver.
-function choose(doc, file) {
-    const win = doc.defaultView;
-    const input = doc.querySelector('main input[type=file]');
-    const label = input.labels[0];
-    const box = label.getBoundingClientRect();
-    requireResult(input && input.accept && !input.disabled && box.width >= 44 && box.height >= 44, 'controls');
-    let clicks = 0;
-    const intercept = event => { clicks++; event.preventDefault(); };
-    input.addEventListener('click', intercept);
-    label.click();
-    input.removeEventListener('click', intercept);
-    requireResult(clicks === 1, 'events');
-    const transfer = new win.DataTransfer();
-    // Keep the File and its ArrayBuffer in the same browser realm as the tool.
-    transfer.items.add(new win.File([file], file.name, { type: file.type }));
-    input.files = transfer.files;
-    input.dispatchEvent(new win.Event('change', { bubbles: true }));
-    return input;
-}
-
-export async function firstPick(frame) {
+export async function visit(frame, page = pages[0], before) {
     localStorage.removeItem('phcode-language');
+    const old = frame.contentDocument;
     frame.width = 390;
-    frame.height = 850;
-    let doc, input;
-    const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once:true }));
-    frame.src = pages[0].path;
-    try {
-        await until(() => {
-            doc = frame.contentDocument;
-            return doc?.readyState === 'interactive' && doc.querySelector('main input[type=file]');
-        }, 'initial');
-        await until(() => Array.from(doc.querySelectorAll('link[rel=stylesheet]')).every(el => el.sheet), 'layout');
-        input = choose(doc, await sample());
-        requireResult(input.files.length === 1, 'selection');
-    } finally {
-        const response = await fetch('/resume');
-        requireResult(response.status === 204, 'initial');
-    }
-    await loaded;
-    requireResult(frame.contentDocument === doc, 'navigation');
-    await until(() => input.files.length === 0 && converted(doc), 'sync');
+    frame.height = 864;
+    frame.src = page.path;
+    const current = () => {
+        const doc = frame.contentDocument;
+        return doc && doc !== old && doc.location.pathname === page.path &&
+            doc.getElementById('decodeBtn') && doc.getElementById('errorDisplay');
+    };
+    await waitFor(current, 'load-timeout');
+    const ui = controls(frame);
+    if (before) await before(ui);
+    await waitFor(() => current() && ui.doc.readyState === 'complete' && ui.available(), 'load-timeout');
+    checkValue(ui.doc.documentElement.lang.toLowerCase() === page.lang, 'page-language');
+    checkValue(ui.doc.querySelector('link[rel=canonical]').href === 'https://phcode.dev' + page.path, 'navigation');
+    return ui;
 }
 
-
-const sample = () => new File(['<svg xmlns="http://www.w3.org/2000/svg" width="27" height="19"><rect width="27" height="19" fill="olive"/></svg>'], 'hill.svg', { type:'image/svg+xml' });
-const converted = doc => doc.getElementById('pngFileName').textContent === 'hill.png' && doc.getElementById('pngSize').textContent === '27 × 19';
-
-async function waitForScript(slot) {
-    const end = Date.now() + 10000;
-    while (!(await fetch('/waiting/' + slot)).ok) {
-        requireResult(Date.now() < end, 'initial');
-        await wait(25);
-    }
-}
-
-export async function earlyEdit(frame, paste) {
-    const slot = paste ? 1 : 2;
-    const markup = '<svg xmlns="http://www.w3.org/2000/svg" width="31" height="17"><rect width="31" height="17" fill="#5588cc"/></svg>';
-    frame.width = 320;
-    const previous = frame.contentDocument;
-    frame.src = pages[0].path;
-    await waitForScript(slot);
-    let doc;
-    const el = id => doc.getElementById(id);
-    function fill(id, value) {
-        const control = el(id);
-        requireResult(!control.disabled && !control.readOnly && control.getBoundingClientRect().width, 'controls');
-        control.value = value;
-        control.dispatchEvent(new doc.defaultView.Event('input',{ bubbles:true }));
-    }
-    try {
-        await until(() => {
-            doc = frame.contentDocument;
-            return doc && doc !== previous && doc.readyState === 'interactive' && el('pngWidth') &&
-                [...doc.querySelectorAll('link[rel=stylesheet]')].every(link => link.sheet);
-        }, 'initial');
-        if (paste) {
-            fill('svgSource',markup);
-            fill('pngWidth','62');
-        } else {
-            requireResult(!el('svgFile').disabled && el('exampleSvg').disabled && el('clearSvg').disabled && el('downloadPng').disabled,'controls');
+export async function opening(frame, item) {
+    const { id, delay } = item;
+    const plain = 'Hello 6', code = 'V2VzdA==';
+    const ui = await visit(frame, pages[0], async controls => {
+        const { left, right, write, get } = controls;
+        await waitFor(async () => (await fetch('/waiting/' + delay)).ok, 'startup-timeout');
+        try {
+            for (const button of ['encodeBtn','decodeBtn','clearBtn', ...(textMode ? ['copyTextBtn','copyBase64Btn'] : ['copyBtn'])]) {
+                checkValue(get(button).disabled, 'controls');
+            }
+            if (id.startsWith('erase-')) {
+                const input = id.endsWith('left') ? left : right;
+                write(input,'discard');
+                write(input,'');
+            } else if (id !== 'locked') {
+                for (const side of id.split('-')) {
+                    if (side === 'left') write(left, plain);
+                    if (side === 'right') write(right, code);
+                }
+            }
+        } finally {
+            checkValue((await fetch('/resume/'+delay)).ok, 'events');
         }
-    } finally {
-        requireResult((await fetch('/resume/' + slot)).ok,'initial');
-    }
-    await until(() => doc.readyState === 'complete' && !el('exampleSvg').disabled,'initial');
-    if (!paste) el('exampleSvg').click();
-    await until(() => !el('downloadPng').disabled, 'sync');
-    requireResult(doc === frame.contentDocument,'navigation');
-    const image = el('pngCanvas');
-    if (paste) {
-        requireResult(el('svgSource').value === markup && el('pngWidth').value === '62', 'recovery');
-        requireResult(image.width === 62 && image.height === 34,'dimensions');
-        const px = image.getContext('2d').getImageData(16,13,1,1).data;
-        requireResult(px[0] === 85 && px[1] === 136 && px[2] === 204 && px[3] === 255, 'color');
-    } else {
-        requireResult(image.width === 64 && image.height === 64,'dimensions');
-    }
-    for (const action of [el('pngWidth'), doc.querySelector('.svg-png-options .tool-checkbox-label')]) {
-        const box = action.getBoundingClientRect();
-        requireResult(box.height >= 44 && box.width >= 44, 'bounds');
-    }
+    });
+    if (id === 'locked') checkValue(ui.left.value && ui.right.value, 'initial');
+    if (id.startsWith('erase-')) checkValue(ui.left.value === '' && ui.right.value === '', 'reset');
+    if (id.includes('left') && !id.startsWith('erase-')) checkValue(ui.left.value === plain);
+    if (id.includes('right') && !id.startsWith('erase-')) checkValue(ui.right.value === code);
+    ui.run(textMode ? ['Tea','VGVh'] : ['Tea #','Tea%20%23']);
 }
