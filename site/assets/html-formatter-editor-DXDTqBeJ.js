@@ -1,0 +1,1 @@
+import{createMarkdownCodeEditor as e}from"./markdown-code-editor-D_6W7oxj.js";function t(t){const o=t.parentElement,r=document.activeElement===t,n=t.scrollLeft,d=e(o,t,{labelId:t.id+"Label",syntax:"html",wrapLines:!1,syncOnEdit:!0});return t.hidden=!0,d.scroller.scrollLeft=n,r&&d.focus(),d}export{t as mountFormatterEditor};
