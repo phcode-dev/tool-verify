@@ -1,30 +1,48 @@
-import { textMode } from './plan.js';
-import { checkValue, waitFor } from './controls.js';
-import { visitor } from './locales.js';
+import { assert, copy } from './controls.js';
+import { labels } from './locales.js';
 
-export async function exercise(ui, test) {
-    const { right, left, win, doc, get, click, run, write, copyId } = ui;
-    if (test === 'decline-copy') {
-        let received;
-        Object.defineProperty(win.navigator, 'clipboard', { configurable:true, value:{
-            writeText: async value => { received = value; throw new win.DOMException('declined','NotAllowedError'); }
-        } });
-        doc.execCommand = () => false;
-        run(visitor);
-        click(copyId(false));
-        await waitFor(() => received === visitor[1], 'copy');
-        await waitFor(() => Array.from(doc.querySelectorAll('[role="status"],[role="alert"],[aria-live],.tool-toast'))
-            .some(el => el.getClientRects().length && /blocked|fail|manual|couldn|unable/i.test(el.textContent)), 'copy');
-        checkValue(right.value === visitor[1] && left.value === visitor[0], 'copy');
+export function instant(ui, number, iso) {
+    const { get, write, click } = ui;
+    write('timestampInput',String(number));
+    click('tsToDateBtn');
+    const visible = !!get('tsToDateResult').getClientRects().length;
+    if (iso == null) {
+        assert(!visible && get('tsToDateError').getClientRects().length && get('tsToDateError').textContent.trim(), 'recovery');
+        return;
+    }
+    assert(visible && get('resultISO').textContent === iso);
+    assert(get('resultLocal').textContent.trim() && get('resultUTC').textContent.trim(),'labels');
+}
+export function tryExample(ui, item) {
+    instant(ui,item.sample,item.iso);
+    if (item.iso == null) instant(ui,-2,'1969-12-31T23:59:58.000Z');
+}
+export async function retain(ui,code) {
+    const iso='2025-01-01T00:00:00.123Z';
+    instant(ui,1735689600123,iso);
+    await labels(ui,code,'main button[id], #offsetDirection button, #offsetUnit');
+    assert(ui.get('resultISO').textContent === iso && ui.get('timestampInput').value === '1735689600123', 'active-language');
+    assert(ui.get('tsToDateResult').getClientRects().length, 'active-language');
+    instant(ui,0,'1970-01-01T00:00:00.000Z');
+}
+export async function action(ui,id) {
+    const { click, get, write } = ui;
+    if (id === 'cutoff') {
+        for (const n of [-10000000001,-10000000000,10000000000,10000000001]) {
+            instant(ui,n,new Date(Math.abs(n) === 1e10 ? n*1000 : n).toISOString());
+        }
+    } else if (id === 'shift-origin') {
+        write('offsetValue','2');
+        write('offsetUnit','minutes');
+        click(ui.find('#offsetDirection [data-dir="1"]'));
+        for (const number of [1501000000,1503000000]) {
+            write('offsetSourceInput',String(number));
+            click('offsetApplyBtn');
+            assert(get('offsetResultTs').textContent === String(number+120));
+        }
     } else {
-        run(visitor);
-        const input = textMode ? right : left;
-        if (test === 'symbols') run(['1+2 /','1+2%20%2F'],true);
-        write(input, test === 'symbols' ? '%80' : test === 'other-bytes' ? '/w==' : 'T===');
-        click('decodeBtn');
-        await waitFor(() => get('errorDisplay').getClientRects().length && get('errorDisplay').textContent.trim(), 'recovery');
-        checkValue(textMode ? left.value === visitor[0] || !left.value : right.value === '', 'recovery');
-        run(visitor,true);
-        ui.reset();
+        instant(ui,0,'1970-01-01T00:00:00.000Z');
+        await copy(ui,'copyTsResultBtn',value => value?.includes('1970-01-01T00:00:00.000Z'),true);
+        assert(get('resultISO').textContent === '1970-01-01T00:00:00.000Z','copy');
     }
 }
