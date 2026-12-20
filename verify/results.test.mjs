@@ -74,7 +74,7 @@ test('only select specific emulator startup controls', () => {
         'decline-permission');
 });
 
-import { launchIOS } from './ios.mjs';
+import { launchIOS, openFailure } from './ios.mjs';
 
 test('simulator launch requires a visit and never retries a running test', async () => {
     for (const first of ['rejected', 'no request', 'late acknowledgement', 'arrived']) {
@@ -112,4 +112,43 @@ test('a missing first visit stays a bounded startup failure', async () => {
         assert.ok(elapsed <= 200000);
     }), /startup/);
     assert.equal(attempts, 3);
+});
+
+test('reserve a late launch for a simulator that rejects both early commands', async () => {
+    for (const ready of [95000, 120000]) {
+        let time = 0, arrived = false;
+        const attempts = [];
+        await launchIOS(async () => {
+            assert.equal(arrived, false);
+            attempts.push(time);
+            if (time < ready) throw Error('refused');
+            arrived = true;
+        }, () => arrived, async ms => { time += ms; });
+        assert.equal(arrived, true);
+        assert.equal(attempts.length, 3);
+        assert.ok(time <= 150000);
+    }
+});
+
+test('refused commands do not increase the startup budget or repeat a late visit', async () => {
+    let time = 0, attempts = 0;
+    const reject = async () => { attempts++; throw Error('refused'); };
+    const sleep = async ms => { time += ms; };
+    await assert.rejects(launchIOS(reject, () => false, sleep), /startup/);
+    assert.equal(attempts, 3);
+    assert.equal(time, 190000);
+    time = 0;
+    attempts = 0;
+    await launchIOS(reject, () => time >= 60000, sleep);
+    assert.equal(attempts, 2);
+    assert.equal(time, 60000);
+});
+
+test('only allowlisted simulator error categories can appear in logs', () => {
+    const stderr = 'before (domain=NSPOSIXErrorDomain, code=60): synthetic identifier';
+    assert.equal(openFailure({ stderr }), 'rejected NSPOSIXErrorDomain 60');
+    assert.equal(openFailure({ stderr, killed: true }), 'timeout');
+    assert.equal(openFailure({ stderr: '(domain=untrusted, code=90)' }), 'rejected');
+    assert.equal(openFailure({ stderr: '(domain=NSPOSIXErrorDomain, code=10000000)' }), 'rejected');
+    assert.equal(openFailure({ stderr: 'arbitrary content' }), 'rejected');
 });

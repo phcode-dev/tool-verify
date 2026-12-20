@@ -7,7 +7,7 @@ import { resolve } from 'node:path';
 import { contentType } from './content-type.mjs';
 import { fileURLToPath } from 'node:url';
 import { browserMatches, evidence } from './results.mjs';
-import { launchIOS } from './ios.mjs';
+import { launchIOS, openFailure } from './ios.mjs';
 import { launchAndroid } from './android.mjs';
 import { checkSnapshot } from './snapshot.mjs';
 import { cases, pages } from './plan.js';
@@ -119,7 +119,7 @@ if (engine === 'serve') {
                 try {
                     await exec('xcrun', ['simctl','openurl',process.env.SIMULATOR_ID,url], { timeout: 40000 });
                 } catch (error) {
-                    outcome = error.killed ? 'timeout' : 'rejected';
+                    outcome = openFailure(error);
                     throw error;
                 } finally {
                     // Never log simulator output, URLs, or device identifiers.
