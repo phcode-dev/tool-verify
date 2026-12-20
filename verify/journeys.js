@@ -1,30 +1,42 @@
-import { textMode } from './plan.js';
-import { checkValue, waitFor } from './controls.js';
-import { visitor } from './locales.js';
+import { assert, copy } from './controls.js';
+import { fit, labels } from './locales.js';
 
-export async function exercise(ui, test) {
-    const { right, left, win, doc, get, click, run, write, copyId } = ui;
-    if (test === 'decline-copy') {
-        let received;
-        Object.defineProperty(win.navigator, 'clipboard', { configurable:true, value:{
-            writeText: async value => { received = value; throw new win.DOMException('declined','NotAllowedError'); }
-        } });
-        doc.execCommand = () => false;
-        run(visitor);
-        click(copyId(false));
-        await waitFor(() => received === visitor[1], 'copy');
-        await waitFor(() => Array.from(doc.querySelectorAll('[role="status"],[role="alert"],[aria-live],.tool-toast'))
-            .some(el => el.getClientRects().length && /blocked|fail|manual|couldn|unable/i.test(el.textContent)), 'copy');
-        checkValue(right.value === visitor[1] && left.value === visitor[0], 'copy');
+const current = ui => ui.get('caseInput').value;
+export function transform(ui, text, mode, result) {
+    ui.write('caseInput',text);
+    ui.click(ui.find('[data-case-mode="'+mode+'"]'));
+    assert(current(ui) === result);
+}
+export async function tryExample(ui, { mode, sample }) {
+    // Writing styles preserve word boundaries. Code styles also split a change of case.
+    const input = mode === 'camel' ? 'river_stone'
+        : ['pascal', 'snake', 'constant', 'kebab'].includes(mode) ? 'riverStone' : 'rIVer stoNE';
+    transform(ui,input,mode,sample);
+    await copy(ui,'copyBtn',sample);
+    ui.click('undoBtn');
+    assert(current(ui) === input, 'recovery');
+}
+export async function retain(ui, code) {
+    const text = 'Blue Sky\nSea Salt';
+    if (!ui.get('perLineToggle').checked) ui.click('perLineToggle');
+    transform(ui,text,'lower','blue sky\nsea salt');
+    await labels(ui,code,'[data-case-mode], #copyBtn, #clearBtn, #downloadBtn, #undoBtn, label[for=perLineToggle]');
+    assert(ui.get('perLineToggle').checked && current(ui) === text.toLowerCase(),'active-language');
+    ui.click('undoBtn');
+    assert(current(ui) === text, 'recovery');
+    ui.click(ui.find('[data-case-mode="title"]'));
+    await fit(ui,'#titleStyle',true);
+}
+export async function action(ui, id) {
+    if (id === 'change-rules') {
+        transform(ui,'my_xml_parser_v2','camel','myXMLParserV2');
+        ui.write('preserveList','iOS');
+        transform(ui,'find iOS','title','Find iOS');
+        ui.write('titleStyle','chicago');
+        assert(ui.get('preserveList').value === 'iOS' && current(ui) === 'Find iOS');
     } else {
-        run(visitor);
-        const input = textMode ? right : left;
-        if (test === 'symbols') run(['1+2 /','1+2%20%2F'],true);
-        write(input, test === 'symbols' ? '%80' : test === 'other-bytes' ? '/w==' : 'T===');
-        click('decodeBtn');
-        await waitFor(() => get('errorDisplay').getClientRects().length && get('errorDisplay').textContent.trim(), 'recovery');
-        checkValue(textMode ? left.value === visitor[0] || !left.value : right.value === '', 'recovery');
-        run(visitor,true);
-        ui.reset();
+        transform(ui,'October Sky','upper','OCTOBER SKY');
+        await copy(ui,'copyBtn','OCTOBER SKY',true);
+        assert(current(ui) === 'OCTOBER SKY', 'copy');
     }
 }
