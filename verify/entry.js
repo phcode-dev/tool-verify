@@ -1,99 +1,113 @@
-import { ensure, waitFor, view, sample } from './controls.js';
-import { pages, toJson } from './plan.js';
+import { pages } from './plan.js';
 
-async function hold(frame, slot) {
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+function requireResult(ok, code) {
+    if (!ok) throw Error(code);
+}
+async function until(test, code) {
+    const start = Date.now();
+    while (!test()) {
+        requireResult(Date.now() - start < 12000, code);
+        await wait(25);
+    }
+}
+
+// This uses the browser's native label activation, then supplies an in-memory
+// file. No OS dialog or real files on the device are used by this driver.
+function choose(doc, file) {
+    const win = doc.defaultView;
+    const input = doc.querySelector('main input[type=file]');
+    const label = input.labels[0];
+    const box = label.getBoundingClientRect();
+    requireResult(input && input.accept && !input.disabled && box.width >= 44 && box.height >= 44, 'controls');
+    let clicks = 0;
+    const intercept = event => { clicks++; event.preventDefault(); };
+    input.addEventListener('click', intercept);
+    label.click();
+    input.removeEventListener('click', intercept);
+    requireResult(clicks === 1, 'events');
+    const transfer = new win.DataTransfer();
+    // Keep the File and its ArrayBuffer in the same browser realm as the tool.
+    transfer.items.add(new win.File([file], file.name, { type: file.type }));
+    input.files = transfer.files;
+    input.dispatchEvent(new win.Event('change', { bubbles: true }));
+    return input;
+}
+
+async function picture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 27;
+    canvas.height = 19;
+    const pen = canvas.getContext('2d', { willReadFrequently: true });
+    pen.fillStyle = 'olive';
+    pen.fillRect(0, 0, 27, 19);
+    const png = await new Promise(resolve => canvas.toBlob(resolve));
+    requireResult(png?.type === 'image/png', 'preview');
+    const url = URL.createObjectURL(png);
+    try {
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        requireResult(image.naturalWidth === 27 && image.naturalHeight === 19, 'preview');
+    } finally {
+        URL.revokeObjectURL(url);
+    }
+    return new File([png], 'hill.png', { type: png.type });
+}
+
+export async function firstPick(frame) {
     localStorage.removeItem('phcode-language');
     frame.width = 390;
-    frame.height = 840;
-    frame.src = (slot === 5 ? pages[1] : pages[0]).path;
-    await waitFor(async () => (await fetch('/waiting/' + slot)).status === 204, 'startup-timeout');
-    await waitFor(() => {
-        const d = frame.contentDocument;
-        return d && d.readyState !== 'loading' && d.getElementById('cjFile') &&
-            [...d.querySelectorAll('link[rel=stylesheet]')].every(node => node.sheet);
-    }, 'load-timeout');
-    const ui = view(frame);
-    await new Promise(resolve => ui.w.requestAnimationFrame(() => ui.w.requestAnimationFrame(resolve)));
-    return ui;
-}
-async function resume(slot) {
-    ensure((await fetch('/resume/' + slot)).status === 204, 'initial');
-}
-export async function welcome(frame) {
-    const ui = await hold(frame, 0);
+    frame.height = 850;
+    // Verify the generated input independently before opening the tool.
+    // File selection still happens while its application module is blocked.
+    const file = await sample();
+    let doc, input;
+    const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once:true }));
+    frame.src = pages[0].path;
     try {
-        ui.choose(sample);
-        ensure(ui.get('File').files.length === 1, 'initial');
-    } finally { await resume(0); }
-    await ui.done();
-    ensure(!ui.get('File').files.length && ui.val('Input') === sample, 'selection');
-}
-export async function basic(frame) {
-    const ui = view(frame);
-    try {
-        await waitFor(async () => (await fetch('/waiting/1')).status === 204, 'startup-timeout');
-        ensure(ui.get(toJson ? 'Output' : 'Input').getClientRects().length, 'controls');
-        ui.click('ClearBtn');
-        ui.write(sample.replace('Bonn', 'Osaka'));
-        await ui.done('Osaka');
-        ui.select('Delimiter', toJson ? ',' : ';');
-        await ui.done('Osaka');
-        ui.choose(sample);
-        await ui.done();
-    } finally { await resume(1); }
-    await waitFor(ui.loaded, 'load-timeout');
-    ensure(ui.val('Input') === sample);
-}
-export async function order(frame) {
-    for (const slot of [2, 3]) {
-        const ui = await hold(frame, slot);
-        const text = slot === 2 ? sample.replace('Bonn', 'Cork') : '';
-        try {
-            ui.choose(sample);
-            ui.write('x');
-            ui.write(text);
-            ensure(!ui.get('File').files.length, 'selection');
-        } finally { await resume(slot); }
-        await waitFor(ui.loaded, 'load-timeout');
-        if (text) await ui.done('Cork');
-        else ensure(ui.get('DownloadBtn').disabled && !ui.rows().length, 'reset');
-        ensure(ui.val('Input') === text);
-    }
-}
-export async function boot(frame) {
-    const ui = await hold(frame, 4);
-    try {
-        const buttons = [...ui.get('Workbench').querySelectorAll('button')].filter(button => button.getClientRects().length);
-        ensure(buttons.length >= 4 && buttons.every(button => button.disabled), 'initial');
-    } finally { await resume(4); }
-    await waitFor(ui.loaded, 'load-timeout');
-    ui.click('ExampleBtn');
-    await ui.done('Ada');
-    ui.click('ClearBtn');
-    ensure(!ui.val('Input') && !ui.val('Output'), 'reset');
-
-    const pending = await hold(frame, 5);
-    try {
-        await waitFor(() => !pending.get('ExampleBtn').disabled);
-        const help = [...pending.d.querySelectorAll('.tool-guide-row .tool-accordion-toggle')];
-        ensure(help.length === 2, 'controls');
-        for (const action of help) {
-            action.click();
-            ensure(!action.closest('.tool-guide-row').querySelector('details:not([open])'), 'controls');
+        await until(() => {
+            doc = frame.contentDocument;
+            return doc?.readyState === 'interactive' && doc.querySelector('main input[type=file]');
+        }, 'initial');
+        await until(() => Array.from(doc.querySelectorAll('link[rel=stylesheet]')).every(el => el.sheet), 'layout');
+        // A file picker cannot be clicked before the tool is visible. Wait
+        // for the iframe's own paint, not the parent or a blank animation
+        // frame. The case deadline stays active and the module stays held.
+        const win = doc.defaultView;
+        if (win.PerformanceObserver?.supportedEntryTypes?.includes('paint')) {
+            await new Promise(resolve => {
+                const observer = new win.PerformanceObserver(records => {
+                    if (!records.getEntries().some(e => e.name === 'first-contentful-paint')) return;
+                    observer.disconnect();
+                    resolve();
+                });
+                observer.observe({ type: 'paint', buffered: true });
+            });
+        } else {
+            await new Promise(resolve => win.requestAnimationFrame(() => win.requestAnimationFrame(resolve)));
         }
-        pending.choose(sample);
-        await pending.done();
-    } finally { await resume(5); }
-    await waitFor(pending.loaded, 'load-timeout');
-    const { strings } = await fetch(pages[0].delays[5]).then(r => r.json());
-    const expected = strings.TOOL_CJ_STATUS.replace('{0}', toJson ? 1 : 2).replace('{1}', toJson ? 3 : 2);
-    await waitFor(() => pending.get('Status').textContent === expected, 'labels');
-    const toggle = pending.d.querySelector('.tool-guide .tool-accordion-toggle');
-    ensure(toggle.title === strings.PRICING_FAQ_COLLAPSE_ALL && toggle.getAttribute('aria-label') === toggle.title, 'labels');
-    ensure(!pending.w.performance.getEntriesByType('resource').some(r =>
-        /^\/strings\/translated\/(en|es)\.json$/.test(new URL(r.name).pathname)), 'labels');
-    for (const action of pending.d.querySelectorAll('.tool-guide-row .tool-accordion-toggle')) {
-        ensure(action.title === strings.PRICING_FAQ_COLLAPSE_ALL && action.getAttribute('aria-label') === action.title &&
-            !action.closest('.tool-guide-row').querySelector('details:not([open])'), 'labels');
+        requireResult(doc.visibilityState === 'visible' && doc.readyState === 'interactive', 'initial');
+        requireResult((await fetch('/waiting')).status === 204, 'initial');
+        input = choose(doc, file);
+        requireResult(input.files.length === 1, 'selection');
+    } finally {
+        const response = await fetch('/resume');
+        requireResult(response.status === 204, 'initial');
+    }
+    await loaded;
+    requireResult(frame.contentDocument === doc, 'navigation');
+    try {
+        await until(() => input.files.length === 0 && converted(doc), 'sync');
+    } catch (error) {
+        // Only report the failed stage. Never print the page or file contents.
+        requireResult(input.files.length === 0, 'selection');
+        requireResult(!doc.querySelector('.tool-panel[aria-busy="true"]'), 'action-timeout');
+        requireResult(!doc.getElementById('ratioError').textContent, 'preview');
+        throw error;
     }
 }
+
+
+const sample = picture;
+const converted = doc => doc.getElementById('ratioValue').textContent === '27:19';

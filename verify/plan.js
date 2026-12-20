@@ -1,27 +1,30 @@
-// One direction is served in each run.
-export const slug = 'json-to-csv';
-const app = '/assets/tool-csv-json-BTr-xHWR.js';
-const editor = '/assets/json-code-editor-CFvGZkVZ.js';
-export const toJson = slug === 'csv-to-json';
-export const pages = ['en','es','de','pt-br','fr'].map(lang => ({
-    lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + slug + '.html',
-    delays: [app, editor, app, app, app, '/strings/translated/pages/tools/' + slug + '/es.json']
+// Public entry points and the additional languages offered in the menu.
+export const pages = ['en', 'fr', 'de', 'pt-br', 'es'].map(lang => ({
+    module: '/assets/builder-tool-aspect-ratio-calculator-5jPFIlg-.js', lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + 'aspect-ratio-calculator.html'
 }));
-export const cases = [
-    { id:'welcome-file' }, { id:'plain-input' }, { id:'edit-order' }, { id:'early-actions' }
+const translations = 'ar bg cs da de el en-gb es fa-ir fi fr gl hi hr hu id it ja ko lv ml nb nl pl pt-br pt-pt ro ru sk sr sv tr uk ur zh-cn zh-tw'.split(' ');
+
+const actions = [
+    'quick-start', 'turn-photo', 'fit-picture', 'all-buttons', 'pixel-ties', 'pixel-ceiling', 'digit-scripts',
+    'broken-original', 'broken-scale', 'camera-axes', 'keep-photo', 'upload-bounds', 'slow-picture',
+    'legacy-write', 'select-to-copy', 'focus-order', 'reflow', 'stay-local'
 ];
-for (const entry of ['paste','choose','drop']) {
-    for (const delimiter of ['comma','semicolon','tab']) {
-        for (const style of toJson ? ['flat','objects','numbers','deep'] : ['split','keep']) {
-            cases.push({ id:[entry,delimiter,style].join('-'), entry, delimiter, style });
+
+export const cases = [];
+for (const [a, b] of [[16, 9], [4, 5], [3, 2]]) {
+    for (const entry of ['fields', 'button', 'jpeg', 'webp', 'png']) {
+        for (const side of ['Width', 'Height']) {
+            for (const add of [0, 1]) {
+                cases.push({
+                    id: [entry, a + 'by' + b, side.toLowerCase(), add ? 'plus-one' : 'multiple'].join('-'),
+                    scale: { entry, a, b, side, add }
+                });
+            }
         }
     }
 }
+for (const id of actions) cases.push({ id });
+for (const code of translations) cases.push({ id: 'interface-' + code, code });
 
-for (const id of [
-    'reverse-choice','keep-language','clean-navigation','form-edges','import-errors',
-    'delayed-import','select-format','start-over','repair','copy-declined','help-and-files',
-    'data-boundary','distinct-columns','preserve-arrays','save-as','preview-boundary'
-]) cases.push({ id });
-const languages = 'ar bg cs da de el en-gb es fa-ir fi fr gl hi hr hu id it ja ko lv ml nb nl pl pt-br pt-pt ro ru sk sr sv tr uk ur zh-cn zh-tw';
-for (const code of languages.split(' ')) cases.push({ id:'locale-' + code, code });
+// Check the first interaction on a fresh document before any other case.
+cases.unshift({ id:'pending-picker' });

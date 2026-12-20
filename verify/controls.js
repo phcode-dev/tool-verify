@@ -1,119 +1,169 @@
 export const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
-export function ensure(valid, code = 'sync') {
-    if (!valid) throw Error(code);
+export function expect(ok, reason) {
+    if (!ok) throw Error(reason);
 }
-export async function waitFor(predicate, code = 'action-timeout') {
-    const until = performance.now() + 10500;
-    while (!await predicate()) {
-        ensure(performance.now() < until, code);
-        await pause(24);
+export async function until(ready, reason) {
+    const end = Date.now() + 9000;
+    while (!ready()) {
+        expect(Date.now() < end, reason);
+        await pause(20);
     }
 }
 
-import { toJson } from './plan.js';
-export const sample = toJson ? 'code,home.port,pieces\n091,Bonn,8' : '{"code":"091","stops":[{"port":"Bonn"},{"port":"Metz"}]}';
-export const suffix = toJson ? '.json' : '.csv';
-export function view(frame) {
-    const d = frame.contentDocument, w = d.defaultView;
-    const get = part => d.getElementById('cj' + part);
-    const val = part => get(part).value;
-    function click(part) {
-        const node = get(part);
-        ensure(node && node.getClientRects().length && !node.disabled, 'controls');
-        node.click();
+// Solid violet lossless WebP rectangles. Some browsers can only export PNG
+// and JPEG from a canvas, so supply all three WebP samples as encoded bytes.
+const violet = {
+    '112x63': 'UklGRiQAAABXRUJQVlA4TBcAAAAvb4APAAfQmhLVt/8BICH8v69E9D+FAwA=',
+    '21x14': 'UklGRh4AAABXRUJQVlA4TBEAAAAvFEADAAfQmhLVt/+BiOh/AAA=',
+    '28x35': 'UklGRh4AAABXRUJQVlA4TBEAAAAvG4AIAAfQmhLVt/+BiOh/AAA='
+};
+export async function imageBytes(w, h, kind = 'png') {
+    if (kind === 'webp') return Uint8Array.from(atob(violet[w + 'x' + h]), c => c.charCodeAt(0));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.fillStyle = '#4435be';
+    ctx.fillRect(0, 0, w, h);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/' + kind));
+    expect(blob?.type === 'image/' + kind, 'preview');
+    return new Uint8Array(await blob.arrayBuffer());
+}
+
+export const presets = {
+    '16:9': [1920, 1080], '4:3': [1600, 1200], '3:2': [1800, 1200],
+    '1:1': [1080, 1080], '4:5': [1080, 1350], '9:16': [1080, 1920]
+};
+
+export function controls(frame) {
+    const win = frame.contentWindow, doc = win.document;
+    const get = id => doc.getElementById('ratio' + id);
+    const text = id => get(id).textContent.trim();
+    const panel = doc.querySelector('.ratio-workbench');
+    function edit(name, value) {
+        const field = get(name);
+        expect(field.offsetWidth && !field.disabled && !field.readOnly, 'controls');
+        field.value = String(value);
+        field.dispatchEvent(new win.Event('input', { bubbles:true }));
+        expect(field.value === String(value), 'sync');
     }
-    function event(part, name) { get(part).dispatchEvent(new w.Event(name, { bubbles:true })); }
-    function select(part, choice) {
-        get(part).value = choice;
-        ensure(val(part) === choice, 'selection');
-        event(part, 'change');
+    function original(w, h) {
+        edit('Width', w);
+        edit('Height', h);
     }
-    function write(body) {
-        get('Input').value = body;
-        event('Input', 'input');
+    function choose(ratio) {
+        const button = panel.querySelector('[data-ratio="' + ratio + '"]');
+        expect(button.textContent.trim() === ratio && button.offsetWidth, 'controls');
+        button.click();
+        expect(button.getAttribute('aria-pressed') === 'true', 'selection');
     }
-    function choose(text, method = 'choose', stem = 'harbor.log') {
-        const input = get('File');
-        const bin = new w.DataTransfer();
-        for (const chunk of [].concat(text)) {
-            bin.items.add(new w.File([chunk], stem + (toJson ? '.csv' : '.json'), { type:'text/plain' }));
-        }
-        if (method === 'drop') {
-            const transfer = new w.Event('drop', { bubbles:true, cancelable:true });
-            Object.defineProperty(transfer, 'dataTransfer', { value:bin });
-            get('Workbench').dispatchEvent(transfer);
-            return;
-        }
-        let taps = 0;
-        const cancel = e => { e.preventDefault(); taps++; };
-        input.addEventListener('click', cancel);
-        const label = get('OpenBtn');
-        const rect = label.getBoundingClientRect();
-        ensure(Math.min(rect.width, rect.height) >= 44, 'bounds');
-        label.click();
-        input.removeEventListener('click', cancel);
-        ensure(taps === 1, 'events');
-        input.files = bin.files;
-        event('File', 'change');
+    function source(w, h) {
+        expect(get('Width').value === String(w) && get('Height').value === String(h), 'sync');
     }
-    async function paste(text) {
-        if (toJson) {
-            get('Source').open = true;
-            get('Input').focus();
-            write(text);
-            get('Input').blur();
+    // The caller supplies reduced proportions and independent expected pixels.
+    function check(ratio, x, y, hint = 'Hint', photo = false, spelling = {}) {
+        const [a, b] = ratio.split(':').map(Number);
+        const size = x + ' × ' + y + ' px', css = 'aspect-ratio: ' + a + ' / ' + b + ';';
+        expect(text('Value') === ratio && text('Compact') === ratio && get('Value').offsetWidth, 'preview');
+        expect(text('Size') === size && get('Size').offsetWidth && !get('CopySize').disabled, 'sync');
+        expect(get('NewWidth').value === (spelling.NewWidth ?? String(x)) &&
+            get('NewHeight').value === (spelling.NewHeight ?? String(y)), 'sync');
+        expect(text('Css') === css && get('Css').offsetWidth && !get('CopyCss').disabled, 'css');
+        expect(text(hint) && text('Rounding') === text(hint) && !text('InputHint'), 'labels');
+        expect(!panel.querySelector('[aria-invalid=true]'), 'controls');
+        const buttons = [...panel.querySelectorAll('[data-ratio]')];
+        expect(buttons.length === 6 && buttons.every(button =>
+            button.getAttribute('aria-pressed') === String(button.dataset.ratio === ratio)), 'selection');
+        const box = get('Frame').getBoundingClientRect();
+        expect(!get('Frame').hidden && (box.width > 0 || box.height > 0) &&
+            Math.abs(box.width * b - box.height * a) <= Math.max(a, b), 'preview');
+        const image = get('Image');
+        expect(photo ? !image.hidden && image.src.startsWith('blob:') && image.naturalWidth > 0 :
+            image.hidden && !image.hasAttribute('src'), 'preview');
+        return { size, css };
+    }
+    function reset() {
+        get('Reset').click();
+        source(1920, 1080);
+        check('16:9', 1280, 720);
+        expect(!text('Status') && !text('Error') && !panel.hasAttribute('aria-busy'), 'reset');
+    }
+    const writes = [];
+    function clipboard(writeText = async text => { writes.push(text); }) {
+        Object.defineProperty(win.navigator, 'clipboard', { configurable:true, value: writeText && { writeText } });
+    }
+    clipboard();
+    async function copy(name, expected) {
+        const button = get('Copy' + name), before = writes.length;
+        button.focus({ preventScroll:true });
+        button.click();
+        await until(() => text('Status') === text('Copied') && button.classList.contains('is-copied'), 'copy');
+        expect(text('Copied') && writes.length === before + 1 && writes[before] === expected, 'copy');
+    }
+
+    function file(data, kind = 'png') {
+        return new win.File([data], 'violet.' + kind, { type:'image/' + kind });
+    }
+    function send(files, drop = false) {
+        const transfer = new win.DataTransfer();
+        for (const f of files) transfer.items.add(f);
+        if (drop) {
+            for (const name of ['dragover', 'drop']) {
+                const event = new win.Event(name, { bubbles:true, cancelable:true });
+                Object.defineProperty(event, 'dataTransfer', { value:transfer });
+                expect(!get('Frame').dispatchEvent(event), 'events');
+                expect(panel.classList.contains('is-dragging') === (name === 'dragover'), 'events');
+            }
         } else {
-            const node = get('InputCode').querySelector('.cm-content');
-            node.focus();
-            const data = new w.DataTransfer();
-            data.setData('text/plain', text);
-            const action = new w.Event('paste', { bubbles:true, cancelable:true });
-            Object.defineProperty(action, 'clipboardData', { value:data });
-            node.dispatchEvent(action);
-            node.blur();
+            const input = get('File');
+            input.files = transfer.files;
+            input.dispatchEvent(new win.Event('change', { bubbles:true }));
+            expect(!input.value, 'controls');
         }
-        await waitFor(() => val('Input') === text, 'selection');
     }
-    const rows = () => [...get('Table').rows].map(r => [...r.cells].slice(1).map(n => n.textContent));
-    const done = async (keyword = 'Bonn') => {
-        await waitFor(() => !get('DownloadBtn').disabled && !get('CopyBtn').disabled && get('Table').textContent.includes(keyword));
-        ensure(!get('Error').getClientRects().length, 'recovery');
-    };
-    const loaded = () => get('ExampleBtn') && !get('ExampleBtn').disabled &&
-        d.querySelector('.cj-cm .cm-content') && d.querySelector('button.language-option[data-lang=es]');
-    async function language(code) {
-        const trigger = d.querySelector('button.language-option[data-lang="' + code + '"]');
-        ensure(trigger, 'language-menu');
-        trigger.click();
-        await waitFor(() => d.documentElement.lang === code, 'switch-timeout');
+    async function load(files, drop = false, error = '') {
+        const old = get('Image').src;
+        send(files, drop);
+        await until(() => !panel.hasAttribute('aria-busy'), 'preview');
+        expect(!text('Status') && text('Error') === (error ? text(error) : ''), 'recovery');
+        if (error || !files.length) {
+            expect(get('Image').src === old && (!error || text('Error')), 'recovery');
+        } else {
+            const img = get('Image');
+            expect(img.src !== old && img.src.startsWith('blob:') && !img.hidden, 'preview');
+            await img.decode();
+        }
     }
-    return { frame, d, w, get, val, click, select, write, choose, paste, rows, done, loaded, language };
+    async function photo(w, h, kind = 'png', drop = false) {
+        await load([file(await imageBytes(w, h, kind), kind)], drop);
+        expect(get('Image').naturalWidth === w && get('Image').naturalHeight === h, 'preview');
+        source(w, h);
+    }
+    return { win, doc, panel, get, text, edit, original, choose, source, check, reset, writes, clipboard, copy,
+        file, send, load, photo };
 }
 
-export async function convert(ui, item) {
-    ui.click('ClearBtn');
-    ensure(!ui.val('Input') && ui.get('CopyBtn').disabled, 'reset');
-    const sep = { comma:',', semicolon:';', tab:'\t' }[item.delimiter];
-    const choice = sep === '\t' ? 'tab' : sep;
-    if (!toJson || item.entry === 'paste') ui.select('Delimiter', choice);
-    const body = toJson ? sample.replaceAll(',', sep) : sample;
-    if (item.entry === 'paste') await ui.paste(body);
-    else ui.choose(body, item.entry);
-    await ui.done();
-    ensure(ui.val('Delimiter') === choice, 'selection');
-    if (toJson) {
-        const nest = ['deep','objects'].includes(item.style), number = ['deep','numbers'].includes(item.style);
-        if (ui.get('Rebuild').checked !== nest) ui.d.querySelector('label[for=cjRebuild]').click();
-        if (ui.get('ParseTypes').checked !== number) ui.d.querySelector('label[for=cjParseTypes]').click();
-        const [r] = JSON.parse(ui.val('Output'));
-        ensure(r.code === '091' && r.pieces === (number ? 8 : '8') &&
-            (nest ? r.home.port : r['home.port']) === 'Bonn' && Object.keys(r).length === 3, 'preview');
+export async function calculate(ui, { entry, a, b, side, add }) {
+    ui.reset();
+    const ratio = a + ':' + b;
+    const image = !['button', 'fields'].includes(entry);
+    if (image) await ui.photo(7 * a, 7 * b, entry, side === 'Height');
+    else if (entry === 'button') {
+        ui.choose('1:1');
+        ui.choose(ratio);
+        ui.source(...presets[ratio]);
     } else {
-        if (item.style === 'keep') ui.select('RowPath', '');
-        const expected = item.style === 'keep'
-            ? [['code','stops'],['091','[{"port":"Bonn"},{"port":"Metz"}]']]
-            : [['code','port'],['091','Bonn'],['091','Metz']];
-        ensure(JSON.stringify(ui.rows()) === JSON.stringify(expected), 'preview');
+        ui.original(43 * a, 43 * b);
+        ui.source(43 * a, 43 * b);
     }
-    ensure(ui.val('Input') === body && !ui.get('CopyBtn').disabled, 'selection');
+    // Start at an exact multiple, then move one pixel off that grid.
+    const byWidth = side === 'Width';
+    const value = 81 * (byWidth ? a : b) + add;
+    const other = value * (byWidth ? b / a : a / b);
+    expect(Number.isInteger(other) === !add, 'bounds');
+    ui.edit('New' + side, value);
+    const [x, y] = byWidth ? [value, Math.round(other)] : [Math.round(other), value];
+    const { size, css } = ui.check(ratio, x, y, add ? 'Round' : 'Hint', image);
+    await ui.copy('Size', size);
+    await ui.copy('Css', css);
 }
