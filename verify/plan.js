@@ -1,12 +1,14 @@
-export const slug = 'hash-generator';
-const script = '/assets/tool-hash-generator-BP4t4Et7.js';
-const opening = ['before', 'paste'];
-const messages = ['Vega','VEGA','Vega\n','Açaí 🎧','sky.txt','nautical.'.repeat(1800)];
-const examples = messages.map((sample,index) => ({ id:'check-' + index, sample, index }));
-const more = [];
+export const slug = 'sql-formatter';
+const script = '/assets/tool-sql-formatter-kpDLJ0xo.js';
+const opening = ['before','start-sql','discard-early','during-mount','typing-without-color'];
+const examples = [];
+for (const sample of ['sql','mysql','mariadb','postgresql','sqlite','transactsql','plsql','bigquery','snowflake','redshift']) {
+    for (const spaces of ['2','4']) examples.push({ id:sample+'-'+spaces, sample, spaces });
+}
+const more = ['discard-pending','dialect-toggle','forget-history','smaller-indent'];
 export const pages = ['en','es','de','fr','pt-br'].map(lang => ({
     lang, path:'/tools/' + (lang === 'en' ? '' : lang + '/') + slug + '.html',
-    delays:opening.map(() => script)
+    delays:[script,script,script,...opening.map(() => '/assets/sql-code-editor-DlDhfuHo.js')]
 }));
 export const cases = [
     ...opening.map((id, delay) => ({ id, delay })), ...examples,

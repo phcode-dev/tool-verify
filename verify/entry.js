@@ -1,12 +1,37 @@
-import { assert, open, withDelay } from './controls.js';
-import { run } from './journeys.js';
+import { assert, open, until, withDelay } from './controls.js';
 
 export async function first(frame, item) {
-    const ui = await open(frame, early => withDelay(item.delay, () => {
-        const buttons = early.doc.querySelectorAll('#clearBtn, [data-target^=hash]');
-        assert(buttons.length === 5 && [...buttons].every(node => node.disabled), 'controls');
-        if (item.id === 'paste') early.write('hashInput','Açaí 🎧');
-    }));
-    if (item.id === 'paste') assert(ui.get('hashInput').value === 'Açaí 🎧', 'initial');
-    await run(ui,'Açaí 🎧',3);
+    const query = 'select 570 as share from garden;';
+    const partial = item.id === 'during-mount' || item.id === 'typing-without-color';
+    const ui = await open(frame, async early => {
+        const { get, write, click } = early;
+        if (!partial) await withDelay(item.delay, () => {
+            for (const id of ['sqlClearBtn','sqlFormatBtn','sqlExampleBtn','sqlCopyBtn','sqlDownloadBtn']) {
+                assert(get(id).disabled,'controls');
+            }
+            if (item.id !== 'before') write('sqlInput',query);
+            if (item.id === 'discard-early') write('sqlInput','');
+        });
+        // The editor is requested on every visit, including startup checks.
+        // Observe and release that visit's request before starting the next.
+        await withDelay(3 + item.delay, async () => {
+            if (!partial) return;
+            await until(() => !get('sqlFormatBtn').disabled && early.lang('de'));
+            assert(!get('sqlInput').hidden,'initial');
+            get('sqlInput').focus();
+            write('sqlInput',query);
+            if (item.id === 'during-mount') await early.change('de');
+            click('sqlFormatBtn');
+            assert(get('sqlOutput').value.includes('570') && !get('sqlCopyBtn').disabled, 'recovery');
+            get('sqlInput').blur();
+        });
+    }, 'en', item.id === 'during-mount' ? 'de' : 'en');
+    if (item.id === 'discard-early') {
+        assert(!ui.get('sqlInput').value && !ui.get('sqlOutput').value && ui.get('sqlDownloadBtn').disabled, 'reset');
+    } else if (item.id !== 'before') {
+        assert(ui.get('sqlInput').value === query,'initial');
+        ui.click('sqlFormatBtn');
+        assert(ui.get('sqlOutput').value.includes('570'), 'sync');
+    }
+    await until(() => ui.find('#sqlInputEditor .cm-content'), 'initial');
 }
