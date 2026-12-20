@@ -1,51 +1,75 @@
-import { read, check, press } from './entry.js';
+import { pages, slug } from './plan.js';
 
-export function setIndent(doc, size) {
-    const field = read(doc, '#htmlIndentStyle');
-    if (!field.offsetWidth) press(doc, '.html-formatter-settings-disclosure summary');
-    check(field.offsetWidth && !field.disabled);
-    field.value = String(size);
-    field.dispatchEvent(new doc.defaultView.Event('change', { bubbles: true }));
-    check(field.value === String(size), 'selection');
+export function assert(condition, message='sync') {
+    if (!condition) throw Error(message);
 }
-
-function checkActionText(doc, button, dict) {
-    const label = read(button, 'span[data-i18n]');
-    const text = label?.firstChild;
-    check(text?.nodeType === 3 && text.length && text.data === dict[label.dataset.i18n], 'labels');
-    const box = button.getBoundingClientRect();
-    check(button.scrollWidth <= button.clientWidth + 1 &&
-        button.scrollHeight <= button.clientHeight + 1, 'overflow');
-    // A tall glyph can extend past its line box without being clipped.
-    const style = doc.defaultView.getComputedStyle(label);
-    check((style.overflowX === 'visible' || label.scrollWidth <= label.clientWidth + 1) &&
-        (style.overflowY === 'visible' || label.scrollHeight <= label.clientHeight + 1), 'overflow');
-    // Multiple lines are fine. Each word must fit on one line, even when a
-    // browser gives us several rectangles for different script runs.
-    const range = doc.createRange();
-    for (const word of text.data.matchAll(/\S+/gu)) {
-        range.setStart(text, word.index);
-        range.setEnd(text, word.index + word[0].length);
-        const parts = Array.from(range.getClientRects()).filter(r => r.width && r.height);
-        check(parts.length && parts.every(r => r.left >= box.left - 1 && r.right <= box.right + 1 &&
-            r.top >= box.top - 1 && r.bottom <= box.bottom + 1), 'overflow');
-        const midline = parts[0].top + parts[0].height / 2;
-        check(parts.every(r => r.top < midline && r.bottom > midline), 'wrapping');
+export async function until(test, message='action-timeout') {
+    const start = Date.now();
+    while (!await test()) {
+        assert(Date.now() - start < 12000, message);
+        await new Promise(resolve => setTimeout(resolve, 35));
     }
 }
 
-export async function checkActionRows(doc, dict) {
-    await doc.fonts.ready;
-    check(doc.defaultView.innerWidth === 320, 'layout');
-    const buttons = Array.from(doc.querySelectorAll('.html-formatter-actions > button'), button => {
-        checkActionText(doc, button, dict);
-        return button.getBoundingClientRect();
-    });
-    check(buttons.length === 4 && buttons.every(rect =>
-        rect.width >= 44 && rect.height >= 44 && rect.left >= 0 && rect.right <= 320), 'bounds');
-    for (const [a, b] of [[buttons[0], buttons[1]], [buttons[2], buttons[3]]]) {
-        check(Math.abs(a.top - b.top) <= 1 && Math.abs(a.height - b.height) <= 1 &&
-            (a.right <= b.left || b.right <= a.left), 'alignment');
+export async function open(frame, preflight, language = 'en') {
+    const page = pages.find(choice => choice.lang === language);
+    localStorage.removeItem('phcode-language');
+    frame.width = 390;
+    frame.height = 900;
+    const old = frame.contentDocument;
+    frame.src = page.path;
+    const current = () => {
+        const next = frame.contentDocument;
+        return next && next !== old && next.location.pathname === page.path && next.querySelector('.tool-help');
+    };
+    await until(current, 'load-timeout');
+    const doc = frame.contentDocument;
+    const win = doc.defaultView;
+    const get = id => doc.getElementById(id);
+    const find = selector => doc.querySelector(selector);
+    const lang = code => find('button.language-option[data-lang="'+code+'"]');
+    function write(id, value) {
+        const target = get(id);
+        assert(!target.disabled && !target.readOnly, 'controls');
+        target.value = value;
+        target.dispatchEvent(new win.Event(target.tagName === 'SELECT' ? 'change' : 'input', { bubbles:true }));
     }
-    check(Math.max(buttons[0].bottom, buttons[1].bottom) <= Math.min(buttons[2].top, buttons[3].top), 'layout');
+    function click(target) {
+        const node = typeof target === 'string' ? get(target) : target;
+        assert(node && !node.disabled, 'controls');
+        node.click();
+    }
+    async function change(code) {
+        if (doc.documentElement.lang.toLowerCase() !== code) {
+            click(lang(code));
+            await until(() => frame.contentDocument === doc && doc.documentElement.lang.toLowerCase() === code, 'active-language');
+        }
+    }
+    const ui = { doc, win, frame, get, find, lang, write, click, change };
+    if (preflight) await preflight(ui);
+    await until(() => doc.readyState === 'complete' && lang('es'), 'load-timeout');
+    assert(doc.documentElement.lang.toLowerCase() === language, 'page-language');
+    assert(find('link[rel=canonical]').href === 'https://phcode.dev' + page.path, 'navigation');
+    return ui;
+}
+export async function withDelay(slot, task) {
+    await until(async () => (await fetch('/waiting/'+slot)).ok, 'startup-timeout');
+    try { await task(); }
+    finally { assert((await fetch('/resume/'+slot)).ok, 'events'); }
+}
+
+export async function copy(ui, target, expected, declined = false) {
+    let value;
+    const { win, doc, click } = ui;
+    Object.defineProperty(win.navigator, 'clipboard', { configurable:true, value:{
+        writeText: async message => {
+            value = message;
+            if (declined) throw new win.DOMException('denied','NotAllowedError');
+        }
+    } });
+    if (declined) doc.execCommand = () => false;
+    click(target);
+    await until(() => value === expected, 'copy');
+    if (declined) await until(() => [...doc.querySelectorAll('[role=status],[role=alert],[aria-live],.tool-toast')]
+        .some(node => node.getClientRects().length && /blocked|fail|manual|couldn|unable/i.test(node.textContent)), 'copy');
 }

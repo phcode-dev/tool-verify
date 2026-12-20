@@ -1,42 +1,42 @@
-import { frame, read, check, until, press, open, paste, assertResult } from './entry.js';
-import { change } from './locales.js';
-import { setIndent } from './controls.js';
+import { assert, copy } from './controls.js';
+import { fit, labels } from './locales.js';
 
-export async function checkSettings() {
-    const doc = await open({ width: 360 });
-    const controls = () => Array.from(doc.querySelectorAll('.html-formatter-settings select'));
-    const panel = read(doc, '.html-formatter-settings-disclosure');
-    const summary = '.html-formatter-settings-disclosure summary';
-    const changeWidth = async (width, visible) => {
-        frame.width = width;
-        const pane = read(doc, '#htmlFormatterInputPane');
-        await until(() => doc.defaultView.innerWidth === width &&
-            pane.getAttribute('role') === (width > 900 ? 'region' : 'tabpanel'), 'layout');
-        check(panel.open === visible && controls().length === 3, 'layout');
-        for (const field of controls()) {
-            const box = field.getBoundingClientRect();
-            check(visible ? box.width >= 44 && box.height >= 44 : !box.height, 'bounds');
-        }
-    };
-    const original = '<aside><p>Harbor</p></aside>';
-    await change(doc, 'bg');
-    await paste(doc, original);
-    press(doc, '#htmlFormatBtn');
-    const output = space => '<aside>\n' + space + '<p>Harbor</p>\n</aside>';
-    await assertResult(doc, original, output('  '));
-    await changeWidth(360, false);
-    press(doc, summary);
-    for (const w of [320, 960, 390]) await changeWidth(w, true);
-    const options = () => controls().slice(1).map(field => field.value).join('/') +
-        '/' + read(doc, '#htmlPreserveNewlines').checked;
-    const fixed = options();
-    for (const [setting, pad] of [[4, '    '], ['tabs', '\t'], [2, '  ']]) {
-        setIndent(doc, setting);
-        await assertResult(doc, original, output(pad));
-        check(options() === fixed, 'selection');
+const current = ui => ui.get('caseInput').value;
+export function transform(ui, text, mode, result) {
+    ui.write('caseInput',text);
+    ui.click(ui.find('[data-case-mode="'+mode+'"]'));
+    assert(current(ui) === result);
+}
+export async function tryExample(ui, { mode, sample }) {
+    // Writing styles preserve word boundaries. Code styles also split a change of case.
+    const input = mode === 'camel' ? 'river_stone'
+        : ['pascal', 'snake', 'constant', 'kebab'].includes(mode) ? 'riverStone' : 'rIVer stoNE';
+    transform(ui,input,mode,sample);
+    await copy(ui,'copyBtn',sample);
+    ui.click('undoBtn');
+    assert(current(ui) === input, 'recovery');
+}
+export async function retain(ui, code) {
+    const text = 'Blue Sky\nSea Salt';
+    if (!ui.get('perLineToggle').checked) ui.click('perLineToggle');
+    transform(ui,text,'lower','blue sky\nsea salt');
+    await labels(ui,code,'[data-case-mode], #copyBtn, #clearBtn, #downloadBtn, #undoBtn, label[for=perLineToggle]');
+    assert(ui.get('perLineToggle').checked && current(ui) === text.toLowerCase(),'active-language');
+    ui.click('undoBtn');
+    assert(current(ui) === text, 'recovery');
+    ui.click(ui.find('[data-case-mode="title"]'));
+    await fit(ui,'#titleStyle',true);
+}
+export async function action(ui, id) {
+    if (id === 'change-rules') {
+        transform(ui,'my_xml_parser_v2','camel','myXMLParserV2');
+        ui.write('preserveList','iOS');
+        transform(ui,'find iOS','title','Find iOS');
+        ui.write('titleStyle','chicago');
+        assert(ui.get('preserveList').value === 'iOS' && current(ui) === 'Find iOS');
+    } else {
+        transform(ui,'October Sky','upper','OCTOBER SKY');
+        await copy(ui,'copyBtn','OCTOBER SKY',true);
+        assert(current(ui) === 'OCTOBER SKY', 'copy');
     }
-    press(doc, summary);
-    await changeWidth(960, true);
-    await changeWidth(320, false);
-    await assertResult(doc, original, output('  '));
 }

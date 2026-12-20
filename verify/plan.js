@@ -1,27 +1,17 @@
-const page = 'html-formatter';
-export const bundle = lang => '/strings/translated/pages/tools/' + page + '/' + lang + '.json';
-export const pages = ['en', 'de', 'es', 'fr', 'pt-br'].map(locale => ({
-    locale,
-    path: '/tools/' + (locale === 'en' ? '' : locale + '/') + page + '.html'
+export const slug = 'case-converter';
+const script = '/assets/tool-case-converter-D5FrDzvP.js';
+const opening = ['before', 'typed-name'];
+const outputs = { upper:'RIVER STONE', lower:'river stone', sentence:'River stone', capitalized:'River Stone',
+    title:'River Stone', camel:'riverStone', pascal:'RiverStone', snake:'river_stone', constant:'RIVER_STONE', kebab:'river-stone' };
+const examples = Object.entries(outputs).map(([mode,sample]) => ({ id:'change-'+mode, mode, sample }));
+const more = ['change-rules'];
+export const pages = ['en','es','de','fr','pt-br'].map(lang => ({
+    lang, path:'/tools/' + (lang === 'en' ? '' : lang + '/') + slug + '.html',
+    delays:opening.map(() => script)
 }));
-// Hold the application, Spanish labels and syntax editor independently.
-pages[0].delays = [
-    '/assets/builder-tool-html-formatter-ZxEbmJxg.js',
-    bundle('es'),
-    '/assets/html-formatter-editor-DXDTqBeJ.js'
-];
-
 export const cases = [
-    'start-in-textarea', 'spanish-feedback', 'advisory-locales', 'help-sections',
-    'broken-markup', 'repair-markup', 'preview-once', 'responsive-options'
-].map(id => ({ id }));
-
-for (const size of [2, 4, 'tabs']) {
-    for (const mark of ['"', "'"]) {
-        for (const finished of [true, false]) {
-            const style = mark === '"' ? 'double' : 'single';
-            const id = ['indent', size, style, finished ? 'closed' : 'open'].join('-');
-            cases.push({ id, mark, finished, size });
-        }
-    }
-}
+    ...opening.map((id, delay) => ({ id, delay })), ...examples,
+    { id:'direct-language' }, { id:'retain-input' }, ...more.map(id => ({ id })), { id:'copy-refused' }
+];
+const langs = 'ar bg cs da de el en-gb es fa-ir fi fr gl hi hr hu id it ja ko lv ml nb nl pl pt-br pt-pt ro ru sk sr sv tr uk ur zh-cn zh-tw';
+for (const code of langs.split(' ')) cases.push({ id:'interface-'+code, code });
