@@ -3,95 +3,123 @@ export function ensure(valid, code = 'sync') {
     if (!valid) throw Error(code);
 }
 export async function waitFor(predicate, code = 'action-timeout') {
-    const until = performance.now() + 10500;
+    const until = performance.now() + 9000;
     while (!await predicate()) {
         ensure(performance.now() < until, code);
         await pause(24);
     }
 }
+export const sample = '<shelf><item>Ink &amp; paper</item><tag/></shelf>';
+export function spaced(n = 2) {
+    const pad = ' '.repeat(n);
+    return '<shelf>\n' + pad + '<item>Ink &amp; paper</item>\n' + pad + '<tag/>\n</shelf>\n';
+}
 
 export function view(frame) {
     const d = frame.contentDocument, w = d.defaultView;
-    const get = id => d.getElementById(id);
-    const value = id => get(id).value;
-    const hit = id => {
-        const el = get(id);
-        ensure(el && !el.disabled && el.getClientRects().length, 'controls');
-        el.click();
-    };
-    const event = (id, name) => get(id).dispatchEvent(new w.Event(name, { bubbles:true }));
-    const set = (id, value) => {
-        get(id).value = value;
-        event(id, id === 'jsonIndent' ? 'change' : 'input');
-    };
-    const choose = (body, kind = 'choose') => {
-        const picker = get('jsonFile');
-        const list = new w.DataTransfer();
-        if (body !== null) list.items.add(new w.File([body], 'orchard-731.json', { type:'application/json' }));
-        if (kind === 'drop') {
-            const drop = new w.Event('drop', { bubbles:true, cancelable:true });
-            Object.defineProperty(drop, 'dataTransfer', { value:list });
-            d.querySelector('#jsonInputCode .cm-content').dispatchEvent(drop);
-        } else {
-            const label = picker.labels[0];
-            const rect = label.getBoundingClientRect();
-            ensure(rect.width >= 44 && rect.height >= 44, 'bounds');
-            let attempts = 0;
-            const track = event => { attempts++; event.preventDefault(); };
-            picker.addEventListener('click', track);
-            label.click();
-            picker.removeEventListener('click', track);
-            ensure(attempts === 1, 'events');
-            picker.files = list.files;
-            event('jsonFile', 'change');
+    const get = part => d.getElementById('xml' + part);
+    const val = part => get(part).value;
+    function click(part) {
+        const node = get(part);
+        ensure(node && node.getClientRects().length && !node.disabled, 'controls');
+        node.click();
+    }
+    function event(part, name) { get(part).dispatchEvent(new w.Event(name, { bubbles:true })); }
+    function indent(n) {
+        get('Indent').value = String(n);
+        event('Indent', 'change');
+    }
+    function write(text) {
+        get('Input').value = text;
+        event('Input','input');
+    }
+    function paste(text) {
+        const field = get('InputCode').querySelector('.cm-content');
+        field.focus();
+        const e = new w.Event('paste', { bubbles:true, cancelable:true });
+        const data = new w.DataTransfer();
+        data.setData('text/plain', text);
+        Object.defineProperty(e, 'clipboardData', {value:data});
+        field.dispatchEvent(e);
+        field.blur();
+    }
+    function choose(body = sample, method = 'choose', name = 'shelf.pack.xml') {
+        const input = get('File');
+        const bin = new w.DataTransfer();
+        bin.items.add(body instanceof w.File ? body : new w.File([body], name, {type:'application/xml'}));
+        if (method === 'drop') {
+            const transfer = new w.Event('drop', { bubbles:true, cancelable:true });
+            Object.defineProperty(transfer, 'dataTransfer', {value:bin});
+            d.querySelector('.tool-panel').dispatchEvent(transfer);
+            return;
         }
-    };
-    const paste = async text => {
-        const editor = d.querySelector('#jsonInputCode .cm-content');
-        editor.focus();
-        const input = new w.Event('paste', { bubbles:true, cancelable:true });
-        const transfer = new w.DataTransfer();
-        transfer.setData('text/plain', text);
-        Object.defineProperty(input, 'clipboardData', { value:transfer });
-        editor.dispatchEvent(input);
-        await waitFor(() => value('jsonInput') === text, 'selection');
-        editor.blur();
-    };
-    const done = async expected => {
-        await waitFor(() => get('jsonWorkbench').getAttribute('aria-busy') === 'false' &&
-            !get('jsonDownloadBtn').disabled && value('jsonOutput') === expected);
-        ensure(!get('errorDisplay').getClientRects().length, 'recovery');
-    };
-    const search = async (term, pointer) => {
-        set('jsonSearch', term);
-        await waitFor(() => value('jsonPointer') === pointer, 'selection');
-    };
-    const language = async lang => {
-        const el = d.querySelector('button.language-option[data-lang="' + lang + '"]');
-        ensure(el, 'language-menu');
-        el.click();
-        await waitFor(() => d.documentElement.lang === lang, 'switch-timeout');
-    };
-    const loaded = () => get('jsonWorkbench')?.hasAttribute('aria-busy') &&
-        d.querySelectorAll('.json-cm .cm-editor').length === 2 && d.querySelector('button.language-option[data-lang="es"]');
-    return { frame, d, w, get, value, hit, set, event, choose, paste, done, search, language, loaded };
+        let taps = 0;
+        const cancel = e => { e.preventDefault(); taps++; };
+        input.addEventListener('click', cancel);
+        const label = get('OpenBtn');
+        const rect = label.getBoundingClientRect();
+        ensure(Math.min(rect.width, rect.height) >= 44, 'bounds');
+        label.click();
+        input.removeEventListener('click', cancel);
+        ensure(taps === 1, 'events');
+        input.files = bin.files;
+        event('File', 'change');
+    }
+    async function done(text = spaced()) {
+        await waitFor(() => !get('DownloadBtn').disabled && !get('CopyBtn').disabled &&
+            val('Output') === text && !get('Error').getClientRects().length);
+    }
+    const loaded = () => !get('ExampleBtn')?.disabled && get('InputCode')?.querySelector('.cm-content') &&
+        get('OutputCode')?.querySelector('.cm-content') && d.querySelector('button.language-option[data-lang=es]');
+    async function language(code) {
+        const option = d.querySelector('button.language-option[data-lang="' + code + '"]');
+        ensure(option, 'language-menu');
+        option.click();
+        await waitFor(() => d.documentElement.lang === code, 'switch-timeout');
+    }
+    async function save(name, expected) {
+        const urls = new Map();
+        const original = w.URL.createObjectURL;
+        const proto = w.HTMLAnchorElement.prototype;
+        const clickLink = proto.click;
+        let link;
+        try {
+            w.URL.createObjectURL = blob => {
+                const url = original.call(w.URL, blob);
+                urls.set(url, blob);
+                return url;
+            };
+            proto.click = function() { link = { name:this.download, data:urls.get(this.href) }; };
+            click('DownloadBtn');
+            await waitFor(() => link, 'events');
+            ensure(link.name === name && link.data?.type.startsWith('application/xml'), 'selection');
+            const bytes = await link.data.arrayBuffer();
+            const text = new TextDecoder('utf-8', {fatal:true}).decode(bytes);
+            ensure(text === expected && text.length, 'preview');
+            return text;
+        } finally {
+            proto.click = clickLink;
+            w.URL.createObjectURL = original;
+        }
+    }
+    return {frame,d,w,get,val,click,indent,write,paste,choose,done,loaded,language,save};
 }
 
-export async function convert(ui, sample) {
-    const { entry, action, spacing } = sample;
-    const doc = { fruits: ['red plum','lime'], total: 2, fresh:true, extra:null };
-    const input = JSON.stringify(doc, null, 1);
-    const output = JSON.stringify(doc, null, spacing === 'tab' ? '\t' : +spacing);
-    ui.hit('clearBtn');
-    ui.set('jsonIndent', spacing);
-    if (entry === 'paste') await ui.paste(input);
-    else {
-        ui.choose(input, entry);
-        await ui.done(output);
-    }
-    ensure(ui.value('jsonInput') === input);
-    ui.hit(({ pretty:'formatBtn', check:'validateBtn', compact:'minifyBtn' })[action]);
-    await ui.done(action === 'compact' ? JSON.stringify(doc) : output);
-    ensure(JSON.stringify(JSON.parse(ui.value('jsonOutput'))) === JSON.stringify(doc));
-    ensure(!ui.get('copyOutputBtn').disabled, 'copy');
+export async function convert(ui, item) {
+    ui.click('ClearBtn');
+    ensure(!ui.val('Input') && ui.get('DownloadBtn').disabled, 'reset');
+    ui.indent(item.columns);
+    const pasted = item.entry === 'paste';
+    if (pasted) ui.paste(sample);
+    else ui.choose(sample, item.entry);
+    const formatted = spaced(item.columns);
+    await ui.done(formatted);
+    ensure(ui.val('Input') === sample, 'selection');
+    const expand = item.style === 'expand';
+    ui.click(expand ? 'FormatBtn' : 'MinifyBtn');
+    const expected = expand ? formatted : sample + '\n';
+    await ui.done(expected);
+    const saved = await ui.save((pasted ? '' : 'shelf.pack_') + (expand ? 'formatted' : 'minified') + '.xml', expected);
+    const doc = new DOMParser().parseFromString(saved, 'application/xml');
+    ensure(doc.querySelector('shelf > item')?.textContent === 'Ink & paper' && doc.querySelector('shelf > tag'), 'preview');
 }
