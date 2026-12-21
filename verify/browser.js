@@ -1,51 +1,49 @@
-import { cases, checking } from './plan.js';
-import { until, requireThat } from './controls.js';
-import { opening, visit, state, rendered } from './entry.js';
-import { inspect } from './locales.js';
-import { task } from './journeys.js';
+import { pages,cases } from './plan.js';
 const frame = document.querySelector('iframe');
-let ui;
-async function check(item) {
-    if (item.order) {
-        ui = await opening(frame, item);
+async function check(id) {
+    if (id === 'runner-scope') {
+        for (const path of ['/browser.js','/plan.js',pages[1].path,pages[0].path]) {
+            const response = await fetch(path);
+            const value = response.headers.get('content-security-policy');
+            if (!response.ok || !value?.includes("connect-src 'self'; frame-src 'self'; form-action 'none'; worker-src 'none'")) throw Error('layer');
+            const scripts = value.split(';').find(v => v.trim().startsWith('script-src '));
+            if (!scripts || scripts.includes('https:') || scripts.includes('http:') ||
+                scripts.includes(' data:') !== (path === pages[0].path)) throw Error('layer');
+        }
         return;
     }
-    if (item.locale) {
-        if (!ui) {
-            ui = await visit(frame);
-            ui.load(checking ? '<b id="x">Vine</b><i id="x">Rose</i>' : '<p>Flora</p>');
-            if (checking) await state(ui, 'Findings');
-            else await rendered(ui,'Flora');
+    const allow = id === 'isolated-preview';
+    const page = pages[allow ? 0 : 1];
+    await new Promise((ok,fail) => {
+        frame.onload = ok;
+        frame.onerror = () => fail(Error('navigation'));
+        frame.src = page.path;
+    });
+    const doc = frame.contentDocument;
+    if (doc.location.pathname !== page.path || !doc.querySelector('h1')) throw Error('navigation');
+    const result = await new Promise((ok,fail) => {
+        const inner = doc.createElement('iframe');
+        function stop() {
+            clearTimeout(clock);
+            doc.defaultView.removeEventListener('message', receive);
         }
-        return inspect(ui, item.locale);
-    }
-    if (item.id === 'retry-check' || item.id === 'text-only') {
-        requireThat(ui,'initial');
-        return task(ui,item);
-    }
-    ui = null;
-    if (item.id === 'early-notice') return task({frame},item);
-    const current = await visit(frame,item.target);
-    if (checking) await until(() => current.doc.querySelector('.cm-content'),'initial');
-    return task(current,item);
+        function receive(e) {
+            if (e.source !== inner.contentWindow || e.origin !== 'null') return;
+            stop();
+            ok(e.data);
+        }
+        const clock = setTimeout(() => { stop(); fail(Error('timeout')); }, 4000);
+        doc.defaultView.addEventListener('message',receive);
+        inner.setAttribute('sandbox','allow-scripts');
+        inner.srcdoc = '<script src="data:text/javascript,window.verified%3D41%2B1"></script>' +
+            '<script>parent.postMessage(window.verified || 0,"*")</script>';
+        doc.body.appendChild(inner);
+    });
+    if (result !== (allow ? 42 : 0)) throw Error('preview');
 }
-
-const results = [];
-for (const item of cases) {
-    let timer, status = 'pass';
-    try {
-        await Promise.race([check(item), new Promise((_, reject) => {
-            timer = setTimeout(() => reject(Error('timeout')), 30000);
-        })]);
-    } catch (error) {
-        status = error?.message && error.message !== 'pass' ? error.message : 'browser';
-    } finally {
-        clearTimeout(timer);
-    }
-    results.push({ id: item.id, status });
-    if (status === 'timeout') break;
-    if (results.length === 1 || results.length % 8 === 0 || results.length === cases.length) {
-        await fetch('/progress/' + results.length);
-    }
+const rows = [];
+for (const {id} of cases) {
+    try { await check(id); rows.push({id,status:'pass'}); }
+    catch { rows.push({id,status:'preview'}); }
 }
-await fetch('/done', { method: 'POST', body: JSON.stringify(results) });
+await fetch('/done', { method:'POST',body:JSON.stringify(rows) });

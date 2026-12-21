@@ -62,7 +62,10 @@ const server = createServer(async (req, res) => {
     const { path, prefix } = route;
     res.setHeader('Cache-Control', 'no-store');
     const permitted = workers.get(path)?.map(file => origin + prefix + file).join(' ') || "'none'";
-    res.setHeader('Content-Security-Policy', "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src 'self'; form-action 'none'; worker-src " + permitted);
+    // A sandboxed page preview inherits its document's script policy.
+    // Only opted-in, pinned documents can load their embedded scripts.
+    const embedded = pages.some(p => p.embeddedScripts === true && p.path === path) ? ' data:' : '';
+    res.setHeader('Content-Security-Policy', "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'" + embedded + "; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src 'self'; form-action 'none'; worker-src " + permitted);
     if (req.method === 'POST' && path === '/done' && req.headers.origin === origin && engine !== 'serve') {
         const agent = req.headers['user-agent'] || '';
         let body = '';
