@@ -1,33 +1,48 @@
-import { cases, checking } from './plan.js';
-import { until, requireThat } from './controls.js';
-import { opening, visit, state, rendered } from './entry.js';
-import { inspect } from './locales.js';
-import { task } from './journeys.js';
+import { pages, cases } from './plan.js';
 const frame = document.querySelector('iframe');
-let ui;
-async function check(item) {
-    if (item.order) {
-        ui = await opening(frame, item);
-        return;
-    }
-    if (item.locale) {
-        if (!ui) {
-            ui = await visit(frame);
-            ui.load(checking ? '<b id="x">Vine</b><i id="x">Rose</i>' : '<p>Flora</p>');
-            if (checking) await state(ui, 'Findings');
-            else await rendered(ui,'Flora');
+async function visit(page) {
+    await new Promise(resolve => {
+        frame.onload = resolve;
+        frame.src = page.path;
+    });
+    if (frame.contentWindow.location.pathname !== page.path) throw Error('navigation');
+}
+function calculate(path) {
+    return new Promise(resolve => {
+        let worker;
+        try {
+            worker = new frame.contentWindow.Worker(path, { type: 'module' });
+        } catch (error) {
+            if (error.name === 'SecurityError') resolve('blocked');
+            else throw error;
+            return;
         }
-        return inspect(ui, item.locale);
+        worker.onmessage = event => { worker.terminate(); resolve(event.data); };
+        worker.onerror = event => { event.preventDefault(); worker.terminate(); resolve('blocked'); };
+        worker.postMessage(41);
+    });
+}
+async function check({ id }) {
+    if (id === 'unavailable') {
+        await visit({ path: '/outage' + pages[0].path });
+        const result = calculate('/outage/assets/calc.js');
+        const start = Date.now();
+        while (!(await fetch('/waiting/0')).ok) {
+            if (Date.now() - start > 8000) throw Error('startup-timeout');
+            await new Promise(resolve => setTimeout(resolve, 50));
+        }
+        if (!(await fetch('/resume/0')).ok || await result !== 'blocked') throw Error('recovery');
+    } else if (id === 'retry') {
+        if (await calculate('/outage/assets/calc.js') !== 42) throw Error('recovery');
+        if (await calculate('/assets/calc.js') !== 'blocked') throw Error('isolation');
+    } else if (id === 'normal') {
+        await visit(pages[0]);
+        if (await calculate('/assets/calc.js') !== 42) throw Error('recovery');
+    } else {
+        if (id === 'default') await visit(pages[1]);
+        const path = id === 'unlisted' ? '/assets/other.js' : '/assets/calc.js';
+        if (await calculate(path) !== 'blocked') throw Error('controls');
     }
-    if (item.id === 'retry-check' || item.id === 'text-only') {
-        requireThat(ui,'initial');
-        return task(ui,item);
-    }
-    ui = null;
-    if (item.id === 'early-notice') return task({frame},item);
-    const current = await visit(frame,item.target);
-    if (checking) await until(() => current.doc.querySelector('.cm-content'),'initial');
-    return task(current,item);
 }
 
 const results = [];

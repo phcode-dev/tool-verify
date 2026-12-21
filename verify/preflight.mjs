@@ -10,3 +10,12 @@ export function startupPaths(runtimePaths, page) {
         return { path, unavailable, ...Promise.withResolvers(), pending: false, released: false };
     });
 }
+
+// A deliberately failed module can stay failed in a later frame in WebKit.
+// Separate its URL without changing site bytes or exposing any runner paths.
+export function routePath(request, runtimePaths) {
+    const prefix = '/outage';
+    if (!request.startsWith(prefix + '/')) return { path: request, prefix: '' };
+    const path = request.slice(prefix.length);
+    return runtimePaths.has(path) ? { path, prefix } : null;
+}

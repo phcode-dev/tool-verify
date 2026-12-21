@@ -1,4 +1,4 @@
-import { startupPaths } from './preflight.mjs';
+import { startupPaths, routePath } from './preflight.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -164,4 +164,16 @@ test('startup plan pins delayed resources and deliberately interrupted scripts',
         assert.throws(() => startupPaths(files, { delays: [item] }), /missing-startup-file/);
     }
     assert.throws(() => startupPaths(files, { delays: [{ missing: '/lang/es.json' }] }), /invalid-missing-asset/);
+});
+
+test('outage URLs serve only pinned site paths and keep worker paths separate', () => {
+    const files = new Set(['/tools/fixture.html', '/assets/worker.js']);
+    for (const path of files) {
+        assert.deepEqual(routePath(path, files), { path, prefix: '' });
+        assert.deepEqual(routePath('/outage' + path, files), { path, prefix: '/outage' });
+    }
+    for (const path of ['/done', '/check', '/browser.js', '/waiting/0', '/resume/0', '/.nojekyll',
+        '/assets/Worker.js', '/outage/assets/worker.js', '//assets/worker.js']) {
+        assert.equal(routePath('/outage' + path, files), null);
+    }
 });

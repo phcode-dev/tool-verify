@@ -1,4 +1,4 @@
-import { startupPaths } from './preflight.mjs';
+import { startupPaths, routePath } from './preflight.mjs';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { execFile } from 'node:child_process';
@@ -57,9 +57,11 @@ if (engine === '--check') {
 }
 const server = createServer(async (req, res) => {
     if (req.headers.host !== new URL(origin).host) return res.writeHead(403).end();
-    const path = new URL(req.url, origin).pathname;
+    const route = routePath(new URL(req.url, origin).pathname, runtimePaths);
+    if (!route) return res.writeHead(404).end();
+    const { path, prefix } = route;
     res.setHeader('Cache-Control', 'no-store');
-    const permitted = workers.get(path)?.map(file => origin + file).join(' ') || "'none'";
+    const permitted = workers.get(path)?.map(file => origin + prefix + file).join(' ') || "'none'";
     res.setHeader('Content-Security-Policy', "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src 'self'; form-action 'none'; worker-src " + permitted);
     if (req.method === 'POST' && path === '/done' && req.headers.origin === origin && engine !== 'serve') {
         const agent = req.headers['user-agent'] || '';
