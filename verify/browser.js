@@ -1,11 +1,12 @@
 import { cases } from './plan.js';
 import { visit } from './entry.js';
-import { inspect } from './locales.js';
+import { inspect, inspectControl } from './locales.js';
 import { checkTask, checkFile } from './journeys.js';
 const frame = document.querySelector('iframe');
 async function check(item) {
     const ui = await visit(frame, item);
     if (item.source) return checkFile(ui, item);
+    if (item.control) return inspectControl(ui, item);
     if (item.language) return inspect(ui, item.language);
     await checkTask(ui, item.id);
 }

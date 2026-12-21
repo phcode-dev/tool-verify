@@ -17,5 +17,12 @@ for (const id of [
     'suggest', 'small-panels', 'desktop-width', 'pocket-width', 'scroll-result', 'live-button',
     'keep-width', 'history', 'download-document',
 ]) cases.push({ id });
+for (const width of [320, 768, 1101, 1280]) {
+    const controls = ['Run', 'Download', 'Reset', 'Copy'];
+    if (width === 320) controls.push('ConsoleClose');
+    for (const control of controls) {
+        cases.push({ id: 'layout-ml-' + width + '-' + control, width, control });
+    }
+}
 const languages = 'ar bg cs da de el en-gb es fa-ir fi fr gl hi hr hu id it ja ko lv ml nb nl pl pt-br pt-pt ro ru sk sr sv tr uk ur zh-cn zh-tw';
 for (const language of languages.split(' ')) cases.push({ id:'draft-'+language, language });

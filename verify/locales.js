@@ -16,6 +16,24 @@ export async function change(ui, code) {
     return strings;
 }
 
+// Identify the failing dimension using fixed case names and reason codes.
+// Never print labels, document contents or browser-provided text.
+export async function inspectControl(ui, { width, control }) {
+    const { get, click, edit, phase, doc } = ui;
+    click('AutoRun');
+    edit('page', '<h1>Ginkgo</h1>');
+    await phase('paused');
+    await change(ui, 'ml');
+    await resize(ui, width);
+    if (control === 'ConsoleClose') {
+        click('ConsoleTab');
+        await until(() => get('Console').getClientRects().length, 'controls');
+    }
+    const box = get(control).getBoundingClientRect();
+    requireThat(box.width >= 43.9 && box.height >= 43.9, 'bounds');
+    requireThat(box.left >= -1 && box.right <= doc.documentElement.clientWidth + 1, 'overflow');
+}
+
 export async function inspect(ui, code) {
     const { get,click,edit,phase,pane,read,doc } = ui;
     const original = pane(), title = '<h1>Ginkgo</h1>';
