@@ -8,7 +8,7 @@ import { resolve } from 'node:path';
 import { contentType } from './content-type.mjs';
 import { fileURLToPath } from 'node:url';
 import { browserMatches, evidence } from './results.mjs';
-import { launchIOS, openFailure } from './ios.mjs';
+import { launchIOS, openFailure, safariDeadline } from './ios.mjs';
 import { launchAndroid } from './android.mjs';
 import { checkSnapshot } from './snapshot.mjs';
 import { sampleWord } from './sample.mjs';
@@ -37,6 +37,7 @@ let origin, timer, browser;
 let complete;
 let testing = false;
 let reported = 0;
+let lastProgress = 0;
 const report = new Promise(resolve => { complete = resolve; });
 // Worker permissions belong to the page that needs them. Accept only complete
 // script names from the already pinned site, never origins, blobs or patterns.
@@ -119,6 +120,7 @@ const server = createServer(async (req, res) => {
         if (Number.isInteger(count) && count > 0 && count <= cases.length) {
             if (count > reported && (engine === 'android' || engine === 'ios')) {
                 reported = count;
+                lastProgress = performance.now();
                 console.log('Completed checks ' + count + '/' + cases.length);
             }
             return res.writeHead(204).end();
@@ -193,7 +195,18 @@ if (engine === 'serve') {
             await (await context.newPage()).goto(url, { waitUntil: 'domcontentloaded' });
         }
         category = 'timeout';
-        const result = await Promise.race([report, new Promise(resolve => { timer = setTimeout(resolve, Math.min(600000, 180000 + cases.length * 2500)); })]);
+        const normal = Math.min(600000, 180000 + cases.length * 2500);
+        const start = performance.now();
+        const timeout = new Promise(resolve => {
+            function checkTime() {
+                const limit = engine === 'ios' ? safariDeadline(normal, lastProgress - start) : normal;
+                const remaining = start + limit - performance.now();
+                if (remaining <= 0) resolve();
+                else timer = setTimeout(checkTime, Math.ceil(remaining));
+            }
+            checkTime();
+        });
+        const result = await Promise.race([report, timeout]);
         if (!result) throw Error();
         category = 'wrong-browser';
         if (!browserMatches(engine, result.agent)) throw Error();

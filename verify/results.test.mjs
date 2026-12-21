@@ -75,7 +75,18 @@ test('only select specific emulator startup controls', () => {
         'decline-permission');
 });
 
-import { launchIOS, openFailure } from './ios.mjs';
+import { launchIOS, openFailure, safariDeadline } from './ios.mjs';
+
+test('Safari can finish while checks advance and still has a hard deadline', () => {
+    const budget = 180000 + 98 * 2500;
+    assert.equal(budget, 425000);
+    // The last report of the slow visit arrived four seconds before expiry.
+    assert.equal(safariDeadline(budget, 421000), 541000);
+    assert.equal(safariDeadline(budget, 0), budget);
+    assert.equal(safariDeadline(budget, 300000), budget);
+    assert.equal(safariDeadline(budget, 595000), 600000);
+    assert.equal(safariDeadline(600000, 600000), 600000);
+});
 
 test('simulator launch requires a visit and never retries a running test', async () => {
     for (const first of ['rejected', 'no request', 'late acknowledgement', 'arrived']) {

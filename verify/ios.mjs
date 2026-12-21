@@ -1,5 +1,11 @@
 import { setTimeout as delay } from 'node:timers/promises';
 
+// Keep the ordinary deadline unless Safari is still advancing. The driver
+// reports every eight cases. Never extend past the existing ten-minute cap.
+export function safariDeadline(normal, lastProgress) {
+    return Math.min(600000, Math.max(normal, lastProgress + 120000));
+}
+
 // An accepted openurl command does not prove that Safari reached the server.
 // Wait for its request. Never restart a test after the first visit.
 export async function launchIOS(open, visited, sleep = delay) {
