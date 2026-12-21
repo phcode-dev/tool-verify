@@ -8,17 +8,58 @@ export async function until(condition, reason = 'action-timeout') {
         await new Promise(resolve => setTimeout(resolve, 32));
     }
 }
-
-export function bounds(el, doc) {
-    const box = el.getBoundingClientRect();
-    requireThat(box.width >= 43.9 && box.height >= 43.9 && box.left >= -1 &&
-        box.right <= doc.documentElement.clientWidth + 1, 'bounds');
-}
-
-export async function resize(ui, width) {
-    ui.frame.width = width;
-    await until(() => ui.win.innerWidth === width, 'layout');
-    await ui.doc.fonts.ready;
-    await new Promise(resolve => ui.win.requestAnimationFrame(() => ui.win.requestAnimationFrame(resolve)));
-    requireThat(ui.doc.documentElement.scrollWidth <= ui.doc.documentElement.clientWidth + 1, 'overflow');
+export function uiFor(frame) {
+    const doc = frame.contentDocument;
+    const win = doc.defaultView;
+    const get = id => doc.getElementById(id);
+    const input = get('htInput');
+    const picker = get('htFile') || get('htmlFileInput');
+    const name = get('htName');
+    function click(id) {
+        const target = get(id);
+        requireThat(target && !target.disabled, 'controls');
+        target.click();
+    }
+    function data(body, fileName = 'list.csv') {
+        const transfer = new win.DataTransfer();
+        transfer.items.add(new win.File([body], fileName, { type: fileName.endsWith('.html') ? 'text/html' : 'text/plain' }));
+        return transfer;
+    }
+    function load(body, fileName) {
+        picker.files = data(body, fileName).files;
+        picker.dispatchEvent(new win.Event('change', { bubbles: true }));
+    }
+    function type(body) {
+        requireThat(!input.disabled && !input.readOnly && !input.hidden, 'controls');
+        input.value = body;
+        input.dispatchEvent(new win.Event('input', { bubbles: true }));
+    }
+    // Keep downloads in memory and capture the bytes linked by the generated anchor.
+    async function save(expectedName = 'table.html') {
+        const urls = new Map();
+        const create = win.URL.createObjectURL, link = win.HTMLAnchorElement.prototype;
+        const previous = link.click;
+        let result;
+        win.URL.createObjectURL = blob => {
+            const key = create.call(win.URL, blob);
+            urls.set(key, blob);
+            return key;
+        };
+        link.click = function () {
+            if (this.download) result = { bytes: urls.get(this.href), name: this.download };
+        };
+        try { click('htDownload'); }
+        finally {
+            link.click = previous;
+            win.URL.createObjectURL = create;
+        }
+        requireThat(result?.name === expectedName, 'labels');
+        requireThat(result.bytes?.type.startsWith('text/html'));
+        const markup = await result.bytes.text();
+        requireThat(/^<!doctype html>/i.test(markup), 'preview');
+        const saved = new DOMParser().parseFromString(markup, 'text/html');
+        requireThat(saved.querySelectorAll('table').length === 1 && !saved.querySelector('script'), 'preview');
+        return { markup, saved };
+    }
+    return { frame, doc, win, get, input, picker, name, click, data, load, type, save };
 }

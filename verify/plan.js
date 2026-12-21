@@ -1,28 +1,23 @@
-export const slug = 'html-editor';
-export const pages = ['en','fr','de','es','pt-br'].map(lang => ({
-    path:'/tools/' + (lang === 'en' ? '' : lang + '/') + slug + '.html',
-    embeddedScripts:true, lang
+export const slug = 'html-table-generator';
+export const pages = ['en','es','fr','de','pt-br'].map(lang => ({
+    lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + slug + '.html',
+    delays: Array(2).fill('/assets/builder-tool-html-table-generator-kgxdPpsL.js')
 }));
-export const cases = [];
-for (const auto of [true,false]) for (const source of ['page','theme','code']) {
-    for (const target of ['es','ar']) cases.push({
-        id: [auto ? 'live' : 'button', source, target].join('-'), auto, source, target
-    });
+export const cases = [
+    { id:'start-upload', pause:0 }, { id:'start-grid', pause:1 }
+];
+for (let n = 0; n < 64; n++) {
+    const mode = ['file','tabs','titles','side','colors','legend'].filter((_,bit) => n & (1 << bit));
+    cases.push({ id:'sheet-' + (mode.join('-') || 'plain'), mode });
 }
-for (const id of [
-    'switch-first', 'hold-code', 'result-page', 'download-fit', 'intro', 'continue-editing',
-    'short-source', 'on-demand', 'line-number', 'inline-button', 'restrictions', 'local-form',
-    'notice', 'time-limit', 'stay', 'reload', 'keep-focus', 'field',
-    'bar-s', 'bar-m', 'bar-l', 'reveal-log', 'parse', 'unfinished-run',
-    'suggest', 'small-panels', 'desktop-width', 'pocket-width', 'scroll-result', 'live-button',
-    'keep-width', 'history', 'download-document',
-]) cases.push({ id });
-for (const width of [320, 768, 1101, 1280]) {
-    const controls = ['Run', 'Download', 'Reset', 'Copy'];
-    if (width === 320) controls.push('ConsoleClose');
-    for (const control of controls) {
-        cases.push({ id: 'layout-ml-' + width + '-' + control, width, control });
-    }
-}
-const languages = 'ar bg cs da de el en-gb es fa-ir fi fr gl hi hr hu id it ja ko lv ml nb nl pl pt-br pt-pt ro ru sk sr sv tr uk ur zh-cn zh-tw';
-for (const language of languages.split(' ')) cases.push({ id:'draft-'+language, language });
+for (const key of [
+    'tour', 'angle-brackets', 'scripts-and-symbols', 'two-lines', 'prices', 'sparse',
+    'windows', 'jagged', 'unfinished', 'tall', 'oversize', 'long',
+    'many', 'discard', 'late-write', 'no-permission', 'big-snippet', 'small-window',
+    'side-headings', 'switch', 'rotation', 'recover', 'alter', 'multi-dot',
+    'replace', 'focus', 'open-saved', 'unclear', 'by-extension', 'drop-here',
+    'drop-away', 'drop-write', 'after-discard', 'erase-paste', 'drop-rows', 'drop-title',
+    'drop-tab', 'drop-discard', 'message-order',
+]) cases.push({ id:key });
+const choices = 'ar bg cs da de el en-gb es fa-ir fi fr gl hi hr hu id it ja ko lv ml nb nl pl pt-br pt-pt ro ru sk sr sv tr uk ur zh-cn zh-tw';
+for (const lang of choices.split(' ')) cases.push({ id:'in-'+lang, lang });
