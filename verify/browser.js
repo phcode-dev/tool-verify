@@ -2,8 +2,15 @@ import { cases } from './plan.js';
 import { visit } from './entry.js';
 import { inspect } from './locales.js';
 import { checkTask, checkFile } from './journeys.js';
-const frame = document.querySelector('iframe');
+let frame = document.querySelector('iframe');
 async function check(item) {
+    if (results.length) {
+        // Reset the browsing context between independent visits. Reloads and
+        // language changes inside a case must keep using that case's frame.
+        const fresh = document.createElement('iframe');
+        frame.replaceWith(fresh);
+        frame = fresh;
+    }
     const ui = await visit(frame, item);
     if (item.source) return checkFile(ui, item);
     if (item.language) return inspect(ui, item.language);
