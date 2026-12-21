@@ -1,83 +1,87 @@
-import { pages,cases } from './plan.js';
+import { cases, pages } from './plan.js';
+import { visit } from './entry.js';
+import { inspect } from './locales.js';
+import { task } from './journeys.js';
 const frame = document.querySelector('iframe');
-async function check(id) {
-    if (id === 'module-graph') {
-        await new Promise(resolve => {
-            frame.onload = resolve;
-            frame.src = pages[2].path;
-        });
-        const end = Date.now() + 10000;
-        while (frame.contentDocument.querySelector('output')?.value !== '42') {
-            if (Date.now() > end) throw Error('timeout');
-            await new Promise(resolve => setTimeout(resolve, 40));
-        }
-        const script = await fetch('/assets/module-check.js');
-        const permission = script.headers.get('content-security-policy').split(';')
-            .find(value => value.trim().startsWith('worker-src'));
-        if (permission.trim() !== 'worker-src ' + location.origin + '/assets/add.js ' +
-            location.origin + '/assets/scale.js') throw Error('layer');
-        return;
-    }
-    if (id === 'generated-document') {
-        const response = await fetch('/sample.docx');
-        const bytes = new Uint8Array(await response.arrayBuffer());
-        if (response.status !== 200 || bytes[0] !== 80 || bytes[1] !== 75 ||
-            !new TextDecoder().decode(bytes).includes('North pier')) throw Error('preview');
-        return;
-    }
-    if (id === 'picture-requests') {
-        const counts = async () => (await (await fetch('/counts')).json()).join(',');
-        if (await counts() !== '0,0,0,0') throw Error('initial');
-        const picture = await fetch('/media-blue.png');
-        const other = await fetch('/media-note.png');
-        if (new Uint8Array(await picture.arrayBuffer())[0] !== 137 ||
-            !(await other.text()).startsWith('<title>') || await counts() !== '1,1,0,0') throw Error('preview');
-        if ((await fetch('/missing-image.png')).status !== 404 || await counts() !== '1,1,0,0') throw Error('events');
-        return;
-    }
-    if (id === 'runner-scope') {
-        for (const path of ['/browser.js','/plan.js',pages[1].path,pages[0].path]) {
-            const response = await fetch(path);
-            const value = response.headers.get('content-security-policy');
-            if (!response.ok || !value?.includes("connect-src 'self'; frame-src 'self'; form-action 'none'; worker-src 'none'")) throw Error('layer');
-            const scripts = value.split(';').find(v => v.trim().startsWith('script-src '));
-            if (!scripts || scripts.includes('https:') || scripts.includes('http:') ||
-                scripts.includes(' data:') !== (path === pages[0].path)) throw Error('layer');
-        }
-        return;
-    }
-    const allow = id === 'isolated-preview';
-    const page = pages[allow ? 0 : 1];
-    await new Promise((ok,fail) => {
-        frame.onload = ok;
-        frame.onerror = () => fail(Error('navigation'));
-        frame.src = page.path;
-    });
-    const doc = frame.contentDocument;
-    if (doc.location.pathname !== page.path || !doc.querySelector('h1')) throw Error('navigation');
-    const result = await new Promise((ok,fail) => {
-        const inner = doc.createElement('iframe');
-        function stop() {
-            clearTimeout(clock);
-            doc.defaultView.removeEventListener('message', receive);
-        }
-        function receive(e) {
-            if (e.source !== inner.contentWindow || e.origin !== 'null') return;
-            stop();
-            ok(e.data);
-        }
-        const clock = setTimeout(() => { stop(); fail(Error('timeout')); }, 4000);
-        doc.defaultView.addEventListener('message',receive);
-        inner.setAttribute('sandbox','allow-scripts');
-        inner.srcdoc = '<script src="data:text/javascript,window.verified%3D41%2B1"></script>' +
-            '<script>parent.postMessage(window.verified || 0,"*")</script>';
-        doc.body.appendChild(inner);
-    });
-    if (result !== (allow ? 42 : 0)) throw Error('preview');
+
+async function check(item) {
+    const ui = await visit(frame, item.pause);
+    if (Number.isInteger(item.pause)) return;
+    if (item.lang) return inspect(ui, item.lang);
+    await task(ui, item);
 }
-const rows = [];
-for (const {id} of cases) {
-    try { await check(id); rows.push({id,status:'pass'}); }
-    catch { rows.push({id,status:'preview'}); }
+
+// Visit only the first part of the published form. No module has started yet.
+// The last edit may intentionally leave an empty draft.
+async function immediateInput(page, filename, independent) {
+    const response = await fetch(page.path);
+    if (!response.ok) throw Error('initial');
+    const raw = (await response.text()).split(/<main\b/i).at(1);
+    const file = /<input\b[^>]*\btype="file"[^>]*>/i.exec(raw);
+    const draft = /<textarea\b(?![^>]*\breadonly\b)[^>]*>[\s\S]*?<\/textarea>/i.exec(raw);
+    if (!draft || !file) throw Error('controls');
+    const last = token => token.index + token[0].length;
+    const fragment = raw.slice(Math.min(draft.index, file.index), Math.max(last(draft), last(file)));
+    if (/<(?:img|iframe|object|embed|link)\b|<script[^>]*\bsrc=/i.test(fragment)) throw Error('initial');
+    const target = document.createElement('iframe');
+    target.hidden = true;
+    document.body.append(target);
+    try {
+        const d = target.contentDocument, w = target.contentWindow;
+        d.open();
+        d.write('<!doctype html><body>' + fragment);
+        const box = d.querySelector('textarea:not([readonly])');
+        const open = d.querySelector('input[type=file]');
+        const pick = name => {
+            const selection = new w.DataTransfer();
+            selection.items.add(new w.File(['Orange'], name));
+            open.files = selection.files;
+            open.dispatchEvent(new w.Event('change', { bubbles: true }));
+            if (open.files[0]?.name !== name) throw Error('selection');
+        };
+        box.value = 'Apple';
+        for (const value of ['Pear', '']) {
+            pick(filename);
+            box.value = value;
+            box.dispatchEvent(new w.Event('input', { bubbles: true }));
+            if (open.files.length || box.value !== value) throw Error('selection');
+        }
+        if (independent) {
+            pick('letter.docx');
+            box.value = 'Apricot';
+            box.dispatchEvent(new w.Event('input', { bubbles: true }));
+            if (open.files[0]?.name !== 'letter.docx') throw Error('selection');
+        }
+        pick(filename);
+        d.close();
+    } finally {
+        target.remove();
+    }
 }
-await fetch('/done', { method:'POST',body:JSON.stringify(rows) });
+
+async function runVisit(item) {
+    if (item.id === 'start-grid') {
+        for (const route of pages) await immediateInput(route, 'draft.csv', false);
+    }
+    return check(item);
+}
+
+const results = [];
+for (const item of cases) {
+    let timer, status = 'pass';
+    try {
+        await Promise.race([runVisit(item), new Promise((_, reject) => {
+            timer = setTimeout(() => reject(Error('timeout')), 30000);
+        })]);
+    } catch (error) {
+        status = error?.message && error.message !== 'pass' ? error.message : 'browser';
+    } finally {
+        clearTimeout(timer);
+    }
+    results.push({ id: item.id, status });
+    if (status === 'timeout') break;
+    if (results.length === 1 || results.length % 8 === 0 || results.length === cases.length) {
+        await fetch('/progress/' + results.length);
+    }
+}
+await fetch('/done', { method: 'POST', body: JSON.stringify(results) });

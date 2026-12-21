@@ -1,0 +1,1 @@
+function n(n,t){try{if("function"!=typeof window.gtag)return;window.gtag("event",n,Object.assign({ab_variant:document.documentElement.dataset.abVariant||"none"},t||{}))}catch(a){}}function t(t,a,c){n("download_click",Object.assign({location:t,platform:a},c||{}))}function a(t,a){n("purchase_click",Object.assign({plan:t},a||{}))}export{t as a,a as b,n as t};
