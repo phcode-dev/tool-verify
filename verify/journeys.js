@@ -96,7 +96,7 @@ async function exportPage(ui) {
     await change(ui,'de');
     await ui.phase('paused');
     const html = await savedDocument(ui);
-    ok(html.includes(first) && html.includes(theme) && html.includes(last), 'preview');
+    ok(html.includes(first) && html.includes(theme) && html.includes(last), 'selection');
     const preview = document.createElement('iframe');
     preview.setAttribute('sandbox','allow-scripts');
     let content;
@@ -105,9 +105,12 @@ async function exportPage(ui) {
     }
     addEventListener('message', report);
     try {
+        // Cross-origin frames below the viewport can stop receiving animation
+        // frames. Keep the exported page visible while checking its first paint.
+        preview.style.cssText = 'position:fixed;top:0;left:0';
         preview.srcdoc = html;
         document.body.append(preview);
-        await until(() => content, 'preview');
+        await until(() => content, 'load-timeout');
         ok(content[0] === 'Birch' && content[1] === 'rgb(42, 68, 81)', 'css');
     } finally {
         preview.remove();
