@@ -35,16 +35,33 @@ let complete;
 let testing = false;
 let reported = 0;
 const report = new Promise(resolve => { complete = resolve; });
-// Hold the first response for each configured resource independently. No
-// response is rewritten. A test must observe a pending request before release.
-const delays = (pages[0].delays ?? [pages[0].module]).map(path => ({
-    path, ...Promise.withResolvers(), pending: false, released: false
-}));
+// Worker permissions belong to the page that needs them. Accept only complete
+// script names from the already pinned site, never origins, blobs or patterns.
+const workers = new Map();
+for (const page of pages) {
+    const paths = page.workers || [];
+    if (!Array.isArray(paths) || paths.some(path =>
+        !/^\/assets\/[A-Za-z0-9_-]+\.js$/.test(path) || !files.has(path))) {
+        throw Error('invalid-worker-list');
+    }
+    if (paths.length) workers.set(page.path, paths);
+}
+// Hold one response per planned interruption. Tests can resume it, but only
+// the checked-in plan can make a pinned asset unavailable for that request.
+const delays = (pages[0].delays ?? [pages[0].module]).map(item => {
+    const missing = item?.missing;
+    if (missing !== undefined && (!files.has(missing) || !/^\/assets\/[A-Za-z0-9_-]+\.js$/.test(missing))) {
+        throw Error('invalid-missing-asset');
+    }
+    return { path: missing ?? item, unavailable: missing !== undefined,
+        ...Promise.withResolvers(), pending: false, released: false };
+});
 const server = createServer(async (req, res) => {
     if (req.headers.host !== new URL(origin).host) return res.writeHead(403).end();
     const path = new URL(req.url, origin).pathname;
     res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('Content-Security-Policy', "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src 'self'; form-action 'none'; worker-src 'none'");
+    const permitted = workers.get(path)?.map(file => origin + file).join(' ') || "'none'";
+    res.setHeader('Content-Security-Policy', "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src 'self'; form-action 'none'; worker-src " + permitted);
     if (req.method === 'POST' && path === '/done' && req.headers.origin === origin && engine !== 'serve') {
         const agent = req.headers['user-agent'] || '';
         let body = '';
@@ -95,6 +112,7 @@ const server = createServer(async (req, res) => {
         if (slot) {
             slot.pending = true;
             await slot.promise;
+            if (slot.unavailable) return res.writeHead(404).end();
         }
     }
     if (!files.has(path)) return res.writeHead(404).end();
@@ -134,8 +152,8 @@ if (engine === 'serve') {
             const playwright = await import('playwright');
             browser = engine === 'edge' ? await playwright.chromium.launch({ channel: 'msedge' })
                 : await playwright[engine].launch();
-            // The loopback CSP blocks workers. Injecting a serviceWorker stub into
-            // a sandboxed document can itself raise a SecurityError in the preview.
+            // Leave the sandboxed document untouched. Only explicitly listed
+            // same-origin worker assets can load on the selected page.
             const context = await browser.newContext();
             await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
             await (await context.newPage()).goto(url, { waitUntil: 'domcontentloaded' });

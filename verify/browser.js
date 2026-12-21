@@ -1,29 +1,44 @@
-import { cases } from './plan.js';
-import { visit, opening } from './entry.js';
-import { idle, switchActive } from './locales.js';
-import { exercise } from './journeys.js';
+import { pages, cases } from './plan.js';
 const frame = document.querySelector('iframe');
-let ui;
-async function check(item) {
-    if (item.delay != null) return opening(frame,item);
-    if (item.id === 'visit-link') {
-        ui = null;
-        return idle(frame);
+async function visit(page) {
+    await new Promise(resolve => {
+        frame.onload = resolve;
+        frame.src = page.path;
+    });
+    if (frame.contentWindow.location.pathname !== page.path) throw Error('navigation');
+}
+function calculate(path) {
+    return new Promise(resolve => {
+        let worker;
+        try {
+            worker = new frame.contentWindow.Worker(path, { type: 'module' });
+        } catch (error) {
+            if (error.name === 'SecurityError') resolve('blocked');
+            else throw error;
+            return;
+        }
+        worker.onmessage = event => { worker.terminate(); resolve(event.data); };
+        worker.onerror = event => { event.preventDefault(); worker.terminate(); resolve('blocked'); };
+        worker.postMessage(41);
+    });
+}
+async function check({ id }) {
+    if (id === 'unavailable') {
+        await visit(pages[0]);
+        const result = calculate('/assets/calc.js');
+        const start = Date.now();
+        while (!(await fetch('/waiting/0')).ok) {
+            if (Date.now() - start > 8000) throw Error('startup-timeout');
+            await new Promise(resolve => setTimeout(resolve, 50));
+        }
+        if (!(await fetch('/resume/0')).ok || await result !== 'blocked') throw Error('recovery');
+    } else if (id === 'retry') {
+        if (await calculate('/assets/calc.js') !== 42) throw Error('recovery');
+    } else {
+        if (id === 'default') await visit(pages[1]);
+        const path = id === 'unlisted' ? '/assets/other.js' : '/assets/calc.js';
+        if (await calculate(path) !== 'blocked') throw Error('controls');
     }
-    if (item.code) {
-        ui ??= await visit(frame);
-        if (ui.doc.documentElement.lang !== 'en') await ui.language('en');
-        ui.reset();
-        return switchActive(ui,item.code);
-    }
-    if (item.pair) {
-        ui ??= await visit(frame);
-        ui.reset();
-        return ui.run(item.pair,!!item.back);
-    }
-    ui = null;
-    if (item.id === 'change-after-input') return switchActive(await visit(frame),'es');
-    return exercise(await visit(frame),item.id);
 }
 
 const results = [];
