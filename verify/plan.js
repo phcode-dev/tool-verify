@@ -7,3 +7,11 @@ export const cases = [
     { id:'ordinary-again' }, { id:'runner-scope' },
     { id:'generated-document' }, { id:'picture-requests' }
 ];
+
+const imports = ['/assets/add.js', '/assets/scale.js'];
+pages.push({
+    path: '/tools/modules.html',
+    workers: ['/assets/module-check.js', ...imports],
+    workerImports: { '/assets/module-check.js': imports }
+});
+cases.push({ id: 'module-graph' });

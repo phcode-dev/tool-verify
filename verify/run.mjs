@@ -48,6 +48,16 @@ for (const page of pages) {
         throw Error('invalid-worker-list');
     }
     if (paths.length) workers.set(page.path, paths);
+    // WebKit also checks the module worker response when it imports a script.
+    // Permit exact imports for that worker within this page's pinned paths.
+    for (const [owner, imports] of Object.entries(page.workerImports ?? {})) {
+        if (!paths.includes(owner) || workers.has(owner) ||
+            !Array.isArray(imports) || !imports.length ||
+            imports.some(path => path === owner || !paths.includes(path))) {
+            throw Error('invalid-worker-imports');
+        }
+        workers.set(owner, imports);
+    }
 }
 // Hold one response per planned interruption. Tests can resume it, but only
 // the checked-in plan can make a pinned asset unavailable for that request.

@@ -1,6 +1,23 @@
 import { pages,cases } from './plan.js';
 const frame = document.querySelector('iframe');
 async function check(id) {
+    if (id === 'module-graph') {
+        await new Promise(resolve => {
+            frame.onload = resolve;
+            frame.src = pages[2].path;
+        });
+        const end = Date.now() + 10000;
+        while (frame.contentDocument.querySelector('output')?.value !== '42') {
+            if (Date.now() > end) throw Error('timeout');
+            await new Promise(resolve => setTimeout(resolve, 40));
+        }
+        const script = await fetch('/assets/module-check.js');
+        const permission = script.headers.get('content-security-policy').split(';')
+            .find(value => value.trim().startsWith('worker-src'));
+        if (permission.trim() !== 'worker-src ' + location.origin + '/assets/add.js ' +
+            location.origin + '/assets/scale.js') throw Error('layer');
+        return;
+    }
     if (id === 'generated-document') {
         const response = await fetch('/sample.docx');
         const bytes = new Uint8Array(await response.arrayBuffer());
