@@ -1,3 +1,4 @@
+import { startupPaths } from './preflight.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -151,4 +152,16 @@ test('only allowlisted simulator error categories can appear in logs', () => {
     assert.equal(openFailure({ stderr: '(domain=untrusted, code=90)' }), 'rejected');
     assert.equal(openFailure({ stderr: '(domain=NSPOSIXErrorDomain, code=10000000)' }), 'rejected');
     assert.equal(openFailure({ stderr: 'arbitrary content' }), 'rejected');
+});
+
+test('startup plan pins delayed resources and deliberately interrupted scripts', () => {
+    const files = new Set(['/assets/main.js', '/assets/helper.js', '/lang/es.json']);
+    const paths = startupPaths(files, { delays: ['/assets/main.js', { missing: '/assets/helper.js' }, '/lang/es.json'] });
+    assert.deepEqual(paths.map(h => h.unavailable), [false, true, false]);
+    assert.equal(startupPaths(files, { module: '/assets/helper.js' })[0].path, '/assets/helper.js');
+    assert.deepEqual(startupPaths(files, {}), []);
+    for (const item of ['/assets/Main.js', '/assets/old.js', '/lang/xx.json', '/browser.js', { missing: '/assets/old.js' }]) {
+        assert.throws(() => startupPaths(files, { delays: [item] }), /missing-startup-file/);
+    }
+    assert.throws(() => startupPaths(files, { delays: [{ missing: '/lang/es.json' }] }), /invalid-missing-asset/);
 });

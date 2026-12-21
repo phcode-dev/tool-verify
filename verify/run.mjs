@@ -1,3 +1,4 @@
+import { startupPaths } from './preflight.mjs';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { execFile } from 'node:child_process';
@@ -27,6 +28,7 @@ if (files.get('/.nojekyll')?.length !== 0) throw Error('missing-or-invalid-publi
 checkSnapshot(files);
 files.delete('/.nojekyll'); // Include the marker in the digest and keep it off the HTTP server.
 if (!pages.length || pages.some(page => !files.has(page.path))) throw Error('missing-page');
+const runtimePaths = new Set(files.keys());
 for (const name of ['entry.js', 'browser.js', 'plan.js', 'controls.js', 'journeys.js', 'locales.js']) files.set('/' + name, readFileSync(new URL(name, import.meta.url)));
 const driver = '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<style>body{margin:0}iframe{border:0;display:block}</style><iframe height="960"></iframe><script type="module" src="/browser.js"></script>';
@@ -48,14 +50,11 @@ for (const page of pages) {
 }
 // Hold one response per planned interruption. Tests can resume it, but only
 // the checked-in plan can make a pinned asset unavailable for that request.
-const delays = (pages[0].delays ?? [pages[0].module]).map(item => {
-    const missing = item?.missing;
-    if (missing !== undefined && (!files.has(missing) || !/^\/assets\/[A-Za-z0-9_-]+\.js$/.test(missing))) {
-        throw Error('invalid-missing-asset');
-    }
-    return { path: missing ?? item, unavailable: missing !== undefined,
-        ...Promise.withResolvers(), pending: false, released: false };
-});
+const [delays] = pages.map(page => startupPaths(runtimePaths, page));
+if (engine === '--check') {
+    console.log('Verified pinned site, page paths, workers and startup dependencies.');
+    process.exit(0);
+}
 const server = createServer(async (req, res) => {
     if (req.headers.host !== new URL(origin).host) return res.writeHead(403).end();
     const path = new URL(req.url, origin).pathname;
