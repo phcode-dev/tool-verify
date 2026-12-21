@@ -1,58 +1,71 @@
 import { pages } from './plan.js';
-import { uiFor, requireThat as ok, until } from './controls.js';
+import { until, requireThat as ok } from './controls.js';
 
-export const sample = 'Color,Hex\nLilac,008\nPlum,015';
-export const cells = ['Color','Hex','Lilac','008','Plum','015'];
+const DRAFT = 'phcode.htmlEditor.draft.v1';
+const RUNNING = 'phcode.htmlEditor.running';
 
-export function grid(root) {
-    return Array.from(root.querySelectorAll('th,td'), cell => {
-        const copy = cell.cloneNode(true);
-        for (const br of copy.querySelectorAll('br')) br.replaceWith('\n');
-        return copy.textContent;
+export async function visit(frame, item, keep = false) {
+    // Unload before clearing a previous draft. The editor saves again on pagehide.
+    await new Promise(resolve => {
+        frame.onload = resolve;
+        frame.src = 'about:blank';
     });
-}
-
-export function compare(root, expected = cells) {
-    ok(JSON.stringify(grid(root)) === JSON.stringify(expected), 'preview');
-}
-
-export const finish = ui => until(() => !ui.get('htDownload').disabled && ui.get('htPreview').querySelector('table'), 'preview');
-
-export async function picture(ui) {
-    ui.click('htCodeBtn');
-    await until(() => !ui.get('htCode').hidden && ui.doc.querySelector('#htCode .cm-content'), 'controls');
-}
-
-export async function visit(frame, pause, viewer = false) {
+    frame.onload = null;
     localStorage.removeItem('phcode-language');
-    const destination = viewer ? '/tools/html-viewer.html' : pages[0].path;
-    const old = frame.contentDocument;
-    frame.width = 390;
-    frame.height = 826;
-    frame.src = destination;
-    await until(() => {
-        const doc = frame.contentDocument;
-        return doc && doc !== old && doc.location.pathname === destination && doc.querySelector('footer') &&
-            doc.getElementById(viewer ? 'htmlFileInput' : 'htInput');
-    }, 'navigation');
-    const ui = uiFor(frame);
-    if (Number.isInteger(pause)) {
-        await until(async () => (await fetch('/waiting/'+pause)).ok, 'startup-timeout');
-        try {
-            ok(ui.get('htExample').disabled && ui.get('htDownload').disabled, 'initial');
-            if (pause === 0) ui.load(sample,'first.csv');
-            else ui.type(sample);
-        } finally {
-            ok((await fetch('/resume/'+pause)).ok, 'events');
-        }
+    localStorage.setItem('ab_htmleditor_handoff_v1','edit');
+    if (!keep) localStorage.removeItem(DRAFT);
+    sessionStorage.removeItem(RUNNING);
+    const interrupted = item.id === 'unfinished-run';
+    if (interrupted) sessionStorage.setItem(RUNNING,'1');
+    const phone = ['small-panels','result-page','pocket-width','scroll-result','live-button','keep-width','download-fit'];
+    frame.width = phone.includes(item.id) ? 390 : 1280;
+    frame.height = 844;
+    frame.src = pages[0].path;
+    await until(() => frame.contentDocument?.getElementById('htmlEditorStatus') &&
+        frame.contentDocument.querySelector('#htmlEditorEditorHost .cm-content'), 'initial');
+    const doc = frame.contentDocument;
+    const win = doc.defaultView;
+    const get = key => doc.getElementById('htmlEditor'+key);
+    const click = key => {
+        const el = get(key);
+        ok(el && !el.disabled, 'controls');
+        el.click();
+    };
+    const phase = state => until(() => get('Status').dataset.state === state, 'preview');
+    const pane = () => doc.querySelector('.html-editor-preview-frame.is-visible');
+    const input = () => get('EditorHost').querySelector('.cm-content');
+    const read = () => [...input().querySelectorAll('.cm-line')].map(line => line.textContent).join('\n');
+    const logs = () => get('ConsoleList').textContent;
+    const tab = key => { if (get(key+'Tab').getClientRects().length) click(key+'Tab'); };
+    const pulse = key => {
+        const mac = /Mac|iPhone|iPad/.test(win.navigator.platform);
+        const code = key === ' ' ? 'Space' : 'Key' + key.toUpperCase();
+        input().dispatchEvent(new win.KeyboardEvent('keydown',{
+            key, code, metaKey:mac, ctrlKey:!mac, bubbles:true, cancelable:true, keyCode:key.toUpperCase().charCodeAt(0)
+        }));
+    };
+    function paste(part, text, append = false) {
+        tab('Code');
+        click(({page:'Html',theme:'Css',code:'Js'})[part]+'Tab');
+        const target = input();
+        target.focus();
+        if (!append) pulse('a');
+        const data = new win.DataTransfer();
+        data.setData('text/plain',text);
+        const event = new win.ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:data});
+        if (!event.clipboardData?.getData('text/plain')) event.clipboardData?.setData('text/plain',text);
+        ok(event.clipboardData?.getData('text/plain') === text && !target.dispatchEvent(event), 'events');
     }
-    await until(() => ui.doc.readyState === 'complete' && (viewer || !ui.get('htExample').disabled), 'load-timeout');
-    ok(ui.doc.querySelector('[rel=canonical]').href === 'https://phcode.dev' + destination, 'page-language');
-    if (Number.isInteger(pause)) {
-        await finish(ui);
-        compare(ui.get('htPreview'));
-        ok(ui.input.value === sample);
-        if (!pause) ok(ui.name.textContent === 'first.csv', 'labels');
+    function edit(part,text,append=false) {
+        paste(part,text,append);
+        if (!append) ok(read() === text,'selection');
     }
-    return ui;
+    const resizing = width => {
+        get('Viewport').value = String(width);
+        get('Viewport').dispatchEvent(new win.Event('change', { bubbles:true }));
+    };
+    await phase(interrupted ? 'paused' : 'success');
+    if (!interrupted) await until(pane,'preview');
+    ok(doc.documentElement.lang === 'en' && doc.querySelector('[rel=canonical]').href === 'https://phcode.dev'+pages[0].path, 'page-language');
+    return { get,click,phase,pane,input,read,logs,tab,pulse,edit,paste,resizing,frame,doc,win };
 }
