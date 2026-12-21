@@ -11,7 +11,7 @@ export async function until(test, message='action-timeout') {
     }
 }
 
-export async function open(frame, preflight, language = 'en') {
+export async function open(frame, preflight, language = 'en', displayed = language) {
     const page = pages.find(choice => choice.lang === language);
     localStorage.removeItem('phcode-language');
     frame.width = 390;
@@ -48,7 +48,7 @@ export async function open(frame, preflight, language = 'en') {
     const ui = { doc, win, frame, get, find, lang, write, click, change };
     if (preflight) await preflight(ui);
     await until(() => doc.readyState === 'complete' && lang('es'), 'load-timeout');
-    assert(doc.documentElement.lang.toLowerCase() === language, 'page-language');
+    assert(doc.documentElement.lang.toLowerCase() === displayed, 'page-language');
     assert(find('link[rel=canonical]').href === 'https://phcode.dev' + page.path, 'navigation');
     return ui;
 }
@@ -69,7 +69,7 @@ export async function copy(ui, target, expected, declined = false) {
     } });
     if (declined) doc.execCommand = () => false;
     click(target);
-    await until(() => value === expected, 'copy');
+    await until(() => typeof expected === 'function' ? expected(value) : value === expected, 'copy');
     if (declined) await until(() => [...doc.querySelectorAll('[role=status],[role=alert],[aria-live],.tool-toast')]
         .some(node => node.getClientRects().length && /blocked|fail|manual|couldn|unable/i.test(node.textContent)), 'copy');
 }

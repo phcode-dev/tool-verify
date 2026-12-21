@@ -28,6 +28,12 @@ export async function labels(ui, code, selector) {
         assert(detail.open && detail.textContent.trim().length > head.textContent.trim().length, 'events');
         head.click();
     }
+    await doc.fonts.ready;
+    await fit(ui, selector);
+}
+
+export async function fit({ doc, frame }, selector, required=false) {
+    assert(doc.querySelector(selector), 'controls');
     for (const width of [320, 768, 1164]) {
         frame.width = width;
         await new Promise(resolve => requestAnimationFrame(resolve));
@@ -35,8 +41,10 @@ export async function labels(ui, code, selector) {
         assert(Math.abs(size - width) <= 25 && doc.documentElement.scrollWidth <= size + 1, 'overflow');
         for (const el of doc.querySelectorAll(selector)) {
             const rect = el.getBoundingClientRect();
-            if (!rect.height && !rect.width) continue;
+            if (!required && !rect.height && !rect.width) continue;
             assert(rect.width >= 43.9 && rect.height >= 43.9 && rect.left >= -1 && rect.right <= size+1, 'bounds');
+            const bar = el.closest('.tool-toolbar')?.getBoundingClientRect();
+            if (bar) assert(rect.left >= bar.left - 1 && rect.right <= bar.right + 1,'toolbar');
             if (el.tagName === 'BUTTON') assert(el.scrollWidth <= el.clientWidth+1, 'wrapping');
         }
     }
