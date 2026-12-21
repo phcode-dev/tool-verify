@@ -1,48 +1,85 @@
-import { assert, copy } from './controls.js';
-import { labels } from './locales.js';
+import { assert, copy, until } from './controls.js';
+import { fit, labels } from './locales.js';
 
-export function instant(ui, number, iso) {
-    const { get, write, click } = ui;
-    write('timestampInput',String(number));
-    click('tsToDateBtn');
-    const visible = !!get('tsToDateResult').getClientRects().length;
-    if (iso == null) {
-        assert(!visible && get('tsToDateError').getClientRects().length && get('tsToDateError').textContent.trim(), 'recovery');
-        return;
-    }
-    assert(visible && get('resultISO').textContent === iso);
-    assert(get('resultLocal').textContent.trim() && get('resultUTC').textContent.trim(),'labels');
+const payload = ui => ui.get('jwtPayload').value;
+const header = ui => ui.get('jwtHeader').value;
+async function decodeSample(ui) {
+    ui.click('sampleChip');
+    await until(() => payload(ui) && header(ui));
+    assert(JSON.parse(header(ui)).typ === 'JWT' && JSON.parse(payload(ui)).sub, 'initial');
 }
-export function tryExample(ui, item) {
-    instant(ui,item.sample,item.iso);
-    if (item.iso == null) instant(ui,-2,'1969-12-31T23:59:58.000Z');
+export async function tryExample(ui, {algorithm,sample}) {
+    const { write, get, click } = ui;
+    const text = JSON.stringify({ name:sample, seq:19 });
+    const demo = 'local-example-key-for-test-data-only-' + algorithm;
+    click('tabEncode');
+    write('encPayload',text);
+    write('encSecret',demo);
+    write('encAlg',algorithm);
+    await until(async () => {
+        const parts = get('encodedToken').value.split('.');
+        if (parts.length !== 3 || !parts[2]) return false;
+        const encode = str => new TextEncoder().encode(str);
+        const key = await crypto.subtle.importKey('raw',encode(demo),
+            {name:'HMAC',hash:'SHA-'+algorithm.slice(2)},false,['verify']);
+        const bytes = Uint8Array.from(atob(parts[2].replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+        return crypto.subtle.verify('HMAC',key,bytes,encode(parts[0]+'.'+parts[1]));
+    });
+    const token = get('encodedToken').value;
+    assert(get('encPayload').value === text && get('encSecret').value === demo);
+    click('tabDecode');
+    write('jwtInput',token);
+    await until(() => header(ui) && JSON.parse(header(ui)).alg === algorithm && payload(ui) &&
+        JSON.parse(payload(ui)).name === sample && JSON.parse(payload(ui)).seq === 19);
+    assert(!localStorage.getItem('jwtInput') && !JSON.stringify(localStorage).includes(demo) &&
+        !JSON.stringify(sessionStorage).includes(demo), 'events');
 }
-export async function retain(ui,code) {
-    const iso='2025-01-01T00:00:00.123Z';
-    instant(ui,1735689600123,iso);
-    await labels(ui,code,'main button[id], #offsetDirection button, #offsetUnit');
-    assert(ui.get('resultISO').textContent === iso && ui.get('timestampInput').value === '1735689600123', 'active-language');
-    assert(ui.get('tsToDateResult').getClientRects().length, 'active-language');
-    instant(ui,0,'1970-01-01T00:00:00.000Z');
+export async function retain(ui, code) {
+    await decodeSample(ui);
+    const values = [ui.get('jwtInput').value, header(ui), payload(ui)];
+    await labels(ui,code,'#sampleChip,#tabDecode,#tabEncode,#copyPayloadBtn,#copyHeaderBtn,#clearBtn');
+    assert(values[0] === ui.get('jwtInput').value && header(ui) === values[1] && payload(ui) === values[2], 'active-language');
+    ui.click('tabEncode');
+    await fit(ui,'#encAlg',true);
+    ui.click('tabDecode');
+    assert(ui.get('jwtInput').value === values[0] && payload(ui) === values[2], 'active-language');
+    ui.click('clearBtn');
+    assert(!ui.get('jwtInput').value && !header(ui) && !payload(ui), 'reset');
 }
-export async function action(ui,id) {
-    const { click, get, write } = ui;
-    if (id === 'cutoff') {
-        for (const n of [-10000000001,-10000000000,10000000000,10000000001]) {
-            instant(ui,n,new Date(Math.abs(n) === 1e10 ? n*1000 : n).toISOString());
+export async function action(ui, id) {
+    const { get, click, write } = ui;
+    if (id === 'clock') {
+        click('tabEncode');
+        const obj = { name:'Clock',iat:1696070000,exp:1696070010,nbf:1696070001 };
+        write('encPayload',JSON.stringify(obj));
+        await until(() => {
+            const encoded = get('encodedToken').value.split('.')[1];
+            return encoded && JSON.parse(atob(encoded)).exp === obj.exp;
+        });
+        const token = get('encodedToken').value;
+        click('tabDecode');
+        write('jwtInput',token);
+        await until(() => /expired/i.test(get('jwtStatus').textContent));
+        for(const key of ['Exp','Iat','Nbf']) {
+            assert(get('jwt'+key).textContent.includes('2023') && JSON.parse(payload(ui))[key.toLowerCase()] === obj[key.toLowerCase()]);
         }
-    } else if (id === 'shift-origin') {
-        write('offsetValue','2');
-        write('offsetUnit','minutes');
-        click(ui.find('#offsetDirection [data-dir="1"]'));
-        for (const number of [1501000000,1503000000]) {
-            write('offsetSourceInput',String(number));
-            click('offsetApplyBtn');
-            assert(get('offsetResultTs').textContent === String(number+120));
-        }
+    } else if (id === 'non-text') {
+        await decodeSample(ui);
+        write('jwtInput','eyJ0eXAiOiJKV1QifQ._w.Zg');
+        await until(() => get('errorDisplay').getClientRects().length && !payload(ui) && !header(ui),'recovery');
+        await decodeSample(ui);
+    } else if (id === 'keep-claims') {
+        click('tabEncode');
+        const text = '{"city":"Lima"}', demo = 'fictional-sample-keys-only-2026';
+        write('encPayload',text);
+        write('encSecret',demo);
+        write('encAlg','HS512');
+        assert(get('encSecret').value === demo && get('encPayload').value === text);
+        await until(() => get('encodedToken').value.split('.')[2]?.length === 86);
     } else {
-        instant(ui,0,'1970-01-01T00:00:00.000Z');
-        await copy(ui,'copyTsResultBtn',value => value?.includes('1970-01-01T00:00:00.000Z'),true);
-        assert(get('resultISO').textContent === '1970-01-01T00:00:00.000Z','copy');
+        await decodeSample(ui);
+        const initial = payload(ui);
+        await copy(ui,'copyPayloadBtn',initial,true);
+        assert(initial === payload(ui),'copy');
     }
 }
