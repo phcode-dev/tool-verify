@@ -1,59 +1,72 @@
-import { pages, textMode } from './plan.js';
-import { controls, checkValue, waitFor } from './controls.js';
+import { pages, checking } from './plan.js';
+import { uiFor, requireThat, until } from './controls.js';
 
 export async function visit(frame, page = pages[0], before) {
     localStorage.removeItem('phcode-language');
+    localStorage.removeItem('phoenix-html-viewer-preview:v1');
     const old = frame.contentDocument;
     frame.width = 390;
-    frame.height = 864;
+    frame.height = 840;
     frame.src = page.path;
-    return readyPage(frame, page, old, before);
+    return ready(frame, old, page, before);
 }
-
-// Navigation can commit before the parser has created the document element.
-// Reuse the destination reached by the visitor, including its real load state.
-export async function readyPage(frame, page, old, before) {
-    const current = () => {
+export async function ready(frame, old, page, before) {
+    await until(() => {
         const doc = frame.contentDocument;
         return doc && doc !== old && doc.location.pathname === page.path &&
-            doc.getElementById('decodeBtn') && doc.getElementById('errorDisplay');
-    };
-    await waitFor(current, 'load-timeout');
-    const ui = controls(frame);
+            doc.querySelector('footer') && doc.getElementById(checking ? 'hvClear' : 'clearBtn');
+    }, 'navigation');
+    const ui = uiFor(frame);
     if (before) await before(ui);
-    await waitFor(() => current() && frame.contentDocument === ui.doc && ui.doc.readyState === 'complete' && ui.available(), 'load-timeout');
-    checkValue(ui.doc.documentElement.lang.toLowerCase() === page.lang, 'page-language');
-    checkValue(ui.doc.querySelector('link[rel=canonical]').href === 'https://phcode.dev' + page.path, 'navigation');
+    await until(() => ui.doc.readyState === 'complete' &&
+        !ui.get(checking ? 'hvExample' : 'loadSampleBtn').disabled, 'load-timeout');
+    requireThat(ui.doc.documentElement.lang.toLowerCase() === page.lang &&
+        ui.doc.querySelector('[rel=canonical]').href === 'https://phcode.dev'+(page.canonical || page.path), 'page-language');
     return ui;
 }
-
+export const waitSlot = i => until(async () => (await fetch('/waiting/'+i)).ok, 'startup-timeout');
+export async function release(i) {
+    requireThat((await fetch('/resume/'+i)).ok, 'events');
+}
+export function state(ui, name) {
+    return until(() => ui.get('hvPanel').dataset.state === name, 'preview');
+}
+export function rendered(ui, token) {
+    return until(() => ui.get('htmlPreview').srcdoc.includes(token) &&
+        !ui.get('previewViewport').hidden && !ui.get('phoenixEditorBtn').hidden, 'preview');
+}
 export async function opening(frame, item) {
-    const { id, delay } = item;
-    const plain = 'Hello 6', code = 'V2VzdA==';
-    const ui = await visit(frame, pages[0], async controls => {
-        const { left, right, write, get } = controls;
-        await waitFor(async () => (await fetch('/waiting/' + delay)).ok, 'startup-timeout');
+    const picked = checking ? '<p id="r">Red</p><p id="r">Rose</p>' : '<p>Lake view</p>';
+    const typed = '<p>Hillside</p>';
+    const { order, index } = item;
+    const lastFile = order === 'file' || order === 'edit-file';
+    const erased = order === 'file-erase';
+    const data = lastFile ? picked : erased ? '' : typed;
+    const first = pages[0];
+    const page = checking && index === 0 ? { ...first, path: '/outage'+first.path, canonical: first.path } : first;
+    const ui = await visit(frame, page, async api => {
+        await waitSlot(index);
         try {
-            for (const button of ['encodeBtn','decodeBtn','clearBtn', ...(textMode ? ['copyTextBtn','copyBase64Btn'] : ['copyBtn'])]) {
-                checkValue(get(button).disabled, 'controls');
-            }
-            if (id.startsWith('erase-')) {
-                const input = id.endsWith('left') ? left : right;
-                write(input,'discard');
-                write(input,'');
-            } else if (id !== 'locked') {
-                for (const side of id.split('-')) {
-                    if (side === 'left') write(left, plain);
-                    if (side === 'right') write(right, code);
-                }
-            }
-        } finally {
-            checkValue((await fetch('/resume/'+delay)).ok, 'events');
+            // Firefox can finish parsing before the styles controlling the tap target arrive.
+            await until(() => [...api.doc.querySelectorAll('link[rel=stylesheet]')].every(link => link.sheet), 'load-timeout');
+            requireThat(api.get(checking ? 'hvExample' : 'loadSampleBtn').disabled, 'controls');
+            requireThat(api.picker.labels[0]?.getBoundingClientRect().height >= 44, 'bounds');
+            if (order.startsWith('file')) api.load(picked, 'Hill.HTM');
+            if (order !== 'file') api.type(typed);
+            if (erased) api.type('');
+            if (order === 'edit-file') api.load(picked, 'Hill.HTM');
+            requireThat(api.picker.files.length === Number(lastFile), 'selection');
+        } finally { await release(index); }
+        if (checking && index === 0) {
+            for (const slot of [5, 6]) { await waitSlot(slot); await release(slot); }
         }
     });
-    if (id === 'locked') checkValue(ui.left.value && ui.right.value, 'initial');
-    if (id.startsWith('erase-')) checkValue(ui.left.value === '' && ui.right.value === '', 'reset');
-    if (id.includes('left') && !id.startsWith('erase-')) checkValue(ui.left.value === plain);
-    if (id.includes('right') && !id.startsWith('erase-')) checkValue(ui.right.value === code);
-    ui.run(textMode ? ['Tea','VGVh'] : ['Tea #','Tea%20%23']);
+    if (checking) {
+        await state(ui, index === 0 ? 'Failed' : erased ? 'Ready' : lastFile ? 'Findings' : 'Clean');
+        if (index) await until(() => ui.doc.querySelector('.cm-content'));
+    } else if (!erased) await rendered(ui, data);
+    await until(() => ui.input.value === data);
+    requireThat((ui.name.textContent === 'Hill.HTM') === lastFile, 'labels');
+    if (erased) requireThat(ui.get(checking ? 'hvDownload' : 'downloadHtmlBtn').disabled, 'controls');
+    return ui;
 }
