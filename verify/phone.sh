@@ -26,6 +26,24 @@ case "$1" in
     trap 'xcrun simctl shutdown "$SIMULATOR_ID" >/dev/null 2>&1 || :; xcrun simctl delete "$SIMULATOR_ID" >/dev/null 2>&1 || :' EXIT
     phase=boot
     xcrun simctl bootstatus "$SIMULATOR_ID" -b >"$RUNNER_TEMP/boot.log" 2>&1
+    # Launch the blank browser separately from navigation. A launch result
+    # does not count as a visit. Only a request to the test server starts QA.
+    phase=safari
+    node --input-type=module <<'SAFARI'
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { openFailure } from './verify/ios.mjs';
+const start = Date.now();
+let status = 'accepted';
+try {
+    await promisify(execFile)('xcrun', ['simctl', 'launch', process.env.SIMULATOR_ID, 'com.apple.mobilesafari'], { timeout: 90000 });
+} catch (error) {
+    // Safari may still start after a timeout. Let the existing URL and
+    // first-visit checks decide. Never expose simulator output or IDs.
+    status = openFailure(error);
+}
+console.log('Safari launch', status, 'after', Math.round((Date.now() - start) / 1000), 's');
+SAFARI
     ;;
   android)
     phase=acceleration
