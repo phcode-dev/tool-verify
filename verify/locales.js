@@ -1,29 +1,59 @@
-import { controls, expect, until } from './controls.js';
+import { pages, slug, textMode } from './plan.js';
+import { checkValue, waitFor } from './controls.js';
+import { visit, readyPage } from './entry.js';
 
-export async function openPage(frame, { lang, path }) {
-    localStorage.removeItem('phcode-language');
-    frame.width = 390;
-    const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
-    frame.src = path;
-    await loaded;
-    const doc = frame.contentDocument;
-    await until(() => doc.readyState === 'complete' && doc.querySelector('.language-list button[data-lang=en]') &&
-        doc.querySelector('#svgEditor .cm-content') && doc.getElementById('pngPreview')?.dataset.render, 'initial');
-    expect(doc.location.pathname === path && doc.documentElement.lang.toLowerCase() === lang, 'language');
-    const ui = controls(frame);
-    ui.empty();
-    return ui;
+export const visitor = textMode ? ['Sail', 'U2FpbA=='] : ['Ca + Fe', 'Ca%20%2B%20Fe'];
+export async function idle(frame) {
+    const ui = await visit(frame);
+    const page = pages.find(route => route.lang === 'fr');
+    const french = ui.doc.querySelector('.language-option[data-lang=fr]');
+    checkValue(french, 'language-menu');
+    french.click();
+    const frenchUI = await readyPage(frame, page, ui.doc);
+    frenchUI.run(visitor);
 }
 
-export async function checkLabels({ doc, el }, { lang }) {
-    const response = await fetch('/strings/translated/pages/tools/svg-to-png/' + lang + '.json');
-    expect(response.ok, 'translation');
-    const { strings } = await response.json();
-    for (const [element, key] of [
-        [doc.querySelector('main h1'), 'TOOL_SVG_TO_PNG'], [el('exampleSvg'), 'SVG_EXAMPLE'],
-        [el('clearSvg'), 'SVG_CLEAR'], [el('downloadPng'), 'SVG_DOWNLOAD']
-    ]) {
-        expect(strings[key] && element.textContent.trim() === strings[key], 'labels');
+async function measure(ui) {
+    const { doc, frame, left, right } = ui;
+    for (const width of [320, 768, 1164]) {
+        frame.width = width;
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        const size = doc.documentElement.clientWidth;
+        checkValue(Math.abs(size - width) <= 25 && doc.documentElement.scrollWidth <= size+1, 'overflow');
+        for (const node of [...doc.querySelectorAll('main button[id]'), left, right]) {
+            const rect = node.getBoundingClientRect();
+            if (!rect.width && !rect.height) continue;
+            checkValue(rect.width >= 43.9 && rect.height >= 43.9 && rect.left >= -1 && rect.right <= size+1, 'bounds');
+            checkValue(node.scrollWidth <= node.clientWidth + 1, 'wrapping');
+        }
     }
-    expect(el('pngWidth').placeholder === strings.SVG_WIDTH_AUTO, 'labels');
+    frame.width = 390;
+}
+
+export async function switchActive(ui, code) {
+    const { doc, left, right } = ui;
+    ui.run(visitor);
+    if (textMode) ui.write(right, 'U2FuZA==');
+    const original = [left.value, right.value];
+    const file = await fetch('/strings/translated/pages/tools/'+slug+'/'+code+'.json');
+    checkValue(file.ok, 'translation');
+    const { strings, dir } = await file.json();
+    await ui.language(code);
+    await waitFor(() => doc.documentElement.dir === dir &&
+        doc.querySelector('main h1').textContent.trim() === strings[doc.querySelector('main h1').dataset.i18n], 'labels');
+    checkValue(left.value === original[0] && right.value === original[1], 'active-language');
+    const labels = doc.querySelectorAll('.privacy-badge [data-i18n$="_PRIVACY"], .tool-faq summary [data-i18n]');
+    checkValue(labels.length >= 2, 'labels');
+    for (const node of labels) {
+        const expected = strings[node.dataset.i18n];
+        checkValue(expected?.trim() && expected === node.textContent.trim(), 'translation');
+    }
+    for (const item of doc.querySelectorAll('.tool-help details')) {
+        const summary = item.querySelector('summary');
+        if (!item.open) summary.click();
+        checkValue(item.open && item.textContent.trim().length > summary.textContent.trim().length, 'events');
+        summary.click();
+    }
+    await measure(ui);
+    ui.run(visitor, true);
 }

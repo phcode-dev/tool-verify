@@ -1,29 +1,29 @@
-import { firstPick, earlyEdit } from './entry.js';
-import { cases, pages } from './plan.js';
-import { openPage, checkLabels } from './locales.js';
-import { checkStencil, journeys } from './journeys.js';
-
+import { cases } from './plan.js';
+import { visit, opening } from './entry.js';
+import { idle, switchActive } from './locales.js';
+import { exercise } from './journeys.js';
 const frame = document.querySelector('iframe');
-let lastStencil;
+let ui;
 async function check(item) {
-    if (item.id === 'pending-picker') return firstPick(document.querySelector('iframe'));
-    if (item.id === 'paste-at-start') return earlyEdit(frame, true);
-    if (item.id === 'ready-actions') return earlyEdit(frame, false);
-    // Exercise repeated imports in one tab. Each input starts with a verified empty workspace.
-    const ui = item.path && lastStencil ? lastStencil : await openPage(frame, pages[0]);
-    if (item.path) {
-        ui.empty();
-        await checkStencil(ui, item);
-        await ui.update(() => ui.el('clearSvg').click());
-        ui.empty();
-        lastStencil = ui;
-    } else {
-        lastStencil = undefined;
-        await journeys[item.id](ui);
+    if (item.delay != null) return opening(frame,item);
+    if (item.id === 'visit-link') {
+        ui = null;
+        return idle(frame);
     }
-    ui.checkResources();
-
-    if (item.id === 'sample-art') await checkLabels(ui, pages[0]);
+    if (item.code) {
+        ui ??= await visit(frame);
+        if (ui.doc.documentElement.lang !== 'en') await ui.language('en');
+        ui.reset();
+        return switchActive(ui,item.code);
+    }
+    if (item.pair) {
+        ui ??= await visit(frame);
+        ui.reset();
+        return ui.run(item.pair,!!item.back);
+    }
+    ui = null;
+    if (item.id === 'change-after-input') return switchActive(await visit(frame),'es');
+    return exercise(await visit(frame),item.id);
 }
 
 const results = [];
@@ -40,6 +40,8 @@ for (const item of cases) {
     }
     results.push({ id: item.id, status });
     if (status === 'timeout') break;
-    if (results.length === 1 || !(results.length % 8) || results.length === cases.length) await fetch('/progress/' + results.length);
+    if (results.length === 1 || results.length % 8 === 0 || results.length === cases.length) {
+        await fetch('/progress/' + results.length);
+    }
 }
 await fetch('/done', { method: 'POST', body: JSON.stringify(results) });
