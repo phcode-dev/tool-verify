@@ -1,11 +1,9 @@
-export const slug = 'jwt-decoder';
-const script = '/assets/tool-jwt-decoder-Bay6npBM.js';
-const opening = ['before','incomplete','editing-locale'];
-const examples = [];
-for (const algorithm of ['HS256','HS384','HS512']) {
-    for (const sample of ['River','氷 café']) examples.push({ id:algorithm+'-'+(sample==='River'?'latin':'world'), algorithm, sample });
-}
-const more = ['clock','non-text','keep-claims'];
+export const slug = 'hash-generator';
+const script = '/assets/tool-hash-generator-DEEfHQ-4.js';
+const opening = ['before', 'paste'];
+const messages = ['Vega','VEGA','Vega\n','Açaí 🎧','sky.txt','nautical.'.repeat(1800)];
+const examples = messages.map((sample,index) => ({ id:'check-' + index, sample, index }));
+const more = [];
 export const pages = ['en','es','de','fr','pt-br'].map(lang => ({
     lang, path:'/tools/' + (lang === 'en' ? '' : lang + '/') + slug + '.html',
     delays:opening.map(() => script)
