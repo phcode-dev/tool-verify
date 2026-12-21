@@ -1,6 +1,23 @@
 import { pages,cases } from './plan.js';
 const frame = document.querySelector('iframe');
 async function check(id) {
+    if (id === 'generated-document') {
+        const response = await fetch('/sample.docx');
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        if (response.status !== 200 || bytes[0] !== 80 || bytes[1] !== 75 ||
+            !new TextDecoder().decode(bytes).includes('North pier')) throw Error('preview');
+        return;
+    }
+    if (id === 'picture-requests') {
+        const counts = async () => (await (await fetch('/counts')).json()).join(',');
+        if (await counts() !== '0,0,0,0') throw Error('initial');
+        const picture = await fetch('/media-blue.png');
+        const other = await fetch('/media-note.png');
+        if (new Uint8Array(await picture.arrayBuffer())[0] !== 137 ||
+            !(await other.text()).startsWith('<title>') || await counts() !== '1,1,0,0') throw Error('preview');
+        if ((await fetch('/missing-image.png')).status !== 404 || await counts() !== '1,1,0,0') throw Error('events');
+        return;
+    }
     if (id === 'runner-scope') {
         for (const path of ['/browser.js','/plan.js',pages[1].path,pages[0].path]) {
             const response = await fetch(path);

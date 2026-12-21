@@ -11,6 +11,7 @@ import { browserMatches, evidence } from './results.mjs';
 import { launchIOS, openFailure } from './ios.mjs';
 import { launchAndroid } from './android.mjs';
 import { checkSnapshot } from './snapshot.mjs';
+import { sampleWord } from './sample.mjs';
 import { cases, pages } from './plan.js';
 
 const exec = promisify(execFile);
@@ -55,6 +56,16 @@ if (engine === '--check') {
     console.log('Verified pinned site, page paths, workers and startup dependencies.');
     process.exit(0);
 }
+// Only synthetic responses can be used as linked pictures. Count visits to
+// these known paths without recording arbitrary URLs, headers or content.
+const blue = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAIAAAASFvFNAAAAEElEQVR4nGNQrjgMQQxwFgBOXAg1Lpb1IQAAAABJRU5ErkJggg==', 'base64');
+const visits = [0, 0, 0, 0];
+const requests = ['/media-blue.png', '/media-note.png', '/media-path.png', '/media-link'];
+const examples = pages.some(page => page.documentSamples === true);
+if (examples && ['/counts', '/sample.docx', ...requests].some(path => files.has(path))) {
+    throw Error('sample-conflict');
+}
+if (examples) files.set('/sample.docx', sampleWord());
 const server = createServer(async (req, res) => {
     if (req.headers.host !== new URL(origin).host) return res.writeHead(403).end();
     const route = routePath(new URL(req.url, origin).pathname, runtimePaths);
@@ -101,6 +112,15 @@ const server = createServer(async (req, res) => {
                 console.log('Completed checks ' + count + '/' + cases.length);
             }
             return res.writeHead(204).end();
+        }
+        if (examples && req.method === 'GET') {
+            const image = requests.indexOf(path);
+            if (image >= 0) {
+                visits[image]++;
+                const type = image === 0 ? 'application/octet-stream' : 'image/png';
+                return res.writeHead(200, { 'content-type':type }).end(image === 0 ? blue : '<title>Note</title>');
+            }
+            if (path === '/counts') return res.writeHead(200, { 'content-type':'application/json' }).end(JSON.stringify(visits));
         }
         const command = /^\/(waiting|resume)(?:\/(\d+))?$/.exec(path);
         if (command) {
