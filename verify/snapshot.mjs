@@ -7,7 +7,7 @@ export function checkSnapshot(files) {
         hash.update(path.slice(1)).update('\0');
         hash.update(createHash('sha256').update(files.get(path)).digest());
     }
-    if (files.size !== 94 || hash.digest('hex') !== 'be414c3b5ef6821698f19090259743386f566604e696b4ef1ee74601d7a32e68') {
+    if (files.size !== 95 || hash.digest('hex') !== '4ff5a7277c138c1d494edf560f4b079ac9b88d578d4c3a38e51a2919a87c50d8') {
         throw Error('Unexpected site snapshot');
     }
 }
