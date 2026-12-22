@@ -61,7 +61,7 @@ test('require the intended browser family', () => {
     assert.equal(browserMatches('edge', 'Windows Chrome/1 Safari/1'), false);
 });
 
-import { startupButton } from './android.mjs';
+import { startupButton, launchFailure, launchAndroid } from './android.mjs';
 
 test('only select specific emulator startup controls', () => {
     const node = (id, text) => '<node resource-id="' + id + '" text="' + text + '" bounds="[10,20][30,40]" />';
@@ -189,12 +189,56 @@ test('outage URLs serve only pinned site paths and keep worker paths separate', 
     }
 });
 
+test('only serve the bundled font license at its packaged path', () => {
+    assert.equal(contentType('/assets/fonts/SOURCE-FONTS-LICENSE.txt'), 'text/plain; charset=utf-8');
+    for (const name of ['/notes.txt', '/assets/fonts/notes.txt', '/SOURCE-FONTS-LICENSE.txt', '/other/SOURCE-FONTS-LICENSE.txt', '/assets/fonts/../SOURCE-FONTS-LICENSE.txt']) {
+        assert.equal(contentType(name), undefined);
+    }
+});
+
 test('late simulator opens keep the first driver alive without starting a second one', () => {
     const first = { status: 200, headers: { 'content-type': 'text/html' }, body: 'driver' };
-    assert.deepEqual(checkPage('ios', false, 'driver'), first);
-    assert.deepEqual(checkPage('ios', true, 'driver'), { status: 204 });
-    for (const engine of ['android', 'webkit', 'chromium', 'edge', 'firefox', 'serve']) {
-        assert.deepEqual(checkPage(engine, false, 'driver'), first);
-        assert.deepEqual(checkPage(engine, true, 'driver'), first);
+    assert.deepEqual(checkPage('ios', 1, 'driver'), first);
+    assert.deepEqual(checkPage('ios', 2, 'driver'), { status: 204 });
+    assert.deepEqual(checkPage('ios', 3, 'driver'), { status: 204 });
+    for (const visit of [4, 500]) {
+        const end = checkPage('ios', visit, 'driver');
+        assert.equal(end.status, 409);
+        assert.equal(end.headers['content-type'], 'text/plain');
+        assert.ok(!end.body.includes('driver'));
     }
+    for (const engine of ['android', 'webkit', 'chromium', 'edge', 'firefox', 'serve']) {
+        assert.deepEqual(checkPage(engine, 1, 'driver'), first);
+        assert.deepEqual(checkPage(engine, 4, 'driver'), first);
+    }
+});
+
+test('classify Chrome startup without exposing command output or accepting a failed visit', async () => {
+    const detail = 'private-fixture';
+    for (const [source, result] of [
+        ['device offline', 'device unavailable'],
+        ['java.lang.SecurityException', 'permission denied'],
+        ['Error type 3', 'activity unavailable'],
+        ['cmd: Failure calling service activity', 'activity service'],
+        ['more than one device/emulator', 'device selection'],
+        ['connection reset by peer', 'transport'],
+        ['', 'unclassified']
+    ]) {
+        const error = { stderr: detail + ' ' + source, stdout: detail };
+        assert.equal(launchFailure(error), result);
+        assert.equal(launchFailure({ stdout:error.stderr }), result);
+        assert.equal(launchFailure({ ...error, killed:true }), 'timeout');
+    }
+    const refused = new Error(detail);
+    refused.stderr = 'Error type 3 ' + detail;
+    const calls = [], logs = [];
+    const exec = async (name, args) => {
+        calls.push(args[2]);
+        if (args[2] === 'start') throw refused;
+        return { stdout:'' };
+    };
+    await assert.rejects(launchAndroid(exec, 7777, () => false, message => logs.push(message)), e => e === refused);
+    assert.equal(calls.at(-1), 'start');
+    assert.equal(calls.length, 3);
+    assert.deepEqual(logs, ['Android opening local startup page', 'Android Chrome launch failed: activity unavailable']);
 });

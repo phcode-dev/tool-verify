@@ -36,6 +36,7 @@ const driver = '<!doctype html><meta name="viewport" content="width=device-width
 let origin, timer, browser;
 let complete;
 let testing = false;
+let checkVisits = 0;
 let reported = 0;
 let lastProgress = 0;
 const report = new Promise(resolve => { complete = resolve; });
@@ -77,7 +78,50 @@ if (examples && ['/counts', '/sample.docx', ...requests].some(path => files.has(
     throw Error('sample-conflict');
 }
 if (examples) files.set('/sample.docx', sampleWord());
+const pictures = pages.some(p => p.imageSamples === true);
+const waitingPictures = new Map();
+const samples = new Set(['/media/remote.png','/media/receipt.png','/media/later.png','/media/another.png']);
+const localAddress = () => 'http://localhost:' + new URL(origin).port;
+const isPicture = url => pictures && url.origin === localAddress() && samples.has(url.pathname) && !url.search;
+let changeSwatch = false;
+const swatch = shade => '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="72"><rect width="120" height="72" fill="'+shade+'"/></svg>';
+function fixture(req,res) {
+    if (!pictures || !testing || engine === 'serve' || req.method !== 'GET') return false;
+    if (req.headers.host === new URL(localAddress()).host) {
+        // A second origin on the same loopback listener can serve only these
+        // synthetic PNGs. There is no access to the site or command endpoints.
+        if (!samples.has(req.url)) return false;
+        const finish=()=>res.writeHead(200, {'Content-Type':'image/png','Cache-Control':'no-store'}).end(blue);
+        if(req.url==='/media/later.png'||req.url==='/media/another.png'){
+            const pending=waitingPictures.get(req.url)||[];
+            pending.push(finish);
+            waitingPictures.set(req.url,pending);
+        }else finish();
+        return true;
+    }
+    if(req.headers.host!==new URL(origin).host) return false;
+    if(req.url==='/media/current.svg'){
+        res.writeHead(200,{'Content-Type':'image/svg+xml','Cache-Control':'no-store'}).end(swatch(changeSwatch?'blue':'red'));
+        return true;
+    }
+    if(req.url==='/media/replace') {
+        changeSwatch=true;
+        res.writeHead(204).end();
+        return true;
+    }
+    const query=/^\/media\/(ready|serve)\/(later|another)$/.exec(req.url);
+    if(!query)return false;
+    const key='/media/'+query[2]+'.png';
+    const items=waitingPictures.get(key);
+    if(query[1]==='serve'&&items) {
+        waitingPictures.delete(key);
+        for (const finish of items)finish();
+    }
+    res.writeHead(items?204:409,{'Cache-Control':'no-store'}).end();
+    return true;
+}
 const server = createServer(async (req, res) => {
+    if(fixture(req,res))return;
     if (req.headers.host !== new URL(origin).host) return res.writeHead(403).end();
     const route = routePath(new URL(req.url, origin).pathname, runtimePaths);
     if (!route) return res.writeHead(404).end();
@@ -87,7 +131,7 @@ const server = createServer(async (req, res) => {
     // A sandboxed page preview inherits its document's script policy.
     // Only opted-in, pinned documents can load their embedded scripts.
     const embedded = pages.some(p => p.embeddedScripts === true && p.path === path) ? ' data:' : '';
-    res.setHeader('Content-Security-Policy', "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'" + embedded + "; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src 'self'; form-action 'none'; worker-src " + permitted);
+    res.setHeader('Content-Security-Policy', "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'" + embedded + "; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src 'self'; form-action 'none'; worker-src " + permitted + (pictures ? "; img-src 'self' data: blob: " + localAddress() + "/media/" : ''));
     if (req.method === 'POST' && path === '/done' && req.headers.origin === origin && engine !== 'serve') {
         const agent = req.headers['user-agent'] || '';
         let body = '';
@@ -107,7 +151,8 @@ const server = createServer(async (req, res) => {
             .end('<meta charset="utf-8"><script>location.replace("/check")</script>');
     }
     if (path === '/check') {
-        const page = checkPage(engine, testing, driver);
+        const page = checkPage(engine, ++checkVisits, driver);
+        if (page.status === 409) complete({ repeatedNavigation: true });
         if (page.status === 204) console.log('Ignored a late simulator visit.');
         testing = true;
         return res.writeHead(page.status, page.headers).end(page.body);
@@ -189,7 +234,7 @@ if (engine === 'serve') {
             // Leave the sandboxed document untouched. Only explicitly listed
             // same-origin worker assets can load on the selected page.
             const context = await browser.newContext();
-            await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+            await context.route('**/*', route => (new URL(route.request().url()).origin === origin || (route.request().resourceType()==='image' && isPicture(new URL(route.request().url())))) ? route.continue() : route.abort());
             await (await context.newPage()).goto(url, { waitUntil: 'domcontentloaded' });
         }
         category = 'timeout';
@@ -206,6 +251,10 @@ if (engine === 'serve') {
         });
         const result = await Promise.race([report, timeout]);
         if (!result) throw Error();
+        if (result.repeatedNavigation) {
+            category = 'repeated-navigation';
+            throw Error();
+        }
         category = 'wrong-browser';
         if (!browserMatches(engine, result.agent)) throw Error();
         try { console.log(evidence(engine, cases, result.rows)); }

@@ -1,3 +1,5 @@
+import { maxSimulatorOpens } from './ios.mjs';
+
 // Only the pinned site can provide resources for the startup tests.
 export function startupPaths(runtimePaths, page) {
     const holds = page.delays ?? (page.module === undefined ? [] : [page.module]);
@@ -22,7 +24,12 @@ export function routePath(request, runtimePaths) {
 
 // A queued openurl can reach the same Safari tab after the first visit.
 // A 409 replaces that document. A 204 keeps its running checks alive.
-export function checkPage(engine, running, driver) {
-    if (engine === 'ios' && running) return { status: 204 };
+export function checkPage(engine, visit, driver) {
+    // Safari can retry a reload after a failed document indefinitely on a 204.
+    // More visits than the launcher can queue cannot be normal late opens.
+    if (engine === 'ios' && visit > maxSimulatorOpens) {
+        return { status: 409, headers: { 'content-type': 'text/plain' }, body: 'Repeated test page navigation.' };
+    }
+    if (engine === 'ios' && visit > 1) return { status: 204 };
     return { status: 200, headers: { 'content-type': 'text/html' }, body: driver };
 }
