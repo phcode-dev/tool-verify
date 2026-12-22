@@ -1,323 +1,395 @@
-import { requireThat as ok, until } from './controls.js';
-import { state, waitSlot, release } from './entry.js';
-import { change } from './locales.js';
+import { choose, expect, tick, until, visible, visit } from './entry.js';
+import { pages } from './plan.js';
 
-const fruit = '<p style="margin:1em">Pear</p>';
-const short = '<p>Pear</p>';
-const reset = async (ui, data, name) => {
-    ui.load(data, name);
-    await until(() => ui.input.value === data.replace(/\r\n?/g,'\n'));
+const marker='Jupiter';
+const entry=(content='# '+marker, name='Study.v3.md')=>({content,name});
+const early=(slot,act)=>visit({slot,early:act});
+const draft=(doc,text)=>{
+    const area=doc.querySelector('#mdInput');
+    area.value=text;
+    area.dispatchEvent(new doc.defaultView.Event('input',{bubbles:true}));
 };
 
-function option(ui, name) {
-    const input = ui.doc.querySelector('#hcSettings [name='+name+']');
-    if (!input.offsetWidth) ui.click('hcToggle');
-    const old = input.checked;
-    const label = input.labels[0];
-    ok(label.offsetHeight >= 44 && label.offsetWidth >= 44, 'bounds');
-    label.click();
-    ok(input.checked !== old, 'controls');
-}
-function show(ui, name) {
-    if (ui.get('hcShow'+name).offsetWidth) ui.click('hcShow'+name);
-    ok(ui.get('hc'+name+'Pane').offsetWidth, 'controls');
-}
-async function result(ui, text) {
-    await until(() => ui.get('hcPanel').dataset.state !== 'Busy' &&
-        ui.get('hcResult').value === text,'preview');
-    const empty = !text.trim();
-    ok(ui.get('hcCopy').disabled === empty && ui.get('hcDownload').disabled === empty, 'controls');
-}
-
-const choices = ['styles','classes','spans','comments'];
-const head = '<!doctype html><html lang="en"><head><title>Harvest</title></head><body>';
-const foot = '</body></html>';
-async function combine(ui, item) {
-    const format = body => item.full ? head+body+foot : body;
-    const text = 'Crème &amp; <a href="./list">fruit</a>';
-    const fragment = '<div style="color:gold" class="ripe"><span>'+text+'</span><!--first--></div>';
-    const source = format(fragment);
-    if (item.fromDisk) ui.load(source);
-    else ui.paste(source);
-    await state(ui,'Changed');
-    const active = bit => Boolean(item.flags & (1<<bit));
-    for (const [bit,key] of choices.entries()) {
-        if (active(bit) !== (bit===0)) option(ui,key);
+export async function exercise(item) {
+    if (item.extension) {
+        const w=await visit();
+        const grid=item.view==='grid';
+        const source=grid ? '| Moon |\n| --- |\n| Callisto |' : '# Callisto';
+        choose(w.doc,[entry(source,'Río.v4.'+item.extension)]);
+        await w.ready('Callisto',grid?'td':'h1');
+        const file=await w.download('Río.v4','Callisto');
+        if(!w.pdf) expect(file.querySelector(grid?'td':'h1')?.textContent==='Callisto','preview');
+        return;
     }
-    const tag = '<div'+(active(0) ? '' : ' style="color:gold"')+(active(1) ? '' : ' class="ripe"')+'>';
-    const want = format(tag+(active(2) ? text : '<span>'+text+'</span>')+(active(3) ? '' : '<!--first-->')+'</div>');
-    await result(ui,want);
-    ok(ui.get('hcPanel').dataset.state === (item.flags ? 'Changed' : 'Unchanged'));
-    ok(ui.input.value === source && ui.get('hcResultName').textContent ===
-        (item.fromDisk ? 'yard_cleaned.html' : 'cleaned.html'),'selection');
-    if (item.flags===15) {
-        show(ui,'Result');
-        await ui.download('hcDownload',item.fromDisk ? 'yard_cleaned.html' : 'cleaned.html',want);
+    if (item.id==='pick-before-load') {
+        const w=await early(0,d=>choose(d,[entry()]));
+        await w.ready(marker);
+        await w.download('Study.v3',marker);
+        return;
     }
-}
-
-const sampleText = '<span id="local" lang="de">Äpfel</span><span aria-hidden="true">3</span>';
-const literals = '<pre>  Fresh\n &lt;!-- --&gt;</pre><textarea><span>red</span></textarea>';
-const script = '<script type="text/plain"><span style="color:blue">inert</span></script>';
-const foreign = '<svg><desc class="extra">Plum</desc></svg><math><mo style="color:blue">+</mo></math>';
-const samples = {
-    'trim-all':['<b class="a"><span style="color:red">1</span><!--two--></b>','<b>1</b>'],
-    depth:['<span>A<span>B</span><strong>C</strong></span>','AB<strong>C</strong>'],
-    access:['<span>'+sampleText+'</span>',sampleText],
-    encoded:['<p class=x>&copy; 11&#160;kg 🍎</p>','<p>&copy; 11&#160;kg 🍎</p>'],
-    'sample-js':[script+'<!--remove-->',script],
-    quoted:['<span>'+literals+'</span>',literals],
-    inactive:['<template><a href="/" style="margin:0">Up</a></template>','<template><a href="/">Up</a></template>'],
-    cells:['<td class="cell" rowspan=2>5</td>','<td rowspan=2>5</td>'],
-    formula:[foreign+fruit,foreign+short]
-};
-
-async function reverse(ui,id) {
-    const source = '<div class="pick" style="margin:2em"><span>Apple</span><!--note--></div>';
-    const normal = '<div class="pick"><span>Apple</span><!--note--></div>';
-    const [control, changed] = {
-        paint:['styles',source], groups:['classes','<div><span>Apple</span><!--note--></div>'],
-        wrap:['spans','<div class="pick">Apple<!--note--></div>'],
-        notes:['comments','<div class="pick"><span>Apple</span></div>']
-    }[id];
-    ui.load(source,'fruit.htm');
-    await result(ui,normal);
-    const read = () => choices.map(name => ui.doc.querySelector('[name='+name+']').checked);
-    const start = read();
-    for (const [index,value] of [changed, normal].entries()) {
-        option(ui,control);
-        await result(ui,value);
-        const active = read();
-        ok(start.every((was,i)=> active[i] === (index===0 && choices[i]===control ? !was : was)));
-        ok(ui.input.value===source && ui.name.textContent==='fruit.htm');
-    }
-    await ui.download('hcDownload','fruit_cleaned.html',normal);
-}
-
-async function replacement(ui) {
-    await reset(ui,fruit,'pear.html');
-    await result(ui,short);
-    for (const [bad, filename] of [['', 'none.htm'],['no','pear.css'],['<b class="a" class="b">M</b>', 'two.htm']]) {
-        ui.load(bad,filename);
-        await until(()=>!ui.get('hcFileError').hidden && ui.get('hcPanel').dataset.state==='Changed','recovery');
-        await result(ui,short);
-        ok(ui.name.textContent==='pear.html' && ui.input.value===fruit);
-    }
-    await ui.download('hcDownload','pear_cleaned.html',short);
-}
-async function race(ui) {
-    const proto=ui.win.File.prototype, read=proto.arrayBuffer;
-    let release, finished=false;
-    proto.arrayBuffer=async function() {
-        await new Promise(done=>{ release=done; });
-        const bytes=await read.call(this);
-        finished=true;
-        return bytes;
-    };
-    try {
-        ui.load(fruit);
-        await until(()=>release);
-        ui.paste('<i>Tree</i>');
-        await until(()=>ui.input.value==='<i>Tree</i>');
-        release();
-        await until(()=>finished);
-        await result(ui,'<i>Tree</i>');
-        ok(ui.name.textContent==='index.html');
-    } finally {
-        proto.arrayBuffer=read;
-    }
-}
-async function size(ui, excess) {
-    const source = 'ß'.repeat(262144)+(excess?'!':'');
-    ui.load(source);
-    if (excess) {
-        await until(()=>!ui.get('hcFileError').hidden);
-        ok(!ui.input.value && ui.get('hcCopy').disabled);
-        ui.paste(source);
-        await state(ui,'Large');
-        ok(ui.get('hcDownload').disabled);
-    } else {
-        await result(ui,source);
-        ok(ui.input.value===source);
-        await ui.download('hcDownload','yard_cleaned.html',source);
-        ui.click('hcClear');
-        ui.paste(source);
-        await result(ui,source);
-    }
-}
-async function narrow(ui,landscape) {
-    const unit = '<p style="font-size:small">June</p>\n';
-    const sources = unit.repeat(190);
-    const target = '<p>June</p>\n'.repeat(190);
-    ui.load(sources);
-    await result(ui,target);
-    show(ui,'Result');
-    if (landscape) {
-        for (const size of [1024, 767, 320, 1150]) {
-            ui.frame.width=size;
-            await until(()=>Math.abs(ui.doc.documentElement.clientWidth-size)<26,'layout');
-            show(ui,'Result');
-            const rect = name=>ui.get('hc'+name+'Frame').getBoundingClientRect();
-            if(size>960) {
-                const a = rect('Source'), b = rect('Result');
-                ok(a.width>0 && Math.abs(a.top-b.top)<=1 && Math.abs(a.height-b.height)<=1,'alignment');
+    if (item.id==='choice-order') {
+        for (const [slot,last] of [[1,'text'],[2,'empty'],[3,'file']]) {
+            const w=await early(slot,d=>{
+                if(last!=='file') choose(d,[entry()]);
+                draft(d,'# Venus');
+                if(last==='empty') draft(d,'');
+                if(last==='file') choose(d,[entry()]);
+            });
+            if(last==='empty') {
+                await tick(450);
+                expect(w.output.disabled && !w.input.value,'reset');
+                await w.edit('# Neptune');
+                await w.ready('Neptune');
+                await w.download('markdown','Neptune');
+            } else {
+                const file=last==='file', word=file?marker:'Venus';
+                await w.ready(word);
+                expect(w.input.value==='# '+word,'selection');
+                await w.download(file?'Study.v3':'markdown',word);
             }
-            ok(ui.doc.documentElement.scrollWidth<=size+1,'overflow');
-            ok(ui.input.value===sources && ui.get('hcResult').value===target && ui.name.textContent==='yard.html');
         }
-    } else {
-        const scroller=ui.get('hcResultEditor').querySelector('.cm-scroller');
-        await until(()=>scroller.scrollHeight>scroller.clientHeight+300,'layout');
-        scroller.scrollTop=scroller.scrollHeight;
-        await until(()=>scroller.scrollTop>300,'layout');
-        show(ui,'Source');
-        option(ui,'styles');
-        await result(ui,sources);
-        ok(ui.input.value===sources);
+        return;
+    }
+    if (item.id==='start-with-typing') {
+        const w=await early(4,doc=>draft(doc,'# Europa'));
+        await w.ready('Europa');
+        await w.download('markdown','Europa');
+
+        // Also edit the translated page before its localized labels arrive.
+        const es=pages.find(p=>p.lang==='es'),waiting=pages[0].dictionarySlot;
+        const later=await visit({page:es});
+        await until(async()=> (await fetch('/waiting/'+waiting)).ok,'startup-timeout');
+        try{
+            await later.edit('# Europa');
+            await later.ready('Europa');
+        }finally{
+            expect((await fetch('/resume/'+waiting)).ok,'load-timeout');
+        }
+        const lang=await (await fetch(pages[0].delays[waiting])).json();
+        const label=lang.strings[later.pdf?'MD_PDF_RENDERED':'MD_VIEWER_RENDERED'];
+        expect(!!label,'translation');
+        await until(()=>later.get('mdStatus').textContent===label,'translation');
+        expect(later.input.value==='# Europa'&&later.rendered().querySelector('h1').textContent==='Europa','sync');
+        return;
+    }
+    const page=item.locale?pages.find(p=>p.lang===item.locale):item.id==='renderer-offline'?pages.find(p=>p.lang==='de'):pages[0];
+    expect(page,'page-language');
+    const w=await visit({page,width:item.width,options:item.options});
+    const {doc,input,get,output,rendered}=w;
+    if (item.locale) {
+        choose(doc,[entry('# Saturn','Notices.md')]);
+        await w.ready('Saturn');
+        await w.download('Notices','Saturn');
+        return;
+    }
+    if(item.width) {
+        expect(doc.documentElement.scrollWidth<=doc.documentElement.clientWidth+1,'overflow');
+        await w.edit('# Neptune');
+        w.show(false);
+        await w.ready('Neptune');
+        await doc.fonts.ready;
+        expect(doc.documentElement.scrollWidth<=doc.documentElement.clientWidth+1,'overflow');
+        for(const id of ['mdOpenBtn','mdSampleBtn','mdClearBtn',output.id,'pdfPaper','pdfMargins']) {
+            const el=get(id);
+            if(!el||!visible(el))continue;
+            const b=el.getBoundingClientRect();
+            expect(b.width>=43.5&&b.height>=43.5&&b.left>=-1&&b.right<=item.width+1,'bounds');
+        }
+        return;
+    }
+    switch(item.id) {
+    case 'new-language-route':
+        await w.language('es',false);
+        break;
+    case 'switch-document': {
+        choose(doc,[entry()]);
+        await w.ready(marker);
+        if(w.pdf){w.option('pdfPaper','letter');w.option('pdfMargins','wide');}
+        for(const l of ['es','ar']){
+            await w.language(l);
+            await w.ready(marker);
+            expect(input.value==='# '+marker,'active-language');
+            if(w.pdf) expect(get('pdfPaper').value==='letter'&&get('pdfMargins').value==='wide','active-language');
+        }
+        await w.download('Study.v3',marker);
+        break;
+    }
+    case 'switch-after-paste':
+        await w.edit('# Moon');
+        await w.ready('Moon');
+        for(const target of ['es','ar','en']){
+            await w.language(target);
+            await w.ready('Moon');
+            expect(input.value==='# Moon','active-language');
+        }
+        await w.ready('Moon');
+        await w.download('markdown','Moon');
+        break;
+    case 'reset-title':
+        choose(doc,[entry()]);
+        await w.ready(marker);
+        await w.edit('# Mars');
+        await w.ready('Mars');
+        await w.download('Study.v3','Mars');
+        get('mdClearBtn').click();
+        expect(!input.value&&output.disabled,'reset');
+        await w.edit('# Earth');
+        await w.ready('Earth');
+        await w.download('markdown','Earth');
+        break;
+    case 'empty-render':
+        await w.edit('# Star');
+        await w.ready('Star');
+        await w.edit('<!-- A note without visible text -->');
+        await until(()=>output.disabled&&get('mdStatus').dataset.i18n==='MD_NO_VISIBLE_CONTENT','reset');
+        expect(!rendered()?.querySelector('h1'),'preview');
+        await w.edit('# Morning');
+        await w.ready('Morning');
+        break;
+    case 'absent-illustration': {
+        await w.edit('# Sky');
+        await w.ready('Sky');
+        const frame=get('mdPreview');
+        expect(frame.hasAttribute('sandbox')&&!frame.sandbox.contains('allow-scripts'),'events');
+        const address=doc.querySelector('link[rel=icon]').href;
+        expect(new URL(address).origin===location.origin,'navigation');
+        frame.contentDocument.addEventListener('error',e=>{
+            if(e.target?.tagName==='IMG')e.stopImmediatePropagation();
+        },true);
+        await w.edit('# Constellations\n\n![Moon](/missing/mars.png)\n\n![](/missing/Star%20map.png?version=6)\n\n![Earth]('+address+')');
+        await w.ready('Constellations');
+        w.show(false);
+        await until(()=>rendered().querySelectorAll('.markdown-missing-image').length===2,'preview');
+        const names=Array.from(rendered().querySelectorAll('.markdown-missing-image'),el=>el.textContent);
+        expect(names[0]==='Moon'&&names[1]==='Star map.png','labels');
+        await until(()=>rendered().querySelector('img[alt=Earth]')?.naturalWidth>0,'preview');
+        expect(rendered().querySelectorAll('img').length===1,'preview');
+        const result=await w.download('markdown','Constellations');
+        expect(result.querySelectorAll('img').length===3,'events');
+        break;
+    }
+    case 'unreadable-name':
+        await w.edit('# Clouds\n\n![](/missing/not%valid.png)');
+        await until(()=>rendered()?.querySelector('.markdown-missing-image')?.textContent.includes('not%valid.png'),'preview');
+        await w.ready('Clouds');
+        break;
+    case 'begin-empty':
+        expect(!input.value&&output.disabled&&get('mdClearBtn').disabled,'initial');
+        break;
+    case 'revise-starter':
+        get('mdSampleBtn').click();
+        await until(()=>!output.disabled&&rendered()?.querySelector('h1'),'initial');
+        await w.edit('# Mariner');
+        await w.ready('Mariner');
+        await w.download('markdown','Mariner');
+        break;
+    case 'empty-document':
+        choose(doc,[entry()]);
+        await w.ready(marker);
+        get('mdClearBtn').click();
+        expect(!input.value && output.disabled && get('mdClearBtn').disabled,'reset');
+        await until(()=>!rendered()?.querySelector('h1'),'reset');
+        break;
+    case 'narrow-screen':
+        await w.edit('# Orbit');
+        await w.ready('Orbit');
+        w.show(false);
+        expect(get('mdPreviewTab').getAttribute('aria-selected')==='true'&&visible(get('mdPreview')),'layout');
+        w.show(true);
+        expect(get('mdSourceTab').getAttribute('aria-selected')==='true'&&visible(w.editor()),'layout');
+        break;
+    case 'local-only':
+        await w.edit('# Orchid935');
+        await w.ready('Orchid935');
+        for (const storage of [localStorage,sessionStorage]) {
+            expect(!Object.keys(storage).some(key=>key.includes('Orchid935')||storage.getItem(key).includes('Orchid935')),'events');
+        }
+        expect(get('mdInput').closest('[data-clarity-mask]')&&get('mdPreview').closest('[data-clarity-mask]'),'labels');
+        break;
+    case 'document-info':
+        for(const p of pages) {
+            const raw=await (await fetch(p.path)).text();
+            const h=new DOMParser().parseFromString(raw,'text/html');
+            expect(h.documentElement.lang.toLowerCase()===p.lang&&h.title&&h.querySelector('h1')&&
+                h.querySelector('link[rel=canonical]')?.href==='https://phcode.dev'+p.path,'language');
+            expect(h.querySelectorAll('h1').length===1&&h.querySelector('meta[name=description]')?.content,'labels');
+        }
+        break;
+    case 'large-manuscript': {
+        const lines=Array.from({length:1600},(_,i)=>'Parcel '+i).join('\n\n');
+        await w.edit('# Compass\n\n'+lines+'\n\n## Sunset');
+        await w.ready('Sunset','h2');
+        expect(rendered().querySelectorAll('p').length===1600,'preview');
+        // A populated draft that crosses the upload limit must invalidate this result.
+        draft(doc,'*'.repeat(2*1024*1024+1));
+        await until(()=>get('mdError').offsetHeight>0&&get('mdError').textContent.includes('2 MB'),'recovery');
+        expect(output.disabled&&!rendered()?.querySelector('h2')&&get('mdPreviewShell').dataset.empty==='true','reset');
+        await w.edit('# Return');
+        await w.ready('Return');
+        expect(!get('mdError').offsetHeight,'recovery');
+        break;
+    }
+    default:
+        return runSpecific(w,item);
     }
 }
 
-export async function task(ui, item) {
-    const { get, doc, input, name, click, load, paste } = ui, { id } = item;
-    if (Number.isInteger(item.flags)) return combine(ui,item);
-    if (['paint','groups','wrap','notes'].includes(id)) return reverse(ui,id);
-    if (samples[id]) {
-        const [raw,clean] = samples[id];
-        await reset(ui,raw);
-        for (const choice of choices.slice(1)) option(ui,choice);
-        await result(ui,clean);
-        ok(input.value===raw);
-        return;
+// The viewer can open a small document even if the background renderer
+// is unavailable. Only this frame opts into the scheduled outage.
+async function runSpecific(w,item) {
+    const {doc,win,get,input,edit,ready,output,rendered,download}=w;
+    const line='# Lakes';
+    switch(item.id) {
+    case 'read-a-file':
+        choose(doc,[entry(line)]);
+        await ready('Lakes');
+        expect(input.value===line && get('mdFile').value==='','selection');
+        expect(![...win.performance.getEntriesByType('resource')].some(r=>r.name.includes('Study.v3.md')),'events');
+        break;
+    case 'bad-encoding': {
+        choose(doc,[entry(line)]);
+        await ready('Lakes');
+        choose(doc,[entry(new Uint8Array([0xc3,0x28]),'invalid.txt')]);
+        await until(()=>get('mdError').offsetHeight>0,'recovery');
+        expect(input.value===line,'selection');
+        await ready('Lakes');
+        await download('Study.v3','Lakes');
+        break;
     }
-    if (id==='tour') {
-        click('hcExample');
-        await state(ui,'Changed');
-        const body=input.value, basic=get('hcResult').value;
-        ok(body.includes('MsoNormal') && basic.includes('MsoNormal') && !basic.includes(' style='));
-        option(ui,'classes'); option(ui,'spans');
-        await state(ui,'Changed');
-        const final=get('hcResult').value;
-        ok(final.includes('See <a href="./map">map</a>.') && !final.includes('MsoNormal'));
-        show(ui,'Result');
-        await ui.download('hcDownload','cleaned.html',final);
-        option(ui,'classes'); option(ui,'spans');
-        await result(ui,basic);
-        ok(input.value===body);
-        return;
+    case 'drop-notes': {
+        const dt=new win.DataTransfer();
+        dt.items.add(new win.File([line],'Harbour.markdown',{type:'text/markdown'}));
+        const event=new win.Event('drop',{cancelable:true,bubbles:true});
+        Object.defineProperty(event,'dataTransfer',{value:dt});
+        expect(!get('mdWorkbench').dispatchEvent(event),'events');
+        await ready('Lakes');
+        await download('Harbour','Lakes');
+        break;
     }
-    if (id==='visibility') {
-        const after='<label hidden>7</label><p class="quiet">B</p>';
-        paste('<p style="display:none">A</p>'+after);
-        return result(ui,'<p>A</p>'+after);
+    case 'unavailable-badge':
+        await edit(line+'\n\n![Labels](/missing/badge.png)');
+        await ready('Lakes');
+        await until(()=>rendered().querySelector('.markdown-missing-image')?.textContent==='Labels','preview');
+        break;
+    case 'task-table':
+        await edit(line+'\n\n- [x] **Canada**\n- [ ] Iceland\n\n| Shore |\n|---|\n| west |\n\n~~old~~');
+        await ready('Lakes');
+        expect(rendered().querySelectorAll('input:disabled').length===2&&
+            rendered().querySelector('input').checked && rendered().querySelector('del')?.textContent==='old'&&
+            rendered().querySelector('td')?.textContent==='west'&&rendered().querySelector('strong')?.textContent==='Canada','preview');
+        break;
+    case 'html-file':
+    case 'only-document-content': {
+        await edit(line+'\n\n**Alpine** and [Harbour](./index.md)\n\n<style>.colour{color:orange}</style>\n\n<form><input placeholder="First name"></form>');
+        await ready('Lakes');
+        const saved=await download('markdown','Alpine');
+        expect(saved.querySelector('a')?.getAttribute('href')==='./index.md'&&
+            saved.querySelector('strong')?.textContent==='Alpine'&&!saved.querySelector('form,body style,iframe'),'preview');
+        if (item.id==='only-document-content') expect(!saved.querySelector('body script,object,embed'),'preview');
+        break;
     }
-    if (id==='keep-code') {
-        paste(short);await state(ui,'Unchanged');return result(ui,short);
+    case 'read-only-html':
+    case 'noninteractive':
+        await edit(line+'\n\n<details><summary>Region</summary>North</details>\n\n<form><textarea>transit</textarea></form>');
+        await ready('Lakes');
+        expect(!rendered().querySelector('form,textarea,script,button,iframe'),'preview');
+        expect(!get('mdPreview').sandbox.contains('allow-scripts'),'preview');
+        if(item.id==='read-only-html')expect(rendered().querySelector('summary')?.textContent==='Region','preview');
+        break;
+    case 'remember-position': {
+        const source=Array.from({length:118},(_,i)=>'Reservoir '+i).join('\n\n');
+        await edit(line+'\n\n'+source);
+        w.show(false);
+        await ready('Lakes');
+        const y=()=>rendered().ownerDocument.scrollingElement.scrollTop;
+        rendered().ownerDocument.scrollingElement.scrollTop=240;
+        await until(()=>y()>200,'layout');
+        await edit('# Fjords\n\n'+source);
+        w.show(false);
+        await ready('Fjords');
+        expect(y()>160,'layout');
+        break;
     }
-    if (id==='no-text') {
-        const note='<!--summer-->';
-        load(note);await result(ui,note);
-        option(ui,'comments');await state(ui,'Empty');await result(ui,'');
-        option(ui,'comments');return result(ui,note);
+    case 'editor-history': {
+        const control=()=>w.editor();
+        await edit(line);
+        await ready('Lakes');
+        await tick(680);
+        await edit('# Ridge\n\n'+('Cloud '.repeat(9500)));
+        await ready('Ridge');
+        const apple=/Mac|iPhone|iPad/.test(win.navigator.platform);
+        control().dispatchEvent(new win.KeyboardEvent('keydown',{key:'z',bubbles:true,cancelable:true,
+            ...(apple?{metaKey:true}:{ctrlKey:true})}));
+        await ready('Lakes');
+        expect(input.value===line,'events');
+        break;
     }
-    if (id==='partial') {
-        paste('<p style="green');await state(ui,'Markup');
-        ok(get('hcDownload').disabled);
-        load(fruit);return result(ui,short);
+    case 'render-source':
+        await edit('# Valley\n\n## Side trails');
+        await ready('Valley');
+        expect(w.editor().textContent.includes('Side trails')&&rendered().querySelector('h2')?.textContent==='Side trails','preview');
+        break;
+    case 'readme-preview':
+        await edit(line+'\n\n[Visit](./example)\n\n> One source\n\n\x60\x60\x60js\nlet count = 4;\n\x60\x60\x60');
+        await ready('Lakes');
+        expect(rendered().querySelector('blockquote')?.textContent.includes('One source')&&
+            rendered().querySelector('pre code')?.textContent.includes('let count = 4;'),'preview');
+        break;
+    case 'math-notes':
+        await edit('---\ntopic: Survey\n---\n\n'+line+'\n\n> [!TIP]\n> Bring :sunny:\n\nThe distance is $2x$.\n\n- [x] Read chapter\n\n## First stop');
+        await ready('Lakes');
+        // The public checks have no CDN. A formula must remain readable offline.
+        expect(rendered().querySelector('.math-inline')?.textContent.includes('2x')&&
+            rendered().querySelector('input:checked')&&rendered().querySelector('table')?.textContent.includes('Survey')&&
+            rendered().querySelector('.markdown-alert-tip')?.textContent.includes('☀')&&
+            rendered().querySelector('h2')?.id==='first-stop','preview');
+        break;
+    case 'render-large-table': {
+        const rows=Array.from({length:120},(_,i)=>'| Cove '+i+' |');
+        await edit(line+'\n\n| Region |\n|---|\n'+rows.join('\n'));
+        await ready('Lakes');
+        expect(rendered().querySelectorAll('tbody tr').length===120,'preview');
+        expect(win.performance.getEntriesByType('resource').some(r=>r.name.includes('markdown-render-worker')),'events');
+        break;
     }
-    if (id==='unicode') {
-        load(new Uint8Array([240,159,140]));
-        await until(()=>!get('hcFileError').hidden);
-        ok(!input.value && get('hcDownload').disabled);
-        await reset(ui,'<i>🍓</i>');
-        return result(ui,'<i>🍓</i>');
-    }
-    if (id==='too-many'||id==='exact') return size(ui,id==='too-many');
-    if (id==='read-race') return race(ui);
-    if (id==='keep-name') return replacement(ui);
-    if (id==='landscape'||id==='scroll') return narrow(ui,id==='landscape');
-    if (id==='save'||id==='long') {
-        const joiner=id==='save'?'\r\n':'<hr>\n'.repeat(4000);
-        load(fruit+joiner+fruit,'Arboretum.1.HTM');
-        await result(ui,short+joiner.replace(/\r/g,'')+short);
-        return ui.download('hcDownload','Arboretum.1_cleaned.html',short+joiner+short);
-    }
-    if (id==='isolated') {
-        const tag = '<img src="/media-blue.png"><a href="./flower">Flower</a><script type="text/plain">Label</script>';
-        const hits = () => ui.win.performance.getEntriesByType('resource').filter(e=>e.name.includes('/media-blue.png'));
-        paste(fruit+tag);
-        await result(ui,short+tag);
-        ok(!doc.querySelector('#hcPanel img, #hcPanel script') && !hits().length,'isolation');
-        return;
-    }
-    load(fruit);
-    await result(ui,short);
-    if (id==='second-visit') {
-        load('<span>New</span>');await result(ui,'<span>New</span>');
-        load(short,'b.htm');await result(ui,short);ok(name.textContent==='b.htm');
-    } else if (id==='remove') {
-        click('hcClear');await state(ui,'Ready');
-        ok(!input.value && get('hcResultName').textContent==='cleaned.html');
-        await result(ui,'');
-    } else if (id==='dirty') {
-        paste('One ');
-        await until(()=>input.value!==fruit);
-        ok(get('hcCopy').disabled && get('hcDownload').disabled);
-        await result(ui,'One '+short);
-    } else if (id==='denied') {
-        Object.defineProperty(ui.win.navigator,'clipboard',{ value:undefined, configurable:true });
-        doc.execCommand = () => false;
-        show(ui,'Result');click('hcCopy');
-        const alert=()=>get('hcResultPane').querySelector('[role=alert]');
-        await until(alert,'copy');
-        ok(get('hcResult').value===short);
-        option(ui,'styles');await result(ui,fruit);ok(!alert(),'copy');
-    } else if (id==='keys') {
-        get('hcSourceTitle').click();
-        ok(doc.activeElement===doc.querySelector('#hcSourceEditor .cm-content'),'selection');
-        ui.get('hcToggle').focus();
-        ok(doc.activeElement===ui.get('hcToggle'),'controls');
-        click('hcToggle');
-        const input=doc.querySelector('[name=styles]');
-        input.focus();ok(doc.activeElement===input,'controls');
-        input.click();await result(ui,fruit);
-        const switcher = doc.querySelector('[role=tablist]');
-        ok(switcher && switcher.querySelector('[role=tab][aria-selected=true]')===get('hcShowSource'),'labels');
-        get('hcShowSource').focus();
-        for (const [key, pane] of [['End','Result'],['ArrowLeft','Source'],['ArrowRight','Result'],['Home','Source']]) {
-            doc.activeElement.dispatchEvent(new ui.win.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
-            const tab = switcher.querySelector('[role=tab][aria-selected=true]');
-            ok(tab===get('hcShow'+pane) && tab===doc.activeElement && tab.tabIndex===0,'selection');
-            const shown = doc.getElementById(tab.getAttribute('aria-controls'));
-            ok(shown?.offsetHeight && shown.getAttribute('role')==='tabpanel' &&
-                shown.getAttribute('aria-labelledby')===tab.id,'controls');
-        }
-        await result(ui,fruit);
-    } else if (id==='to-spanish') {
-        option(ui,'styles');await result(ui,fruit);
-        // The first translation arrives last. The last selection must still win.
-        await until(()=>doc.querySelector('button.language-option[data-lang="ar"]'),'language-menu');
-        doc.querySelector('button.language-option[data-lang="ar"]').click();
-        await waitSlot(7);
+    case 'wide-print':
+    case 'print-view': {
+        const columns=['Wind','---','North'].map(t=>'|'+(' '+t+' |').repeat(24)).join('\n');
+        await edit(line+'\n\n<details><summary>Stops</summary>Hill</details>\n\n'+columns);
+        await ready('Lakes');
+        const showPage=item.id==='print-view';
+        if (showPage) w.show(false);
+        expect(visible(get('mdPreview'))===showPage && visible(get('mdPrintBtn')),'layout');
+        const view=get('mdPreview').contentWindow;
+        const initial=view.print;
+        const title=doc.title;
+        let observed;
         try {
-            await change(ui,'es');
-        } finally {
-            await release(7);
-        }
-        const win = doc.defaultView, lang = doc.documentElement;
-        await until(()=>win.performance.getEntriesByType('resource').some(entry =>
-            entry.responseEnd > 0 && new URL(entry.name).pathname.endsWith('/ar.json')), 'translation');
-        await new Promise(resolve=>setTimeout(resolve,350));
-        ok(lang.lang==='es' && lang.dir==='ltr' && win.localStorage.getItem('phcode-language')==='es','active-language');
-        ok(input.value===fruit && name.textContent==='yard.html' && !doc.querySelector('[name=styles]').checked);
-        await result(ui,fruit);
-        await ui.download('hcDownload','yard_cleaned.html',fruit);
-    } else if (id==='answers') {
-        const list=Array.from(doc.querySelectorAll('#faq details'));
-        ok(list.length===4);
-        for(const entry of list) {
-            if (!entry.open) entry.querySelector('summary').click();
-            await until(()=>entry.open && entry.querySelector('p').offsetHeight>0,'controls');
-        }
-        await result(ui,short);
-    } else throw Error('controls');
+            view.print=()=>{
+                const table=rendered().querySelector('table');
+                observed={details:rendered().querySelector('details')?.open,title:view.document.title,
+                    zoom:Number(table.style.getPropertyValue('--print-zoom')),
+                    styles:[...view.document.querySelectorAll('style')].map(n=>n.textContent).join(' '),
+                    width:table?.getBoundingClientRect().width};
+            };
+            get('mdPrintBtn').click();
+            await until(()=>observed,'events');
+        } finally {view.print=initial;}
+        expect(observed.details&&observed.title==='markdown'&&observed.width>0,'layout');
+        expect(observed.zoom>0 && observed.zoom<1,'layout');
+        if(showPage) expect(observed.styles.includes('@page')&&/(margin|padding):\s*16mm\s+15mm/.test(observed.styles),'layout');
+        await until(()=>!rendered().querySelector('details').open&&doc.title===title,'reset');
+        expect(visible(get('mdPreview'))===showPage,'reset');
+        break;
+    }
+    case 'renderer-offline':
+        expect(doc.documentElement.lang==='de'&&pages.find(p=>p.lang==='de').workers.length===0,'initial');
+        await edit(line+'\n\n**Winter**');
+        await ready('Lakes');
+        expect(rendered().querySelector('strong')?.textContent==='Winter','recovery');
+        await download('markdown','Winter');
+        break;
+    default:
+        throw Error('initial');
+    }
 }

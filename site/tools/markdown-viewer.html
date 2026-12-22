@@ -1,0 +1,525 @@
+<!DOCTYPE html><html lang="en" dir="ltr"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+
+    <!-- Primary Meta Tags -->
+    <title>Markdown Viewer – View &amp; Preview MD Files Online | Phoenix Code</title>
+    <meta name="title" content="Markdown Viewer – View &amp; Preview MD Files Online | Phoenix Code">
+    <meta name="description" content="Open a .md file or paste Markdown to preview a README, tables, task lists and code. Edit the text in your browser, copy the HTML or save the rendered page.">
+    <link rel="canonical" href="https://phcode.dev/tools/markdown-viewer.html">
+
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://phcode.dev/tools/markdown-viewer.html">
+    <meta property="og:title" content="Markdown Viewer – View &amp; Preview MD Files Online | Phoenix Code">
+    <meta property="og:description" content="Open a .md file or paste Markdown to preview a README, tables, task lists and code. Edit the text in your browser, copy the HTML or save the rendered page.">
+    <meta property="og:image" content="https://phcode.dev/assets/images/tools/markdown-viewer.jpg">
+
+    <!-- Twitter -->
+    <meta property="twitter:card" content="summary_large_image">
+    <meta property="twitter:url" content="https://phcode.dev/tools/markdown-viewer.html">
+    <meta property="twitter:title" content="Markdown Viewer – View &amp; Preview MD Files Online | Phoenix Code">
+    <meta property="twitter:description" content="Open a .md file or paste Markdown to preview a README, tables, task lists and code. Edit the text in your browser, copy the HTML or save the rendered page.">
+    <meta property="twitter:image" content="https://phcode.dev/assets/images/tools/markdown-viewer.jpg">
+
+    <!-- Structured Data -->
+    <script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "name": "Markdown Viewer – View & Preview MD Files Online | Phoenix Code",
+      "url": "https://phcode.dev/tools/markdown-viewer.html",
+      "description": "Open a .md file or paste Markdown to preview a README, tables, task lists and code. Edit the text in your browser, copy the HTML or save the rendered page.",
+      "publisher": {
+        "@type": "Organization",
+        "name": "core.ai",
+        "url": "https://phcode.dev"
+      },
+      "inLanguage": "en",
+      "primaryImageOfPage": {
+        "@type": "ImageObject",
+        "url": "https://phcode.dev/assets/images/tools/markdown-viewer.jpg"
+      },
+      "dateModified": "2026-12-22"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://phcode.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Tools",
+          "item": "https://phcode.dev/tools/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Markdown Viewer",
+          "item": "https://phcode.dev/tools/markdown-viewer.html"
+        }
+      ]
+    }
+  ]
+}</script>
+
+    <!-- Bootstrap CSS -->
+    <link rel="preload" href="../assets/PlusJakartaSans-500-latin-eXO_dkmS.woff2" as="font" type="font/woff2" crossorigin="">
+
+    <!-- Font Awesome -->
+
+    <!-- Highlight.js (code blocks inside rendered Markdown) -->
+    <script defer="" src="../thirdparty/highlight/highlight.min.js"></script>
+
+    <!-- Custom CSS -->
+    <link rel="icon" type="image/png" href="../assets/fav-C-P3qZFj.png">
+  <script type="module" crossorigin="" src="../assets/tool-markdown-viewer-CjC3XPGg.js"></script>
+  <link rel="modulepreload" crossorigin="" href="../assets/modulepreload-polyfill-YP0FEG5d.js">
+  <link rel="modulepreload" crossorigin="" href="../assets/i18n-Bsm1N4PY.js">
+  <link rel="modulepreload" crossorigin="" href="../assets/analytics-Fru-lfLB.js">
+  <link rel="modulepreload" crossorigin="" href="../assets/navigation-disclosure-Bs2NotQ2.js">
+  <link rel="modulepreload" crossorigin="" href="../assets/tools-page-2oCeoWCt.js">
+  <link rel="modulepreload" crossorigin="" href="../assets/preload-helper-DTdAas1V.js">
+  <link rel="modulepreload" crossorigin="" href="../assets/file-selection-CDekhry6.js">
+  <link rel="modulepreload" crossorigin="" href="../assets/tools-common-CxJwc1J0.js">
+  <link rel="modulepreload" crossorigin="" href="../assets/markdown-workbench-CZeOzlG8.js">
+  <link rel="modulepreload" crossorigin="" href="../assets/black-friday-strip-DEvVV21V.js">
+  <link rel="stylesheet" crossorigin="" href="../assets/i18n-BUZfADF5.css">
+  <link rel="stylesheet" crossorigin="" href="../assets/tools-page-BbTLGNex.css">
+  <link rel="stylesheet" crossorigin="" href="../assets/markdown-workbench-C3zRbGKj.css">
+  <link rel="stylesheet" crossorigin="" href="../assets/black-friday-strip-BTGN2p9p.css">
+  <link rel="stylesheet" crossorigin="" href="../assets/footer-D15NCDW2.css">
+  <link rel="stylesheet" crossorigin="" href="../assets/fonts-Wp9x-aTJ.css">
+  <link rel="stylesheet" crossorigin="" href="../assets/tool-file-action-D1TQ4P1l.css">
+<meta property="og:locale" content="en_US">
+    <link rel="alternate" hreflang="en" href="https://phcode.dev/tools/markdown-viewer.html">
+    <link rel="alternate" hreflang="es" href="https://phcode.dev/tools/es/markdown-viewer.html">
+    <link rel="alternate" hreflang="pt-BR" href="https://phcode.dev/tools/pt-br/markdown-viewer.html">
+    <link rel="alternate" hreflang="de" href="https://phcode.dev/tools/de/markdown-viewer.html">
+    <link rel="alternate" hreflang="fr" href="https://phcode.dev/tools/fr/markdown-viewer.html">
+    <link rel="alternate" hreflang="x-default" href="https://phcode.dev/tools/markdown-viewer.html">
+</head>
+<body class="tools-page-body mv-page">
+    <!--
+    THESIS: read a Markdown file the way GitHub renders it, without uploading it anywhere.
+    OWN-WORLD: the Phoenix charcoal workbench chrome around a clean white GitHub-style document.
+    STORY: paste or open a .md file, read the rendered preview, copy/print/download, then edit in Phoenix Code.
+    FIRST VIEWPORT: compact command rail above a source/preview split; mobile toggles Markdown and Preview.
+    FORM: local extension, viewer; markdown-github-preview. Plain source on the left, faithful rendered document on the right.
+    FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict and the surface brief.
+    -->
+    <!-- Navigation -->
+    <a class="skip-link" href="#mainContent" data-i18n="SKIP_TO_CONTENT">Skip to content</a>
+
+    <!-- Black Friday 2026 strip, site-wide (css/black-friday-strip.css, js/black-friday-strip.js); the whole bar links to pricing -->
+    <a class="bf-strip" id="bfStrip" href="../pricing.html">
+        <span class="bf-strip-text"><b data-i18n="BF_STRIP_TITLE">Black Friday Sale</b> · <span data-i18n="BF_STRIP_TEXT">Save $40 every year on Phoenix Pro</span></span>
+        <span class="bf-strip-timer" dir="ltr"><span class="bf-strip-days" hidden=""><span id="bfStripDays"></span><span data-i18n="BF_DAY_SUFFIX">d</span> </span><span id="bfStripClock">--:--:--</span></span>
+        <span class="bf-strip-arrow" aria-hidden="true">→</span>
+    </a>
+    <nav class="navbar navbar-expand-lg" id="mainNav" data-navbar-mode="floating">
+        <a class="navbar-brand" href="../">
+            <img src="../assets/nav-logo-Buel7EpO.svg" alt="">
+            <span class="navFixed-text">Phoenix Code</span>
+        </a>
+        <div class="language-selector language-selector-mobile" id="languageSelectorMobile">
+            <button class="language-selector-btn" aria-label="Select language" aria-expanded="false">
+                <span class="current-lang">EN</span>
+                <svg class="chevron-icon" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2 3.5 5 6.5l3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+            </button>
+            <div class="language-dropdown">
+                <div class="language-dropdown-header" data-i18n="SELECT_LANGUAGE">Select Language</div>
+                <div class="language-list"><a class="language-option active" href="/tools/markdown-viewer.html" hreflang="en" lang="en" aria-current="page"><span class="lang-native">English</span> <span class="lang-code">en</span></a><a class="language-option" href="/tools/es/markdown-viewer.html" hreflang="es" lang="es"><span class="lang-native">Español</span> <span class="lang-code">es</span></a><a class="language-option" href="/tools/pt-br/markdown-viewer.html" hreflang="pt-BR" lang="pt-BR"><span class="lang-native">Português (Brasil)</span> <span class="lang-code">pt-br</span></a><a class="language-option" href="/tools/de/markdown-viewer.html" hreflang="de" lang="de"><span class="lang-native">Deutsch</span> <span class="lang-code">de</span></a><a class="language-option" href="/tools/fr/markdown-viewer.html" hreflang="fr" lang="fr"><span class="lang-native">Français</span> <span class="lang-code">fr</span></a></div>
+            </div>
+        </div>
+        <button class="navbar-toggler" type="button" id="navbarToggle" aria-label="Toggle navigation">
+            <svg class="nav-toggle-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>
+        </button>
+
+        <div class="navbar-collapse" id="navbarSupportedContent">
+            <ul class="navbar-nav mr-auto"></ul>
+            <div class="div-inline my-2 my-lg-0">
+                <div class="language-selector language-selector-desktop" id="languageSelectorDesktop">
+                    <button class="language-selector-btn" aria-label="Select language" aria-expanded="false">
+                        <span class="current-lang">EN</span>
+                        <svg class="chevron-icon" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2 3.5 5 6.5l3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                    </button>
+                    <div class="language-dropdown">
+                        <div class="language-dropdown-header" data-i18n="SELECT_LANGUAGE">Select Language</div>
+                        <div class="language-list"><a class="language-option active" href="/tools/markdown-viewer.html" hreflang="en" lang="en" aria-current="page"><span class="lang-native">English</span> <span class="lang-code">en</span></a><a class="language-option" href="/tools/es/markdown-viewer.html" hreflang="es" lang="es"><span class="lang-native">Español</span> <span class="lang-code">es</span></a><a class="language-option" href="/tools/pt-br/markdown-viewer.html" hreflang="pt-BR" lang="pt-BR"><span class="lang-native">Português (Brasil)</span> <span class="lang-code">pt-br</span></a><a class="language-option" href="/tools/de/markdown-viewer.html" hreflang="de" lang="de"><span class="lang-native">Deutsch</span> <span class="lang-code">de</span></a><a class="language-option" href="/tools/fr/markdown-viewer.html" hreflang="fr" lang="fr"><span class="lang-native">Français</span> <span class="lang-code">fr</span></a></div>
+                    </div>
+                </div>
+                <ul class="navbar-nav mr-auto">
+                    <li class="nav-item active">
+                        <a class="nav-link" href="../" data-i18n="NAV_PRODUCT">Product</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" href="../pricing.html" data-i18n="NAV_PRICING">Pricing</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" href="./" data-i18n="NAV_TOOLS">Tools</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" target="_blank" rel="noopener" href="https://docs.phcode.dev/" data-i18n="NAV_DOCS">Docs</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" target="_blank" rel="noopener" href="https://account.phcode.dev/" data-i18n="NAV_ACCOUNT">Account</a>
+                    </li>
+                </ul>
+                <ul class="social-icons-group">
+                    <li>
+                        <a class="nav-link icon" href="https://github.com/phcode-dev/phoenix" target="_blank" rel="noopener" aria-label="GitHub">
+                            <img class="navbar-nav-svg" src="../assets/social-github-CCrP7rCh.svg" alt="GitHub">
+                        </a>
+                    </li>
+                    <li>
+                        <a class="nav-link icon" href="https://www.youtube.com/channel/UCNK2a8DKqPQQe3GlfTk-RHg" target="_blank" rel="noopener" aria-label="YouTube">
+                            <img class="navbar-nav-svg" src="../assets/social-youtube-D-aorQBB.svg" alt="YouTube">
+                        </a>
+                    </li>
+                    <li data-hide-on-scroll-past-hero="">
+                        <a class="nav-link icon" href="https://discord.com/invite/rBpTBPttca" target="_blank" rel="noopener" aria-label="Discord">
+                            <img class="navbar-nav-svg" src="../assets/social-discord-B-cX2zA9.svg" alt="Discord">
+                        </a>
+                    </li>
+                    <li data-hide-on-scroll-past-hero="">
+                        <a class="nav-link icon" href="https://x.com/phcodedev" target="_blank" rel="noopener" aria-label="X">
+                            <img class="navbar-nav-svg" src="../assets/social-twitter-DT2l_gC7.svg" alt="Twitter">
+                        </a>
+                    </li>
+                    <li class="nav-download-li">
+                        <a class="nav-download-btn primary-button" href="../" id="navDownloadBtn" aria-label="Download Phoenix Code">
+                            <svg class="bi-download" viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true"><path class="bi-download-tray" d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5"></path><path class="bi-download-arrow" d="M7.646 11.854a.5.5 0 0 0 .708 0l3-3a.5.5 0 0 0-.708-.708L8.5 10.293V1.5a.5.5 0 0 0-1 0v8.793L5.354 8.146a.5.5 0 1 0-.708.708z"></path></svg>
+                            <span data-i18n="DOWNLOAD">Download</span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <main id="mainContent" tabindex="-1">
+
+    <!-- Hero Section -->
+        <section class="tools-hero">
+            <div class="container">
+                <a href="./" class="tools-hero-back"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span data-i18n="TOOLS_ALL_TOOLS">All tools</span></a>
+                <h1 class="tools-hero-title" data-i18n="TOOL_MARKDOWN_VIEWER_TITLE">Markdown Viewer</h1>
+                <p class="tools-hero-subtitle" data-i18n="TOOL_MARKDOWN_VIEWER_SUBTITLE">Open a .md file or paste Markdown. Edit the text and see your changes in the preview.</p>
+                <div class="privacy-badge" tabindex="0" aria-describedby="privacyTip">
+                    <i class="fa-solid fa-shield-halved"></i>
+                    <span data-i18n="MD_VIEWER_PRIVACY_BADGE">Your Markdown stays in this browser</span>
+                    <span class="privacy-badge-tip" id="privacyTip" role="tooltip" data-i18n="MD_VIEWER_PRIVACY_TIP">Your browser renders the file locally. Images in the document can load from other sites.</span>
+                </div>
+            </div>
+        </section>
+
+    <!-- Tool Workspace -->
+    <section class="tool-workspace mv-workspace">
+        <div class="container mv-container">
+            <div class="tool-panel mv-workbench" id="mdWorkbench">
+                <span class="tool-sr-live" aria-live="polite"></span>
+                <!-- Mermaid diagrams are drawn in this sandboxed frame: an opaque origin with no access to this site (see js/markdown-diagrams.js). -->
+                <iframe id="mdDiagramSandbox" class="mv-diagram-sandbox" sandbox="allow-scripts" title="Diagram renderer" aria-hidden="true" tabindex="-1" data-clarity-mask="true"></iframe>
+                <div class="mv-command-bar">
+                    <div class="mv-action-group">
+                        <label for="mdFile" id="mdOpenBtn" class="tool-file-action tool-btn-secondary">
+                            <input class="tool-file-input" id="mdFile" type="file" accept=".md,.markdown,.mdown,.mkd,text/markdown,text/plain" data-clarity-mask="true" aria-label="Open Markdown file" data-i18n-aria-label="MD_VIEWER_OPEN_FILE">
+                            <i class="fa-regular fa-folder-open" aria-hidden="true"></i> <span data-i18n="JSON_TREE_OPEN">Open file</span>
+                        </label>
+                        <button id="mdSampleBtn" class="tool-btn-icon" type="button" data-i18n="JSON_TREE_EXAMPLE">Try an example</button>
+                    </div>
+                    <div class="mv-action-group mv-output-actions">
+                        <button id="mdCopyBtn" class="tool-btn-icon" type="button" disabled=""><i class="fa-regular fa-copy" aria-hidden="true"></i> <span data-i18n="MD_VIEWER_COPY">Copy HTML</span></button>
+                        <button id="mdDownloadBtn" class="tool-btn-icon" type="button" disabled=""><i class="fa-solid fa-download" aria-hidden="true"></i> <span data-i18n="MD_VIEWER_DOWNLOAD">Download HTML</span></button>
+                        <button id="mdPrintBtn" class="tool-btn-icon" type="button" disabled=""><i class="fa-solid fa-print" aria-hidden="true"></i> <span data-i18n="MD_VIEWER_PRINT">Print / PDF</span></button>
+                        <button id="mdClearBtn" class="tool-btn-icon" type="button" disabled="" data-i18n="TOOL_CLEAR">Clear</button>
+                    </div>
+                </div>
+                <div class="mv-feedback">
+                    <p id="mdStatus" role="status" data-i18n="MD_VIEWER_READY">Paste Markdown or open a .md file to see it rendered.</p>
+                    <div id="mdError" class="tool-error" role="alert" data-clarity-mask="true"></div>
+                </div>
+                <div class="mv-tabs tool-segmented-control" role="tablist" aria-label="View" data-i18n-aria-label="MD_VIEWER_VIEW">
+                    <button id="mdSourceTab" class="tool-tab" type="button" role="tab" aria-selected="true" aria-controls="mdSourcePane" data-i18n="MD_VIEWER_SOURCE_TAB">Markdown</button>
+                    <button id="mdPreviewTab" class="tool-tab" type="button" role="tab" aria-selected="false" aria-controls="mdPreviewPane" tabindex="-1" data-i18n="MD_VIEWER_PREVIEW_TAB">Preview</button>
+                </div>
+                <div class="mv-panes">
+                    <div class="mv-source-pane" id="mdSourcePane" role="tabpanel" aria-labelledby="mdSourceTab">
+                        <div class="mv-pane-heading">
+                            <label for="mdInput" id="mdInputLabel" data-i18n="MD_VIEWER_SOURCE_LABEL">Markdown source</label>
+                        </div>
+                        <div class="mv-editor" id="mdEditor" data-clarity-mask="true">
+                            <textarea id="mdInput" class="tool-textarea mv-input" dir="ltr" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste your Markdown here…" data-i18n-placeholder="MD_VIEWER_PLACEHOLDER" data-clarity-mask="true" oninput="document.getElementById('mdFile').value = ''"></textarea>
+                            <div id="mdInputCode" data-tool-editor="codemirror" class="mv-cm" dir="ltr" data-clarity-mask="true" hidden=""></div>
+                        </div>
+                    </div>
+                    <div class="mv-preview-pane" id="mdPreviewPane" role="tabpanel" aria-labelledby="mdPreviewTab">
+                        <div class="mv-pane-heading">
+                            <h2 data-i18n="MD_VIEWER_PREVIEW_LABEL">Rendered Markdown</h2>
+                        </div>
+                        <div id="mdPreviewShell" class="mv-preview-shell" data-empty="true" data-clarity-mask="true">
+                            <iframe id="mdPreview" class="mv-preview" title="Rendered Markdown" data-i18n-title="MD_VIEWER_PREVIEW_LABEL" sandbox="allow-same-origin allow-modals" referrerpolicy="no-referrer"></iframe>
+                            <p class="mv-empty-overlay" aria-hidden="true" data-i18n="MD_VIEWER_EMPTY_PREVIEW">Your rendered Markdown will appear here.</p>
+                        </div>
+                    </div>
+                </div>
+                <p class="mv-footer mv-help" data-i18n="MD_VIEWER_LIMITS">Open a file up to 2 MB. Images and badges can load from the sites listed in your Markdown.</p>
+            </div>
+            <aside id="mdHandoff" class="mv-handoff" aria-labelledby="mdHandoffTitle" data-handoff-surface="result_handoff" hidden="">
+                <div>
+                    <h2 id="mdHandoffTitle" data-i18n="MD_VIEWER_HANDOFF_TITLE">Edit this Markdown in Phoenix Code</h2>
+                    <p data-i18n="MD_VIEWER_HANDOFF_DESC">Open your file in the free Phoenix Code editor to keep writing with a live preview, headings outline and Git built in. Your Markdown is not transferred automatically.</p>
+                    <span id="mdHandoffNote" class="mv-help" data-i18n="MD_VIEWER_HANDOFF_NOTE">Opens in a new tab. You’ll open the file yourself.</span>
+                </div>
+                <div class="mv-handoff-actions">
+                    <a href="../" id="mdPhoenixDownload" class="tool-btn" data-i18n="DOWNLOAD">Download</a>
+                    <a href="https://web.phcode.dev/" id="mdPhoenixLink" class="tool-btn-secondary" target="_blank" rel="noopener noreferrer" aria-describedby="mdHandoffNote"><span data-i18n="TOOLS_CTA_WEB">Open in web</span><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+                </div>
+            </aside>
+        </div>
+    </section>
+
+    <!-- Tool guide and FAQ -->
+        <section class="tool-help">
+            <div class="container">
+                <div class="tool-guide-row tool-guide">
+                    <div class="tool-guide-head">
+                        <p class="tool-guide-title" data-i18n="TOOLS_GUIDE_TITLE">About this tool</p>
+                        <button type="button" class="tool-accordion-toggle" title="Expand all" aria-label="Expand all" data-i18n-title="PRICING_FAQ_EXPAND_ALL" data-i18n-aria-label="PRICING_FAQ_EXPAND_ALL"><i class="fa-solid fa-angles-down" aria-hidden="true"></i></button>
+                    </div>
+                    <div class="tool-accordion">
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="TOOL_MARKDOWN_VIEWER_SEO_TITLE">Markdown Viewer &amp; MD Reader Online</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n-html="TOOL_MARKDOWN_VIEWER_SEO_DESC">Use this Markdown viewer to check a README or read a <code>.md</code> file. Try typing <code># Meeting notes</code> on its own line. The preview shows a heading. Change the text in the editor to update it.</p>
+                            </div>
+                        </details>
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="TOOL_MARKDOWN_VIEWER_SEO_HOW_TITLE">How to View a Markdown File</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n-html="TOOL_MARKDOWN_VIEWER_SEO_HOW_DESC">Choose Open file, drop a <code>.md</code> or <code>.markdown</code> file onto the page, or paste Markdown. On a phone, switch between Markdown and Preview. Copy HTML copies the rendered content. Download HTML saves a page that can still reference external images. Print / PDF opens your browser’s print dialog.</p>
+                            </div>
+                        </details>
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="TOOL_MARKDOWN_VIEWER_SEO_GFM_TITLE">Preview a GitHub README</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n-html="TOOL_MARKDOWN_VIEWER_SEO_GFM_DESC">The preview displays tables, task lists, strikethrough and fenced code blocks. Try a line with <code>- [x] Done</code> to see a checked box. HTML such as <code>&lt;details&gt;</code> can create a collapsible section. Scripts in a document do not run.</p>
+                                <p data-i18n-html="TOOL_MARKDOWN_VIEWER_GUIDE_EXTRA_FORMATS">A YAML header between two lines of three dashes appears as a table. GitHub alerts appear as callouts. Headings get link targets. For example, <code>[Jump](#notes)</code> points to <code># Notes</code>.</p>
+                                <p data-i18n-html="TOOL_MARKDOWN_VIEWER_GUIDE_DIAGRAMS">For math, try <code>$x^2$</code>. For a diagram, use a fenced <code>mermaid</code> block. The viewer loads KaTeX and Mermaid when needed. If either library is unavailable, you can still read the source.</p>
+                            </div>
+                        </details>
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="TOOL_MARKDOWN_VIEWER_SEO_PRIVACY_TITLE">A Private Markdown Preview</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n="TOOL_MARKDOWN_VIEWER_SEO_PRIVACY_DESC">The viewer reads your Markdown in this browser without uploading the document. A remote image or badge can send a request to its host as soon as the preview opens. A regular link opens when you follow it. For sensitive documents, check image addresses before opening the file.</p>
+                                <p data-i18n="TOOL_MARKDOWN_VIEWER_GUIDE_SHARING">The address bar does not contain your document. To share the result, choose Download HTML and send the saved file. Check the contents and image links before sharing.</p>
+                            </div>
+                        </details>
+                    </div>
+                </div>
+                <div class="tool-guide-row tool-faq">
+                    <div class="tool-guide-head">
+                        <h2 class="tool-guide-title" data-i18n="FAQ_TITLE">Frequently Asked Questions</h2>
+                        <button type="button" class="tool-accordion-toggle" title="Expand all" aria-label="Expand all" data-i18n-title="PRICING_FAQ_EXPAND_ALL" data-i18n-aria-label="PRICING_FAQ_EXPAND_ALL"><i class="fa-solid fa-angles-down" aria-hidden="true"></i></button>
+                    </div>
+                    <div class="tool-accordion">
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="TOOL_MARKDOWN_VIEWER_SEO_FAQ_Q1">How do I view a .md file online?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n-html="TOOL_MARKDOWN_VIEWER_SEO_FAQ_A1">Choose Open file and select a <code>.md</code> file, or drag it onto this page. On a phone, tap Preview to read the result.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="TOOL_MARKDOWN_VIEWER_SEO_FAQ_Q2">Can I preview a GitHub README?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="TOOL_MARKDOWN_VIEWER_SEO_FAQ_A2">Yes. Open README.md to check headings, tables, task lists and code blocks. Styling can differ from GitHub, and an image with a relative path may be missing when you open the file on its own.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="TOOL_MARKDOWN_VIEWER_SEO_FAQ_Q3">Can I view Markdown files locally?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="TOOL_MARKDOWN_VIEWER_SEO_FAQ_A3">Yes. Open a file from your device without an account or a document upload. The preview can still request images and badges from their original sites.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="TOOL_MARKDOWN_VIEWER_SEO_FAQ_Q4">Can I edit Markdown and see a live preview?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="TOOL_MARKDOWN_VIEWER_SEO_FAQ_A4">Yes. Edit the Markdown to update the preview. Your original file stays unchanged. Download HTML saves the rendered page. To keep your edits as Markdown, copy the text from the Markdown pane.</p>
+                        </details>
+                    </div>
+                </div>
+            <p class="tool-last-updated">Last updated: <time datetime="2026-12-22">December 22, 2026</time></p>
+</div>
+        </section>
+
+    <!-- CTA Section -->
+        <section class="tools-cta">
+            <div class="container">
+                <img class="tools-cta-logo" src="../assets/nav-logo-Buel7EpO.svg" alt="" width="56" height="56">
+                <h2 data-i18n="TOOLS_CTA_TITLE">Build with Phoenix Code</h2>
+                <p data-i18n="TOOLS_CTA_DESC_MARKDOWN_VIEWER">Edit the Markdown itself with a live preview as you type, a headings outline and built-in Git.</p>
+                <div class="tools-cta-actions">
+                    <a href="../" class="primary-button" data-i18n="DOWNLOAD">Download</a>
+                    <a href="https://web.phcode.dev/" class="tool-text-link" target="_blank" rel="noopener" data-i18n="TOOLS_CTA_WEB">Open in web</a>
+                </div>
+            </div>
+        </section>
+
+    <!-- Related Tools -->
+        <section class="related-tools">
+            <div class="container">
+                <h2 data-i18n="RELATED_TOOLS">Related Tools</h2>
+                <div class="related-tools-grid">
+                    <a href="markdown-to-pdf.html" class="tool-card">
+                        <div class="tool-card-icon tool-card-format" aria-hidden="true"><span>MD</span><span>PDF</span></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_MARKDOWN_TO_PDF">Markdown to PDF</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_MARKDOWN_TO_PDF_DESC">Convert Markdown and .md files to clean PDFs, privately</p>
+                    </a>
+                    <a href="html-viewer.html" class="tool-card">
+                        <div class="tool-card-icon"><i class="fa-solid fa-eye" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_HTML_VIEWER">HTML Viewer</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_HTML_VIEWER_DESC">Paste HTML or open a file to see its rendered output</p>
+                    </a>
+                    <a href="docx-markdown-converter.html" class="tool-card">
+                        <div class="tool-card-icon tool-card-format" aria-hidden="true"><span>DOCX</span><span>MD</span></div>
+                        <h3 class="tool-card-title" data-i18n="WORD_TO_MD_TITLE">Word to Markdown Converter</h3>
+                        <p class="tool-card-description" data-i18n="WORD_TO_MD_DESC">Turn a Word document (.docx) into Markdown you can copy or save.</p>
+                    </a>
+                    <a href="markdown-to-word.html" class="tool-card" data-tool-locales="en">
+                        <div class="tool-card-icon tool-card-format" aria-hidden="true"><span>MD</span><span>DOCX</span></div>
+                        <h3 class="tool-card-title" data-i18n="MD_TO_WORD_TITLE">Markdown to Word Converter</h3>
+                        <p class="tool-card-description" data-i18n="MD_TO_WORD_DESC">Turn Markdown into an editable Word document (.docx).</p>
+                    </a>
+                    <a href="html-formatter.html" class="tool-card" data-tool-locales="en es pt-br de fr">
+                        <div class="tool-card-icon"><i class="fa-solid fa-indent" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_HTML_FORMATTER">HTML Formatter</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_HTML_FORMATTER_DESC">Format, beautify, and minify valid or broken HTML</p>
+                    </a>
+                    <a href="html-editor.html" class="tool-card">
+                        <div class="tool-card-icon"><i class="fa-brands fa-html5" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_HTML_EDITOR">HTML Editor</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_HTML_EDITOR_DESC">Write HTML, CSS and JavaScript with a live preview</p>
+                    </a>
+                    <a href="json-formatter.html" class="tool-card">
+                        <div class="tool-card-icon tool-card-glyph" aria-hidden="true">{ }</div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_JSON_FORMATTER">JSON Formatter</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_JSON_FORMATTER_DESC">Format, validate and explore JSON. Open a local file, browse a collapsible tree, and copy or download the result.</p>
+                    </a>
+                    <a href="html-to-markdown.html" class="tool-card" data-tool-locales="en es pt-br de fr">
+                        <div class="tool-card-icon"><i class="fa-brands fa-markdown" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_HTML_TO_MARKDOWN">HTML to Markdown</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_HTML_TO_MARKDOWN_DESC">Paste HTML or open a local HTML file to convert headings, lists, links and code into Markdown. Copy the result or save a .md file in your browser.</p>
+                    </a>
+                    <a href="./" class="tool-card tool-card-all">
+                        <div class="tool-card-icon"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOLS_ALL_TOOLS">All tools</h3>
+                        <p class="tool-card-description" data-i18n="TOOLS_ALL_TOOLS_DESC">Browse every free tool in one place</p>
+                    </a>
+                </div>
+            </div>
+        </section>
+
+    <!-- Footer -->
+    </main>
+
+    <footer class="site-footer" id="site-footer">
+        <div class="footer-inner">
+            <div class="footer-grid">
+                <div class="footer-about">
+                    <a href="../" class="footer-brand-link"><img src="../assets/nav-logo-Buel7EpO.svg" alt="" width="28" height="28" class="footer-brand-logo"><span data-i18n="BRAND_NAME">Phoenix Code</span></a>
+                    <p class="footer-about-text" data-i18n-html="BRAND_TAGLINE">A <strong>visual editor</strong> for websites, web apps, and Markdown.</p>
+                </div>
+                <nav class="footer-nav" aria-labelledby="footer-heading-product">
+                    <h2 class="footer-nav-title" id="footer-heading-product" data-i18n="NAV_PRODUCT">Product</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="../downloads.html" data-i18n="DOWNLOAD">Download</a></li>
+                        <li><a href="../pricing.html" data-i18n="NAV_PRICING">Pricing</a></li>
+                        <li><a href="../markdown-editor.html" data-i18n="RD_LANG_LABEL">Markdown Editor</a></li>
+                        <li><a href="./" data-i18n="NAV_TOOLS">Tools</a></li>
+                        <li><a href="https://account.phcode.dev" target="_blank" rel="noopener"><span data-i18n="NAV_ACCOUNT">Account</span><span class="footer-external" aria-hidden="true">↗</span></a></li>
+                    </ul>
+                </nav>
+                <nav class="footer-nav" aria-labelledby="footer-heading-resources">
+                    <h2 class="footer-nav-title" id="footer-heading-resources" data-i18n="FOOTER_RESOURCES">Resources</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="https://docs.phcode.dev/" target="_blank" rel="noopener"><span data-i18n="DOCUMENTATION">Documentation</span><span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://account.phcode.dev?returnUrl=https%3A%2F%2Faccount.phcode.dev%2F%23support" target="_blank" rel="noopener"><span data-i18n="SUPPORT">Support</span><span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="../brackets-text-editor.html" data-i18n="MIGRATE_FROM_BRACKETS">Migrate from Brackets editor</a></li>
+                    </ul>
+                </nav>
+                <nav class="footer-nav" aria-labelledby="footer-heading-company">
+                    <h2 class="footer-nav-title" id="footer-heading-company" data-i18n="FOOTER_COMPANY">Company</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="../about.html" data-i18n="ABOUT">About</a></li>
+                        <li><a href="../privacy.html" data-i18n="PRIVACY_POLICY">Privacy Policy</a></li>
+                        <li><a href="../terms-of-service.html" data-i18n="TERMS_OF_SERVICE">Terms of Service</a></li>
+                        <li><a href="../terms.html" data-i18n="LICENSES_TERMS">Licenses &amp; Terms</a></li>
+                    </ul>
+                </nav>
+                <nav class="footer-nav" aria-labelledby="footer-heading-community">
+                    <h2 class="footer-nav-title" id="footer-heading-community" data-i18n="RD_FT_COMMUNITY">Community</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="https://github.com/phcode-dev/phoenix" target="_blank" rel="noopener">GitHub<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://www.youtube.com/channel/UCNK2a8DKqPQQe3GlfTk-RHg" target="_blank" rel="noopener">YouTube<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://discord.com/invite/rBpTBPttca" target="_blank" rel="noopener">Discord<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://x.com/phcodedev" target="_blank" rel="noopener">X<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                    </ul>
+                </nav>
+            </div>
+            <div class="footer-legal">
+                <p>© <span id="currentYear">2026</span> core.ai</p>
+                <p data-i18n-html="MADE_WITH_LOVE">Made with <span class="heart-icon">❤︎</span> and JavaScript in Phoenix Code</p>
+                <p data-i18n-html="BUILT_BY_BRACKETS">Built for you by the <a href="https://brackets.io" target="_blank" rel="noopener">brackets.io</a> development team</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+
+    <!-- Microsoft Clarity -->
+    <script type="text/javascript">
+        (function(c,l,a,r,i,t,y){
+            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "l7tf5yjp2p");
+    </script>
+
+    <!-- Google Analytics -->
+    <!--
+      GA is ONLY loaded when the page is served from phcode.dev itself. Any
+      other host (localhost, LAN IPs, preview/staging deploys, file://) skips
+      it, so development and test runs never pollute production analytics.
+      To enable it anywhere else, run this in the devtools console and reload:
+          localStorage.setItem('enable_ga', 'true')
+      and localStorage.removeItem('enable_ga') to turn it back off.
+      The gtag() stub below is always defined, so tracking calls elsewhere on
+      the page stay harmless no-ops (queued in dataLayer, never sent) when the
+      GA library is not loaded.
+    -->
+    <script>
+        (function () {
+            var isProductionHost = location.hostname === 'phcode.dev';
+            var forceEnabled = false;
+            try {
+                forceEnabled = !!localStorage.getItem('enable_ga');
+            } catch (e) { /* storage blocked, treat as not enabled */ }
+            if (!isProductionHost && !forceEnabled) {
+                return;
+            }
+            var gaScript = document.createElement('script');
+            gaScript.async = true;
+            gaScript.src = 'https://www.googletagmanager.com/gtag/js?id=G-BC29335838';
+            document.head.appendChild(gaScript);
+        })();
+    </script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+        gtag('config', 'G-BC29335838');
+    </script>
+
+
+</body></html>
