@@ -1,4 +1,4 @@
-import { choose, expect, tick, until, visible, visit } from './entry.js';
+import { choose, expect, releaseHold, tick, until, visible, visit, waitForHold } from './entry.js';
 import { pages } from './plan.js';
 
 const marker='Jupiter';
@@ -27,7 +27,7 @@ export async function exercise(item) {
         await job.ready('Marsh');
         const first=job.download('Tide','Marsh');
         // Keep both paths observed if an interrupted request fails first.
-        const blocked=until(async()=> (await fetch('/waiting/'+p.saveSlot)).ok,'startup-timeout');
+        const blocked=waitForHold(p.saveSlot);
         await Promise.race([blocked,first.then(()=>{throw Error('initial');})]);
         try {
             expect(job.output.disabled&&job.output.getAttribute('aria-busy')==='true','controls');
@@ -36,7 +36,7 @@ export async function exercise(item) {
             job.option('pdfPaper','letter');
             expect(job.output.disabled,'controls');
         } finally {
-            expect((await fetch('/resume/'+p.saveSlot)).ok,'load-timeout');
+            await releaseHold(p.saveSlot);
         }
         const pdf=await first;
         expect(pageSize(pdf,'a4')&&!pdf.text.includes('Arctic'),'preview');
@@ -92,12 +92,12 @@ export async function exercise(item) {
         // Also edit the translated page before its localized labels arrive.
         const es=pages.find(p=>p.lang==='es'),waiting=pages[0].dictionarySlot;
         const later=await visit({page:es});
-        await until(async()=> (await fetch('/waiting/'+waiting)).ok,'startup-timeout');
+        await waitForHold(waiting);
         try{
             await later.edit('# Europa');
             await later.ready('Europa');
         }finally{
-            expect((await fetch('/resume/'+waiting)).ok,'load-timeout');
+            await releaseHold(waiting);
         }
         const lang=await (await fetch(pages[0].delays[waiting])).json();
         const label=lang.strings[later.pdf?'MD_PDF_RENDERED':'MD_VIEWER_RENDERED'];
