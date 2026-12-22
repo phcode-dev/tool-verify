@@ -1,0 +1,603 @@
+<!DOCTYPE html><html lang="fr" dir="ltr"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+
+    <!-- Primary Meta Tags -->
+    <title>Convertisseur Markdown en PDF – MD en PDF en ligne | Phoenix Code</title>
+    <meta name="title" content="Convertisseur Markdown en PDF – MD en PDF en ligne | Phoenix Code">
+    <meta name="description" content="Convertissez du Markdown en PDF dans votre navigateur. Ouvrez un fichier .md ou collez du texte, prévisualisez les pages au format A4 ou Lettre et téléchargez un PDF avec des liens cliquables. Aucun fichier n’est envoyé.">
+    <link rel="canonical" href="https://phcode.dev/tools/fr/markdown-to-pdf.html">
+
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://phcode.dev/tools/fr/markdown-to-pdf.html">
+    <meta property="og:title" content="Convertisseur Markdown en PDF – MD en PDF en ligne | Phoenix Code">
+    <meta property="og:description" content="Convertissez du Markdown en PDF dans votre navigateur. Ouvrez un fichier .md ou collez du texte, prévisualisez les pages au format A4 ou Lettre et téléchargez un PDF avec des liens cliquables. Aucun fichier n’est envoyé.">
+    <meta property="og:image" content="https://phcode.dev/assets/images/tools/markdown-to-pdf.jpg">
+
+    <!-- Twitter -->
+    <meta property="twitter:card" content="summary_large_image">
+    <meta property="twitter:url" content="https://phcode.dev/tools/fr/markdown-to-pdf.html">
+    <meta property="twitter:title" content="Convertisseur Markdown en PDF – MD en PDF en ligne | Phoenix Code">
+    <meta property="twitter:description" content="Convertissez du Markdown en PDF dans votre navigateur. Ouvrez un fichier .md ou collez du texte, prévisualisez les pages au format A4 ou Lettre et téléchargez un PDF avec des liens cliquables. Aucun fichier n’est envoyé.">
+    <meta property="twitter:image" content="https://phcode.dev/assets/images/tools/markdown-to-pdf.jpg">
+
+    <!-- Structured Data -->
+    <script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "name": "Convertisseur Markdown en PDF – MD en PDF en ligne | Phoenix Code",
+      "url": "https://phcode.dev/tools/fr/markdown-to-pdf.html",
+      "description": "Convertissez du Markdown en PDF dans votre navigateur. Ouvrez un fichier .md ou collez du texte, prévisualisez les pages au format A4 ou Lettre et téléchargez un PDF avec des liens cliquables. Aucun fichier n’est envoyé.",
+      "publisher": {
+        "@type": "Organization",
+        "name": "core.ai",
+        "url": "https://phcode.dev"
+      },
+      "inLanguage": "fr",
+      "primaryImageOfPage": {
+        "@type": "ImageObject",
+        "url": "https://phcode.dev/assets/images/tools/markdown-to-pdf.jpg"
+      },
+      "dateModified": "2026-12-22"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Accueil",
+          "item": "https://phcode.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Outils",
+          "item": "https://phcode.dev/tools/fr/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Convertisseur Markdown en PDF",
+          "item": "https://phcode.dev/tools/fr/markdown-to-pdf.html"
+        }
+      ]
+    }
+  ]
+}</script>
+
+    <!-- Bootstrap CSS -->
+    <link rel="preload" href="../../assets/PlusJakartaSans-500-latin-eXO_dkmS.woff2" as="font" type="font/woff2" crossorigin="">
+
+    <!-- Font Awesome -->
+
+    <!-- Highlight.js (code blocks inside rendered Markdown) -->
+    <script defer="" src="../../thirdparty/highlight/highlight.min.js"></script>
+
+    <!-- Custom CSS -->
+    <link rel="icon" type="image/png" href="../../assets/fav-C-P3qZFj.png">
+  <script type="module" crossorigin="" src="../../assets/tool-markdown-to-pdf-CNazZQGQ.js"></script>
+  <link rel="modulepreload" crossorigin="" href="../../assets/modulepreload-polyfill-YP0FEG5d.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/i18n-Cd2H8V2m.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/analytics-Fru-lfLB.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/navigation-disclosure-Bs2NotQ2.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/tools-page-CNlRTnsW.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/preload-helper-DTdAas1V.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/file-selection-CDekhry6.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/tools-common--T9pd7nz.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/markdown-workbench-bZmoUD-f.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/holiday-greeting-C1oVA6dW.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/black-friday-strip-tv2_h-TD.js">
+  <link rel="stylesheet" crossorigin="" href="../../assets/i18n-BUZfADF5.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/tools-page-WmFj1Czb.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/markdown-workbench-cP5tZqxv.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/black-friday-strip-D702EzG9.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/tool-markdown-to-pdf-CAEjxsmt.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/footer-D15NCDW2.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/fonts-Wp9x-aTJ.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/tool-file-action-D1TQ4P1l.css">
+<meta property="og:locale" content="fr_FR">
+    <link rel="alternate" hreflang="en" href="https://phcode.dev/tools/markdown-to-pdf.html">
+    <link rel="alternate" hreflang="es" href="https://phcode.dev/tools/es/markdown-to-pdf.html">
+    <link rel="alternate" hreflang="pt-BR" href="https://phcode.dev/tools/pt-br/markdown-to-pdf.html">
+    <link rel="alternate" hreflang="de" href="https://phcode.dev/tools/de/markdown-to-pdf.html">
+    <link rel="alternate" hreflang="fr" href="https://phcode.dev/tools/fr/markdown-to-pdf.html">
+    <link rel="alternate" hreflang="x-default" href="https://phcode.dev/tools/markdown-to-pdf.html">
+</head>
+<body class="tools-page-body mv-page m2p-page">
+    <!--
+    THESIS: turn a Markdown file into a clean PDF without uploading it anywhere.
+    OWN-WORLD: the Phoenix charcoal workbench chrome around a white paper sheet, like a PDF viewer.
+    STORY: paste or open a .md file, pick paper and margins, check the page, Download PDF, then edit in Phoenix Code.
+    FIRST VIEWPORT: compact command rail (file, paper, margins, Download PDF) above a source/page split; mobile toggles Markdown and Preview.
+    FORM: local converter; the preview is laid out at the real paper width with the same rules the PDF uses.
+    -->
+    <!-- Navigation -->
+    <a class="skip-link" href="#mainContent" data-i18n="SKIP_TO_CONTENT">Passer au contenu</a>
+
+    <!-- Christmas 2026 strip, site-wide (css/black-friday-strip.css, js/black-friday-strip.js); the whole bar links to pricing -->
+    <a class="bf-strip xmas-strip" id="bfStrip" href="../../pricing.html">
+        <span class="bf-strip-text"><b data-i18n="BF_STRIP_TITLE">Joyeux Noël !</b> 🎁 <span data-i18n="BF_STRIP_TEXT">Économisez 40 $ chaque année sur Phoenix Pro</span></span>
+        <span class="xmas-strip-ends" data-i18n="BF_STRIP_ENDS">Se termine le 6 janvier</span>
+        <span class="bf-strip-arrow" aria-hidden="true">→</span>
+    </a>
+    <nav class="navbar navbar-expand-lg" id="mainNav" data-navbar-mode="floating">
+        <a class="navbar-brand" href="../../">
+            <img src="../../assets/nav-logo-Buel7EpO.svg" alt="">
+            <span class="navFixed-text">Phoenix Code</span>
+        </a>
+        <div class="language-selector language-selector-mobile" id="languageSelectorMobile">
+            <button class="language-selector-btn" aria-label="Select language" aria-expanded="false">
+                <span class="current-lang">EN</span>
+                <svg class="chevron-icon" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2 3.5 5 6.5l3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+            </button>
+            <div class="language-dropdown">
+                <div class="language-dropdown-header" data-i18n="SELECT_LANGUAGE">Sélectionner la langue</div>
+                <div class="language-list"><a class="language-option" href="/tools/markdown-to-pdf.html" hreflang="en" lang="en"><span class="lang-native">English</span> <span class="lang-code">en</span></a><a class="language-option" href="/tools/es/markdown-to-pdf.html" hreflang="es" lang="es"><span class="lang-native">Español</span> <span class="lang-code">es</span></a><a class="language-option" href="/tools/pt-br/markdown-to-pdf.html" hreflang="pt-BR" lang="pt-BR"><span class="lang-native">Português (Brasil)</span> <span class="lang-code">pt-br</span></a><a class="language-option" href="/tools/de/markdown-to-pdf.html" hreflang="de" lang="de"><span class="lang-native">Deutsch</span> <span class="lang-code">de</span></a><a class="language-option active" href="/tools/fr/markdown-to-pdf.html" hreflang="fr" lang="fr" aria-current="page"><span class="lang-native">Français</span> <span class="lang-code">fr</span></a></div>
+            </div>
+        </div>
+        <button class="navbar-toggler" type="button" id="navbarToggle" aria-label="Toggle navigation">
+            <svg class="nav-toggle-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>
+        </button>
+
+        <div class="navbar-collapse" id="navbarSupportedContent">
+            <ul class="navbar-nav mr-auto"></ul>
+            <div class="div-inline my-2 my-lg-0">
+                <div class="language-selector language-selector-desktop" id="languageSelectorDesktop">
+                    <button class="language-selector-btn" aria-label="Select language" aria-expanded="false">
+                        <span class="current-lang">EN</span>
+                        <svg class="chevron-icon" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2 3.5 5 6.5l3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                    </button>
+                    <div class="language-dropdown">
+                        <div class="language-dropdown-header" data-i18n="SELECT_LANGUAGE">Sélectionner la langue</div>
+                        <div class="language-list"><a class="language-option" href="/tools/markdown-to-pdf.html" hreflang="en" lang="en"><span class="lang-native">English</span> <span class="lang-code">en</span></a><a class="language-option" href="/tools/es/markdown-to-pdf.html" hreflang="es" lang="es"><span class="lang-native">Español</span> <span class="lang-code">es</span></a><a class="language-option" href="/tools/pt-br/markdown-to-pdf.html" hreflang="pt-BR" lang="pt-BR"><span class="lang-native">Português (Brasil)</span> <span class="lang-code">pt-br</span></a><a class="language-option" href="/tools/de/markdown-to-pdf.html" hreflang="de" lang="de"><span class="lang-native">Deutsch</span> <span class="lang-code">de</span></a><a class="language-option active" href="/tools/fr/markdown-to-pdf.html" hreflang="fr" lang="fr" aria-current="page"><span class="lang-native">Français</span> <span class="lang-code">fr</span></a></div>
+                    </div>
+                </div>
+                <ul class="navbar-nav mr-auto">
+                    <li class="nav-item active">
+                        <a class="nav-link" href="../../" data-i18n="NAV_PRODUCT">Produit</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" href="../../pricing.html" data-i18n="NAV_PRICING">Tarifs</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" href="./" data-i18n="NAV_TOOLS">Outils</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" target="_blank" rel="noopener" href="https://docs.phcode.dev/" data-i18n="NAV_DOCS">Documentation</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" target="_blank" rel="noopener" href="https://account.phcode.dev/" data-i18n="NAV_ACCOUNT">Compte</a>
+                    </li>
+                </ul>
+                <ul class="social-icons-group">
+                    <li>
+                        <a class="nav-link icon" href="https://github.com/phcode-dev/phoenix" target="_blank" rel="noopener" aria-label="GitHub">
+                            <img class="navbar-nav-svg" src="../../assets/social-github-CCrP7rCh.svg" alt="GitHub">
+                        </a>
+                    </li>
+                    <li>
+                        <a class="nav-link icon" href="https://www.youtube.com/channel/UCNK2a8DKqPQQe3GlfTk-RHg" target="_blank" rel="noopener" aria-label="YouTube">
+                            <img class="navbar-nav-svg" src="../../assets/social-youtube-D-aorQBB.svg" alt="YouTube">
+                        </a>
+                    </li>
+                    <li data-hide-on-scroll-past-hero="">
+                        <a class="nav-link icon" href="https://discord.com/invite/rBpTBPttca" target="_blank" rel="noopener" aria-label="Discord">
+                            <img class="navbar-nav-svg" src="../../assets/social-discord-B-cX2zA9.svg" alt="Discord">
+                        </a>
+                    </li>
+                    <li data-hide-on-scroll-past-hero="">
+                        <a class="nav-link icon" href="https://x.com/phcodedev" target="_blank" rel="noopener" aria-label="X">
+                            <img class="navbar-nav-svg" src="../../assets/social-twitter-DT2l_gC7.svg" alt="Twitter">
+                        </a>
+                    </li>
+                    <li class="nav-download-li">
+                        <a class="nav-download-btn primary-button" href="../../" id="navDownloadBtn" aria-label="Download Phoenix Code">
+                            <svg class="bi-download" viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true"><path class="bi-download-tray" d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5"></path><path class="bi-download-arrow" d="M7.646 11.854a.5.5 0 0 0 .708 0l3-3a.5.5 0 0 0-.708-.708L8.5 10.293V1.5a.5.5 0 0 0-1 0v8.793L5.354 8.146a.5.5 0 1 0-.708.708z"></path></svg>
+                            <span data-i18n="DOWNLOAD">Télécharger</span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <main id="mainContent" tabindex="-1">
+
+    <!-- Hero Section -->
+        <section class="tools-hero">
+            <div class="container">
+                <a href="./" class="tools-hero-back"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span data-i18n="TOOLS_ALL_TOOLS">Tous les outils</span></a>
+                <h1 class="tools-hero-title" data-i18n="TOOL_MARKDOWN_TO_PDF_TITLE">Convertisseur Markdown en PDF</h1>
+                <p class="tools-hero-subtitle" data-i18n="TOOL_MARKDOWN_TO_PDF_SUBTITLE">Ouvrez un fichier .md ou collez du Markdown, prévisualisez les pages et téléchargez votre PDF. Les tableaux, le code, les formules et les diagrammes sont pris en charge. Votre Markdown reste dans votre navigateur.</p>
+                <div class="privacy-badge" tabindex="0" aria-describedby="privacyTip">
+                    <i class="fa-solid fa-shield-halved"></i>
+                    <span data-i18n="MD_PDF_PRIVACY_BADGE">Votre navigateur crée le PDF</span>
+                    <span class="privacy-badge-tip" id="privacyTip" role="tooltip" data-i18n="MD_PDF_PRIVACY_TIP">Votre Markdown reste dans ce navigateur. Les images liées peuvent être chargées depuis d’autres sites.</span>
+                </div>
+            </div>
+        </section>
+
+    <!-- Tool Workspace -->
+    <section class="tool-workspace mv-workspace">
+        <div class="container mv-container">
+            <div class="tool-panel mv-workbench" id="mdWorkbench">
+                <span class="tool-sr-live" aria-live="polite"></span>
+                <!-- Mermaid diagrams are drawn in this sandboxed frame: an opaque origin with no access to this site (see js/markdown-diagrams.js). -->
+                <iframe id="mdDiagramSandbox" class="mv-diagram-sandbox" sandbox="allow-scripts" title="Diagram renderer" aria-hidden="true" tabindex="-1" data-clarity-mask="true"></iframe>
+                <div class="mv-command-bar">
+                    <div class="mv-action-group">
+                        <label for="mdFile" id="mdOpenBtn" class="tool-file-action tool-btn-secondary">
+                            <input class="tool-file-input" id="mdFile" type="file" accept=".md,.markdown,.mdown,.mkd,.txt,text/markdown,text/plain,image/*" multiple="" data-clarity-mask="true" aria-label="Choisir des fichiers" data-i18n-aria-label="WEBP_CHOOSE">
+                            <i class="fa-regular fa-folder-open" aria-hidden="true"></i> <span data-i18n="JSON_TREE_OPEN">Ouvrir un fichier</span>
+                        </label>
+                        <button id="mdSampleBtn" class="tool-btn-icon" type="button" data-i18n="JSON_TREE_EXAMPLE">Essayer un exemple</button>
+                    </div>
+                    <div class="mv-action-group m2p-settings">
+                        <label class="m2p-field" for="pdfPaper"><span data-i18n="MD_PDF_PAPER">Papier</span>
+                            <select id="pdfPaper" class="tool-select m2p-select">
+                                <option value="a4" data-i18n="MD_PDF_PAPER_A4">A4</option>
+                                <option value="letter" data-i18n="MD_PDF_PAPER_LETTER">Lettre</option>
+                            </select>
+                        </label>
+                        <label class="m2p-field" for="pdfMargins"><span data-i18n="MD_PDF_MARGINS">Marges</span>
+                            <select id="pdfMargins" class="tool-select m2p-select">
+                                <option value="narrow" data-i18n="MD_PDF_MARGIN_NARROW">Étroites</option>
+                                <option value="normal" data-i18n="MD_PDF_MARGIN_NORMAL" selected="">Normales</option>
+                                <option value="wide" data-i18n="MD_PDF_MARGIN_WIDE">Larges</option>
+                            </select>
+                        </label>
+                        <label class="m2p-check tool-checkbox-label" id="pdfNumbersField"><input id="pdfNumbers" type="checkbox" checked=""> <span id="pdfNumbersLabel" data-i18n="MD_PDF_PAGE_NUMBERS">Numéros de page</span></label>
+                    </div>
+                    <div class="mv-action-group m2p-output">
+                        <button id="pdfSaveBtn" class="tool-btn m2p-save" type="button" disabled="" aria-describedby="pdfHelp"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i> <span data-i18n="MD_PDF_SAVE">Télécharger le PDF</span></button>
+                        <button id="mdClearBtn" class="tool-btn-icon" type="button" disabled="" data-i18n="TOOL_CLEAR">Effacer</button>
+                    </div>
+                </div>
+                <div class="mv-feedback">
+                    <p id="mdStatus" role="status" data-i18n="MD_PDF_READY" data-clarity-mask="true">Collez du Markdown ou ouvrez un fichier .md pour le prévisualiser en PDF.</p>
+                    <div id="pdfImageActions" hidden="">
+                        <button id="pdfPrintImages" type="button" class="tool-btn-secondary" data-i18n="MD_PDF_PRINT_IMAGES">Imprimer avec toutes les images visibles</button>
+                    </div>
+                    <div id="pdfProgress" class="m2p-progress" hidden="">
+                        <div id="pdfProgressMeter" class="m2p-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="mdStatus">
+                            <div id="pdfProgressBar" class="m2p-progress-bar"></div>
+                        </div>
+                    </div>
+                    <div id="mdError" class="tool-error" role="alert" data-clarity-mask="true"></div>
+                </div>
+                <div class="mv-tabs tool-segmented-control" role="tablist" aria-label="Vue" data-i18n-aria-label="MD_VIEWER_VIEW">
+                    <button id="mdSourceTab" class="tool-tab" type="button" role="tab" aria-selected="true" aria-controls="mdSourcePane" data-i18n="MD_VIEWER_SOURCE_TAB">Markdown</button>
+                    <button id="mdPreviewTab" class="tool-tab" type="button" role="tab" aria-selected="false" aria-controls="mdPreviewPane" tabindex="-1" data-i18n="MD_VIEWER_PREVIEW_TAB">Aperçu</button>
+                </div>
+                <div class="mv-panes">
+                    <div class="mv-source-pane" id="mdSourcePane" role="tabpanel" aria-labelledby="mdSourceTab">
+                        <div class="mv-pane-heading">
+                            <label for="mdInput" id="mdInputLabel" data-i18n="MD_VIEWER_SOURCE_LABEL">Source Markdown</label>
+                        </div>
+                        <div class="mv-editor" id="mdEditor" data-clarity-mask="true">
+                            <textarea id="mdInput" class="tool-textarea mv-input" dir="ltr" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Collez votre Markdown ici…" data-i18n-placeholder="MD_VIEWER_PLACEHOLDER" data-clarity-mask="true" oninput="document.getElementById('mdFile').value = ''"></textarea>
+                            <div id="mdInputCode" data-tool-editor="codemirror" class="mv-cm" dir="ltr" data-clarity-mask="true" hidden=""></div>
+                        </div>
+                    </div>
+                    <div class="mv-preview-pane" id="mdPreviewPane" role="tabpanel" aria-labelledby="mdPreviewTab">
+                        <div class="mv-pane-heading">
+                            <h2 data-i18n="MD_PDF_PREVIEW_LABEL">Aperçu de la page PDF</h2>
+                            <p class="m2p-caption"><span id="pdfCaption">A4 · Normal</span> <span class="m2p-caption-note" data-i18n="MD_PDF_PREVIEW_NOTE">Les sauts de page et les numéros apparaissent dans le PDF.</span></p>
+                        </div>
+                        <div id="mdPreviewShell" class="mv-preview-shell" data-empty="true" data-clarity-mask="true">
+                            <iframe id="mdPreview" class="mv-preview" title="Aperçu de la page PDF" data-i18n-title="MD_PDF_PREVIEW_LABEL" sandbox="allow-same-origin allow-modals" referrerpolicy="no-referrer"></iframe>
+                            <p class="mv-empty-overlay" aria-hidden="true" data-i18n="MD_PDF_EMPTY_PREVIEW">Votre aperçu PDF apparaîtra ici.</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="mv-footer">
+                    <p id="pdfHelp" class="mv-help" data-i18n="MD_PDF_HELP">Ouvrez un fichier Markdown de 2 Mo maximum avec ses images, ou collez le texte et sélectionnez les images ensuite. Les images liées peuvent contacter d’autres sites. Votre navigateur crée le PDF lorsque vous sélectionnez Télécharger le PDF.</p>
+                    <p id="pdfHeadersTip" class="mv-help" data-i18n="MD_PDF_HEADERS_TIP" hidden="">Les numéros de page sont ajoutés au PDF lorsque cette option est cochée.</p>
+                </div>
+            </div>
+            <aside id="mdHandoff" class="mv-handoff" aria-labelledby="mdHandoffTitle" data-handoff-surface="result_handoff" hidden="">
+                <div>
+                    <h2 id="mdHandoffTitle" data-i18n="MD_VIEWER_HANDOFF_TITLE">Éditer ce Markdown dans Phoenix Code</h2>
+                    <p data-i18n="MD_VIEWER_HANDOFF_DESC">Ouvrez votre fichier dans l'éditeur gratuit Phoenix Code pour continuer l'édition avec un aperçu en direct, une structure des titres et Git intégré. Votre Markdown n'est pas transféré automatiquement.</p>
+                    <span id="mdHandoffNote" class="mv-help" data-i18n="MD_VIEWER_HANDOFF_NOTE">S'ouvre dans un nouvel onglet. Vous devrez ouvrir le fichier vous-même.</span>
+                </div>
+                <div class="mv-handoff-actions">
+                    <a href="../../" id="mdPhoenixDownload" class="tool-btn" data-i18n="DOWNLOAD">Télécharger</a>
+                    <a href="https://web.phcode.dev/" id="mdPhoenixLink" class="tool-btn-secondary" target="_blank" rel="noopener noreferrer" aria-describedby="mdHandoffNote"><span data-i18n="TOOLS_CTA_WEB">Ouvrir dans le navigateur</span><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+                </div>
+            </aside>
+        </div>
+    </section>
+
+    <!-- Tool guide and FAQ -->
+        <section class="tool-help">
+            <div class="container">
+                <div class="tool-guide-row tool-guide">
+                    <div class="tool-guide-head">
+                        <p class="tool-guide-title" data-i18n="TOOLS_GUIDE_TITLE">À propos de cet outil</p>
+                        <button type="button" class="tool-accordion-toggle" title="Tout développer" aria-label="Tout développer" data-i18n-title="PRICING_FAQ_EXPAND_ALL" data-i18n-aria-label="PRICING_FAQ_EXPAND_ALL"><i class="fa-solid fa-angles-down" aria-hidden="true"></i></button>
+                    </div>
+                    <div class="tool-accordion">
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="TOOL_MARKDOWN_TO_PDF_SEO_TITLE">Convertir Markdown en PDF en ligne</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n-html="TOOL_MARKDOWN_TO_PDF_SEO_DESC">Convertissez un fichier Markdown en PDF directement dans votre navigateur. Ouvrez un fichier <code>.md</code> ou collez votre texte, vérifiez l’aperçu, puis sélectionnez Télécharger le PDF. Utilisez cet outil pour un README, des notes de réunion ou un rapport. Votre document reste sur votre appareil et le PDF ne comporte aucun filigrane.</p>
+                            </div>
+                        </details>
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="TOOL_MARKDOWN_TO_PDF_SEO_HOW_TITLE">Comment convertir un fichier MD en PDF</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n-html="TOOL_MARKDOWN_TO_PDF_SEO_HOW_DESC">Choisissez Ouvrir un fichier et sélectionnez un fichier <code>.md</code> ou <code>.markdown</code>. Vous pouvez aussi déposer un fichier sur la page ou coller du texte. Choisissez le format A4 ou Lettre et ajustez les marges. Sur un téléphone, appuyez sur Aperçu pour voir la page. Télécharger le PDF enregistre directement le résultat. Les étapes sont les mêmes dans un navigateur de bureau sous Windows, macOS ou Linux.</p>
+                                <p data-i18n-html="TOOL_MARKDOWN_TO_PDF_GUIDE_EMPTY">Si l’aperçu est vide, essayez de saisir <code># Notes</code> sur une ligne distincte. Un titre devrait apparaître. Un commentaire, une définition de lien inutilisée ou un saut de page seul ne produit aucun contenu visible. Ajoutez un paragraphe ou une image avant de télécharger.</p>
+                            </div>
+                        </details>
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="TOOL_MARKDOWN_TO_PDF_SEO_FEATURES_TITLE">Contenu du PDF</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n="TOOL_MARKDOWN_TO_PDF_SEO_FEATURES_INTRO">Le convertisseur prend en charge les fonctionnalités Markdown et les paramètres de page suivants.</p>
+                                <ul>
+                                    <li data-i18n="TOOL_MARKDOWN_TO_PDF_SEO_FEATURE_1">Titres, paragraphes, gras, italique, texte barré, blocs de citation et lignes horizontales</li>
+                                    <li data-i18n="TOOL_MARKDOWN_TO_PDF_SEO_FEATURE_2">Listes à puces, numérotées et imbriquées, et listes de tâches avec leurs cases à cocher</li>
+                                    <li data-i18n="TOOL_MARKDOWN_TO_PDF_SEO_FEATURE_3">Tableaux adaptés à la page, avec la ligne d'en-tête répétée sur chaque page</li>
+                                    <li data-i18n="TOOL_MARKDOWN_TO_PDF_SEO_FEATURE_4">Blocs de code délimités avec coloration syntaxique pour les langages pris en charge et retour à la ligne automatique pour les lignes longues</li>
+                                    <li data-i18n="TOOL_MARKDOWN_TO_PDF_SEO_FEATURE_5">Images intégrées et images web accessibles, redimensionnées pour tenir sur la page. Si une image manque, sa description apparaît dans le PDF.</li>
+                                    <li data-i18n-html="TOOL_MARKDOWN_TO_PDF_SEO_FEATURE_6">Liens qui restent cliquables dans le PDF, notes de bas de page, et une table des matières à partir d'un marqueur <code>[TOC]</code></li>
+                                    <li data-i18n="TOOL_MARKDOWN_TO_PDF_SEO_FEATURE_7">Formules mathématiques LaTeX avec KaTeX et diagrammes Mermaid (diagramme de flux, de séquence, de classes, d'états, ER, de Gantt, circulaire, Git, carte mentale, chronologie)</li>
+                                    <li data-i18n-html="TOOL_MARKDOWN_TO_PDF_SEO_FEATURE_8">Alertes GitHub, admonitions Docusaurus et MkDocs, <code>==highlights==</code>, raccourcis emoji et en-tête YAML</li>
+                                    <li data-i18n="TOOL_MARKDOWN_TO_PDF_SEO_FEATURE_9">Numéros de page, sauts de page là où vous les placez, et titres solidaires du texte qui suit</li>
+                                </ul>
+                            </div>
+                        </details>
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="TOOL_MARKDOWN_TO_PDF_SEO_QUALITY_TITLE">Des PDF propres et prêts à imprimer</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n="TOOL_MARKDOWN_TO_PDF_SEO_QUALITY_DESC">Le corps du texte utilise Source Serif, les titres Source Sans et le code Source Code Pro. Les lignes longues passent automatiquement à la ligne, les en-têtes de tableau sont répétés sur les pages suivantes et les titres restent avec le texte qui les suit. Les arrière-plans du code et les bandes alternées des tableaux conservent leur couleur. Le PDF permet de sélectionner le texte et de cliquer sur les liens. Sélectionnez Numéros de page pour numéroter chaque page.</p>
+                            </div>
+                        </details>
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="TOOL_MARKDOWN_TO_PDF_SEO_EXTRAS_TITLE">Maths, diagrammes et autres extensions</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n-html="TOOL_MARKDOWN_TO_PDF_SEO_EXTRAS_DESC">Au-delà du Markdown saveur GitHub (tableaux, listes de tâches, texte barré, notes de bas de page, liens automatiques), le convertisseur compose les formules mathématiques LaTeX écrites sous la forme `<code>$…$</code>`, `<code>$$…$$</code>` ou d'un bloc de code `<code>math</code>`, et dessine les blocs de code `<code>mermaid</code>` sous forme de diagrammes de flux, de séquence, de classes, d'états, entité-association, de Gantt, circulaires, Git, cartes mentales et chronologiques. Il comprend également l'en-tête YAML, les alertes GitHub, les admonitions Docusaurus et MkDocs, le texte surligné au format `<code>==highlighted==</code>`, les codes courts d'emojis, une table des matières `<code>[TOC]</code>`, le HTML intégré tel que `<code>&lt;details&gt;</code>` et `<code>&lt;kbd&gt;</code>`, et les images provenant du web ou intégrées en tant qu'URL de données.</p>
+                                <p data-i18n-html="TOOL_MARKDOWN_TO_PDF_GUIDE_CHECK">Vérifiez l’aperçu avant l’exportation. Pour créer une table des matières, placez <code>[TOC]</code> au-dessus des titres à répertorier. Si les équations ou les diagrammes affichent toujours leur code source, vérifiez votre connexion et rechargez la page après avoir enregistré votre texte.</p>
+                            </div>
+                        </details>
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="TOOL_MARKDOWN_TO_PDF_SEO_BREAKS_TITLE">Taille du papier, marges, numéros de page et sauts de page</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n-html="TOOL_MARKDOWN_TO_PDF_SEO_BREAKS_DESC">Choisissez A4 (210 × 297 mm) ou Lettre US (8,5 × 11 pouces) ; le convertisseur utilise par défaut le format habituel de votre région et mémorise votre choix. Les marges peuvent être étroites (0,5 pouce), normales (0,75 pouce) ou larges (1 pouce). L’option Numéros de page ajoute une numérotation de type « 1 / 12 » au bas de chaque page, sans autre en-tête ni pied de page. Pour commencer une nouvelle page à un endroit précis, placez <code>&lt;div style="page-break-after: always"&gt;&lt;/div&gt;</code> sur une ligne distincte dans votre Markdown ; <code>\newpage</code>, <code>\pagebreak</code> et <code>&lt;!-- pagebreak --&gt;</code> fonctionnent également, afin que les sauts de page des fichiers rédigés pour Pandoc ou d’autres convertisseurs restent aux mêmes endroits.</p>
+                            </div>
+                        </details>
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="TOOL_MARKDOWN_TO_PDF_SEO_GITHUB_TITLE">README, Docs et Notes : Convertir le Markdown de GitHub en PDF</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n="TOOL_MARKDOWN_TO_PDF_SEO_GITHUB_DESC">Ouvrez un fichier README.md depuis GitHub ou GitLab pour exporter ses tableaux, listes de tâches, alertes et liens. Les sections repliables sont dépliées dans le PDF. Pour les chemins d’images relatifs, sélectionnez les fichiers image correspondants avec le README. Pour les images en ligne, utilisez une URL qui autorise leur intégration.</p>
+                            </div>
+                        </details>
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="TOOL_MARKDOWN_TO_PDF_SEO_NOINSTALL_TITLE">Aucun Pandoc, Python ou extension VS Code requis</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n="TOOL_MARKDOWN_TO_PDF_SEO_NOINSTALL_DESC">Ouvrez ce convertisseur dans un navigateur sur ordinateur pour exporter du Markdown sans installer Pandoc, Python ni d’extension VS Code. Vous pouvez choisir le format du papier et les marges avant le téléchargement.</p>
+                            </div>
+                        </details>
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="TOOL_MARKDOWN_TO_PDF_SEO_PRIVACY_TITLE">Conversion privée de Markdown en PDF</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n="TOOL_MARKDOWN_TO_PDF_SEO_PRIVACY_DESC">Le convertisseur lit votre Markdown et crée le PDF dans ce navigateur. Les images et les badges liés peuvent contacter leurs hébergeurs dès l’ouverture de l’aperçu. Pour un document sensible, vérifiez d’abord les URL des images. La prise en charge des formules mathématiques et des diagrammes peut nécessiter le chargement de bibliothèques supplémentaires.</p>
+                            </div>
+                        </details>
+                    </div>
+                </div>
+                <div class="tool-guide-row tool-faq">
+                    <div class="tool-guide-head">
+                        <h2 class="tool-guide-title" data-i18n="FAQ_TITLE">Foire aux questions</h2>
+                        <button type="button" class="tool-accordion-toggle" title="Tout développer" aria-label="Tout développer" data-i18n-title="PRICING_FAQ_EXPAND_ALL" data-i18n-aria-label="PRICING_FAQ_EXPAND_ALL"><i class="fa-solid fa-angles-down" aria-hidden="true"></i></button>
+                    </div>
+                    <div class="tool-accordion">
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="TOOL_MARKDOWN_TO_PDF_SEO_FAQ_Q1">Comment convertir un fichier Markdown en PDF ?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n-html="TOOL_MARKDOWN_TO_PDF_SEO_FAQ_A1">Ouvrez un fichier <code>.md</code> ou collez du Markdown. Choisissez le format A4 ou Lettre et définissez les marges. Vérifiez l’aperçu, puis sélectionnez Télécharger le PDF. Votre fichier d’origine reste inchangé.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="TOOL_MARKDOWN_TO_PDF_SEO_FAQ_Q2">Comment convertir du Markdown en PDF avec des images ?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n-html="TOOL_MARKDOWN_TO_PDF_SEO_FAQ_A2">Sélectionnez le fichier <code>.md</code> et ses images locales ensemble. Le convertisseur accepte aussi les images incorporées et les images du Web dont l’intégration est autorisée. Si une image manque, vérifiez son nom de fichier et son chemin dans votre Markdown.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="TOOL_MARKDOWN_TO_PDF_SEO_FAQ_Q3">Puis-je convertir du Markdown en PDF gratuitement ?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="TOOL_MARKDOWN_TO_PDF_SEO_FAQ_A3">Oui. Télécharger le PDF fonctionne sans connexion à un compte ni paiement. Aucun filigrane n’est ajouté. Vous pouvez activer les numéros de page si vous le souhaitez.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="TOOL_MARKDOWN_TO_PDF_SEO_FAQ_Q4">Puis-je convertir du Markdown en PDF localement ?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="TOOL_MARKDOWN_TO_PDF_SEO_FAQ_A4">Oui. Votre navigateur crée le PDF sans envoyer votre Markdown à un serveur. Les images liées peuvent contacter leurs hébergeurs à l’ouverture de l’aperçu. Les formules mathématiques et les diagrammes peuvent nécessiter le chargement de bibliothèques supplémentaires.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="TOOL_MARKDOWN_TO_PDF_SEO_FAQ_Q5">Puis-je exporter des diagrammes Mermaid au format PDF ?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n-html="TOOL_MARKDOWN_TO_PDF_SEO_FAQ_A5">Oui. Placez le diagramme dans un bloc de code délimité de type <code>mermaid</code>. Vérifiez que le diagramme apparaît dans l’aperçu avant de télécharger le PDF. Pour une formule, utilisez <code>$x^2$</code> pour afficher x au carré.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="TOOL_MARKDOWN_TO_PDF_SEO_FAQ_Q6">Puis-je convertir un fichier README en PDF ?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="TOOL_MARKDOWN_TO_PDF_SEO_FAQ_A6">Oui. Ouvrez README.md ou collez le texte depuis GitHub. Vérifiez les tableaux, les listes de tâches, le code et les liens dans l’aperçu. Sélectionnez les éventuelles images locales en même temps que le fichier README pour les inclure dans le PDF.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="TOOL_MARKDOWN_TO_PDF_SEO_FAQ_Q7">Comment ajouter des sauts de page ?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n-html="TOOL_MARKDOWN_TO_PDF_SEO_FAQ_A7">Placez <code>&lt;!-- pagebreak --&gt;</code> sur une ligne distincte entre deux paragraphes. Le paragraphe suivant commence sur une nouvelle page. Activez Numéros de page pour ajouter la numérotation au bas de chaque feuille.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="TOOL_MARKDOWN_TO_PDF_SEO_FAQ_Q8">Comment imprimer du Markdown au format PDF ?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="TOOL_MARKDOWN_TO_PDF_SEO_FAQ_A8">Télécharger le PDF enregistre directement un fichier. Si le PDF contient un lien vers une image visible qu’il n’a pas pu intégrer, choisissez Imprimer avec toutes les images visibles. Dans la boîte de dialogue d’impression, sélectionnez Enregistrer au format PDF si cette option est disponible.</p>
+                        </details>
+                    </div>
+                </div>
+            <p class="tool-last-updated">Dernière mise à jour : <time datetime="2026-12-22">22 décembre 2026</time></p>
+</div>
+        </section>
+
+    <!-- CTA Section -->
+        <section class="tools-cta">
+            <div class="container">
+                <img class="tools-cta-logo" src="../../assets/nav-logo-Buel7EpO.svg" alt="" width="56" height="56">
+                <h2 data-i18n="TOOLS_CTA_TITLE">Créez avec Phoenix Code</h2>
+                <p data-i18n="TOOLS_CTA_DESC_MARKDOWN_TO_PDF">Écrivez en Markdown avec un aperçu en direct pendant la saisie. Phoenix Pro ajoute l’édition visuelle, les tableaux, les diagrammes et l’exportation PDF directement dans l’éditeur.</p>
+                <div class="tools-cta-actions">
+                    <a href="../../" class="primary-button" data-i18n="DOWNLOAD">Télécharger</a>
+                    <a href="https://web.phcode.dev/" class="tool-text-link" target="_blank" rel="noopener" data-i18n="TOOLS_CTA_WEB">Ouvrir dans le navigateur</a>
+                </div>
+            </div>
+        </section>
+
+    <!-- Related Tools -->
+        <section class="related-tools">
+            <div class="container">
+                <h2 data-i18n="RELATED_TOOLS">Outils associés</h2>
+                <div class="related-tools-grid">
+                    <a href="markdown-viewer.html" class="tool-card">
+                        <div class="tool-card-icon"><i class="fa-brands fa-markdown" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_MARKDOWN_VIEWER">Visionneuse Markdown</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_MARKDOWN_VIEWER_DESC">Affichez et prévisualisez les fichiers Markdown et .md avec un rendu de type GitHub.</p>
+                    </a>
+                    <a href="docx-markdown-converter.html" class="tool-card">
+                        <div class="tool-card-icon tool-card-format" aria-hidden="true"><span>DOCX</span><span>MD</span></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_DOCX_MD_CONVERTER">Convertisseur DOCX-Markdown</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_DOCX_MD_CONVERTER_DESC">Conversion entre les documents Word et le Markdown</p>
+                    </a>
+                    <a href="pdf-to-png.html" class="tool-card">
+                        <div class="tool-card-icon tool-card-format" aria-hidden="true"><span>PDF</span><span>PNG</span></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_PDF_TO_PNG">Convertisseur PDF en PNG</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_PDF_TO_PNG_DESC">Transformez des pages PDF en images PNG en choisissant les pages et la résolution</p>
+                    </a>
+                    <a href="png-to-pdf.html" class="tool-card">
+                        <div class="tool-card-icon tool-card-format" aria-hidden="true"><span>PNG</span><span>PDF</span></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_PNG_TO_PDF">Convertisseur PNG en PDF</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_PNG_TO_PDF_DESC">Combinez des images PNG en un seul PDF avec aperçus des pages, réorganisation et paramètres de papier.</p>
+                    </a>
+                    <a href="html-editor.html" class="tool-card">
+                        <div class="tool-card-icon"><i class="fa-brands fa-html5" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_HTML_EDITOR">Éditeur HTML</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_HTML_EDITOR_DESC">Écrivez du HTML, CSS et JavaScript avec un aperçu en direct</p>
+                    </a>
+                    <a href="html-viewer.html" class="tool-card">
+                        <div class="tool-card-icon"><i class="fa-solid fa-eye" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_HTML_VIEWER">Visualiseur HTML</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_HTML_VIEWER_DESC">Collez du HTML ou ouvrez un fichier pour voir son rendu.</p>
+                    </a>
+                    <a href="html-formatter.html" class="tool-card" data-tool-locales="en es pt-br de fr">
+                        <div class="tool-card-icon"><i class="fa-solid fa-indent" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_HTML_FORMATTER">Formateur HTML</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_HTML_FORMATTER_DESC">Formatez, embellissez et minifiez du HTML valide ou malformé.</p>
+                    </a>
+                    <a href="./" class="tool-card tool-card-all">
+                        <div class="tool-card-icon"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOLS_ALL_TOOLS">Tous les outils</h3>
+                        <p class="tool-card-description" data-i18n="TOOLS_ALL_TOOLS_DESC">Retrouvez tous les outils gratuits au même endroit</p>
+                    </a>
+                </div>
+            </div>
+        </section>
+
+    <!-- Footer -->
+    </main>
+
+    <footer class="site-footer" id="site-footer">
+        <div class="footer-inner">
+            <div class="footer-grid">
+                <div class="footer-about">
+                    <a href="../../" class="footer-brand-link"><img src="../../assets/nav-logo-Buel7EpO.svg" alt="" width="28" height="28" class="footer-brand-logo"><span data-i18n="BRAND_NAME">Phoenix Code</span></a>
+                    <p class="footer-about-text" data-i18n-html="BRAND_TAGLINE">Un <strong>éditeur visuel</strong> pour sites web, applications web et Markdown.</p>
+                </div>
+                <nav class="footer-nav" aria-labelledby="footer-heading-product">
+                    <h2 class="footer-nav-title" id="footer-heading-product" data-i18n="NAV_PRODUCT">Produit</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="../../downloads.html" data-i18n="DOWNLOAD">Télécharger</a></li>
+                        <li><a href="../../pricing.html" data-i18n="NAV_PRICING">Tarifs</a></li>
+                        <li><a href="../../fr/markdown-editor.html" data-i18n="RD_LANG_LABEL">Éditeur Markdown</a></li>
+                        <li><a href="./" data-i18n="NAV_TOOLS">Outils</a></li>
+                        <li><a href="https://account.phcode.dev" target="_blank" rel="noopener"><span data-i18n="NAV_ACCOUNT">Compte</span><span class="footer-external" aria-hidden="true">↗</span></a></li>
+                    </ul>
+                </nav>
+                <nav class="footer-nav" aria-labelledby="footer-heading-resources">
+                    <h2 class="footer-nav-title" id="footer-heading-resources" data-i18n="FOOTER_RESOURCES">Ressources</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="https://docs.phcode.dev/" target="_blank" rel="noopener"><span data-i18n="DOCUMENTATION">Documentation</span><span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://account.phcode.dev?returnUrl=https%3A%2F%2Faccount.phcode.dev%2F%23support" target="_blank" rel="noopener"><span data-i18n="SUPPORT">Assistance</span><span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="../../brackets-text-editor.html" data-i18n="MIGRATE_FROM_BRACKETS">Migrer depuis l’éditeur Brackets</a></li>
+                    </ul>
+                </nav>
+                <nav class="footer-nav" aria-labelledby="footer-heading-company">
+                    <h2 class="footer-nav-title" id="footer-heading-company" data-i18n="FOOTER_COMPANY">Entreprise</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="../../about.html" data-i18n="ABOUT">À propos</a></li>
+                        <li><a href="../../privacy.html" data-i18n="PRIVACY_POLICY">Politique de confidentialité</a></li>
+                        <li><a href="../../terms-of-service.html" data-i18n="TERMS_OF_SERVICE">Conditions d'utilisation</a></li>
+                        <li><a href="../../terms.html" data-i18n="LICENSES_TERMS">Licences et Conditions</a></li>
+                    </ul>
+                </nav>
+                <nav class="footer-nav" aria-labelledby="footer-heading-community">
+                    <h2 class="footer-nav-title" id="footer-heading-community" data-i18n="RD_FT_COMMUNITY">Communauté</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="https://github.com/phcode-dev/phoenix" target="_blank" rel="noopener">GitHub<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://www.youtube.com/channel/UCNK2a8DKqPQQe3GlfTk-RHg" target="_blank" rel="noopener">YouTube<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://discord.com/invite/rBpTBPttca" target="_blank" rel="noopener">Discord<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://x.com/phcodedev" target="_blank" rel="noopener">X<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                    </ul>
+                </nav>
+            </div>
+            <div class="footer-legal">
+                <p>© <span id="currentYear">2026</span> core.ai</p>
+                <p data-i18n-html="MADE_WITH_LOVE">Développé avec <span class="heart-icon">❤︎</span> et JavaScript dans Phoenix Code</p>
+                <p data-i18n-html="BUILT_BY_BRACKETS">Conçu pour vous par l’équipe de développement de <a href="https://brackets.io" target="_blank" rel="noopener">brackets.io</a></p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+
+    <!-- Microsoft Clarity -->
+    <script type="text/javascript">
+        (function(c,l,a,r,i,t,y){
+            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "l7tf5yjp2p");
+    </script>
+
+    <!-- Google Analytics -->
+    <!--
+      GA is ONLY loaded when the page is served from phcode.dev itself. Any
+      other host (localhost, LAN IPs, preview/staging deploys, file://) skips
+      it, so development and test runs never pollute production analytics.
+      To enable it anywhere else, run this in the devtools console and reload:
+          localStorage.setItem('enable_ga', 'true')
+      and localStorage.removeItem('enable_ga') to turn it back off.
+      The gtag() stub below is always defined, so tracking calls elsewhere on
+      the page stay harmless no-ops (queued in dataLayer, never sent) when the
+      GA library is not loaded.
+    -->
+    <script>
+        (function () {
+            var isProductionHost = location.hostname === 'phcode.dev';
+            var forceEnabled = false;
+            try {
+                forceEnabled = !!localStorage.getItem('enable_ga');
+            } catch (e) { /* storage blocked, treat as not enabled */ }
+            if (!isProductionHost && !forceEnabled) {
+                return;
+            }
+            var gaScript = document.createElement('script');
+            gaScript.async = true;
+            gaScript.src = 'https://www.googletagmanager.com/gtag/js?id=G-BC29335838';
+            document.head.appendChild(gaScript);
+        })();
+    </script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+        gtag('config', 'G-BC29335838');
+    </script>
+
+
+</body></html>

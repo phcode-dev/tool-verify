@@ -2,6 +2,9 @@
 // limited to single-byte lettering on synthetic pages from this exporter.
 export async function inspectPdf(file) {
     const bytes = new Uint8Array(await file.arrayBuffer());
+    // WebKit can reject a stream from the exporting frame in a decoder
+    // created here. Stream the exact bytes in the checking frame instead.
+    const copy = new Blob([bytes]);
     const decode = new TextDecoder('latin1');
     const raw = decode.decode(bytes);
     if (!raw.startsWith('%PDF-') || !raw.trim().endsWith('%%EOF')) throw Error('preview');
@@ -17,7 +20,7 @@ export async function inspectPdf(file) {
             images++;
             continue;
         }
-        const body = file.slice(start, start + Number(byteCount[1]));
+        const body = copy.slice(start, start + Number(byteCount[1]));
         const stream = body.stream().pipeThrough(new DecompressionStream('deflate'));
         const source = decode.decode(await new Response(stream).arrayBuffer());
         pages += [...source.matchAll(/\/Type\s*\/Page\b/g)].length;
@@ -30,7 +33,7 @@ export async function inspectPdf(file) {
         }
     }
     if (!pages || !images || boxes.length !== pages) throw Error('preview');
-    return { pages, boxes, text: words.join(' '), images };
+    return { pages, boxes, text: words.join(' '), images, countRed:()=>redPixels(copy,raw) };
 }
 
 // Intercept the native download before it would show system UI. The page
@@ -60,4 +63,22 @@ export async function takeFile(doc, button, until) {
         link.click = activate;
         win.URL.createObjectURL = make;
     }
+}
+// Count saturated red pixels only in the synthetic PDFs that contain a
+// solid colour swatch. Vector text is inspected separately.
+async function redPixels(file, raw) {
+    let count=0;
+    for (const header of raw.matchAll(/(?:^|\n)(\d+)\s+\d+\s+obj\s*<<([^]*?)>>\s*stream\r?\n/g)) {
+        const dict=header[2];
+        if(!/\/Subtype\s*\/Image\b/.test(dict)||!dict.includes('/DeviceRGB')||!dict.includes('/FlateDecode'))continue;
+        const start=header.index+header[0].length;
+        const length=Number(/\/Length\s+(\d+)/.exec(dict)?.[1]);
+        if(!length||length>4000000)throw Error('bounds');
+        const inflated=file.slice(start,start+length).stream().pipeThrough(new DecompressionStream('deflate'));
+        const pixels=new Uint8Array(await new Response(inflated).arrayBuffer());
+        for(let i=0;i<pixels.length;i+=3){
+            if(pixels[i]>230&&pixels[i+1]<50&&pixels[i+2]<50)count++;
+        }
+    }
+    return count;
 }
