@@ -1,4 +1,4 @@
-import { startupPaths, routePath, checkPage } from './preflight.mjs';
+import { workerAsset, startupPaths, routePath, checkPage } from './preflight.mjs';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { execFile } from 'node:child_process';
@@ -45,8 +45,7 @@ const report = new Promise(resolve => { complete = resolve; });
 const workers = new Map();
 for (const page of pages) {
     const paths = page.workers || [];
-    if (!Array.isArray(paths) || paths.some(path =>
-        !/^\/assets\/[A-Za-z0-9_-]+\.js$/.test(path) || !files.has(path))) {
+    if (!Array.isArray(paths) || paths.some(path => !workerAsset(path, files))) {
         throw Error('invalid-worker-list');
     }
     if (paths.length) workers.set(page.path, paths);

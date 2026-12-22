@@ -5,6 +5,7 @@ const types = { '.gz':'application/octet-stream', '.docx':'application/vnd.openx
 
 // A bundled sample is served only after the complete snapshot matches its pin.
 export function contentType(path) {
+    if (/^\/assets\/[a-zA-Z0-9_-]+-[a-zA-Z0-9_-]{8}\.jpe?g$/.test(path)) return 'image/jpeg';
     if (/^\/assets\/samples\/[a-z0-9_-]+\.pdf$/.test(path)) return 'application/pdf';
     if (path === '/assets/fonts/SOURCE-FONTS-LICENSE.txt') return 'text/plain; charset=utf-8';
     return types[extname(path)];

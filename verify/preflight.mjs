@@ -1,5 +1,11 @@
 import { maxSimulatorOpens } from './ios.mjs';
 
+// Some bundlers retain periods inside a script name. Require a single
+// filename in the pinned inventory and reject subdirectories and URL patterns.
+export function workerAsset(path, files) {
+    return typeof path === 'string' && /^\/assets\/[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.js$/.test(path) && files.has(path);
+}
+
 // Only the pinned site can provide resources for the startup tests.
 export function startupPaths(runtimePaths, page) {
     const holds = page.delays ?? (page.module === undefined ? [] : [page.module]);

@@ -1,10 +1,32 @@
-import { startupPaths, routePath, checkPage } from './preflight.mjs';
+import { workerAsset, startupPaths, routePath, checkPage } from './preflight.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { evaluate, browserMatches, evidence } from './results.mjs';
 import { cases } from './plan.js';
 import { contentType } from './content-type.mjs';
+
+test('only exact, pinned worker scripts can have periods in the filename', () => {
+    const ok = ['/assets/task-Z.js', '/assets/task.part-U2.js', '/assets/a.b.c.js'];
+    const bad = ['/assets/task..x.js', '/assets/.h.js', '/assets/task.js?x', '/assets/task.js#hash',
+        '/assets/task/part.js', 'blob:worker', 'https://example.invalid/module.js', '/assets/*.js',
+        '/assets/task.css', '/assets/../part.js', '//assets/task.js'];
+    const files = new Set([...ok, ...bad]);
+    for (const path of ok) assert.equal(workerAsset(path, files), true);
+    for (const path of [...bad, '/assets/missing.js', ['/assets/task.part-U2.js']]) {
+        assert.equal(workerAsset(path, files), false);
+    }
+});
+
+test('serve fingerprinted JPEG examples only from the asset directory', () => {
+    for (const ext of ['jpg', 'jpeg']) {
+        assert.equal(contentType('/assets/still-AB_1-bc2.' + ext), 'image/jpeg');
+    }
+    for (const file of ['/example.jpg', '/assets/note.jpg', '/assets/photo-1234567.jpg',
+        '/assets/x/still-abcd1234.jpg', '/assets/still-abc12345.jpg.map', '/data/still-abc12345.jpeg']) {
+        assert.equal(contentType(file), undefined);
+    }
+});
 
 test('serve PDF samples only at fixed example paths', () => {
     assert.equal(contentType('/assets/samples/lesson-2.pdf'), 'application/pdf');
