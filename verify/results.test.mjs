@@ -1,4 +1,4 @@
-import { startupPaths, routePath } from './preflight.mjs';
+import { startupPaths, routePath, checkPage } from './preflight.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -186,5 +186,15 @@ test('outage URLs serve only pinned site paths and keep worker paths separate', 
     for (const path of ['/done', '/check', '/browser.js', '/waiting/0', '/resume/0', '/.nojekyll',
         '/assets/Worker.js', '/outage/assets/worker.js', '//assets/worker.js']) {
         assert.equal(routePath('/outage' + path, files), null);
+    }
+});
+
+test('late simulator opens keep the first driver alive without starting a second one', () => {
+    const first = { status: 200, headers: { 'content-type': 'text/html' }, body: 'driver' };
+    assert.deepEqual(checkPage('ios', false, 'driver'), first);
+    assert.deepEqual(checkPage('ios', true, 'driver'), { status: 204 });
+    for (const engine of ['android', 'webkit', 'chromium', 'edge', 'firefox', 'serve']) {
+        assert.deepEqual(checkPage(engine, false, 'driver'), first);
+        assert.deepEqual(checkPage(engine, true, 'driver'), first);
     }
 });

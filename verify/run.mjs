@@ -1,4 +1,4 @@
-import { startupPaths, routePath } from './preflight.mjs';
+import { startupPaths, routePath, checkPage } from './preflight.mjs';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { execFile } from 'node:child_process';
@@ -107,12 +107,10 @@ const server = createServer(async (req, res) => {
             .end('<meta charset="utf-8"><script>location.replace("/check")</script>');
     }
     if (path === '/check') {
-        if (engine === 'ios' && testing) {
-            console.log('Rejected a second simulator visit.');
-            return res.writeHead(409).end();
-        }
+        const page = checkPage(engine, testing, driver);
+        if (page.status === 204) console.log('Ignored a late simulator visit.');
         testing = true;
-        return res.writeHead(200, { 'content-type':'text/html' }).end(driver);
+        return res.writeHead(page.status, page.headers).end(page.body);
     }
     if (testing && engine !== 'serve') {
         // Accept bounded case counts, never log browser text or payloads.

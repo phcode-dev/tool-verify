@@ -19,3 +19,10 @@ export function routePath(request, runtimePaths) {
     const path = request.slice(prefix.length);
     return runtimePaths.has(path) ? { path, prefix } : null;
 }
+
+// A queued openurl can reach the same Safari tab after the first visit.
+// A 409 replaces that document. A 204 keeps its running checks alive.
+export function checkPage(engine, running, driver) {
+    if (engine === 'ios' && running) return { status: 204 };
+    return { status: 200, headers: { 'content-type': 'text/html' }, body: driver };
+}
