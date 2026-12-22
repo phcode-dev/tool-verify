@@ -194,10 +194,11 @@ function geometry(ui) {
     return top;
 }
 
-export async function widths(ui) {
+export async function widths(ui, checkpoint) {
     const { win, doc } = ui;
     for (const code of ['en', 'ar', 'ml', 'es']) {
         if (code !== 'en') {
+            checkpoint();
             ui.sample.click();
             await changeLanguage(ui, code);
             ui.clear.click();

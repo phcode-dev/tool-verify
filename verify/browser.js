@@ -9,7 +9,7 @@ const frame = document.querySelector('iframe');
 // Each sample starts with an asserted blank document and the default options.
 // Startup, locales and individual interaction cases still get fresh documents.
 let samplePage;
-async function check(item) {
+async function check(item, checkpoint) {
     if (item.start) return entry(frame, item);
     if (item.values) {
         samplePage ??= await openPage(frame, pages[0]);
@@ -24,7 +24,7 @@ async function check(item) {
     samplePage = undefined;
     const ui = await openPage(frame, item.page || pages[0]);
     if (item.page) return locale(ui, item.page, item.more);
-    return journeys[item.check](ui);
+    return journeys[item.check](ui, checkpoint);
 }
 
 // Visit only the first part of the published form. No module has started yet.
@@ -75,23 +75,31 @@ async function immediateInput(page, filename, independent) {
     }
 }
 
-async function runVisit(item) {
+async function runVisit(item, checkpoint) {
     if (item.id === 'Q26') {
         for (const route of pages) await immediateInput(route, 'draft.txt', false);
     }
-    return check(item);
+    return check(item, checkpoint);
 }
 
 const results = [];
 for (const item of cases) {
-    let timer, status = 'pass';
-    try {
-        await Promise.race([runVisit(item), new Promise((_, reject) => {
+    // Each completed language must pass the whole layout sweep. A stalled
+    // group still fails at 30 seconds, and only the full visit earns a pass.
+    let timer, checkpoint, status = 'pass';
+    const timeout = new Promise((_, reject) => {
+        checkpoint = () => {
+            clearTimeout(timer);
             timer = setTimeout(() => reject(Error('timeout')), 30000);
-        })]);
+        };
+        checkpoint();
+    });
+    try {
+        await Promise.race([runVisit(item, () => checkpoint?.()), timeout]);
     } catch (error) {
         status = error?.message && error.message !== 'pass' ? error.message : 'browser';
     } finally {
+        checkpoint = undefined;
         clearTimeout(timer);
     }
     results.push({ id: item.id, status });
