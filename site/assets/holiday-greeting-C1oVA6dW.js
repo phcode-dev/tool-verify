@@ -1,0 +1,1 @@
+function e(e=new Date){const t=new URLSearchParams(location.search).get("greeting");if("newyear"===t)return!0;if("christmas"===t)return!1;const n=e.getMonth();return 11===n&&e.getDate()>=26||0===n}export{e as i};
