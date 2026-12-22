@@ -1,102 +1,131 @@
-import { ensure, waitFor, view, sample, spaced } from './controls.js';
 import { pages } from './plan.js';
+import { controls, expect, pause, publicSample, until } from './controls.js';
+import { translated } from './locales.js';
 
-async function hold(frame, slot) {
+async function hold(slot, action) {
+    const end = Date.now() + 9000;
+    while (true) {
+        const response = await fetch('/waiting/' + slot);
+        if (response.status === 204) break;
+        expect(response.status === 409 && Date.now() < end, 'initial');
+        await pause(20);
+    }
+    try {
+        await action();
+    } finally {
+        expect((await fetch('/resume/' + slot)).status === 204, 'navigation');
+    }
+}
+
+function blocked(ui) {
+    expect(ui.sample.disabled && ui.copy.disabled && ui.download.disabled && !ui.input.disabled &&
+        !ui.option.disabled && !ui.file.disabled, 'controls');
+}
+
+async function initialLinks(ui) {
+    await until(() => !ui.sample.disabled, 'initial');
+    ui.empty();
+    const link = ui.doc.querySelector('a.language-option[hreflang="es"]');
+    expect(link && link.pathname === pages[1].path, 'navigation');
+    ui.edit('Tide\ntide\nTide');
+    ui.toggle();
+    ui.result('Tide\ntide\nTide', 'Tide', 1, 2, true);
+    link.click();
+}
+
+async function lateCounts(ui) {
+    await until(() => !ui.sample.disabled, 'initial');
+    await ui.doc.fonts.ready;
+    const pattern = 'Lignes conservées : {0} · Lignes supprimées : {1}';
+    expect(ui.get('linesCountPattern').textContent === pattern, 'translation');
+    ui.words = { RDL_COUNTS: pattern };
+    ui.empty();
+    await ui.read('NotText.txt', new Uint8Array([0xc3, 0x28]), '',
+        'Impossible de lire ce fichier en tant que texte brut UTF-8. Essayez un autre fichier ou collez votre liste.');
+    ui.edit('');
+    ui.empty();
+    const top = ui.input.getBoundingClientRect().top + ui.win.scrollY;
+    function stationary() {
+        expect(Math.abs(ui.input.getBoundingClientRect().top + ui.win.scrollY - top) <= 1, 'alignment');
+    }
+    ui.sample.click();
+    ui.result(publicSample.original, publicSample.exact, 5, 2);
+    stationary();
+    const many = 'écho\n'.repeat(1001);
+    ui.edit(many);
+    ui.result(many, 'écho\n', 1, 1000);
+    stationary();
+    ui.clear.click();
+    ui.empty();
+    stationary();
+}
+
+export async function entry(frame, { start, slot, menu }) {
     localStorage.removeItem('phcode-language');
-    frame.width = 390;
-    frame.height = 840;
-    frame.src = (slot === 5 ? pages[1] : pages[0]).path;
-    await waitFor(async () => (await fetch('/waiting/' + slot)).status === 204, 'startup-timeout');
-    await waitFor(() => {
-        const d = frame.contentDocument;
-        return d && d.readyState !== 'loading' && d.getElementById('xmlFile') &&
-            [...d.querySelectorAll('link[rel=stylesheet]')].every(node => node.sheet);
-    }, 'load-timeout');
-    const ui = view(frame);
-    await new Promise(resolve => ui.w.requestAnimationFrame(() => ui.w.requestAnimationFrame(resolve)));
-    return ui;
-}
-async function resume(slot) {
-    ensure((await fetch('/resume/' + slot)).status === 204, 'initial');
-}
-
-export async function welcome(frame) {
-    const ui = await hold(frame, 0);
-    try {
-        ui.choose();
-        ensure(ui.get('File').files.length === 1, 'initial');
-    } finally { await resume(0); }
-    await ui.done();
-    ensure(!ui.get('File').files.length && ui.val('Input') === sample, 'selection');
-    await ui.save('shelf.pack_formatted.xml', spaced());
-}
-export async function basic(frame) {
-    const ui = view(frame);
-    await waitFor(async () => (await fetch('/waiting/1')).status === 204, 'startup-timeout');
-    try {
-        ui.click('ClearBtn');
-        ui.write('<gift><wrap/></gift>');
-        ui.click('FormatBtn');
-        const text = '<gift>\n  <wrap/>\n</gift>\n';
-        await ui.done(text);
-        ensure(ui.get('Input').getClientRects().length && ui.get('Output').getClientRects().length, 'controls');
-        await ui.save('formatted.xml', text);
-    } finally { await resume(1); }
-    await waitFor(ui.loaded, 'load-timeout');
-    ensure(ui.val('Input') === '<gift><wrap/></gift>', 'selection');
-}
-export async function order(frame) {
-    for (const slot of [2,3]) {
-        const ui = await hold(frame, slot);
-        const change = slot === 2 ? '<bookmark/>' : '';
-        try {
-            ui.choose();
-            ui.write('z');
-            ui.write(change);
-            ensure(!ui.get('File').files.length, 'selection');
-        } finally { await resume(slot); }
-        await waitFor(ui.loaded, 'load-timeout');
-        ensure(ui.val('Input') === change, 'selection');
-        if (change) {
-            ui.click('FormatBtn');
-            await ui.done(change + '\n');
-        } else ensure(!ui.val('Output') && ui.get('DownloadBtn').disabled, 'reset');
+    const previous = frame.contentDocument;
+    const page = start === 'counts' ? pages[4] : pages[0];
+    frame.width = start === 'counts' ? 320 : 390;
+    frame.height = 844;
+    const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
+    frame.src = page.path;
+    let ui;
+    const source = 'Port\nport\nPort\nJetty';
+    const filename = 'North pier.TXT';
+    await hold(slot, async () => {
+        await until(() => frame.contentDocument !== previous &&
+            frame.contentDocument?.readyState !== 'loading' && frame.contentDocument?.getElementById('linesInput'), 'initial');
+        ui = controls(frame);
+        expect(ui.win.location.pathname === page.path, 'navigation');
+        if (start === 'counts') return lateCounts(ui);
+        expect(ui.doc.readyState === 'interactive', 'initial');
+        ui.masks();
+        blocked(ui);
+        if (start === 'picker') {
+            ui.file.focus({ preventScroll: true });
+            expect(ui.doc.activeElement === ui.file, 'controls');
+            ui.pick(filename, source);
+            expect(ui.file.files.length === 1 && !ui.input.value, 'initial');
+        } else if (start === 'typing') {
+            ui.pick('Previous.txt', 'Old');
+            ui.edit(source);
+            expect(!ui.file.files.length, 'recovery');
+            ui.toggle();
+            expect(ui.input.value === source && ui.option.checked && !ui.output.value, 'initial');
+        } else expect(start === 'links', 'initial');
+        blocked(ui);
+    });
+    if (start === 'links') await hold(menu, () => initialLinks(ui));
+    await loaded;
+    expect(frame.contentDocument === ui.doc, 'navigation');
+    const code = start === 'links' ? 'es' : page.lang;
+    await translated(ui, code);
+    if (start === 'links') {
+        ui.result('Tide\ntide\nTide', 'Tide', 1, 2, true);
+        return ui.both('Tide');
     }
-}
-export async function boot(frame) {
-    const ui = await hold(frame, 4);
-    try {
-        const buttons = [...ui.d.querySelectorAll('.xml-workbench button')].filter(b => b.getClientRects().length);
-        ensure(buttons.length >= 6 && buttons.every(b => b.disabled), 'initial');
-    } finally { await resume(4); }
-    await waitFor(ui.loaded, 'load-timeout');
-    ui.click('ExampleBtn');
-    await waitFor(() => ui.val('Output').includes('Phoenix Notes'));
-    ui.click('ClearBtn');
-    ensure(!ui.val('Input') && !ui.val('Output'), 'reset');
-}
-export async function messages(frame) {
-    const ui = await hold(frame, 5);
-    const groups = [...ui.d.querySelectorAll('.tool-guide-row')].filter(row => row.querySelector('.tool-accordion-toggle'));
-    try {
-        await waitFor(() => !ui.get('ExampleBtn').disabled);
-        ensure(groups.length === 2, 'controls');
-        for (const group of groups) {
-            const action = group.querySelector('.tool-accordion-toggle');
-            action.click();
-            ensure(!group.querySelector('details:not([open])'), 'controls');
-        }
-        ui.choose();
-        await ui.done();
-    } finally { await resume(5); }
-    await waitFor(ui.loaded, 'load-timeout');
-    const { strings } = await fetch(pages[0].delays[5]).then(r => r.json());
-    await waitFor(() => ui.get('Status').textContent === strings.TOOL_XML_READY, 'translation');
-    for (const group of groups) {
-        const action = group.querySelector('.tool-accordion-toggle');
-        ensure(!group.querySelector('details:not([open])') && action.title === strings.PRICING_FAQ_COLLAPSE_ALL &&
-            action.getAttribute('aria-label') === action.title, 'labels');
+    if (start === 'counts') {
+        ui.empty();
+        ui.edit('fraise\nfraise');
+        ui.result('fraise\nfraise', 'fraise', 1, 1);
+        return ui.both('fraise');
     }
-    ensure(!ui.w.performance.getEntriesByType('resource').some(r =>
-        /^\/strings\/translated\/(en|es)\.json$/.test(new URL(r.name).pathname)), 'labels');
+    if (start === 'picker') {
+        await until(() => ui.input.value === source && !ui.file.files.length, 'initial');
+        ui.result(source, 'Port\nport\nJetty', 3, 1);
+        await ui.both('Port\nport\nJetty', 'North pier_cleaned.txt');
+        ui.pick();
+        ui.result(source, 'Port\nport\nJetty', 3, 1);
+        ui.edit('later');
+        await ui.read(filename, source, source);
+        ui.result(source, 'Port\nport\nJetty', 3, 1);
+        await ui.saved('Port\nport\nJetty', 'North pier_cleaned.txt');
+    } else {
+        ui.result(source, 'Port\nJetty', 2, 2, true);
+        await ui.both('Port\nJetty');
+    }
+    ui.clear.click();
+    ui.empty(start === 'typing');
+    ui.sample.click();
+    if (start === 'typing') ui.toggle();
+    ui.result(publicSample.original, publicSample.exact, 5, 2);
 }
