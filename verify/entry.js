@@ -1,71 +1,99 @@
-import { pages } from './plan.js';
-import { until, requireThat as ok } from './controls.js';
+import { ensure, waitFor, view, sample } from './controls.js';
+import { pages, toJson } from './plan.js';
 
-const DRAFT = 'phcode.htmlEditor.draft.v1';
-const RUNNING = 'phcode.htmlEditor.running';
-
-export async function visit(frame, item, keep = false) {
-    // Unload before clearing a previous draft. The editor saves again on pagehide.
-    await new Promise(resolve => {
-        frame.onload = resolve;
-        frame.src = 'about:blank';
-    });
-    frame.onload = null;
+async function hold(frame, slot) {
     localStorage.removeItem('phcode-language');
-    localStorage.setItem('ab_htmleditor_handoff_v1','edit');
-    if (!keep) localStorage.removeItem(DRAFT);
-    sessionStorage.removeItem(RUNNING);
-    const interrupted = item.id === 'unfinished-run';
-    if (interrupted) sessionStorage.setItem(RUNNING,'1');
-    const phone = ['small-panels','result-page','pocket-width','scroll-result','live-button','keep-width','download-fit'];
-    frame.width = phone.includes(item.id) ? 390 : 1280;
-    frame.height = 844;
-    frame.src = pages[0].path;
-    await until(() => frame.contentDocument?.getElementById('htmlEditorStatus') &&
-        frame.contentDocument.querySelector('#htmlEditorEditorHost .cm-content'), 'initial');
-    const doc = frame.contentDocument;
-    const win = doc.defaultView;
-    const get = key => doc.getElementById('htmlEditor'+key);
-    const click = key => {
-        const el = get(key);
-        ok(el && !el.disabled, 'controls');
-        el.click();
-    };
-    const phase = state => until(() => get('Status').dataset.state === state, 'preview');
-    const pane = () => doc.querySelector('.html-editor-preview-frame.is-visible');
-    const input = () => get('EditorHost').querySelector('.cm-content');
-    const read = () => [...input().querySelectorAll('.cm-line')].map(line => line.textContent).join('\n');
-    const logs = () => get('ConsoleList').textContent;
-    const tab = key => { if (get(key+'Tab').getClientRects().length) click(key+'Tab'); };
-    const pulse = key => {
-        const mac = /Mac|iPhone|iPad/.test(win.navigator.platform);
-        const code = key === ' ' ? 'Space' : 'Key' + key.toUpperCase();
-        input().dispatchEvent(new win.KeyboardEvent('keydown',{
-            key, code, metaKey:mac, ctrlKey:!mac, bubbles:true, cancelable:true, keyCode:key.toUpperCase().charCodeAt(0)
-        }));
-    };
-    function paste(part, text, append = false) {
-        tab('Code');
-        click(({page:'Html',theme:'Css',code:'Js'})[part]+'Tab');
-        const target = input();
-        target.focus();
-        if (!append) pulse('a');
-        const data = new win.DataTransfer();
-        data.setData('text/plain',text);
-        const event = new win.ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:data});
-        if (!event.clipboardData?.getData('text/plain')) event.clipboardData?.setData('text/plain',text);
-        ok(event.clipboardData?.getData('text/plain') === text && !target.dispatchEvent(event), 'events');
+    frame.width = 390;
+    frame.height = 840;
+    frame.src = (slot === 5 ? pages[1] : pages[0]).path;
+    await waitFor(async () => (await fetch('/waiting/' + slot)).status === 204, 'startup-timeout');
+    await waitFor(() => {
+        const d = frame.contentDocument;
+        return d && d.readyState !== 'loading' && d.getElementById('cjFile') &&
+            [...d.querySelectorAll('link[rel=stylesheet]')].every(node => node.sheet);
+    }, 'load-timeout');
+    const ui = view(frame);
+    await new Promise(resolve => ui.w.requestAnimationFrame(() => ui.w.requestAnimationFrame(resolve)));
+    return ui;
+}
+async function resume(slot) {
+    ensure((await fetch('/resume/' + slot)).status === 204, 'initial');
+}
+export async function welcome(frame) {
+    const ui = await hold(frame, 0);
+    try {
+        ui.choose(sample);
+        ensure(ui.get('File').files.length === 1, 'initial');
+    } finally { await resume(0); }
+    await ui.done();
+    ensure(!ui.get('File').files.length && ui.val('Input') === sample, 'selection');
+}
+export async function basic(frame) {
+    const ui = view(frame);
+    try {
+        await waitFor(async () => (await fetch('/waiting/1')).status === 204, 'startup-timeout');
+        ensure(ui.get(toJson ? 'Output' : 'Input').getClientRects().length, 'controls');
+        ui.click('ClearBtn');
+        ui.write(sample.replace('Bonn', 'Osaka'));
+        await ui.done('Osaka');
+        ui.select('Delimiter', toJson ? ',' : ';');
+        await ui.done('Osaka');
+        ui.choose(sample);
+        await ui.done();
+    } finally { await resume(1); }
+    await waitFor(ui.loaded, 'load-timeout');
+    ensure(ui.val('Input') === sample);
+}
+export async function order(frame) {
+    for (const slot of [2, 3]) {
+        const ui = await hold(frame, slot);
+        const text = slot === 2 ? sample.replace('Bonn', 'Cork') : '';
+        try {
+            ui.choose(sample);
+            ui.write('x');
+            ui.write(text);
+            ensure(!ui.get('File').files.length, 'selection');
+        } finally { await resume(slot); }
+        await waitFor(ui.loaded, 'load-timeout');
+        if (text) await ui.done('Cork');
+        else ensure(ui.get('DownloadBtn').disabled && !ui.rows().length, 'reset');
+        ensure(ui.val('Input') === text);
     }
-    function edit(part,text,append=false) {
-        paste(part,text,append);
-        if (!append) ok(read() === text,'selection');
+}
+export async function boot(frame) {
+    const ui = await hold(frame, 4);
+    try {
+        const buttons = [...ui.get('Workbench').querySelectorAll('button')].filter(button => button.getClientRects().length);
+        ensure(buttons.length >= 4 && buttons.every(button => button.disabled), 'initial');
+    } finally { await resume(4); }
+    await waitFor(ui.loaded, 'load-timeout');
+    ui.click('ExampleBtn');
+    await ui.done('Ada');
+    ui.click('ClearBtn');
+    ensure(!ui.val('Input') && !ui.val('Output'), 'reset');
+
+    const pending = await hold(frame, 5);
+    try {
+        await waitFor(() => !pending.get('ExampleBtn').disabled);
+        const help = [...pending.d.querySelectorAll('.tool-guide-row .tool-accordion-toggle')];
+        ensure(help.length === 2, 'controls');
+        for (const action of help) {
+            action.click();
+            ensure(!action.closest('.tool-guide-row').querySelector('details:not([open])'), 'controls');
+        }
+        pending.choose(sample);
+        await pending.done();
+    } finally { await resume(5); }
+    await waitFor(pending.loaded, 'load-timeout');
+    const { strings } = await fetch(pages[0].delays[5]).then(r => r.json());
+    const expected = strings.TOOL_CJ_STATUS.replace('{0}', toJson ? 1 : 2).replace('{1}', toJson ? 3 : 2);
+    await waitFor(() => pending.get('Status').textContent === expected, 'labels');
+    const toggle = pending.d.querySelector('.tool-guide .tool-accordion-toggle');
+    ensure(toggle.title === strings.PRICING_FAQ_COLLAPSE_ALL && toggle.getAttribute('aria-label') === toggle.title, 'labels');
+    ensure(!pending.w.performance.getEntriesByType('resource').some(r =>
+        /^\/strings\/translated\/(en|es)\.json$/.test(new URL(r.name).pathname)), 'labels');
+    for (const action of pending.d.querySelectorAll('.tool-guide-row .tool-accordion-toggle')) {
+        ensure(action.title === strings.PRICING_FAQ_COLLAPSE_ALL && action.getAttribute('aria-label') === action.title &&
+            !action.closest('.tool-guide-row').querySelector('details:not([open])'), 'labels');
     }
-    const resizing = width => {
-        get('Viewport').value = String(width);
-        get('Viewport').dispatchEvent(new win.Event('change', { bubbles:true }));
-    };
-    await phase(interrupted ? 'paused' : 'success');
-    if (!interrupted) await until(pane,'preview');
-    ok(doc.documentElement.lang === 'en' && doc.querySelector('[rel=canonical]').href === 'https://phcode.dev'+pages[0].path, 'page-language');
-    return { get,click,phase,pane,input,read,logs,tab,pulse,edit,paste,resizing,frame,doc,win };
 }

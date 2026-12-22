@@ -1,393 +1,229 @@
-import { until, requireThat as ok, bounds, resize } from './controls.js';
-import { visit } from './entry.js';
-import { change } from './locales.js';
-import { pages } from './plan.js';
+import { ensure, waitFor, pause, sample, suffix, view } from './controls.js';
+import { toJson, pages } from './plan.js';
 
-export const base = '<h1>Oaks</h1><script>addEventListener("load",()=>{const n=document.querySelector("h1");console.log("Tree="+n.textContent+" "+getComputedStyle(n).color)})</script>';
-export const theme = 'h1{color:rgb(42, 68, 81)!important}';
-export const code = 'document.querySelector("h1").textContent="Birch";';
-
-export async function setup(ui) {
-    ui.click('AutoRun');
-    ui.edit('page',base);
-    ui.edit('theme','h1{color:#010203!important}');
-    ui.edit('code','// Ready');
-    ui.click('Run');
-    await ui.phase('success');
-    await until(() => ui.logs().includes('Tree=Oaks rgb(1, 2, 3)'), 'preview');
+async function begin(ui) {
+    ui.choose(sample);
+    await ui.done();
 }
-
-export async function checkFile(ui, { source, target, auto }) {
-    await setup(ui);
-    if (auto) ui.click('AutoRun');
-    const text = { page:base.replace('Oaks','Pine'), theme, code }[source];
-    const stamp = {page:'Tree=Pine',theme:'Tree=Oaks rgb(42, 68, 81)',code:'Tree=Birch'}[source];
-    const before = ui.pane();
-    ui.edit(source,text);
-    await ui.phase(auto ? 'success' : 'paused');
-    if (auto) await until(() => ui.logs().includes(stamp), 'preview');
-    const prior = ui.pane();
-    await change(ui,target);
-    const active = ui.doc.querySelector('[data-editor-file][aria-selected=true]');
-    ok(active?.dataset.editorFile === {page:'index.html',theme:'style.css',code:'script.js'}[source], 'controls');
-    ok(ui.read() === text && ui.get('AutoRun').checked === auto, 'selection');
-    ok(prior === ui.pane(), 'preview');
-    if (!auto) {
-        ok(before === ui.pane() && ui.logs().includes('Tree=Oaks rgb(1, 2, 3)') && !ui.logs().includes(stamp),'preview');
-        ui.click('Run');
-    }
-    await ui.phase('success');
-    await until(() => ui.logs().includes(stamp),'preview');
+function switchMode(ui, change) {
+    if (toJson) ui.d.querySelector('label[for=cjRebuild]').click();
+    else ui.select('RowPath', change ? '' : 'stops');
 }
-
-async function sendClick(ui, count) {
-    ui.pane().contentWindow.postMessage('garden-demo','*');
-    await until(() => ui.logs().includes('Output=Hello! You clicked ' + count + ' time'), 'events');
-}
-
-async function garden(ui) {
-    ui.edit('page', ui.read() + '<script>addEventListener("message",e=>{' +
-        'if(e.data!=="garden-demo")return;' +
-        'document.getElementById("greet").click();' +
-        'console.log("Output="+document.getElementById("message").textContent);' +
-        'const h=document.querySelector("h1");console.log(h.textContent,getComputedStyle(h).color)' +
-        '})</script>');
-    await ui.phase('success');
-    ui.tab('Preview');
-    await sendClick(ui,1);
-    await until(() => ui.logs().includes('rgb(194, 86, 12)') && ui.logs().includes('Hello, world!'), 'css');
-}
-
-async function savedDocument({click,win}) {
-    const blobs = new Map();
-    const create = win.URL.createObjectURL;
-    const proto = win.HTMLAnchorElement.prototype;
-    const original = proto.click;
-    let result;
+async function save(ui, base = 'harbor.log') {
+    const { URL, HTMLAnchorElement } = ui.w;
+    const create = URL.createObjectURL, click = HTMLAnchorElement.prototype.click;
+    let blob, link;
     try {
-        win.URL.createObjectURL = value => {
-            const key = create.call(win.URL,value);
-            blobs.set(key, value);
-            return key;
-        };
-        proto.click = function () {
-            if (this.download === 'index.html') result = blobs.get(this.href);
-        };
-        click('Download');
+        URL.createObjectURL = file => { blob = file; return create.call(URL, file); };
+        HTMLAnchorElement.prototype.click = function() { link = this; };
+        ui.click('DownloadBtn');
+        await waitFor(() => link && blob, 'events');
+        ensure(link.download === base + suffix && link.href.startsWith('blob:'), 'selection');
+        return await blob.text();
     } finally {
-        proto.click = original;
-        win.URL.createObjectURL = create;
+        URL.createObjectURL = create;
+        HTMLAnchorElement.prototype.click = click;
     }
-    ok(result, 'labels');
-    return result.text();
 }
-
-async function exportPage(ui) {
-    const { click, edit, win, pane } = ui;
-    const before = pane();
-    click('AutoRun');
-    const first = '<h1>Lake</h1>';
-    // Gecko can return an empty computed value even at load, before the first layout.
-    const last = code + 'addEventListener("load",()=>requestAnimationFrame(()=>{' +
-        'const h=document.querySelector("h1");parent.postMessage([h.textContent,getComputedStyle(h).color],"*")}));';
-    edit('page',first);
-    edit('theme',theme);
-    edit('code',last);
-    await change(ui,'de');
-    await ui.phase('paused');
-    const html = await savedDocument(ui);
-    ok(html.includes(first) && html.includes(theme) && html.includes(last), 'selection');
-    const preview = document.createElement('iframe');
-    preview.setAttribute('sandbox','allow-scripts');
-    let content;
-    function report(e) {
-        if (e.source === preview.contentWindow && e.origin === 'null') content = e.data;
-    }
-    addEventListener('message', report);
-    try {
-        // Cross-origin frames below the viewport can stop receiving animation
-        // frames. Keep the exported page visible while checking its first paint.
-        preview.style.cssText = 'position:fixed;top:0;left:0';
-        preview.srcdoc = html;
-        document.body.append(preview);
-        await until(() => content, 'load-timeout');
-        ok(content[0] === 'Birch' && content[1] === 'rgb(42, 68, 81)', 'css');
-    } finally {
-        preview.remove();
-        removeEventListener('message',report);
-    }
-    ok(before === pane() && !ui.get('AutoRun').checked, 'sync');
-}
-
-export async function checkTask(ui,id) {
-    const {get,phase,tab,pane,click,doc,win,frame,read,edit,resizing,logs,input,pulse} = ui;
-    const editPage = async text => {
-        edit('page',text);
-        await phase('success');
-        ok(pane().srcdoc.includes(text), 'preview');
+function pending(ui) {
+    const transfer = new ui.w.DataTransfer();
+    const file = new ui.w.File([sample.replace('Bonn','Porto')], 'next.txt');
+    transfer.items.add(file);
+    const input = ui.get('File');
+    input.files = transfer.files;
+    const picked = input.files[0];
+    const bytes = picked.arrayBuffer();
+    let finish;
+    const hold = new Promise(resolve => { finish = resolve; });
+    picked.arrayBuffer = async () => { await hold; return bytes; };
+    input.dispatchEvent(new ui.w.Event('change',{bubbles:true}));
+    ensure(ui.get('DownloadBtn').disabled, 'events');
+    return async () => {
+        finish();
+        await bytes;
+        await pause(35);
     };
-    if (id === 'download-document') return exportPage(ui);
-    if (id === 'switch-first') {
-        const selector = '.language-option[data-lang=es]';
-        await until(() => doc.querySelector(selector));
-        doc.querySelector(selector).click();
-        return until(() => frame.contentDocument !== doc && frame.contentDocument?.location.pathname === pages[3].path &&
-            frame.contentDocument.getElementById('htmlEditorStatus')?.dataset.state === 'success', 'navigation');
-    }
-    if (id === 'unfinished-run') {
-        ok(!get('AutoRun').checked && get('NoticeText').textContent.includes("didn't finish"));
-        await change(ui,'es');
-        await phase('paused');
-        ok(!get('AutoRun').checked);
-        click('Run');
-        return phase('success');
-    }
-    if (id === 'hold-code') {
-        await setup(ui);
-        resizing(390);
-        edit('code',code);
-        const previous = pane();
-        for (const lang of ['ar','es','en']) {
-            await change(ui,lang);
-            await phase('paused');
-            ok(pane() === previous && !get('AutoRun').checked && read() === code);
-            ok(get('Viewport').value === '390' && get('JsTab').getAttribute('aria-selected') === 'true');
-        }
-        click('Run');
-        return until(() => logs().includes('Tree=Birch'), 'preview');
-    }
-    if (id === 'keep-width') {
-        await editPage('<h1>Shore</h1>');
-        tab('Preview');
-        resizing(1280);
-        const live = pane();
-        await resize(ui,844);
-        await change(ui,'ar');
-        await resize(ui,320);
-        bounds(get('Viewport'),doc);
-        ok(doc.documentElement.dir === 'rtl' && get('Viewport').value === '1280');
-        ok(live === pane() && live.srcdoc.includes('Shore'));
-        return;
-    }
-    if (['intro','live-button','result-page','scroll-result'].includes(id)) {
-        const ref = pane();
-        ok(ref.getAttribute('sandbox') === 'allow-scripts allow-forms' &&
-            ref.referrerPolicy === 'no-referrer' && ref.hasAttribute('credentialless'),'layer');
-        await garden(ui);
-        if (id === 'intro') return ok(logs().includes('Button clicked 1'));
-        if (id === 'scroll-result') {
-            resizing(1280);
-            const wrap = get('PreviewCanvas');
-            await until(() => wrap.scrollWidth > wrap.clientWidth);
-            wrap.scrollLeft = 53;
-            return until(() => Math.abs(wrap.scrollLeft - 53) < 2, 'events');
-        }
-        if (id === 'live-button') tab('Code');
-        const live = pane();
-        await change(ui, id === 'result-page' ? 'fr' : 'pt-br');
-        const key = id === 'result-page' ? 'PreviewTab' : 'CodeTab';
-        ok(live === pane() && get(key).getAttribute('aria-selected') === 'true');
-        tab('Preview');
-        return sendClick(ui,2);
-    }
-    if (id === 'reload' || id === 'history') {
-        const original = '<h1>Garden</h1>';
-        await editPage(original);
-        if (id === 'reload') {
-            await until(() => localStorage.getItem('phcode.htmlEditor.draft.v1')?.includes('Garden'));
-            ui = await visit(frame,{},true);
-            ok(ui.read() === original && ui.pane().srcdoc.includes(original));
-        } else {
-            await change(ui,'ar');
-            edit('page','More',true);
-            ok(read().includes('More'));
-            pulse('z');
-            await until(() => read() === original, 'events');
-        }
-        ui.click('Reset');
-        await until(() => ui.pane()?.srcdoc.includes('Hello, world!'), 'reset');
-        if (id === 'history') await change(ui,'fr');
-        ok(!ui.get('Undo').hidden, 'reset');
-        ui.click('Undo');
-        return until(() => ui.pane()?.srcdoc.includes(original), 'reset');
-    }
-    if (id === 'on-demand') {
-        click('AutoRun');
-        const old = pane();
-        edit('page','<h1>Flowers</h1>');
-        await phase('paused');
-        ok(pane() === old && !old.srcdoc.includes('Flowers'));
-        click('Run');
-        await phase('success');
-        return ok(pane().srcdoc.includes('Flowers'));
-    }
-    if (['parse','line-number','time-limit'].includes(id)) {
-        const scripts = {
-            parse:'function pick() {\n  const price = 1;',
-            'line-number':'const fruit = null;\nfruit.grow();',
-            'time-limit':'const stop = Date.now()+1900;\nwhile(Date.now()<stop) { Math.sqrt(17); }\nconsole.log("resumed");'
-        };
-        click('AutoRun');
-        edit('page','<p>Harvest</p>');
-        edit('code',scripts[id]);
-        click('Run');
-        await phase('error');
-        const location = () => doc.querySelector('.html-editor-console-location');
-        await until(() => location()?.textContent.includes('script.js:'), 'labels');
-        const address = location().textContent.trim();
-        ok(pane().srcdoc.includes('Harvest'), 'preview');
-        if (id === 'parse') return ok(/^script\.js:[23]$/.test(address), 'labels');
-        ok(address === 'script.js:2', 'labels');
-        if (id === 'time-limit') {
-            ok(logs().includes('Stopped a loop') && logs().includes('resumed'), 'events');
-            click('CssTab');
-            return ok(get('CssTab').getAttribute('aria-selected') === 'true');
-        }
-        ok(logs().includes('grow'));
-        click('HtmlTab');
-        location().click();
-        await until(() => get('JsTab').getAttribute('aria-selected') === 'true' &&
-            doc.querySelector('.cm-lineNumbers .cm-activeLineGutter')?.textContent === '2','selection');
-        return;
-    }
-    if (id === 'reveal-log') {
-        win.scrollTo(0,0);
-        click('ConsoleToggle');
-        return until(() => {
-            const area = get('Console').getBoundingClientRect();
-            return area.height > 0 && area.top < win.innerHeight && area.bottom > 0;
-        }, 'layout');
-    }
-    if (id === 'suggest') {
-        edit('page','<ar');
-        pulse(' ');
-        await until(() => doc.querySelector('.cm-tooltip-autocomplete'), 'controls');
-        ok(doc.querySelector('.cm-tooltip-autocomplete').closest('[data-clarity-mask=true]'), 'layer');
-        return;
-    }
-    if (['download-fit','continue-editing','short-source'].includes(id)) {
-        if (id === 'download-fit') await resize(ui,320);
-        if (id === 'continue-editing') ok(!get('Handoff').getClientRects().length && !get('CommandCta').getClientRects().length,'initial');
-        await editPage('<h1>Willow</h1>');
-        if (id === 'short-source') {
-            const scroller = doc.querySelector('#htmlEditorEditorHost .cm-scroller');
-            const range = hasMore => until(() => (scroller.scrollHeight > scroller.clientHeight) === hasMore &&
-                win.getComputedStyle(scroller).overscrollBehaviorY === (hasMore ? 'contain' : 'auto'), 'events');
-            await range(false);
-            // CodeMirror renders only a viewport. Check the complete preview and export.
-            const source = Array.from({length:140},(_,i) => '<p>Cloud-' + i + '</p>').join('\n');
-            ui.paste('page',source);
-            await until(() => pane()?.srcdoc.includes(source),'preview');
-            await phase('success');
-            ok((await savedDocument(ui)).includes(source),'preview');
-            await range(true);
-            await editPage('<h1>Pine</h1>');
-            await range(false);
-            return;
-        }
-        if (id === 'download-fit') await change(ui,'de');
-        await until(() => get('Handoff').dataset.state === 'cta','controls');
-        for (const key of ['CommandCta','HandoffDownload']) {
-            const link = get(key);
-            ok(link.target === '_blank' && link.href === win.location.origin+'/', 'labels');
-            bounds(link,doc);
-        }
-        return;
-    }
-    if (id.startsWith('bar-')) {
-        await resize(ui,{'bar-s':320,'bar-m':360,'bar-l':375}[id]);
-        ok(get('Run').hidden);
-        click('AutoRun');
-        const area = get('').getBoundingClientRect();
-        for (const key of ['Reset','Copy','Download','Run','AutoRun']) {
-            const el = get(key);
-            const box = el.getBoundingClientRect();
-            ok(box.width && box.left>=area.left && box.right <= area.right+1, 'bounds');
-        }
-        return;
-    }
-    if (id === 'small-panels') {
-        ok(win.getComputedStyle(get('CodePane')).visibility === 'visible' &&
-            win.getComputedStyle(get('PreviewPane')).visibility === 'hidden');
-        tab('Preview');
-        await until(() => win.getComputedStyle(get('PreviewPane')).visibility === 'visible' &&
-            win.getComputedStyle(get('CodePane')).visibility === 'hidden', 'controls');
-        ok(pane().srcdoc.includes('Hello, world!') && doc.documentElement.scrollWidth <= win.innerWidth,'layout');
-        return;
-    }
-    if (id === 'desktop-width' || id === 'pocket-width') {
-        const width = win.innerWidth;
-        await garden(ui);
-        const canvas = get('PreviewCanvas');
-        for (const device of [1280,768,390]) {
-            resizing(device);
-            await until(() => Math.abs(pane().getBoundingClientRect().width - device) <= 1, 'layout');
-            ok(pane().clientWidth === device && doc.documentElement.scrollWidth <= win.innerWidth,'layout');
-            if (device <= canvas.clientWidth) continue;
-            await until(() => Math.abs(canvas.scrollLeft - (device - canvas.clientWidth)/2) <= 1, 'alignment');
-            ok(Math.abs(canvas.scrollWidth - device) <= 1 && Math.abs(canvas.clientHeight - pane().clientHeight) <= 1, 'bounds');
-            if (device === 1280) {
-                canvas.scrollLeft = 41;
-                await resize(ui,width+20);
-                ok(Math.abs(canvas.scrollLeft - 41) <= 1,'events');
-                const old = pane();
-                click('AutoRun');
-                click('Run');
-                await until(() => pane() && pane() !== old, 'preview');
-                ok(Math.abs(canvas.scrollLeft - 41) <= 1,'events');
-            }
-        }
-        return;
-    }
-    if (['inline-button','local-form','notice','stay','restrictions','keep-focus','field'].includes(id)) {
-        if (id === 'stay') await editPage('<p>Staying</p>');
-        click('AutoRun');
-        const form = '<form><button>Join</button></form>';
-        const start = 'addEventListener("load",()=>{';
-        const inputDemo = '<label>Song<input id="song"></label>';
-        const [html,script,stamp] = {
-            'inline-button': ['<button onclick="joinGroup()">Join</button>',
-                'function joinGroup(){console.log("Member");}'+start+'document.querySelector("button").click()})','Member'],
-            'local-form': [form,'document.forms[0].onsubmit = e=>{ e.preventDefault(); console.log("In list"); };'+
-                start+'document.querySelector("button").click()})','In list'],
-            notice: ['<p>Notice</p>','alert("Welcome back")','Welcome back'],
-            stay: ['<p>Leaving</p>','setTimeout(()=>{ location.href="about:blank" },400)',''],
-            restrictions: ['<a href="https://example.invalid/">Go</a>'+form,
-                start+'fetch("https://example.invalid/").catch(()=>console.log("request-rejected"));'+
-                'console.log("window-null",window.open("https://example.invalid/")===null);'+
-                'document.querySelector("a").click();document.querySelector("button").click()})','request-rejected'],
-            'keep-focus': [inputDemo, 'document.querySelector("input").focus()',''],
-            field: [inputDemo, 'addEventListener("message",e=>{if(e.data==="note"){const f=document.querySelector("input");'+
-                'f.focus();f.value+="do";console.log("Song="+f.value)}});','']
-        }[id];
-        edit('code',script);
-        edit('page',html);
-        click('Run');
-        await phase('success');
-        if (stamp) await until(() => logs().includes(stamp),'events');
-        if (id === 'notice') ok(!get('Dialog').hidden && get('DialogMessage').textContent === stamp,'layer');
-        if (id === 'restrictions') {
-            ok(logs().includes('window-null true') && logs().includes("Links don't open") && logs().includes('Form submission is blocked'),'layer');
-        }
-        if (id === 'stay') {
-            await until(() => get('NoticeText').textContent.includes('Navigation is blocked'), 'navigation');
-            ok(pane().srcdoc.includes('Staying'),'preview');
-        }
-        if (id === 'keep-focus') {
-            await until(() => doc.activeElement === input(),'selection');
-            edit('page','More',true);
-            ok(read() === html + 'More','selection');
-        }
-        if (id === 'field') {
-            for (const message of ['Song=do','Song=dodo']) {
-                pane().contentWindow.postMessage('note','*');
-                await until(() => logs().includes(message),'events');
-                if (message === 'Song=do') click('CssTab');
-            }
-            click('HtmlTab');
-            ok(read() === html);
-        }
-        return;
-    }
-    throw Error('initial');
 }
+const result = ui => JSON.stringify([ui.rows(), ui.val('Output'), ui.val('Delimiter')]);
+export const journeys = {
+    async 'reverse-choice'(ui) {
+        await begin(ui);
+        const prior = result(ui);
+        switchMode(ui, true);
+        ensure(ui.val('Input') === sample && result(ui) !== prior);
+        if (toJson) ensure(JSON.parse(ui.val('Output'))[0].home.port === 'Bonn');
+        else ensure(ui.rows().length === 2 && ui.rows()[1][1].includes('Metz'));
+        switchMode(ui, false);
+        ensure(ui.val('Input') === sample && result(ui) === prior && !ui.get('CopyBtn').disabled);
+    },
+    async 'keep-language'(ui) {
+        await begin(ui);
+        if (toJson) {
+            switchMode(ui, true);
+            ui.get('Source').querySelector('summary').click();
+        } else ui.select('Delimiter',';');
+        const before = result(ui);
+        for (const code of ['es','ar','en']) {
+            await ui.language(code);
+            ensure(ui.w.location.pathname === pages[0].path && ui.val('Input') === sample && result(ui) === before,
+                'active-language');
+            ensure(ui.get('Status').textContent === ui.get('Table').caption.textContent, 'labels');
+            ensure(toJson ? ui.get('Source').open && ui.get('Rebuild').checked : ui.val('RowPath') === 'stops', 'selection');
+        }
+        ensure((await save(ui)).includes('Bonn'), 'active-language');
+    },
+    async 'clean-navigation'(ui) {
+        const arrival = new Promise(resolve => ui.frame.addEventListener('load', resolve, { once:true }));
+        ui.d.querySelector('button.language-option[data-lang=es]').click();
+        await arrival;
+        const next = view(ui.frame);
+        ensure(next.d !== ui.d && next.w.location.pathname === pages[1].path &&
+            next.d.documentElement.lang === 'es', 'navigation');
+        await waitFor(next.loaded, 'load-timeout');
+    },
+    async 'form-edges'(ui) {
+        ui.choose(sample.replace('Bonn', 'Bonn' + 'm'.repeat(440)));
+        await ui.done();
+        for (const size of [844,320,390]) {
+            ui.frame.width = size;
+            ui.frame.height = size === 844 ? 390 : 805;
+            await ui.d.fonts.ready;
+            await new Promise(r => ui.w.requestAnimationFrame(() => ui.w.requestAnimationFrame(r)));
+            ensure(ui.d.documentElement.scrollWidth <= ui.d.documentElement.clientWidth + 1, 'overflow');
+            const controls = ui.get('Workbench').querySelectorAll('button,select,.cj-check,summary,#cjOpenBtn');
+            for (const node of controls) {
+                if (!node.getClientRects().length) continue;
+                node.scrollIntoView({block:'center'});
+                const b = node.getBoundingClientRect();
+                ensure(b.width >= 44 && b.height >= 44, 'bounds');
+                const hit = ui.d.elementFromPoint(b.left + b.width / 2, b.bottom - 3);
+                ensure(hit && node.contains(hit), 'layer');
+            }
+        }
+        ensure(ui.val('Input').includes('m'.repeat(440)), 'layout');
+    },
+    async 'import-errors'(ui) {
+        await begin(ui);
+        const before = await save(ui);
+        const cols = Array.from({length:501}, (_, i) => 'item' + i);
+        const wide = toJson ? cols.join(',') + '\n' + cols.join(',') : JSON.stringify(Object.fromEntries(cols.map(k => [k,2])));
+        for (const invalid of [new Uint8Array([255,129]),new Uint8Array(2097153),[sample,sample],wide,'  ']) {
+            ui.choose(invalid, 'drop', 'bad');
+            await waitFor(() => ui.get('Error').getClientRects().length && !ui.get('DownloadBtn').disabled, 'recovery');
+            ensure(ui.val('Input') === sample && await save(ui) === before, 'recovery');
+        }
+        ui.choose(sample.replace('Bonn','Lyon'));
+        await ui.done('Lyon');
+    },
+    async 'delayed-import'(ui) {
+        await begin(ui);
+        for (const action of ['clear','replace','type']) {
+            const complete = pending(ui);
+            if (action === 'clear') ui.click('ClearBtn');
+            if (action === 'replace') ui.choose(sample);
+            if (action === 'type') ui.write(sample.replace('Bonn','Jena'));
+            await complete();
+            if (action === 'clear') ensure(!ui.val('Input') && ui.get('CopyBtn').disabled, 'reset');
+            else {
+                await ui.done(action === 'type' ? 'Jena' : 'Bonn');
+                ensure(!ui.val('Input').includes('Porto'), 'selection');
+            }
+        }
+    },
+    async 'select-format'(ui) {
+        await begin(ui);
+        const complete = pending(ui);
+        ui.select('Delimiter',';');
+        await complete();
+        await ui.done('Porto');
+        ensure(ui.val('Delimiter') === ';', 'selection');
+        const file = await save(ui, 'next');
+        ensure(toJson ? JSON.parse(file)[0]['code,home.port,pieces'] === '091,Porto,8' : file.includes('091;Porto'));
+    },
+    async 'start-over'(ui) {
+        await begin(ui);
+        ui.click('ClearBtn');
+        ensure(ui.get('DownloadBtn').disabled && !ui.rows().length && !ui.val('Input'), 'reset');
+        ui.click('ExampleBtn');
+        await ui.done('Ada');
+        ensure((await save(ui,'data')).includes('Ada'), 'reset');
+    },
+    async 'repair'(ui) {
+        await begin(ui);
+        ui.write(toJson ? 'key\n"unfinished' : '{"port":}');
+        ensure(ui.get('DownloadBtn').disabled && ui.get('CopyBtn').disabled, 'recovery');
+        await waitFor(() => ui.get('Error').getClientRects().length, 'recovery');
+        ensure(!ui.rows().length, 'preview');
+        ui.write(sample.replace('Bonn','Nice'));
+        await ui.done('Nice');
+    },
+    async 'copy-declined'(ui) {
+        await begin(ui);
+        Object.defineProperty(ui.w.navigator, 'clipboard', { value:{ writeText:async () => { throw Error(); } } });
+        ui.d.execCommand = () => false;
+        ui.click('CopyBtn');
+        await waitFor(() => ui.d.querySelector('.visible[data-i18n=JSON_TREE_COPY_ERROR]'), 'copy');
+        const out = ui.get('Output');
+        if (toJson) ensure(ui.get('OutputCode').getClientRects().length && JSON.parse(out.value)[0].code === '091', 'copy');
+        else ensure(out.getClientRects().length && out.selectionStart === 0 && out.selectionEnd === out.value.length &&
+            out.value === 'code,port\n091,Bonn\n091,Metz', 'copy');
+        ui.click('ClearBtn');
+        ensure(!ui.val('Output'), 'reset');
+    },
+    async 'data-boundary'(ui) {
+        const value = 'Bay-1426375', stem = 'shipyard-581318';
+        ui.choose(sample.replace('Bonn', value),'choose',stem);
+        await ui.done(value);
+        ensure((await save(ui,stem)).includes(value), 'selection');
+        const logs = JSON.stringify([ui.w.location.href,ui.w.dataLayer,ui.w.performance.getEntriesByType('resource').map(r => r.name)]);
+        ensure(!logs.includes(value) && !logs.includes(stem), 'events');
+    },
+    async 'distinct-columns'(ui) {
+        ui.choose(toJson ? 'bay,bay,bay__2\nA,B,C' : '{"bay":"A","bay__2":"C","bins":[{"bay":"B"}]}');
+        await ui.done('C');
+        const file = await save(ui);
+        if (toJson) {
+            const [r] = JSON.parse(file);
+            ensure(r.bay === 'A' && r.bay__2 === 'C' && r.bay__3 === 'B', 'preview');
+        } else ensure(file === 'bay,bay__2,bay__3\r\nA,C,B', 'preview');
+    },
+    async 'preserve-arrays'(ui) {
+        if (toJson) {
+            ui.choose('town,loads\n"Bonn ""West""","[4,3]"');
+            await ui.done();
+            ui.d.querySelector('label[for=cjParseTypes]').click();
+            const [line] = JSON.parse(await save(ui));
+            ensure(line.town === 'Bonn "West"' && JSON.stringify(line.loads) === '[4,3]', 'preview');
+            ui.choose('town,town.zip\nBonn,199');
+            await ui.done('199');
+            switchMode(ui, true);
+            ensure(ui.get('DownloadBtn').disabled && ui.get('Error').getClientRects().length, 'recovery');
+            switchMode(ui, false);
+            await ui.done();
+        } else {
+            ui.choose('[{"places":[{"town":"Bonn"}]},{"places":[2,3]}]');
+            await ui.done();
+            ensure(ui.rows()[1][0] === '[{"town":"Bonn"}]' && ui.rows()[2][0] === '2|3', 'preview');
+            ui.choose('{"unit.cargo":[{"n":67},{"n":68}]}');
+            await ui.done('68');
+            ensure(await save(ui) === 'n\r\n67\r\n68', 'preview');
+        }
+    },
+    async 'save-as'(ui) {
+        await begin(ui);
+        if (toJson) ui.d.querySelector('label[for=cjParseTypes]').click();
+        else ui.select('Delimiter',';');
+        const text = await save(ui);
+        ensure(toJson ? JSON.parse(text)[0].pieces === 8 : text === 'code;port\r\n091;Bonn\r\n091;Metz', 'selection');
+    },
+    async 'preview-boundary'(ui) {
+        const list = Array.from({length:1001},(_, i) => 'boat' + i);
+        const data = list.map(name => ({name}));
+        ui.choose(toJson ? 'name\n' + list.join('\n') : JSON.stringify(data));
+        await ui.done('boat999');
+        ensure(ui.get('Table').tBodies[0].rows.length === 1000, 'preview');
+        const text = await save(ui);
+        ensure(toJson ? JSON.stringify(JSON.parse(text)) === JSON.stringify(data) :
+            text === 'name\r\n' + list.join('\r\n'), 'preview');
+    }
+};
