@@ -1,7 +1,33 @@
-import { check } from './entry.js';
+import { reviseAtLoad } from './entry.js';
+import { firstPick, earlyEdit } from './entry.js';
 import { cases, pages } from './plan.js';
+import { openPage, checkLabels } from './locales.js';
+import { checkStencil, journeys } from './journeys.js';
 
 const frame = document.querySelector('iframe');
+let lastStencil;
+async function check(item) {
+    if (item.id === 'revise-at-load') return reviseAtLoad(document.querySelector('iframe'));
+    if (item.id === 'pending-picker') return firstPick(document.querySelector('iframe'));
+    if (item.id === 'paste-at-start') return earlyEdit(frame, true);
+    if (item.id === 'ready-actions') return earlyEdit(frame, false);
+    // Exercise repeated imports in one tab. Each input starts with a verified empty workspace.
+    const ui = item.path && lastStencil ? lastStencil : await openPage(frame, pages[0]);
+    if (item.path) {
+        ui.empty();
+        await checkStencil(ui, item);
+        await ui.update(() => ui.el('clearSvg').click());
+        ui.empty();
+        lastStencil = ui;
+    } else {
+        lastStencil = undefined;
+        await journeys[item.id](ui);
+    }
+    ui.checkResources();
+
+    if (item.id === 'sample-art') await checkLabels(ui, pages[0]);
+}
+
 // Visit only the first part of the published form. No module has started yet.
 // The last edit may intentionally leave an empty draft.
 async function immediateInput(page, filename, independent) {
@@ -51,10 +77,10 @@ async function immediateInput(page, filename, independent) {
 }
 
 async function runVisit(item) {
-    if (item.id === 'typing-order') {
-        for (const route of pages.filter(p => p.lang !== 'en')) await immediateInput(route, 'draft.MD', true);
+    if (item.id === 'revise-at-load') {
+        for (const route of pages) await immediateInput(route, 'draft.svg', false);
     }
-    return check(frame, item);
+    return check(item);
 }
 
 const results = [];
@@ -62,7 +88,7 @@ for (const item of cases) {
     let timer, status = 'pass';
     try {
         await Promise.race([runVisit(item), new Promise((_, reject) => {
-            timer = setTimeout(() => reject(Error('timeout')), 65000);
+            timer = setTimeout(() => reject(Error('timeout')), 30000);
         })]);
     } catch (error) {
         status = error?.message && error.message !== 'pass' ? error.message : 'browser';
@@ -70,7 +96,7 @@ for (const item of cases) {
         clearTimeout(timer);
     }
     results.push({ id: item.id, status });
-    void fetch('/progress/' + results.length).catch(() => {});
     if (status === 'timeout') break;
+    if (results.length === 1 || !(results.length % 8) || results.length === cases.length) await fetch('/progress/' + results.length);
 }
 await fetch('/done', { method: 'POST', body: JSON.stringify(results) });
