@@ -1,0 +1,494 @@
+<!DOCTYPE html><html lang="pt-br" dir="ltr"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+
+    <!-- Primary Meta Tags -->
+    <title>Validador de HTML</title>
+    <meta name="title" content="Validador de HTML">
+    <meta name="description" content="Verifique um trecho ou arquivo HTML, vá até a linha com um problema e verifique suas alterações novamente no navegador.">
+    <link rel="canonical" href="https://phcode.dev/tools/pt-br/html-validator.html">
+
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://phcode.dev/tools/pt-br/html-validator.html">
+    <meta property="og:title" content="Validador de HTML">
+    <meta property="og:description" content="Verifique um trecho ou arquivo HTML, vá até a linha com um problema e verifique suas alterações novamente no navegador.">
+    <meta property="og:image" content="https://phcode.dev/assets/images/tools/html-validator.jpg">
+
+    <!-- Twitter -->
+    <meta property="twitter:card" content="summary_large_image">
+    <meta property="twitter:url" content="https://phcode.dev/tools/pt-br/html-validator.html">
+    <meta property="twitter:title" content="Validador de HTML">
+    <meta property="twitter:description" content="Verifique um trecho ou arquivo HTML, vá até a linha com um problema e verifique suas alterações novamente no navegador.">
+    <meta property="twitter:image" content="https://phcode.dev/assets/images/tools/html-validator.jpg">
+
+    <!-- Structured Data -->
+    <script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "name": "Validador de HTML",
+      "url": "https://phcode.dev/tools/pt-br/html-validator.html",
+      "description": "Verifique um trecho ou arquivo HTML, vá até a linha com um problema e verifique suas alterações novamente no navegador.",
+      "publisher": {
+        "@type": "Organization",
+        "name": "core.ai",
+        "url": "https://phcode.dev"
+      },
+      "inLanguage": "pt-BR",
+      "primaryImageOfPage": {
+        "@type": "ImageObject",
+        "url": "https://phcode.dev/assets/images/tools/html-validator.jpg"
+      },
+      "dateModified": "2026-12-21"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Início",
+          "item": "https://phcode.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Ferramentas",
+          "item": "https://phcode.dev/tools/pt-br/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Validador de HTML",
+          "item": "https://phcode.dev/tools/pt-br/html-validator.html"
+        }
+      ]
+    }
+  ]
+}</script>
+
+    <!-- Bootstrap CSS -->
+    <link rel="preload" href="../../assets/PlusJakartaSans-500-latin-eXO_dkmS.woff2" as="font" type="font/woff2" crossorigin="">
+
+    <!-- Font Awesome -->
+
+    <!-- Custom CSS -->
+
+
+    <link rel="icon" type="image/png" href="../../assets/fav-C-P3qZFj.png">
+
+  <script type="module" crossorigin="" src="../../assets/builder-tool-html-validator-sckf61jp.js"></script>
+  <link rel="modulepreload" crossorigin="" href="../../assets/modulepreload-polyfill-YP0FEG5d.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/i18n-BOMHGNH-.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/analytics-Fru-lfLB.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/navigation-disclosure-Bs2NotQ2.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/tools-page-gmB1iV6x.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/black-friday-strip-DEvVV21V.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/preload-helper-DTdAas1V.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/tools-common-xEuerzw0.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/html-preview-transfer-DSuqcclp.js">
+  <link rel="stylesheet" crossorigin="" href="../../assets/i18n-BUZfADF5.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/tools-page-BbTLGNex.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/black-friday-strip-BTGN2p9p.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/builder-tool-html-validator-Dl8fO7t_.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/footer-D15NCDW2.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/fonts-Wp9x-aTJ.css">
+<meta property="og:locale" content="pt_BR">
+    <link rel="alternate" hreflang="en" href="https://phcode.dev/tools/html-validator.html">
+    <link rel="alternate" hreflang="es" href="https://phcode.dev/tools/es/html-validator.html">
+    <link rel="alternate" hreflang="pt-BR" href="https://phcode.dev/tools/pt-br/html-validator.html">
+    <link rel="alternate" hreflang="de" href="https://phcode.dev/tools/de/html-validator.html">
+    <link rel="alternate" hreflang="fr" href="https://phcode.dev/tools/fr/html-validator.html">
+    <link rel="alternate" hreflang="x-default" href="https://phcode.dev/tools/html-validator.html">
+</head>
+<body class="tools-page-body">
+    <!-- Navigation -->
+    <a class="skip-link" href="#mainContent" data-i18n="SKIP_TO_CONTENT">Pular para o conteúdo</a>
+
+    <!-- Black Friday 2026 strip, site-wide (css/black-friday-strip.css, js/black-friday-strip.js); the whole bar links to pricing -->
+    <a class="bf-strip" id="bfStrip" href="../../pricing.html">
+        <span class="bf-strip-text"><b data-i18n="BF_STRIP_TITLE">Promoção de Black Friday</b> · <span data-i18n="BF_STRIP_TEXT">Economize $40 todos os anos no Phoenix Pro</span></span>
+        <span class="bf-strip-timer" dir="ltr"><span class="bf-strip-days" hidden=""><span id="bfStripDays"></span><span data-i18n="BF_DAY_SUFFIX">d</span> </span><span id="bfStripClock">--:--:--</span></span>
+        <span class="bf-strip-arrow" aria-hidden="true">→</span>
+    </a>
+    <nav class="navbar navbar-expand-lg" id="mainNav" data-navbar-mode="floating">
+        <a class="navbar-brand" href="../../">
+            <img src="../../assets/nav-logo-Buel7EpO.svg" alt="">
+            <span class="navFixed-text">Phoenix Code</span>
+        </a>
+        <div class="language-selector language-selector-mobile" id="languageSelectorMobile">
+            <button class="language-selector-btn" aria-label="Select language" aria-expanded="false">
+                <span class="current-lang">EN</span>
+                <svg class="chevron-icon" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2 3.5 5 6.5l3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+            </button>
+            <div class="language-dropdown">
+                <div class="language-dropdown-header" data-i18n="SELECT_LANGUAGE">Selecionar Idioma</div>
+                <div class="language-list"><a class="language-option" href="/tools/html-validator.html" hreflang="en" lang="en"><span class="lang-native">English</span> <span class="lang-code">en</span></a><a class="language-option" href="/tools/es/html-validator.html" hreflang="es" lang="es"><span class="lang-native">Español</span> <span class="lang-code">es</span></a><a class="language-option active" href="/tools/pt-br/html-validator.html" hreflang="pt-BR" lang="pt-BR" aria-current="page"><span class="lang-native">Português (Brasil)</span> <span class="lang-code">pt-br</span></a><a class="language-option" href="/tools/de/html-validator.html" hreflang="de" lang="de"><span class="lang-native">Deutsch</span> <span class="lang-code">de</span></a><a class="language-option" href="/tools/fr/html-validator.html" hreflang="fr" lang="fr"><span class="lang-native">Français</span> <span class="lang-code">fr</span></a></div>
+            </div>
+        </div>
+        <button class="navbar-toggler" type="button" id="navbarToggle" aria-label="Toggle navigation">
+            <svg class="nav-toggle-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>
+        </button>
+
+        <div class="navbar-collapse" id="navbarSupportedContent">
+            <ul class="navbar-nav mr-auto"></ul>
+            <div class="div-inline my-2 my-lg-0">
+                <div class="language-selector language-selector-desktop" id="languageSelectorDesktop">
+                    <button class="language-selector-btn" aria-label="Select language" aria-expanded="false">
+                        <span class="current-lang">EN</span>
+                        <svg class="chevron-icon" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2 3.5 5 6.5l3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                    </button>
+                    <div class="language-dropdown">
+                        <div class="language-dropdown-header" data-i18n="SELECT_LANGUAGE">Selecionar Idioma</div>
+                        <div class="language-list"><a class="language-option" href="/tools/html-validator.html" hreflang="en" lang="en"><span class="lang-native">English</span> <span class="lang-code">en</span></a><a class="language-option" href="/tools/es/html-validator.html" hreflang="es" lang="es"><span class="lang-native">Español</span> <span class="lang-code">es</span></a><a class="language-option active" href="/tools/pt-br/html-validator.html" hreflang="pt-BR" lang="pt-BR" aria-current="page"><span class="lang-native">Português (Brasil)</span> <span class="lang-code">pt-br</span></a><a class="language-option" href="/tools/de/html-validator.html" hreflang="de" lang="de"><span class="lang-native">Deutsch</span> <span class="lang-code">de</span></a><a class="language-option" href="/tools/fr/html-validator.html" hreflang="fr" lang="fr"><span class="lang-native">Français</span> <span class="lang-code">fr</span></a></div>
+                    </div>
+                </div>
+                <ul class="navbar-nav mr-auto">
+                    <li class="nav-item active">
+                        <a class="nav-link" href="../../" data-i18n="NAV_PRODUCT">Produto</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" href="../../pricing.html" data-i18n="NAV_PRICING">Preços</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" href="./" data-i18n="NAV_TOOLS">Ferramentas</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" target="_blank" rel="noopener" href="https://docs.phcode.dev/" data-i18n="NAV_DOCS">Documentação</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" target="_blank" rel="noopener" href="https://account.phcode.dev/" data-i18n="NAV_ACCOUNT">Conta</a>
+                    </li>
+                </ul>
+                <ul class="social-icons-group">
+                    <li>
+                        <a class="nav-link icon" href="https://github.com/phcode-dev/phoenix" target="_blank" rel="noopener" aria-label="GitHub">
+                            <img class="navbar-nav-svg" src="../../assets/social-github-CCrP7rCh.svg" alt="GitHub">
+                        </a>
+                    </li>
+                    <li>
+                        <a class="nav-link icon" href="https://www.youtube.com/channel/UCNK2a8DKqPQQe3GlfTk-RHg" target="_blank" rel="noopener" aria-label="YouTube">
+                            <img class="navbar-nav-svg" src="../../assets/social-youtube-D-aorQBB.svg" alt="YouTube">
+                        </a>
+                    </li>
+                    <li data-hide-on-scroll-past-hero="">
+                        <a class="nav-link icon" href="https://discord.com/invite/rBpTBPttca" target="_blank" rel="noopener" aria-label="Discord">
+                            <img class="navbar-nav-svg" src="../../assets/social-discord-B-cX2zA9.svg" alt="Discord">
+                        </a>
+                    </li>
+                    <li data-hide-on-scroll-past-hero="">
+                        <a class="nav-link icon" href="https://x.com/phcodedev" target="_blank" rel="noopener" aria-label="X">
+                            <img class="navbar-nav-svg" src="../../assets/social-twitter-DT2l_gC7.svg" alt="Twitter">
+                        </a>
+                    </li>
+                    <li class="nav-download-li">
+                        <a class="nav-download-btn primary-button" href="../../" id="navDownloadBtn" aria-label="Download Phoenix Code">
+                            <svg class="bi-download" viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true"><path class="bi-download-tray" d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5"></path><path class="bi-download-arrow" d="M7.646 11.854a.5.5 0 0 0 .708 0l3-3a.5.5 0 0 0-.708-.708L8.5 10.293V1.5a.5.5 0 0 0-1 0v8.793L5.354 8.146a.5.5 0 1 0-.708.708z"></path></svg>
+                            <span data-i18n="DOWNLOAD">Baixar</span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <main id="mainContent" tabindex="-1">
+
+    <!-- Hero Section -->
+        <section class="tools-hero">
+            <div class="container">
+                <a href="./" class="tools-hero-back"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span data-i18n="TOOLS_ALL_TOOLS">Todas as ferramentas</span></a>
+                <h1 class="tools-hero-title" data-i18n="TOOL_HTML_VALIDATOR">Validador de HTML</h1>
+                <p class="tools-hero-subtitle" data-i18n="TOOL_HTML_VALIDATOR_DESC">Encontre erros no HTML e vá direto ao código.</p>
+
+                <div class="privacy-badge" tabindex="0" aria-describedby="privacyTip">
+                    <i class="fa-solid fa-shield-halved"></i>
+                    <span data-i18n="TOOL_HTML_VALIDATOR_PRIVACY">Seu HTML é verificado neste navegador</span>
+                    <span class="privacy-badge-tip" id="privacyTip" role="tooltip" data-i18n="TOOL_HTML_VALIDATOR_PRIVACY_TIP">A verificação não executa nem envia seu código. Se você escolher Visualizar HTML, recursos vinculados poderão ser carregados de outros sites.</span>
+                </div>
+            </div>
+        </section>
+
+    <!-- Tool Workspace -->
+    <section class="tool-workspace">
+        <div class="container">
+            <div id="hvPanel" class="tool-panel hv-panel" data-state="Ready">
+                <div class="hv-actions">
+                    <label class="tool-btn-secondary hv-file"><i class="fa-solid fa-folder-open" aria-hidden="true"></i><span data-i18n="TOOL_HTML_VALIDATOR_OPEN">Abrir arquivo HTML</span>
+                        <input type="file" id="hvFile" accept=".html,.htm,text/html" data-clarity-mask="true">
+                    </label>
+                    <button type="button" class="tool-btn-secondary hv-quiet" id="hvExample" data-i18n="TOOL_HTML_VALIDATOR_EXAMPLE" disabled="">Testar um exemplo</button>
+                    <button type="button" class="tool-btn-secondary hv-quiet" id="hvClear" data-i18n="TOOL_HTML_VALIDATOR_CLEAR" disabled="">Limpar</button>
+                </div>
+                <p id="hvError" data-clarity-mask="true" class="tool-error" role="alert" hidden=""></p>
+                <div class="hv-panes">
+                    <section class="hv-source" aria-labelledby="hvSourceLabel">
+                        <div class="hv-bar">
+                            <h2 id="hvSourceLabel"><i class="fa-solid fa-code" aria-hidden="true"></i><span data-i18n="TOOL_HTML_VALIDATOR_INPUT">Código-fonte HTML</span></h2>
+                            <bdi id="hvName" data-clarity-mask="true" dir="ltr">index.html</bdi>
+                        </div>
+                        <div id="hvEditor" data-tool-editor="codemirror" data-clarity-mask="true" dir="ltr">
+                            <!-- An edit can arrive before the next HTML chunk, while a file is queued. -->
+                            <textarea id="hvInput" oninput="document.getElementById('hvFile').value = ''" aria-labelledby="hvSourceLabel" data-clarity-mask="true" data-i18n-placeholder="TOOL_HTML_VALIDATOR_PROMPT" placeholder="Cole seu HTML aqui" spellcheck="false" autocorrect="off" autocapitalize="off" wrap="off"></textarea>
+                        </div>
+                    </section>
+                    <section class="hv-results" aria-labelledby="hvResultLabel">
+                        <div class="hv-bar">
+                            <h2 id="hvResultLabel"><i class="fa-solid fa-list" aria-hidden="true"></i><span data-i18n="TOOL_HTML_VALIDATOR_REPORT">Problemas</span></h2>
+                        </div>
+                        <div class="hv-reports" id="hvReports">
+                            <p id="hvStatus" data-clarity-mask="true" role="status" aria-live="polite" data-i18n="TOOL_HTML_VALIDATOR_READY">Pronto para verificar</p>
+                            <p id="hvHint" data-i18n="TOOL_HTML_VALIDATOR_SCOPE">Verifica a marcação HTML usando as regras padrão do HTML-Validate.</p>
+                            <button class="tool-btn-secondary" id="hvRetry" type="button" data-i18n="TOOL_HTML_VALIDATOR_RETRY" hidden="">Tentar novamente</button>
+                            <ol id="hvList" data-clarity-mask="true"></ol>
+                        </div>
+                    </section>
+                </div>
+                <span class="tool-sr-live" aria-live="polite"></span>
+                <span hidden="" data-i18n="TOOLS_COPIED">Copiado!</span>
+                <span hidden="" data-i18n="JSON_TREE_COPY_ERROR">A cópia foi bloqueada pelo seu navegador. Selecione e copie o texto manualmente.</span>
+                <span hidden="" data-i18n="JSON_TREE_DOWNLOAD_ERROR">O download não pôde ser iniciado. Tente copiar o resultado.</span>
+                <div class="hv-actions hv-export">
+                    <span class="hv-auto" data-i18n="TOOL_HTML_VALIDATOR_AUTO">Verifica enquanto você digita</span>
+                    <button class="tool-btn-secondary hv-quiet" id="hvPreview" type="button" disabled=""><i aria-hidden="true" class="fa-solid fa-eye"></i><span data-i18n="TOOL_HTML_VALIDATOR_PREVIEW">Visualizar HTML</span></button>
+                    <button type="button" id="hvCopy" class="tool-btn-secondary" disabled=""><i class="fa-regular fa-copy" aria-hidden="true"></i><span data-i18n="TOOL_HTML_VALIDATOR_COPY">Copiar HTML</span></button>
+                    <button type="button" id="hvDownload" class="tool-btn" disabled=""><i class="fa-solid fa-download" aria-hidden="true"></i><span data-i18n="TOOL_HTML_VALIDATOR_DOWNLOAD">Baixar</span></button>
+                </div>
+                <div hidden="">
+                    <span id="hvTextReady" data-i18n="TOOL_HTML_VALIDATOR_READY">Pronto para verificar</span>
+                    <span id="hvTextChecking" data-i18n="TOOL_HTML_VALIDATOR_CHECKING">Verificando HTML…</span>
+                    <span id="hvTextClean" data-i18n="TOOL_HTML_VALIDATOR_CLEAN">Nenhum problema encontrado</span>
+                    <span id="hvTextFindings" data-i18n="TOOL_HTML_VALIDATOR_FINDINGS">Problemas encontrados · {count}</span>
+                    <span id="hvTextPosition" data-i18n="TOOL_HTML_VALIDATOR_POSITION">Linha {line}, coluna {column}</span>
+                    <span id="hvTextJump" data-i18n="TOOL_HTML_VALIDATOR_JUMP">Selecione um problema para ir até o código.</span>
+                    <span id="hvTextLimited" data-i18n="TOOL_HTML_VALIDATOR_LIMITED">Exibindo os primeiros 100 problemas. Corrija o primeiro e verifique novamente.</span>
+                    <span id="hvTextScope" data-i18n="TOOL_HTML_VALIDATOR_SCOPE">Verifica a marcação HTML usando as regras padrão do HTML-Validate.</span>
+                    <span id="hvTextAddress" data-i18n="TOOL_HTML_VALIDATOR_ADDRESS">Cole o HTML da página ou abra um arquivo. Não é possível verificar apenas um endereço da web.</span>
+                    <span id="hvTextLarge" data-i18n="TOOL_HTML_VALIDATOR_LARGE">Use até 256 KB de HTML.</span>
+                    <span id="hvTextFailed" data-i18n="TOOL_HTML_VALIDATOR_FAILED">A verificação não foi concluída</span>
+                    <span id="hvTextRetryHint" data-i18n="TOOL_HTML_VALIDATOR_RETRYHINT">Tente novamente ou verifique um trecho menor.</span>
+                    <span id="hvTextFileType" data-i18n="TOOL_HTML_VALIDATOR_FILETYPE">Escolha um arquivo .html ou .htm.</span>
+                    <span id="hvTextEmpty" data-i18n="TOOL_HTML_VALIDATOR_EMPTY">Escolha um arquivo que contenha HTML.</span>
+                    <span id="hvTextEncoding" data-i18n="TOOL_HTML_VALIDATOR_ENCODING">Não foi possível ler este arquivo como texto UTF-8.</span>
+                    <span id="hvTextStorage" data-i18n="TOOL_HTML_VALIDATOR_STORAGE">A visualização precisa do armazenamento de sessão. Copie o código e cole no Visualizador de HTML.</span>
+                    <span id="hvTextDuplicate" data-i18n="TOOL_HTML_VALIDATOR_DUPLICATE">Este ID já está em uso. Dê um ID diferente a cada elemento.</span>
+                    <span id="hvTextAttribute" data-i18n="TOOL_HTML_VALIDATOR_ATTRIBUTE">Este atributo aparece duas vezes na mesma tag.</span>
+                    <span id="hvTextChild" data-i18n="TOOL_HTML_VALIDATOR_CHILD">Este elemento não é permitido dentro do elemento pai.</span>
+                    <span id="hvTextParser" data-i18n="TOOL_HTML_VALIDATOR_PARSER">Verifique a marcação aqui e logo antes desta posição.</span>
+                </div>
+            </div>
+            <div class="tools-cta hv-cta">
+                <div class="hv-callout">
+                    <h2 data-i18n="TOOL_HTML_VALIDATOR_CTA_TITLE">Detecte erros de HTML sempre que salvar</h2>
+                    <p data-i18n="TOOL_HTML_VALIDATOR_CTA_DESC">Abra seu arquivo no Phoenix Code para verificá-lo ao salvar e ver as alterações no Live Preview.</p>
+                </div>
+                <div class="tools-cta-actions">
+                    <a href="../../" class="primary-button" data-destination="downloads" data-i18n="TOOL_HTML_VALIDATOR_DESKTOP">Obter o Phoenix Code</a>
+                    <a href="https://web.phcode.dev/" target="_blank" rel="noopener" class="tool-text-link" data-destination="phcode_dev" data-i18n="TOOLS_CTA_WEB">Abrir na web</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Tool guide and FAQ -->
+        <section class="tool-help">
+            <div class="container">
+                <div class="tool-guide-row tool-guide">
+                    <div class="tool-guide-head">
+                        <p class="tool-guide-title" data-i18n="TOOLS_GUIDE_TITLE">Sobre esta ferramenta</p>
+                        <button type="button" class="tool-accordion-toggle" title="Expandir tudo" aria-label="Expandir tudo" data-i18n-title="PRICING_FAQ_EXPAND_ALL" data-i18n-aria-label="PRICING_FAQ_EXPAND_ALL"><i class="fa-solid fa-angles-down" aria-hidden="true"></i></button>
+                    </div>
+                    <div class="tool-accordion">
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="TOOL_HTML_VALIDATOR_GUIDE_CHECK_TITLE">Como verificar código HTML</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body"><p data-i18n="TOOL_HTML_VALIDATOR_GUIDE_CHECK_BODY">Cole um trecho, abra um arquivo HTML ou teste o exemplo. Para um site, copie o código-fonte de uma página por vez. Esta ferramenta verifica o HTML que você fornece e nunca rastreia uma URL.</p></div>
+                        </details>
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="TOOL_HTML_VALIDATOR_GUIDE_LOCATION_TITLE">Como ler a lista de erros</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body"><p data-i18n="TOOL_HTML_VALIDATOR_GUIDE_LOCATION_BODY">A linha indica onde procurar. A coluna é contada a partir do início dessa linha. Selecione um problema para ir até ele. A lista é atualizada enquanto você digita e exibe os primeiros 100 problemas. Comece pelo topo, pois uma única tag ausente pode causar vários erros.</p></div>
+                        </details>
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="TOOL_HTML_VALIDATOR_GUIDE_FIX_TITLE">Como corrigir um ID duplicado</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body"><p data-i18n="TOOL_HTML_VALIDATOR_GUIDE_FIX_BODY">No exemplo, a navegação e o parágrafo usam o mesmo ID “menu”. Selecione o problema e substitua o segundo “menu” por “lunch”. O problema desaparece.</p></div>
+                        </details>
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="TOOL_HTML_VALIDATOR_GUIDE_SAVE_TITLE">Como continuar verificando enquanto edita</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body"><p data-i18n="TOOL_HTML_VALIDATOR_GUIDE_SAVE_BODY">Baixe o HTML editado e abra-o no Phoenix Code. Ative Lint Files on Save no menu View. Salve suas alterações para verificar o arquivo e use o Live Preview para ver o resultado.</p></div>
+                        </details>
+                    </div>
+                </div>
+                <section class="tool-guide-row tool-faq" id="faq" aria-labelledby="faqHeading">
+                    <div class="tool-guide-head">
+                        <h2 class="tool-guide-title" id="faqHeading" data-i18n="FAQ_TITLE">Perguntas Frequentes</h2>
+                        <button type="button" class="tool-accordion-toggle" title="Expandir tudo" aria-label="Expandir tudo" data-i18n-title="PRICING_FAQ_EXPAND_ALL" data-i18n-aria-label="PRICING_FAQ_EXPAND_ALL"><i class="fa-solid fa-angles-down" aria-hidden="true"></i></button>
+                    </div>
+                    <div class="tool-accordion">
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="TOOL_HTML_VALIDATOR_FAQ_WHAT_Q">O que é um validador de HTML?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="TOOL_HTML_VALIDATOR_FAQ_WHAT_A">Um validador de HTML verifica a marcação com base em um conjunto de regras. Este encontra problemas como IDs duplicados, atributos repetidos e tags fechadas na ordem errada.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="TOOL_HTML_VALIDATOR_FAQ_SNIPPET_Q">Posso validar um trecho de HTML?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="TOOL_HTML_VALIDATOR_FAQ_SNIPPET_A">Sim. Cole um fragmento, como uma lista ou um menu de navegação. Para erros que dependem dos elementos ao redor, inclua também a marcação do elemento pai.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="TOOL_HTML_VALIDATOR_FAQ_FILE_Q">Como valido um arquivo HTML local?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="TOOL_HTML_VALIDATOR_FAQ_FILE_A">Escolha Abrir arquivo HTML e selecione um arquivo .html ou .htm em UTF-8 de até 256 KB. A verificação é executada neste navegador. A opção Baixar salva uma cópia separada, mantendo o arquivo original inalterado.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="TOOL_HTML_VALIDATOR_FAQ_URL_Q">Posso validar HTML de uma URL?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="TOOL_HTML_VALIDATOR_FAQ_URL_A">Cole o código-fonte da página ou abra um arquivo HTML salvo. O validador não busca um site pelo endereço.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="TOOL_HTML_VALIDATOR_FAQ_FORM_Q">Esta ferramenta verifica a validação de formulários HTML?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="TOOL_HTML_VALIDATOR_FAQ_FORM_A">Ela verifica a marcação do formulário. Para testar se um campo aceita ou rejeita um valor, abra o formulário em um navegador e tente enviá-lo com dados de exemplo.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="TOOL_HTML_VALIDATOR_FAQ_CSS_Q">Posso validar HTML e CSS juntos?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="TOOL_HTML_VALIDATOR_FAQ_CSS_A">Esta ferramenta verifica apenas o HTML. Verifique seu CSS e JavaScript separadamente, mesmo quando estiverem dentro do arquivo HTML.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="TOOL_HTML_VALIDATOR_FAQ_STANDARD_Q">Este é o validador de HTML do W3C?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="TOOL_HTML_VALIDATOR_FAQ_STANDARD_A">Não. Esta ferramenta usa as regras padrão do HTML-Validate que o Phoenix Code utiliza por padrão. Um resultado sem problemas significa que essas regras não encontraram problemas. Isso não certifica a acessibilidade, a segurança nem a conformidade com todos os requisitos do HTML.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="TOOL_HTML_VALIDATOR_FAQ_FORMAT_Q">A validação também formata meu HTML?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="TOOL_HTML_VALIDATOR_FAQ_FORMAT_A">Não. O validador aponta problemas e deixa as alterações por sua conta. Use o Formatador de HTML para alterar a indentação ou minificar seu código.</p>
+                        </details>
+                    </div>
+                </section>
+            <p class="tool-last-updated">Última atualização: <time datetime="2026-12-21">21 de dezembro de 2026</time></p>
+</div>
+        </section>
+
+    <!-- Related Tools -->
+        <section class="related-tools">
+            <div class="container">
+                <h2 data-i18n="RELATED_TOOLS">Ferramentas Relacionadas</h2>
+                <div class="related-tools-grid">
+                    <a href="html-viewer.html" class="tool-card">
+                        <div class="tool-card-icon"><i class="fa-solid fa-eye" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_HTML_VIEWER">Visualizador de HTML</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_HTML_VIEWER_DESC">Cole o HTML ou abra um arquivo para ver o resultado renderizado</p>
+                    </a>
+                    <a href="html-formatter.html" class="tool-card" data-tool-locales="en es pt-br de fr">
+                        <div class="tool-card-icon"><i class="fa-solid fa-indent" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_HTML_FORMATTER">Formatador de HTML</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_HTML_FORMATTER_DESC">Formate, embeleze e minifique HTML válido ou malformado</p>
+                    </a>
+                    <a href="html-editor.html" class="tool-card">
+                        <div class="tool-card-icon"><i class="fa-brands fa-html5" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_HTML_EDITOR">Editor de HTML</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_HTML_EDITOR_DESC">Escreva HTML, CSS e JavaScript com uma pré-visualização ao vivo</p>
+                    </a>
+                </div>
+            </div>
+        </section>
+
+    <!-- Footer -->
+    </main>
+
+    <footer class="site-footer" id="site-footer">
+        <div class="footer-inner">
+            <div class="footer-grid">
+                <div class="footer-about">
+                    <a href="../../" class="footer-brand-link"><img src="../../assets/nav-logo-Buel7EpO.svg" alt="" width="28" height="28" class="footer-brand-logo"><span data-i18n="BRAND_NAME">Phoenix Code</span></a>
+                    <p class="footer-about-text" data-i18n-html="BRAND_TAGLINE">Clique, edite e molde sua página web visualmente. O jeito simples e divertido de criar para a web.</p>
+                </div>
+                <nav class="footer-nav" aria-labelledby="footer-heading-product">
+                    <h2 class="footer-nav-title" id="footer-heading-product" data-i18n="NAV_PRODUCT">Produto</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="../../downloads.html" data-i18n="DOWNLOAD">Baixar</a></li>
+                        <li><a href="../../pricing.html" data-i18n="NAV_PRICING">Preços</a></li>
+                        <li><a href="../../pt-br/markdown-editor.html" data-i18n="RD_LANG_LABEL">Editor de Markdown</a></li>
+                        <li><a href="./" data-i18n="NAV_TOOLS">Ferramentas</a></li>
+                        <li><a href="https://account.phcode.dev" target="_blank" rel="noopener"><span data-i18n="NAV_ACCOUNT">Conta</span><span class="footer-external" aria-hidden="true">↗</span></a></li>
+                    </ul>
+                </nav>
+                <nav class="footer-nav" aria-labelledby="footer-heading-resources">
+                    <h2 class="footer-nav-title" id="footer-heading-resources" data-i18n="FOOTER_RESOURCES">Recursos</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="https://docs.phcode.dev/" target="_blank" rel="noopener"><span data-i18n="DOCUMENTATION">Documentação</span><span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://account.phcode.dev?returnUrl=https%3A%2F%2Faccount.phcode.dev%2F%23support" target="_blank" rel="noopener"><span data-i18n="SUPPORT">Suporte</span><span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="../../brackets-text-editor.html" data-i18n="MIGRATE_FROM_BRACKETS">Migrar do editor Brackets</a></li>
+                    </ul>
+                </nav>
+                <nav class="footer-nav" aria-labelledby="footer-heading-company">
+                    <h2 class="footer-nav-title" id="footer-heading-company" data-i18n="FOOTER_COMPANY">Empresa</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="../../about.html" data-i18n="ABOUT">Sobre</a></li>
+                        <li><a href="../../privacy.html" data-i18n="PRIVACY_POLICY">Política de Privacidade</a></li>
+                        <li><a href="../../terms-of-service.html" data-i18n="TERMS_OF_SERVICE">Termos de Serviço</a></li>
+                        <li><a href="../../terms.html" data-i18n="LICENSES_TERMS">Licenças e Termos</a></li>
+                    </ul>
+                </nav>
+                <nav class="footer-nav" aria-labelledby="footer-heading-community">
+                    <h2 class="footer-nav-title" id="footer-heading-community" data-i18n="RD_FT_COMMUNITY">Comunidade</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="https://github.com/phcode-dev/phoenix" target="_blank" rel="noopener">GitHub<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://www.youtube.com/channel/UCNK2a8DKqPQQe3GlfTk-RHg" target="_blank" rel="noopener">YouTube<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://discord.com/invite/rBpTBPttca" target="_blank" rel="noopener">Discord<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://x.com/phcodedev" target="_blank" rel="noopener">X<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                    </ul>
+                </nav>
+            </div>
+            <div class="footer-legal">
+                <p>© <span id="currentYear">2026</span> core.ai</p>
+                <p data-i18n-html="MADE_WITH_LOVE">Feito com <span class="heart-icon">❤︎</span> e JavaScript no Phoenix Code</p>
+                <p data-i18n-html="BUILT_BY_BRACKETS">Feito para você pela equipe de desenvolvimento do <a href="https://brackets.io" target="_blank" rel="noopener">brackets.io</a></p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+
+    <!-- Microsoft Clarity -->
+    <script type="text/javascript">
+        (function(c,l,a,r,i,t,y){
+            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "l7tf5yjp2p");
+    </script>
+
+    <!-- Google Analytics -->
+    <!--
+      GA is ONLY loaded when the page is served from phcode.dev itself. Any
+      other host (localhost, LAN IPs, preview/staging deploys, file://) skips
+      it, so development and test runs never pollute production analytics.
+      To enable it anywhere else, run this in the devtools console and reload:
+          localStorage.setItem('enable_ga', 'true')
+      and localStorage.removeItem('enable_ga') to turn it back off.
+      The gtag() stub below is always defined, so tracking calls elsewhere on
+      the page stay harmless no-ops (queued in dataLayer, never sent) when the
+      GA library is not loaded.
+    -->
+    <script>
+        (function () {
+            var isProductionHost = location.hostname === 'phcode.dev';
+            var forceEnabled = false;
+            try {
+                forceEnabled = !!localStorage.getItem('enable_ga');
+            } catch (e) { /* storage blocked, treat as not enabled */ }
+            if (!isProductionHost && !forceEnabled) {
+                return;
+            }
+            var gaScript = document.createElement('script');
+            gaScript.async = true;
+            gaScript.src = 'https://www.googletagmanager.com/gtag/js?id=G-BC29335838';
+            document.head.appendChild(gaScript);
+        })();
+    </script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+        gtag('config', 'G-BC29335838');
+    </script>
+
+
+
+</body></html>
