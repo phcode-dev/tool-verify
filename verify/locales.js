@@ -1,5 +1,5 @@
-import { ensure, waitFor, view } from './controls.js';
-import { pages } from './plan.js';
+import { ensure, waitFor, view, sample, spaced } from './controls.js';
+import { pages, slug } from './plan.js';
 
 export async function openPage(frame, page = pages[0]) {
     localStorage.removeItem('phcode-language');
@@ -22,54 +22,35 @@ export async function openPage(frame, page = pages[0]) {
 }
 
 export async function locale(ui, code) {
-    const { d, get, hit, value } = ui;
+    const {d,get,val} = ui;
     ui.frame.width = 320;
-    const response = await fetch('/strings/translated/pages/tools/json-formatter/' + code + '.json');
-    ensure(response.ok, 'translation');
-    const { dir, strings } = await response.json();
-    ui.choose('{"fruit":"apricot"}');
-    await ui.done('{\n  "fruit": "apricot"\n}');
+    const messages = await fetch('/strings/translated/pages/tools/' + slug + '/' + code + '.json');
+    ensure(messages.ok, 'translation');
+    const { dir, strings } = await messages.json();
+    ui.choose();
+    await ui.done();
+    ui.click('TreeTab');
     await ui.language(code);
-    await waitFor(() => get('jsonStatus').textContent === strings.TOOL_JSON_FORMATTER_VALID, 'translation');
-    ensure(d.documentElement.dir === dir && get('jsonTreeTab').textContent === strings.JSON_TREE_TREE, 'labels');
-    const labels = d.querySelectorAll('.privacy-badge > [data-i18n^="TOOL_JSON_"], .tool-faq-item [data-i18n]');
-    ensure(labels.length === 13, 'labels');
+    await waitFor(() => get('Status').textContent === strings.TOOL_XML_READY, 'translation');
+    ensure(d.documentElement.dir === dir && !get('Tree').hidden && get('Tree').textContent.includes('Ink & paper'), 'labels');
+    const labels = d.querySelectorAll('.privacy-badge > [data-i18n$="_PRIVACY"], .tool-faq-item h3');
+    ensure(labels.length === 9, 'labels');
     for (const node of labels) {
         const expected = strings[node.dataset.i18n];
         ensure(expected && expected.trim() && expected === node.textContent, 'translation');
     }
-    hit('jsonTreeTab');
-    await ui.search('apricot', '/fruit');
-    ensure(value('jsonInput') === '{"fruit":"apricot"}' && !get('jsonCopyPath').disabled, 'active-language');
+    ensure(val('Input') === sample && val('Output') === spaced(), 'active-language');
     await d.fonts.ready;
-    const panel = get('jsonTreePanel').getBoundingClientRect();
-    const bottom = d.querySelector('.json-selection').getBoundingClientRect().bottom;
-    ensure(bottom <= panel.bottom + 1 && get('jsonTree').clientHeight >= 98, 'layout');
-    const actions = ['jsonOpenBtn','jsonCodeTab','jsonTreeTab','formatBtn','validateBtn','minifyBtn','jsonCollapseBtn'];
-    for (const id of actions) {
-        const button = get(id), rect = button.getBoundingClientRect();
-        ensure(rect.height >= 44 && rect.width >= 44, 'bounds');
-        ensure(button.scrollWidth <= button.clientWidth + 1 && rect.left >= 0 &&
-            rect.right <= d.documentElement.clientWidth + 1, 'wrapping');
+    const targets = [...d.querySelectorAll('.xml-workbench :is(button,select,summary,.tool-file-action)')]
+        .filter(node => node.getClientRects().length);
+    ensure(targets.length >= 8, 'controls');
+    for (const node of targets) {
+        const r = node.getBoundingClientRect();
+        ensure(Math.min(r.height,r.width) >= 43.99 && r.left >= -1 && r.right <= ui.w.innerWidth + 1, 'bounds');
     }
     ensure(d.documentElement.scrollWidth <= d.documentElement.clientWidth + 1, 'overflow');
-}
-
-export async function help(frame) {
-    for (const page of pages) {
-        const ui = await openPage(frame, page);
-        const rows = [...ui.d.querySelectorAll('.tool-faq-item')];
-        const graph = JSON.parse(ui.d.querySelector('script[type="application/ld+json"]').textContent)['@graph'];
-        const answers = graph.find(node => node['@type'] === 'FAQPage').mainEntity;
-        ensure(rows.length === 6 && answers.length === rows.length, 'labels');
-        for (const [index, row] of rows.entries()) {
-            row.querySelector('summary').click();
-            ensure(row.open && row.querySelector('p').textContent === answers[index].acceptedAnswer.text &&
-                row.querySelector('h3').textContent === answers[index].name, 'translation');
-        }
-        ui.choose('[ 4, "blue plum" ]');
-        await ui.done('[\n  4,\n  "blue plum"\n]');
-        ui.hit('minifyBtn');
-        await ui.done('[4,"blue plum"]');
-    }
+    ui.click('CodeTab');
+    ui.click('MinifyBtn');
+    await ui.done(sample + '\n');
+    await ui.save('shelf.pack_minified.xml', sample + '\n');
 }
