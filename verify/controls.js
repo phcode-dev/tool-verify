@@ -1,72 +1,53 @@
-export function requireThat(value, reason = 'sync') {
-    if (!value) throw Error(reason);
+import { pages } from './plan.js';
+
+export function check(pass, message='sync') {
+    if (!pass) throw Error(message);
 }
-export async function until(condition, reason = 'action-timeout') {
-    const deadline = Date.now() + 15800;
-    while (!await condition()) {
-        requireThat(Date.now() < deadline, reason);
-        await new Promise(resolve => setTimeout(resolve, 32));
+
+export async function wait(test, message='action-timeout') {
+    const end = performance.now() + 11000;
+    while (!(await test())) {
+        check(performance.now() < end, message);
+        await new Promise(done => setTimeout(done, 32));
     }
 }
-export function uiFor(frame) {
-    const doc = frame.contentDocument;
-    const win = doc.defaultView;
-    const get = id => doc.getElementById(id);
-    const input = get('hvInput') || get('htmlInput');
-    const picker = get('hvFile') || get('htmlFileInput');
-    const name = get('hvName') || get('sourceFilename');
-    function click(id) {
-        const target = get(id);
-        requireThat(target && !target.disabled, 'controls');
-        target.click();
+
+export async function visit(frame, index=0, hold) {
+    localStorage.removeItem('phcode-language');
+    frame.width=320;
+    frame.height=850;
+    const old = frame.contentDocument;
+    frame.src = pages[index].path;
+    if (hold !== undefined) {
+        await wait(async () => (await fetch('/waiting/'+hold)).status === 204, 'startup-timeout');
     }
-    function data(body, fileName = 'blue.html') {
-        const transfer = new win.DataTransfer();
-        transfer.items.add(new win.File([body], fileName, { type: 'text/html' }));
-        return transfer;
+    await wait(() => {
+        const doc=frame.contentDocument;
+        return doc && doc!==old && doc.location.pathname===pages[index].path &&
+            doc.querySelector('#paletteSwatchGrid [data-color]') &&
+            (hold !== undefined || (doc.readyState==='complete' && doc.querySelector('button.language-option[data-lang=es]')));
+    },'load-timeout');
+    const doc=frame.contentDocument;
+    const by=key=>doc.getElementById('palette'+key);
+    const items=()=>Array.from(by('SwatchGrid').querySelectorAll('[data-color]'));
+    function set(key, value, type='change') {
+        const el=by(key);
+        el.value=String(value);
+        el.dispatchEvent(new frame.contentWindow.Event(type,{bubbles:true}));
     }
-    function load(body, fileName) {
-        picker.files = data(body, fileName).files;
-        picker.dispatchEvent(new win.Event('change', { bubbles: true }));
+    function format(kind) {
+        doc.querySelector('input[name=paletteOutputFormat][value="'+kind+'"]').click();
     }
-    function type(body) {
-        requireThat(!input.disabled && !input.readOnly && !input.hidden, 'controls');
-        input.value = body;
-        input.dispatchEvent(new win.Event('input', { bubbles: true }));
+    const read=()=>({
+        user:by('BaseInput').value, harmony:by('HarmonySelect').value, count:by('SizeSelect').value,
+        data:by('Output').value, colors:items().map(x=>x.dataset.color),
+        kind:doc.querySelector('input[name=paletteOutputFormat]:checked').value
+    });
+    async function language(lang) {
+        const link=doc.querySelector('button.language-option[data-lang="'+lang+'"]');
+        check(link,'language-menu');
+        link.click();
+        await wait(()=>doc.documentElement.lang===lang && doc===frame.contentDocument,'switch-timeout');
     }
-    function paste(text) {
-        const editor = doc.querySelector('.cm-content');
-        requireThat(editor, 'controls');
-        editor.focus();
-        const transfer = new win.DataTransfer();
-        transfer.setData('text/plain', text);
-        const event = new win.ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: transfer });
-        // Some engines make a new data store for a synthetic clipboard event.
-        if (!event.clipboardData?.getData('text/plain')) event.clipboardData?.setData('text/plain', text);
-        requireThat(event.clipboardData?.getData('text/plain') === text, 'events');
-        requireThat(!editor.dispatchEvent(event), 'events');
-    }
-    // Keep downloads in memory and capture the bytes linked by the generated anchor.
-    async function download(id, expectedName, contents) {
-        const urls = new Map();
-        const create = win.URL.createObjectURL, link = win.HTMLAnchorElement.prototype;
-        const previous = link.click;
-        let result;
-        win.URL.createObjectURL = blob => {
-            const key = create.call(win.URL, blob);
-            urls.set(key, blob);
-            return key;
-        };
-        link.click = function () {
-            if (this.download) result = { bytes: urls.get(this.href), name: this.download };
-        };
-        try { click(id); }
-        finally {
-            link.click = previous;
-            win.URL.createObjectURL = create;
-        }
-        requireThat(result?.name === expectedName, 'labels');
-        requireThat(result.bytes && await result.bytes.text() === contents);
-    }
-    return { frame, doc, win, get, input, picker, name, click, data, load, type, paste, download };
+    return {doc, items, by, read, set, format, language};
 }

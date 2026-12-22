@@ -1,0 +1,740 @@
+<!DOCTYPE html><html lang="fr" dir="ltr"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <meta name="referrer" content="strict-origin">
+
+    <title>Générateur de palette de couleurs – CSS, Tailwind | Phoenix Code</title>
+    <meta name="title" content="Générateur de palette de couleurs – CSS, Tailwind | Phoenix Code">
+    <meta name="description" content="Générez une palette de couleurs pour développeurs : harmonies, teintes, nuances, texte accessible, variables CSS, valeurs Tailwind et tokens JSON, dans votre navigateur.">
+    <link rel="canonical" href="https://phcode.dev/tools/fr/color-palette-generator.html">
+
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://phcode.dev/tools/fr/color-palette-generator.html">
+    <meta property="og:title" content="Générateur de palette de couleurs – CSS, Tailwind | Phoenix Code">
+    <meta property="og:description" content="Générez une palette de couleurs pour développeurs : harmonies, teintes, nuances, texte accessible, variables CSS, valeurs Tailwind et tokens JSON, dans votre navigateur.">
+    <meta property="og:image" content="https://phcode.dev/assets/images/tools/color-palette-generator.jpg">
+
+    <meta property="twitter:card" content="summary_large_image">
+    <meta property="twitter:url" content="https://phcode.dev/tools/fr/color-palette-generator.html">
+    <meta property="twitter:title" content="Générateur de palette de couleurs – CSS, Tailwind | Phoenix Code">
+    <meta property="twitter:description" content="Générez une palette de couleurs pour développeurs : harmonies, teintes, nuances, texte accessible, variables CSS, valeurs Tailwind et tokens JSON, dans votre navigateur.">
+    <meta property="twitter:image" content="https://phcode.dev/assets/images/tools/color-palette-generator.jpg">
+
+    <script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "name": "Générateur de palette de couleurs – CSS, Tailwind | Phoenix Code",
+      "url": "https://phcode.dev/tools/fr/color-palette-generator.html",
+      "description": "Générez une palette de couleurs pour développeurs : harmonies, teintes, nuances, texte accessible, variables CSS, valeurs Tailwind et tokens JSON, dans votre navigateur.",
+      "publisher": {
+        "@type": "Organization",
+        "name": "core.ai",
+        "url": "https://phcode.dev"
+      },
+      "inLanguage": "fr",
+      "primaryImageOfPage": {
+        "@type": "ImageObject",
+        "url": "https://phcode.dev/assets/images/tools/color-palette-generator.jpg"
+      },
+      "dateModified": "2026-12-22"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Accueil",
+          "item": "https://phcode.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Outils",
+          "item": "https://phcode.dev/tools/fr/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Générateur de palette de couleurs",
+          "item": "https://phcode.dev/tools/fr/color-palette-generator.html"
+        }
+      ]
+    }
+  ]
+}</script>
+
+    <link rel="preload" href="../../assets/PlusJakartaSans-500-latin-eXO_dkmS.woff2" as="font" type="font/woff2" crossorigin="">
+    <link rel="icon" type="image/png" href="../../assets/fav-C-P3qZFj.png">
+  <script type="module" crossorigin="" src="../../assets/tool-color-palette-generator-CDfAkP8-.js"></script>
+  <link rel="modulepreload" crossorigin="" href="../../assets/modulepreload-polyfill-YP0FEG5d.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/i18n-BOMHGNH-.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/analytics-Fru-lfLB.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/navigation-disclosure-Bs2NotQ2.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/tools-page-gmB1iV6x.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/black-friday-strip-DEvVV21V.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/tools-common-xEuerzw0.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/color-utils-CGFHG337.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/tool-code-output-icPg0-Fa.js">
+  <link rel="stylesheet" crossorigin="" href="../../assets/i18n-BUZfADF5.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/tools-page-BbTLGNex.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/black-friday-strip-BTGN2p9p.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/tool-color-palette-generator-1sdiB1qF.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/footer-D15NCDW2.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/fonts-Wp9x-aTJ.css">
+<meta property="og:locale" content="fr_FR">
+    <link rel="alternate" hreflang="en" href="https://phcode.dev/tools/color-palette-generator.html">
+    <link rel="alternate" hreflang="es" href="https://phcode.dev/tools/es/color-palette-generator.html">
+    <link rel="alternate" hreflang="pt-BR" href="https://phcode.dev/tools/pt-br/color-palette-generator.html">
+    <link rel="alternate" hreflang="de" href="https://phcode.dev/tools/de/color-palette-generator.html">
+    <link rel="alternate" hreflang="fr" href="https://phcode.dev/tools/fr/color-palette-generator.html">
+    <link rel="alternate" hreflang="x-default" href="https://phcode.dev/tools/color-palette-generator.html">
+</head>
+<body class="tools-page-body">
+    <!--
+    THESIS: One base color becomes an implementation-ready palette; refuse the inspiration gallery made from decorative swatches with no developer artifact.
+    OWN-WORLD: Phoenix near-black assembly bench, one disciplined six-column color field, compact measurement labels, an applied interface scene, and warm task actions.
+    STORY: Enter an opaque color, choose harmony and size, inspect foreground guidance and roles, export CSS, Tailwind, or tokens, then continue in a real project.
+    FIRST VIEWPORT: A compact task statement opens into an asymmetrical 60/40 workbench: controls and generated palette left, preview, exports, saved state, and handoff right.
+    FORM: Chromatic implementation bench, established Phoenix Workbench extension; structure fixed by the canonical color-tools brief.
+    FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, and DESIGN.md
+    -->
+    <a class="skip-link" href="#mainContent" data-i18n="SKIP_TO_CONTENT">Passer au contenu</a>
+
+    <!-- Black Friday 2026 strip, site-wide (css/black-friday-strip.css, js/black-friday-strip.js); the whole bar links to pricing -->
+    <a class="bf-strip" id="bfStrip" href="../../pricing.html">
+        <span class="bf-strip-text"><b data-i18n="BF_STRIP_TITLE">Promotions du Black Friday</b> · <span data-i18n="BF_STRIP_TEXT">Économisez 40 $ chaque année sur Phoenix Pro</span></span>
+        <span class="bf-strip-timer" dir="ltr"><span class="bf-strip-days" hidden=""><span id="bfStripDays"></span><span data-i18n="BF_DAY_SUFFIX">j</span> </span><span id="bfStripClock">--:--:--</span></span>
+        <span class="bf-strip-arrow" aria-hidden="true">→</span>
+    </a>
+    <nav class="navbar navbar-expand-lg" id="mainNav" data-navbar-mode="floating">
+        <a class="navbar-brand" href="../../">
+            <img src="../../assets/nav-logo-Buel7EpO.svg" alt="">
+            <span class="navFixed-text">Phoenix Code</span>
+        </a>
+        <div class="language-selector language-selector-mobile" id="languageSelectorMobile">
+            <button class="language-selector-btn" aria-label="Select language" aria-expanded="false">
+                <span class="current-lang">EN</span>
+                <svg class="chevron-icon" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2 3.5 5 6.5l3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+            </button>
+            <div class="language-dropdown">
+                <div class="language-dropdown-header" data-i18n="SELECT_LANGUAGE">Sélectionner la langue</div>
+                <div class="language-list"><a class="language-option" href="/tools/color-palette-generator.html" hreflang="en" lang="en"><span class="lang-native">English</span> <span class="lang-code">en</span></a><a class="language-option" href="/tools/es/color-palette-generator.html" hreflang="es" lang="es"><span class="lang-native">Español</span> <span class="lang-code">es</span></a><a class="language-option" href="/tools/pt-br/color-palette-generator.html" hreflang="pt-BR" lang="pt-BR"><span class="lang-native">Português (Brasil)</span> <span class="lang-code">pt-br</span></a><a class="language-option" href="/tools/de/color-palette-generator.html" hreflang="de" lang="de"><span class="lang-native">Deutsch</span> <span class="lang-code">de</span></a><a class="language-option active" href="/tools/fr/color-palette-generator.html" hreflang="fr" lang="fr" aria-current="page"><span class="lang-native">Français</span> <span class="lang-code">fr</span></a></div>
+            </div>
+        </div>
+        <button class="navbar-toggler" type="button" id="navbarToggle" aria-label="Toggle navigation">
+            <svg class="nav-toggle-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>
+        </button>
+
+        <div class="navbar-collapse" id="navbarSupportedContent">
+            <ul class="navbar-nav mr-auto"></ul>
+            <div class="div-inline my-2 my-lg-0">
+                <div class="language-selector language-selector-desktop" id="languageSelectorDesktop">
+                    <button class="language-selector-btn" aria-label="Select language" aria-expanded="false">
+                        <span class="current-lang">EN</span>
+                        <svg class="chevron-icon" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2 3.5 5 6.5l3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                    </button>
+                    <div class="language-dropdown">
+                        <div class="language-dropdown-header" data-i18n="SELECT_LANGUAGE">Sélectionner la langue</div>
+                        <div class="language-list"><a class="language-option" href="/tools/color-palette-generator.html" hreflang="en" lang="en"><span class="lang-native">English</span> <span class="lang-code">en</span></a><a class="language-option" href="/tools/es/color-palette-generator.html" hreflang="es" lang="es"><span class="lang-native">Español</span> <span class="lang-code">es</span></a><a class="language-option" href="/tools/pt-br/color-palette-generator.html" hreflang="pt-BR" lang="pt-BR"><span class="lang-native">Português (Brasil)</span> <span class="lang-code">pt-br</span></a><a class="language-option" href="/tools/de/color-palette-generator.html" hreflang="de" lang="de"><span class="lang-native">Deutsch</span> <span class="lang-code">de</span></a><a class="language-option active" href="/tools/fr/color-palette-generator.html" hreflang="fr" lang="fr" aria-current="page"><span class="lang-native">Français</span> <span class="lang-code">fr</span></a></div>
+                    </div>
+                </div>
+                <ul class="navbar-nav mr-auto">
+                    <li class="nav-item active">
+                        <a class="nav-link" href="../../" data-i18n="NAV_PRODUCT">Produit</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" href="../../pricing.html" data-i18n="NAV_PRICING">Tarifs</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" href="./" data-i18n="NAV_TOOLS">Outils</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" target="_blank" rel="noopener" href="https://docs.phcode.dev/" data-i18n="NAV_DOCS">Documentation</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" target="_blank" rel="noopener" href="https://account.phcode.dev/" data-i18n="NAV_ACCOUNT">Compte</a>
+                    </li>
+                </ul>
+                <ul class="social-icons-group">
+                    <li>
+                        <a class="nav-link icon" href="https://github.com/phcode-dev/phoenix" target="_blank" rel="noopener" aria-label="GitHub">
+                            <img class="navbar-nav-svg" src="../../assets/social-github-CCrP7rCh.svg" alt="GitHub">
+                        </a>
+                    </li>
+                    <li>
+                        <a class="nav-link icon" href="https://www.youtube.com/channel/UCNK2a8DKqPQQe3GlfTk-RHg" target="_blank" rel="noopener" aria-label="YouTube">
+                            <img class="navbar-nav-svg" src="../../assets/social-youtube-D-aorQBB.svg" alt="YouTube">
+                        </a>
+                    </li>
+                    <li data-hide-on-scroll-past-hero="">
+                        <a class="nav-link icon" href="https://discord.com/invite/rBpTBPttca" target="_blank" rel="noopener" aria-label="Discord">
+                            <img class="navbar-nav-svg" src="../../assets/social-discord-B-cX2zA9.svg" alt="Discord">
+                        </a>
+                    </li>
+                    <li data-hide-on-scroll-past-hero="">
+                        <a class="nav-link icon" href="https://x.com/phcodedev" target="_blank" rel="noopener" aria-label="X">
+                            <img class="navbar-nav-svg" src="../../assets/social-twitter-DT2l_gC7.svg" alt="Twitter">
+                        </a>
+                    </li>
+                    <li class="nav-download-li">
+                        <a class="nav-download-btn primary-button" href="../../" id="navDownloadBtn" aria-label="Download Phoenix Code">
+                            <svg class="bi-download" viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true"><path class="bi-download-tray" d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5"></path><path class="bi-download-arrow" d="M7.646 11.854a.5.5 0 0 0 .708 0l3-3a.5.5 0 0 0-.708-.708L8.5 10.293V1.5a.5.5 0 0 0-1 0v8.793L5.354 8.146a.5.5 0 1 0-.708.708z"></path></svg>
+                            <span data-i18n="DOWNLOAD">Télécharger</span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <main id="mainContent" tabindex="-1">
+        <section class="tools-hero">
+            <div class="container">
+                <a href="./" class="tools-hero-back"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span data-i18n="TOOLS_ALL_TOOLS">Tous les outils</span></a>
+                <h1 id="paletteGeneratorTitle" class="tools-hero-title" data-i18n="TOOL_COLOR_PALETTE_TITLE">Générateur de palette de couleurs</h1>
+                <p class="tools-hero-subtitle" data-i18n="TOOL_COLOR_PALETTE_SUBTITLE">Créez une palette déterministe pour développeur à partir d'une seule couleur, inspectez le texte sélectionné pour son contraste et exportez des valeurs CSS, Tailwind, ou des jetons de conception.</p>
+                <div class="privacy-badge" tabindex="0" aria-describedby="privacyTip">
+                    <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+                    <span data-i18n="PALETTE_GENERATOR_PRIVACY_BADGE">Confidentialité d’abord — vos couleurs ne quittent jamais votre appareil</span>
+                    <span class="privacy-badge-tip" id="privacyTip" role="tooltip" data-i18n="PALETTE_GENERATOR_PRIVACY_TIP">Les palettes sont générées directement dans votre navigateur, pas sur nos serveurs. Les palettes enregistrées restent dans ce navigateur.</span>
+                </div>
+            </div>
+        </section>
+
+        <section class="tool-workspace palette-generator-workspace" aria-labelledby="paletteWorkspaceTitle">
+            <div class="container palette-generator-container">
+                <h2 id="paletteWorkspaceTitle" class="tool-sr-only" data-i18n="PALETTE_GENERATOR_WORKSPACE_TITLE">Espace de travail du générateur de palette de couleurs</h2>
+
+                <div id="paletteGeneratorPanel" class="tool-panel palette-generator-panel" data-generation-state="passive" data-output-format="css">
+                    <span class="tool-sr-live" aria-live="polite"></span>
+                    <div class="palette-generator-layout">
+                        <section class="palette-generator-stage" aria-labelledby="paletteControlsTitle">
+                            <div class="palette-generator-section-heading">
+                                <h2 id="paletteControlsTitle" data-i18n="PALETTE_GENERATOR_CONTROLS_TITLE">Construction de la palette</h2>
+                                <button id="paletteResetBtn" class="tool-btn-icon" type="button">
+                                    <i class="fa-solid fa-arrow-rotate-left" aria-hidden="true"></i>
+                                    <span data-i18n="PALETTE_GENERATOR_RESET">Réinitialiser</span>
+                                </button>
+                            </div>
+
+                            <form id="paletteControlsForm" class="palette-generator-form" novalidate="">
+                                <div class="palette-generator-base-row">
+                                    <label class="palette-generator-native-control" for="paletteBaseNative">
+                                        <span data-i18n="PALETTE_GENERATOR_BASE_PICKER_LABEL">Base visuelle</span>
+                                        <input id="paletteBaseNative" type="color" value="#ff8c42" data-clarity-mask="true">
+                                    </label>
+                                    <label class="palette-generator-base-control" for="paletteBaseInput">
+                                        <span data-i18n="PALETTE_GENERATOR_BASE_LABEL">Couleur de base</span>
+                                        <input id="paletteBaseInput" class="tool-input" type="text" value="#FF8C42" maxlength="80" dir="ltr" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" data-clarity-mask="true" aria-describedby="paletteBaseHint paletteBaseError paletteLastValidNote" aria-errormessage="paletteBaseError" placeholder="#ff8c42, rgb(...) ou hsl(...)" data-i18n-placeholder="PALETTE_GENERATOR_BASE_PLACEHOLDER">
+                                    </label>
+                                </div>
+                                <p id="paletteBaseHint" class="palette-generator-hint" data-i18n="PALETTE_GENERATOR_BASE_HINT">Saisissez une couleur opaque au format HEX, RGB ou HSL. Les couleurs transparentes ne sont pas acceptées.</p>
+                                <div id="paletteBaseError" class="tool-error palette-generator-error" role="alert"></div>
+                                <p id="paletteLastValidNote" class="palette-generator-last-valid" hidden="" data-i18n="PALETTE_GENERATOR_LAST_VALID_NOTE">La palette reste sur votre dernière couleur opaque valide jusqu'à ce que cette valeur soit corrigée.</p>
+
+                                <div class="palette-generator-options">
+                                    <label for="paletteHarmonySelect">
+                                        <span data-i18n="PALETTE_GENERATOR_HARMONY_LABEL">Harmonie des couleurs</span>
+                                        <select id="paletteHarmonySelect" class="tool-select">
+                                            <option value="monochromatic" data-i18n="PALETTE_GENERATOR_HARMONY_MONOCHROMATIC">Monochromatique</option>
+                                            <option value="analogous" selected="" data-i18n="PALETTE_GENERATOR_HARMONY_ANALOGOUS">Analogue</option>
+                                            <option value="complementary" data-i18n="PALETTE_GENERATOR_HARMONY_COMPLEMENTARY">Complémentaire</option>
+                                            <option value="split-complementary" data-i18n="PALETTE_GENERATOR_HARMONY_SPLIT_COMPLEMENTARY">Complémentaire adjacente</option>
+                                            <option value="triadic" data-i18n="PALETTE_GENERATOR_HARMONY_TRIADIC">Triadique</option>
+                                        </select>
+                                    </label>
+                                    <label for="paletteSizeSelect">
+                                        <span data-i18n="PALETTE_GENERATOR_SIZE_LABEL">Taille de la palette</span>
+                                        <select id="paletteSizeSelect" class="tool-select">
+                                            <option value="3">3 colors</option>
+                                            <option value="5" selected="">5 colors</option>
+                                            <option value="6">6 colors</option>
+                                            <option value="10">10 colors</option>
+                                            <option value="12">12 colors</option>
+                                        </select>
+                                    </label>
+                                    <button id="paletteGenerateBtn" class="tool-btn palette-generator-generate" type="submit">
+                                        <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
+                                        <span data-i18n="PALETTE_GENERATOR_GENERATE">Générer la palette</span>
+                                    </button>
+                                </div>
+                            </form>
+
+                            <p id="paletteCollapsedNotice" class="palette-generator-notice" hidden="">
+                                <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+                                <span data-i18n="PALETTE_GENERATOR_COLLAPSED_NOTICE">Cette base a peu ou pas de variation de teinte, donc les ancres d'harmonie en rotation se sont réduites à la même couleur HEX. Des variantes tonales complètent la palette.</span>
+                            </p>
+
+                            <section class="palette-generator-results" aria-labelledby="paletteResultTitle">
+                                <div class="palette-generator-section-heading palette-generator-results-heading">
+                                    <h3 id="paletteResultTitle" data-i18n="PALETTE_GENERATOR_RESULT_TITLE">Couleurs générées</h3>
+                                    <span class="palette-generator-result-note" data-i18n="PALETTE_GENERATOR_RESULT_NOTE">Choisissez une couleur pour en faire la nouvelle base.</span>
+                                </div>
+                                <ol id="paletteSwatchGrid" data-clarity-mask="true" class="palette-generator-swatch-grid" aria-label="Palette de couleurs générée" data-i18n-aria-label="PALETTE_GENERATOR_SWATCH_GRID_LABEL">
+                                    <li class="palette-generator-swatch-item" data-palette-index="0" data-color="#FF8C42" data-foreground="#000000" data-aa-normal="true">
+                                        <button class="palette-generator-swatch-use" type="button" style="--swatch-color:#FF8C42;--swatch-text:#000000" aria-label="Use color 1 #FF8C42 as the new base">
+                                            <span>Color 1</span>
+                                            <code>#FF8C42</code>
+                                        </button>
+                                        <div class="palette-generator-swatch-guidance">
+                                            <span><span data-i18n="PALETTE_GENERATOR_SWATCH_FOREGROUND">Texte</span> <code>#000000</code></span>
+                                            <span><strong>9.08:1</strong> · <span data-i18n="PALETTE_GENERATOR_PASSES">Conforme</span> AA</span>
+                                        </div>
+                                        <button class="palette-generator-swatch-copy" type="button" aria-label="Copy color 1 #FF8C42">
+                                            <i class="fa-regular fa-copy" aria-hidden="true"></i>
+                                            <span data-i18n="PALETTE_GENERATOR_COPY_COLOR">Copier</span>
+                                        </button>
+                                    </li>
+                                    <li class="palette-generator-swatch-item" data-palette-index="1" data-color="#FF4257" data-foreground="#000000" data-aa-normal="true">
+                                        <button class="palette-generator-swatch-use" type="button" style="--swatch-color:#FF4257;--swatch-text:#000000" aria-label="Use color 2 #FF4257 as the new base">
+                                            <span>Color 2</span>
+                                            <code>#FF4257</code>
+                                        </button>
+                                        <div class="palette-generator-swatch-guidance">
+                                            <span><span data-i18n="PALETTE_GENERATOR_SWATCH_FOREGROUND">Texte</span> <code>#000000</code></span>
+                                            <span><strong>6.17:1</strong> · <span data-i18n="PALETTE_GENERATOR_PASSES">Conforme</span> AA</span>
+                                        </div>
+                                        <button class="palette-generator-swatch-copy" type="button" aria-label="Copy color 2 #FF4257">
+                                            <i class="fa-regular fa-copy" aria-hidden="true"></i>
+                                            <span data-i18n="PALETTE_GENERATOR_COPY_COLOR">Copier</span>
+                                        </button>
+                                    </li>
+                                    <li class="palette-generator-swatch-item" data-palette-index="2" data-color="#FFEB42" data-foreground="#000000" data-aa-normal="true">
+                                        <button class="palette-generator-swatch-use" type="button" style="--swatch-color:#FFEB42;--swatch-text:#000000" aria-label="Use color 3 #FFEB42 as the new base">
+                                            <span>Color 3</span>
+                                            <code>#FFEB42</code>
+                                        </button>
+                                        <div class="palette-generator-swatch-guidance">
+                                            <span><span data-i18n="PALETTE_GENERATOR_SWATCH_FOREGROUND">Texte</span> <code>#000000</code></span>
+                                            <span><strong>17.21:1</strong> · <span data-i18n="PALETTE_GENERATOR_PASSES">Conforme</span> AA</span>
+                                        </div>
+                                        <button class="palette-generator-swatch-copy" type="button" aria-label="Copy color 3 #FFEB42">
+                                            <i class="fa-regular fa-copy" aria-hidden="true"></i>
+                                            <span data-i18n="PALETTE_GENERATOR_COPY_COLOR">Copier</span>
+                                        </button>
+                                    </li>
+                                    <li class="palette-generator-swatch-item" data-palette-index="3" data-color="#FFA164" data-foreground="#000000" data-aa-normal="true">
+                                        <button class="palette-generator-swatch-use" type="button" style="--swatch-color:#FFA164;--swatch-text:#000000" aria-label="Use color 4 #FFA164 as the new base">
+                                            <span>Color 4</span>
+                                            <code>#FFA164</code>
+                                        </button>
+                                        <div class="palette-generator-swatch-guidance">
+                                            <span><span data-i18n="PALETTE_GENERATOR_SWATCH_FOREGROUND">Texte</span> <code>#000000</code></span>
+                                            <span><strong>10.53:1</strong> · <span data-i18n="PALETTE_GENERATOR_PASSES">Conforme</span> AA</span>
+                                        </div>
+                                        <button class="palette-generator-swatch-copy" type="button" aria-label="Copy color 4 #FFA164">
+                                            <i class="fa-regular fa-copy" aria-hidden="true"></i>
+                                            <span data-i18n="PALETTE_GENERATOR_COPY_COLOR">Copier</span>
+                                        </button>
+                                    </li>
+                                    <li class="palette-generator-swatch-item" data-palette-index="4" data-color="#D17336" data-foreground="#000000" data-aa-normal="true">
+                                        <button class="palette-generator-swatch-use" type="button" style="--swatch-color:#D17336;--swatch-text:#000000" aria-label="Use color 5 #D17336 as the new base">
+                                            <span>Color 5</span>
+                                            <code>#D17336</code>
+                                        </button>
+                                        <div class="palette-generator-swatch-guidance">
+                                            <span><span data-i18n="PALETTE_GENERATOR_SWATCH_FOREGROUND">Texte</span> <code>#000000</code></span>
+                                            <span><strong>6.22:1</strong> · <span data-i18n="PALETTE_GENERATOR_PASSES">Conforme</span> AA</span>
+                                        </div>
+                                        <button class="palette-generator-swatch-copy" type="button" aria-label="Copy color 5 #D17336">
+                                            <i class="fa-regular fa-copy" aria-hidden="true"></i>
+                                            <span data-i18n="PALETTE_GENERATOR_COPY_COLOR">Copier</span>
+                                        </button>
+                                    </li>
+                                </ol>
+                            </section>
+                        </section>
+
+                        <section class="palette-generator-inspector" aria-labelledby="paletteInspectorTitle">
+                            <div class="palette-generator-section-heading">
+                                <h2 id="paletteInspectorTitle" data-i18n="PALETTE_GENERATOR_INSPECTOR_TITLE">Aperçu et exportation</h2>
+                            </div>
+
+                            <section class="palette-generator-preview-section" aria-labelledby="palettePreviewTitle">
+                                <div class="palette-generator-subheading">
+                                    <h3 id="palettePreviewTitle" data-i18n="PALETTE_GENERATOR_PREVIEW_TITLE">Aperçu de la palette appliquée</h3>
+                                    <span data-i18n="PALETTE_GENERATOR_PREVIEW_BADGE">Rôles illustratifs</span>
+                                </div>
+                                <div id="palettePreview" class="palette-generator-preview" style="--preview-surface:#FFEB42;--preview-text:#000000;--preview-border:#FF8C42;--preview-primary:#FF8C42;--preview-on-primary:#000000;--preview-secondary:#FF4257;--preview-on-secondary:#000000;--preview-status:#FFEB42;--preview-on-status:#000000" aria-describedby="palettePreviewLimitation">
+                                    <div class="palette-generator-preview-bar">
+                                        <span data-i18n="PALETTE_GENERATOR_PREVIEW_PRODUCT">Aperçu de l'interface</span>
+                                        <span class="palette-generator-preview-status" data-i18n="PALETTE_GENERATOR_PREVIEW_STATUS">Exemple de statut</span>
+                                    </div>
+                                    <div class="palette-generator-preview-body">
+                                        <h4 data-i18n="PALETTE_GENERATOR_PREVIEW_SAMPLE_TITLE">Transformer une palette en une interface fonctionnelle.</h4>
+                                        <p data-i18n="PALETTE_GENERATOR_PREVIEW_SAMPLE_DESC">Les rôles de surface, texte, bordure, actions et statut se mettent à jour à partir des couleurs générées.</p>
+                                        <div class="palette-generator-preview-actions">
+                                            <span data-i18n="PALETTE_GENERATOR_PREVIEW_SECONDARY">Action secondaire</span>
+                                            <span data-i18n="PALETTE_GENERATOR_PREVIEW_PRIMARY">Action principale</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <p id="palettePreviewLimitation" class="palette-generator-preview-limitation" data-i18n="PALETTE_GENERATOR_PREVIEW_LIMITATION">Seul le contraste des paires de premier plan affichées est vérifié. Le placement des rôles ne garantit pas que la palette complète soit accessible ou adaptée aux daltoniens.</p>
+                            </section>
+
+                            <section class="palette-generator-output-section" aria-labelledby="paletteOutputTitle">
+                                <div class="palette-generator-subheading">
+                                    <h3 id="paletteOutputTitle" data-i18n="PALETTE_GENERATOR_OUTPUT_TITLE">Sortie développeur</h3>
+                                </div>
+                                <fieldset id="paletteOutputFormat" class="palette-generator-format-group">
+                                    <legend data-i18n="PALETTE_GENERATOR_OUTPUT_FORMAT_LABEL">Format de sortie</legend>
+                                    <label>
+                                        <input id="paletteOutputCss" type="radio" name="paletteOutputFormat" value="css" checked="">
+                                        <span data-i18n="PALETTE_GENERATOR_OUTPUT_CSS">Variables CSS</span>
+                                    </label>
+                                    <label>
+                                        <input id="paletteOutputTailwind" type="radio" name="paletteOutputFormat" value="tailwind">
+                                        <span data-i18n="PALETTE_GENERATOR_OUTPUT_TAILWIND">Objet Tailwind</span>
+                                    </label>
+                                    <label>
+                                        <input id="paletteOutputTokens" type="radio" name="paletteOutputFormat" value="tokens">
+                                        <span data-i18n="PALETTE_GENERATOR_OUTPUT_TOKENS">Design tokens</span>
+                                    </label>
+                                </fieldset>
+                                <textarea id="paletteOutput" class="palette-generator-output" rows="14" readonly="" dir="ltr" data-clarity-mask="true" aria-label="Résultat de la palette générée" data-i18n-aria-label="PALETTE_GENERATOR_OUTPUT_LABEL">:root {
+  --palette-color-1: #FF8C42;
+  --palette-on-color-1: #000000;
+  --palette-color-2: #FF4257;
+  --palette-on-color-2: #000000;
+  --palette-color-3: #FFEB42;
+  --palette-on-color-3: #000000;
+  --palette-color-4: #FFA164;
+  --palette-on-color-4: #000000;
+  --palette-color-5: #D17336;
+  --palette-on-color-5: #000000;
+}</textarea>
+                                <div class="palette-generator-output-actions" role="group" aria-label="Actions sur la palette générée" data-i18n-aria-label="PALETTE_GENERATOR_OUTPUT_ACTIONS_LABEL">
+                                    <button id="paletteCopyOutputBtn" class="tool-btn-secondary" type="button">
+                                        <i class="fa-regular fa-copy" aria-hidden="true"></i>
+                                        <span data-i18n="PALETTE_GENERATOR_COPY_OUTPUT">Copier le résultat</span>
+                                    </button>
+                                    <button id="paletteDownloadBtn" class="tool-btn-secondary" type="button">
+                                        <i class="fa-solid fa-download" aria-hidden="true"></i>
+                                        <span data-i18n="PALETTE_GENERATOR_DOWNLOAD_OUTPUT">Télécharger le fichier</span>
+                                    </button>
+                                    <button id="paletteCopyLinkBtn" class="tool-btn-secondary" type="button">
+                                        <i class="fa-solid fa-link" aria-hidden="true"></i>
+                                        <span data-i18n="PALETTE_GENERATOR_COPY_LINK">Copier le lien de partage</span>
+                                    </button>
+                                </div>
+                            </section>
+
+                            <section class="palette-generator-save-section" aria-labelledby="paletteSavedTitle">
+                                <div class="palette-generator-save-heading">
+                                    <div>
+                                        <h3 id="paletteSavedTitle" data-i18n="PALETTE_GENERATOR_SAVED_TITLE">État de la palette enregistré</h3>
+                                        <p data-i18n="PALETTE_GENERATOR_SAVED_HELP">Enregistrez les paramètres de cette palette sur cet appareil. Lors de votre prochaine visite, restaurez-la en un clic — elle n'est jamais appliquée automatiquement.</p>
+                                    </div>
+                                    <button id="paletteSaveBtn" class="tool-btn-secondary" type="button">
+                                        <i class="fa-regular fa-bookmark" aria-hidden="true"></i>
+                                        <span data-i18n="PALETTE_GENERATOR_SAVE">Enregistrer</span>
+                                    </button>
+                                </div>
+                                <div id="paletteSavedControls" class="palette-generator-saved-controls" data-has-saved="false">
+                                    <span class="palette-generator-no-saved" data-i18n="PALETTE_GENERATOR_NO_SAVED">Aucun instantané enregistré détecté.</span>
+                                    <button id="paletteRestoreBtn" class="tool-btn-secondary" type="button" hidden="">
+                                        <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
+                                        <span data-i18n="PALETTE_GENERATOR_RESTORE">Restaurer la sauvegarde</span>
+                                    </button>
+                                    <button id="paletteClearSavedBtn" class="palette-generator-clear-saved" type="button" hidden="" data-i18n="PALETTE_GENERATOR_CLEAR_SAVED">Effacer la sauvegarde</button>
+                                </div>
+                            </section>
+
+                            <div id="paletteActionError" class="tool-error palette-generator-action-error" role="alert"></div>
+                            <div id="paletteStatus" class="palette-generator-status" data-state="ready" role="status" aria-live="polite" data-i18n="PALETTE_GENERATOR_STATUS_READY">Prêt — saisissez une couleur de base ou ajustez l'harmonie et la taille.</div>
+                        </section>
+                    </div>
+                </div>
+                <aside id="palettePhoenixHandoff" class="palette-generator-context-cta color-tool-context-cta" aria-labelledby="paletteHandoffTitle" hidden="">
+                    <div class="color-tool-context-copy">
+                        <h3 id="paletteHandoffTitle">
+                            <i class="fa-solid fa-desktop color-tool-context-icon" aria-hidden="true"></i>
+                            <span data-i18n="PALETTE_GENERATOR_HANDOFF_TITLE">Créez avec cette palette</span>
+                        </h3>
+                        <p data-i18n="PALETTE_GENERATOR_HANDOFF_DESC">Téléchargez l'application de bureau pour transformer ces couleurs en styles de projet réutilisables avec l'Aperçu en direct, la recherche dans le projet, Git et l'IA.</p>
+                    </div>
+                    <div class="palette-generator-context-actions color-tool-context-actions">
+                        <button id="paletteHandoffCopyBtn" class="tool-btn-secondary" type="button">
+                            <i class="fa-regular fa-copy" aria-hidden="true"></i>
+                            <span data-i18n="PALETTE_GENERATOR_HANDOFF_COPY">Copier le résultat actuel</span>
+                        </button>
+                        <a class="tool-btn color-tool-download-cta palette-generator-track-handoff" href="../../" data-destination="downloads" data-surface="result_handoff">
+                            <span data-i18n="DOWNLOAD">Télécharger</span>
+                        </a>
+                        <a class="tool-btn-secondary color-tool-browser-cta palette-generator-track-handoff" href="https://web.phcode.dev/?utm_source=phcode.dev&amp;utm_medium=tools&amp;utm_campaign=color-tools&amp;utm_content=color-palette-generator-result" target="_blank" rel="noopener" data-destination="phcode_dev" data-surface="result_handoff">
+                            <span data-i18n="TOOLS_CTA_WEB">Ouvrir dans le navigateur</span>
+                            <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+                        </a>
+                    </div>
+                </aside>
+            </div>
+        </section>
+
+        <section class="tool-help palette-generator-guide">
+            <div class="container">
+                <div class="tool-guide-row tool-guide">
+                    <div class="tool-guide-head">
+                        <p class="tool-guide-title" data-i18n="TOOLS_GUIDE_TITLE">À propos de cet outil</p>
+                        <button type="button" class="tool-accordion-toggle" title="Tout développer" aria-label="Tout développer" data-i18n-title="PRICING_FAQ_EXPAND_ALL" data-i18n-aria-label="PRICING_FAQ_EXPAND_ALL"><i class="fa-solid fa-angles-down" aria-hidden="true"></i></button>
+                    </div>
+                    <div class="tool-accordion">
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="TOOL_COLOR_PALETTE_SEO_TITLE">Générateur de palette de couleurs et de schémas de couleurs pour développeurs</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n="TOOL_COLOR_PALETTE_SEO_DESC">Utilisez ce générateur de palette de couleurs pour transformer une couleur de base opaque en un ensemble déterministe pour les interfaces, sites web, tableaux de bord et systèmes de design. Le même outil fonctionne comme un générateur de palette de couleurs ou un générateur de schémas de couleurs, avec des indications de couleurs de premier plan copiables et une sortie prête pour les développeurs, au lieu d'un simple tableau d'inspiration purement décoratif.</p>
+                            </div>
+                        </details>
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="TOOL_COLOR_PALETTE_HOW_TITLE">Comment créer une palette de couleurs</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <ol class="palette-generator-steps">
+                                    <li data-i18n="TOOL_COLOR_PALETTE_HOW_STEP_1">Saisissez une couleur de base opaque au format HEX, RGB ou HSL, ou choisissez-en une avec le sélecteur de couleur natif.</li>
+                                    <li data-i18n="TOOL_COLOR_PALETTE_HOW_STEP_2">Choisissez une harmonie et générez une palette de 3, 5, 6, 10 ou 12 couleurs.</li>
+                                    <li data-i18n="TOOL_COLOR_PALETTE_HOW_STEP_3">Examinez les couleurs de texte suggérées et l'aperçu du composant, puis copiez ou téléchargez les valeurs CSS, compatibles avec Tailwind, ou les design tokens.</li>
+                                </ol>
+                            </div>
+                        </details>
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="TOOL_COLOR_PALETTE_HARMONY_TITLE">Harmonie monochrome, analogue, complémentaire, complémentaire adjacente et triadique</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n="TOOL_COLOR_PALETTE_HARMONY_DESC">L'harmonie des couleurs définit les relations de teinte initiales. L'harmonie monochrome conserve une seule teinte, l'analogue pivote de 30 degrés dans chaque direction, la complémentaire utilise la teinte opposée, la complémentaire adjacente utilise des rotations de 150 et 210 degrés, et la triadique utilise 120 et 240 degrés. Les couleurs neutres peuvent annuler ces rotations car changer la teinte d'une couleur à saturation nulle ne crée pas une valeur HEX différente.</p>
+                            </div>
+                        </details>
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="TOOL_COLOR_PALETTE_SIZE_TITLE">Que se passe-t-il lorsque je modifie la taille de la palette ?</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n="TOOL_COLOR_PALETTE_SIZE_DESC">Commencez par une palette de 3 couleurs pour une page web. Essayez une couleur pour l’arrière-plan, une pour les titres et une pour les liens. Vérifiez le contraste avant de les utiliser. Passez à 5, 6, 10 ou 12 couleurs : vos couleurs d’origine conservent leur ordre.</p>
+                            </div>
+                        </details>
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="TOOL_COLOR_PALETTE_TINTS_TITLE">Teintes et nuances déterministes pour les schémas de couleurs de sites web</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n="TOOL_COLOR_PALETTE_TINTS_DESC">Pour créer des teintes claires et foncées, le générateur mélange chaque couleur de base avec du blanc et du noir par paliers bornés dans l’espace sRGB. Essayez une teinte plus claire pour l’arrière-plan d’un site web et une teinte plus foncée pour la barre latérale d’un tableau de bord.</p>
+                            </div>
+                        </details>
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="TOOL_COLOR_PALETTE_EXPORT_TITLE">Variables CSS, valeurs de palette Tailwind et tokens de design</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n="TOOL_COLOR_PALETTE_EXPORT_DESC">Copiez ou téléchargez des propriétés personnalisées CSS, un objet de couleurs Tailwind ou des jetons de conception au format JSON de type DTCG. Chaque export associe à chaque échantillon une couleur de texte suggérée.</p>
+                            </div>
+                        </details>
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="TOOL_COLOR_PALETTE_PREVIEW_TITLE">Aperçu d'une palette de couleurs pour site web ou tableau de bord</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n="TOOL_COLOR_PALETTE_PREVIEW_DESC">L’aperçu de la palette de couleurs du site web attribue des rôles à vos couleurs à titre d’exemple. Comparez les surfaces, le texte, les bordures et les boutons, puis testez les combinaisons réelles dans votre propre mise en page.</p>
+                            </div>
+                        </details>
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="TOOL_COLOR_PALETTE_ACCESSIBILITY_TITLE">Conseils sur les couleurs de texte accessibles et limites honnêtes</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n-html="TOOL_COLOR_PALETTE_ACCESSIBILITY_DESC">Pour chaque échantillon opaque, l'outil compare le noir et le blanc et recommande celui qui présente le rapport de contraste de pleine précision le plus élevé. Il affiche le rapport et le résultat WCAG AA pour le texte de taille normale. Ceci est une recommandation pour le premier plan uniquement : le générateur ne teste pas chaque paire de la palette, la signification sémantique, le contraste des éléments non textuels, les états de focus ou la distinguabilité des couleurs. Ce n'est donc pas un vérificateur de palette pour daltoniens. Vérifiez n'importe quelle paire de texte dans le <a href="/tools/color-contrast-checker.html">vérificateur de contraste de couleurs</a>, et affinez un échantillon unique dans le <a href="/tools/color-picker.html">sélecteur de couleurs</a>.</p>
+                            </div>
+                        </details>
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="TOOL_COLOR_PALETTE_PRIVACY_TITLE">Génération de palette privée et sauvegarde explicite</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n="TOOL_COLOR_PALETTE_PRIVACY_DESC">La génération, les aperçus, les calculs de contraste et les exportations se font dans ce navigateur. Rien n'est sauvegardé tant que vous ne choisissez pas Sauvegarder, et un instantané détecté n'est jamais appliqué sans Restaurer. Les couleurs exactes, les palettes, les rapports, les fichiers générés, l'état sauvegardé et les valeurs de requête de partage sont exclus des analyses.</p>
+                            </div>
+                        </details>
+                    </div>
+                </div>
+                <div class="tool-guide-row tool-faq">
+                    <div class="tool-guide-head">
+                        <h2 class="tool-guide-title" data-i18n="FAQ_TITLE">Foire aux questions</h2>
+                        <button type="button" class="tool-accordion-toggle" title="Tout développer" aria-label="Tout développer" data-i18n-title="PRICING_FAQ_EXPAND_ALL" data-i18n-aria-label="PRICING_FAQ_EXPAND_ALL"><i class="fa-solid fa-angles-down" aria-hidden="true"></i></button>
+                    </div>
+                    <div class="tool-accordion">
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="TOOL_COLOR_PALETTE_FAQ_Q1">Comment créer une palette de couleurs à partir d'une seule couleur ?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="TOOL_COLOR_PALETTE_FAQ_A1">Collez une valeur HEX, RGB ou HSL dans le champ Couleur de base. Choisissez une harmonie et le nombre de couleurs, puis sélectionnez Générer la palette. Pour essayer un autre point de départ, sélectionnez un échantillon.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="TOOL_COLOR_PALETTE_FAQ_Q2">Quelle harmonie de couleurs utiliser ?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="TOOL_COLOR_PALETTE_FAQ_A2">Choisissez une harmonie monochromatique pour obtenir des variations d’une même teinte ou une harmonie analogue pour des teintes voisines. L’harmonie complémentaire fournit une teinte opposée comme couleur d’accentuation. L’harmonie complémentaire divisée utilise les teintes situées de part et d’autre de cette teinte opposée, tandis que l’harmonie triadique répartit trois teintes à intervalles réguliers sur le cercle chromatique.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="TOOL_COLOR_PALETTE_FAQ_Q3">Comment le générateur crée-t-il des nuances claires et foncées ?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="TOOL_COLOR_PALETTE_FAQ_A3">Il mélange chaque couleur de départ avec du blanc pour obtenir des nuances claires et avec du noir pour obtenir des nuances foncées. Les étapes utilisent l’espace sRGB, ce qui peut donner l’impression de variations irrégulières de luminosité.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="TOOL_COLOR_PALETTE_FAQ_Q4">Comment vérifier le contraste du texte avec une couleur de la palette ?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="TOOL_COLOR_PALETTE_FAQ_A4">Chaque échantillon indique si un texte noir ou blanc offre le meilleur contraste, le rapport de contraste et le résultat de conformité au niveau AA des WCAG pour le texte de taille normale. Vérifiez séparément toute autre combinaison de texte et d’arrière-plan.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="TOOL_COLOR_PALETTE_FAQ_Q5">Cet outil crée-t-il une palette adaptée aux daltoniens ?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="TOOL_COLOR_PALETTE_FAQ_A5">Le générateur ne simule pas les déficiences de la vision des couleurs et ne vérifie pas si les utilisateurs peuvent distinguer toutes les couleurs les unes des autres. Utilisez des libellés ou des motifs en complément de la couleur, en particulier dans les graphiques et les indicateurs d’état.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="TOOL_COLOR_PALETTE_FAQ_Q6">Comment générer une palette de couleurs à partir d’une image ?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n-html="TOOL_COLOR_PALETTE_FAQ_A6">Ouvrez votre photo dans le <a href="/tools/image-color-picker.html">Sélecteur de couleurs d’image</a> pour en extraire une palette. Pour créer une palette autour d’une couleur de la photo, copiez sa valeur HEX et collez-la ici dans le champ Couleur de base.</p>
+                        </details>
+                    </div>
+                </div>
+            <p class="tool-last-updated">Dernière mise à jour : <time datetime="2026-12-22">22 décembre 2026</time></p>
+</div>
+        </section>
+
+        <section class="tools-cta palette-generator-phoenix-cta" aria-labelledby="palettePhoenixTitle">
+            <div class="container">
+                <img class="tools-cta-logo" src="../../assets/nav-logo-Buel7EpO.svg" alt="" width="56" height="56">
+                <h2 id="palettePhoenixTitle" data-i18n="TOOLS_CTA_TITLE">Créez avec Phoenix Code</h2>
+                <p data-i18n="TOOLS_CTA_DESC_COLOR_PALETTE_GENERATOR">Transformez votre palette en variables CSS, visualisez un échantillon à côté de chacune et regardez chaque page s’actualiser dans l’aperçu en direct pendant que vous les affinez.</p>
+                <div class="tools-cta-actions">
+                    <a href="../../" class="primary-button color-tool-download-cta palette-generator-track-handoff" data-destination="downloads" data-surface="seo_cta" data-i18n="DOWNLOAD">Télécharger</a>
+                    <a href="https://web.phcode.dev/?utm_source=phcode.dev&amp;utm_medium=tools&amp;utm_campaign=color-tools&amp;utm_content=color-palette-generator-seo" class="tool-text-link color-tool-browser-cta palette-generator-track-handoff" target="_blank" rel="noopener" data-destination="phcode_dev" data-surface="seo_cta" data-i18n="TOOLS_CTA_WEB">Ouvrir dans le navigateur</a>
+                </div>
+            </div>
+        </section>
+
+        <section class="related-tools">
+            <div class="container">
+                <h2 data-i18n="RELATED_TOOLS">Outils associés</h2>
+                <div class="related-tools-grid">
+                    <a href="color-picker.html" class="tool-card">
+                        <div class="tool-card-icon"><i class="fa-solid fa-eye-dropper" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_COLOR_PICKER">Sélecteur de couleur</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_COLOR_PICKER_DESC">Choisissez des couleurs visuellement et obtenez les codes HEX, RGB, HSL, le contraste et le CSS.</p>
+                    </a>
+                    <a href="image-color-picker.html" class="tool-card">
+                        <div class="tool-card-icon"><i class="fa-solid fa-crosshairs" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_IMAGE_COLOR_PICKER">Sélecteur de couleur d'image</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_IMAGE_COLOR_PICKER_DESC">Sélectionnez des couleurs exactes et extrayez une palette CSS ou JSON à partir d'une image locale</p>
+                    </a>
+                    <a href="color-contrast-checker.html" class="tool-card">
+                        <div class="tool-card-icon"><i class="fa-solid fa-circle-half-stroke" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_COLOR_CONTRAST_CHECKER">Vérificateur de contraste des couleurs</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_COLOR_CONTRAST_CHECKER_DESC">Testez les couleurs de premier plan et d'arrière-plan selon les seuils de contraste WCAG</p>
+                    </a>
+                    <a href="hex-to-rgb.html" class="tool-card">
+                        <div class="tool-card-icon"><i class="fa-solid fa-droplet" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_HEX_TO_RGB">Convertisseur HEX vers RGB</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_HEX_TO_RGB_DESC">Convertissez les couleurs HEX en valeurs RGB, HSL et CSS</p>
+                    </a>
+                    <a href="css-grid-generator.html" class="tool-card">
+                        <div class="tool-card-icon"><i class="fa-solid fa-table-cells" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_CSS_GRID">Générateur de Grille CSS</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_CSS_GRID_DESC">Créez visuellement des mises en page en grille responsives et exportez le code HTML et CSS.</p>
+                    </a>
+                    <a href="./" class="tool-card tool-card-all">
+                        <div class="tool-card-icon"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOLS_ALL_TOOLS">Tous les outils</h3>
+                        <p class="tool-card-description" data-i18n="TOOLS_ALL_TOOLS_DESC">Retrouvez tous les outils gratuits au même endroit</p>
+                    </a>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="site-footer" id="site-footer">
+        <div class="footer-inner">
+            <div class="footer-grid">
+                <div class="footer-about">
+                    <a href="../../" class="footer-brand-link"><img src="../../assets/nav-logo-Buel7EpO.svg" alt="" width="28" height="28" class="footer-brand-logo"><span data-i18n="BRAND_NAME">Phoenix Code</span></a>
+                    <p class="footer-about-text" data-i18n-html="BRAND_TAGLINE">Un <strong>éditeur visuel</strong> pour sites web, applications web et Markdown.</p>
+                </div>
+                <nav class="footer-nav" aria-labelledby="footer-heading-product">
+                    <h2 class="footer-nav-title" id="footer-heading-product" data-i18n="NAV_PRODUCT">Produit</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="../../downloads.html" data-i18n="DOWNLOAD">Télécharger</a></li>
+                        <li><a href="../../pricing.html" data-i18n="NAV_PRICING">Tarifs</a></li>
+                        <li><a href="../../fr/markdown-editor.html" data-i18n="RD_LANG_LABEL">Éditeur Markdown</a></li>
+                        <li><a href="./" data-i18n="NAV_TOOLS">Outils</a></li>
+                        <li><a href="https://account.phcode.dev" target="_blank" rel="noopener"><span data-i18n="NAV_ACCOUNT">Compte</span><span class="footer-external" aria-hidden="true">↗</span></a></li>
+                    </ul>
+                </nav>
+                <nav class="footer-nav" aria-labelledby="footer-heading-resources">
+                    <h2 class="footer-nav-title" id="footer-heading-resources" data-i18n="FOOTER_RESOURCES">Ressources</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="https://docs.phcode.dev/" target="_blank" rel="noopener"><span data-i18n="DOCUMENTATION">Documentation</span><span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://account.phcode.dev?returnUrl=https%3A%2F%2Faccount.phcode.dev%2F%23support" target="_blank" rel="noopener"><span data-i18n="SUPPORT">Assistance</span><span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="../../brackets-text-editor.html" data-i18n="MIGRATE_FROM_BRACKETS">Migrer depuis l’éditeur Brackets</a></li>
+                    </ul>
+                </nav>
+                <nav class="footer-nav" aria-labelledby="footer-heading-company">
+                    <h2 class="footer-nav-title" id="footer-heading-company" data-i18n="FOOTER_COMPANY">Entreprise</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="../../about.html" data-i18n="ABOUT">À propos</a></li>
+                        <li><a href="../../privacy.html" data-i18n="PRIVACY_POLICY">Politique de confidentialité</a></li>
+                        <li><a href="../../terms-of-service.html" data-i18n="TERMS_OF_SERVICE">Conditions d'utilisation</a></li>
+                        <li><a href="../../terms.html" data-i18n="LICENSES_TERMS">Licences et Conditions</a></li>
+                    </ul>
+                </nav>
+                <nav class="footer-nav" aria-labelledby="footer-heading-community">
+                    <h2 class="footer-nav-title" id="footer-heading-community" data-i18n="RD_FT_COMMUNITY">Communauté</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="https://github.com/phcode-dev/phoenix" target="_blank" rel="noopener">GitHub<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://www.youtube.com/channel/UCNK2a8DKqPQQe3GlfTk-RHg" target="_blank" rel="noopener">YouTube<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://discord.com/invite/rBpTBPttca" target="_blank" rel="noopener">Discord<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://x.com/phcodedev" target="_blank" rel="noopener">X<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                    </ul>
+                </nav>
+            </div>
+            <div class="footer-legal">
+                <p>© <span id="currentYear">2026</span> core.ai</p>
+                <p data-i18n-html="MADE_WITH_LOVE">Développé avec <span class="heart-icon">❤︎</span> et JavaScript dans Phoenix Code</p>
+                <p data-i18n-html="BUILT_BY_BRACKETS">Conçu pour vous par l’équipe de développement de <a href="https://brackets.io" target="_blank" rel="noopener">brackets.io</a></p>
+            </div>
+        </div>
+    </footer>
+
+
+    <!--
+      GA is ONLY loaded when the page is served from phcode.dev itself. Any
+      other host (localhost, LAN IPs, preview/staging deploys, file://) skips
+      it, so development and test runs never pollute production analytics.
+      To enable it anywhere else, run this in the devtools console and reload:
+          localStorage.setItem('enable_ga', 'true')
+      and localStorage.removeItem('enable_ga') to turn it back off.
+      The gtag() stub below is always defined, so tracking calls elsewhere on
+      the page stay harmless no-ops (queued in dataLayer, never sent) when the
+      GA library is not loaded.
+    -->
+    <script>
+        (function () {
+            var isProductionHost = location.hostname === 'phcode.dev';
+            var forceEnabled = false;
+            try {
+                forceEnabled = !!localStorage.getItem('enable_ga');
+            } catch (e) { /* storage blocked, treat as not enabled */ }
+            if (!isProductionHost && !forceEnabled) {
+                return;
+            }
+            var gaScript = document.createElement('script');
+            gaScript.async = true;
+            gaScript.src = 'https://www.googletagmanager.com/gtag/js?id=G-BC29335838';
+            document.head.appendChild(gaScript);
+        })();
+    </script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+        let sanitizedReferrer = '';
+        try {
+            const referrerUrl = new URL(document.referrer);
+            sanitizedReferrer = referrerUrl.origin + referrerUrl.pathname;
+        } catch (_) {
+            sanitizedReferrer = '';
+        }
+        gtag('config', 'G-BC29335838', {
+            page_location: window.location.origin + window.location.pathname,
+            page_referrer: sanitizedReferrer
+        });
+    </script>
+
+    <!-- Microsoft Clarity -->
+    <script type="text/javascript">
+        (function(c,l,a,r,i,t,y){
+            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "l7tf5yjp2p");
+    </script>
+
+
+
+</body></html>

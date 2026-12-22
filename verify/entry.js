@@ -1,70 +1,51 @@
-import { pages, checking } from './plan.js';
-import { uiFor, requireThat, until } from './controls.js';
+import { check, wait } from './controls.js';
 
-export async function visit(frame, page = pages[0], before) {
-    localStorage.removeItem('phcode-language');
-    localStorage.removeItem('phoenix-html-viewer-preview:v1');
-    const old = frame.contentDocument;
-    frame.width = 390;
-    frame.height = 840;
-    frame.src = page.path;
-    return ready(frame, old, page, before);
-}
-export async function ready(frame, old, page, before) {
-    await until(() => {
-        const doc = frame.contentDocument;
-        return doc && doc !== old && doc.location.pathname === page.path &&
-            doc.querySelector('footer') && doc.getElementById(checking ? 'hvClear' : 'clearBtn');
-    }, 'navigation');
-    const ui = uiFor(frame);
-    if (before) await before(ui);
-    await until(() => ui.doc.readyState === 'complete' &&
-        !ui.get(checking ? 'hvExample' : 'loadSampleBtn').disabled, 'load-timeout');
-    requireThat(ui.doc.documentElement.lang.toLowerCase() === page.lang &&
-        ui.doc.querySelector('[rel=canonical]').href === 'https://phcode.dev'+page.path, 'page-language');
-    return ui;
-}
-export const waitSlot = i => until(async () => (await fetch('/waiting/'+i)).ok, 'startup-timeout');
-export async function release(i) {
-    requireThat((await fetch('/resume/'+i)).ok, 'events');
-}
-export function state(ui, name) {
-    return until(() => ui.get('hvPanel').dataset.state === name, 'preview');
-}
-export function rendered(ui, token) {
-    return until(() => ui.get('htmlPreview').srcdoc.includes(token) &&
-        !ui.get('previewViewport').hidden && !ui.get('phoenixEditorBtn').hidden, 'preview');
-}
-export async function opening(frame, item) {
-    const picked = checking ? '<p id="r">Red</p><p id="r">Rose</p>' : '<p>Lake view</p>';
-    const typed = '<p>Hillside</p>';
-    const { order, index } = item;
-    const lastFile = order === 'file' || order === 'edit-file';
-    const erased = order === 'file-erase';
-    const data = lastFile ? picked : erased ? '' : typed;
-    const ui = await visit(frame, pages[0], async api => {
-        await waitSlot(index);
-        try {
-            // Firefox can finish parsing before the styles controlling the tap target arrive.
-            await until(() => [...api.doc.querySelectorAll('link[rel=stylesheet]')].every(link => link.sheet), 'load-timeout');
-            requireThat(api.get(checking ? 'hvExample' : 'loadSampleBtn').disabled, 'controls');
-            requireThat(api.picker.labels[0]?.getBoundingClientRect().height >= 44, 'bounds');
-            if (order.startsWith('file')) api.load(picked, 'Hill.HTM');
-            if (order !== 'file') api.type(typed);
-            if (erased) api.type('');
-            if (order === 'edit-file') api.load(picked, 'Hill.HTM');
-            requireThat(api.picker.files.length === Number(lastFile), 'selection');
-        } finally { await release(index); }
-        if (checking && index === 0) {
-            for (const slot of [5, 6]) { await waitSlot(slot); await release(slot); }
+export function verifyExport(ui, count, kind) {
+    const palette=ui.read(), tiles=ui.items();
+    check(tiles.length===count && palette.kind===kind && palette.count===String(count));
+    const source=palette.data;
+    const json=kind==='css' ? null : JSON.parse(source);
+    if (kind==='tokens') check(json.palette.$type==='color');
+    const exported=kind==='css' ? new Map([...source.matchAll(/--palette-([a-z0-9-]+):\s*(#[0-9A-F]{6});/gi)].map(m=>[m[1],m[2]])) : json.palette;
+    check((kind==='css' ? exported.size : Object.keys(exported).length)===count*2+Number(kind==='tokens'));
+    tiles.forEach((item,i)=>{
+        const n=i+1;
+        for (const foreground of [true,false]) {
+            const tag=foreground ? 'on-' : '';
+            const key=tag+'color-'+n;
+            const value=item.dataset[foreground?'foreground':'color'];
+            check(/^#[0-9A-F]{6}$/i.test(value));
+            if (kind==='css') check(exported.get(key)===value,'css');
+            if (kind==='tailwind') check(exported[tag+n]===value);
+            if (kind==='tokens') {
+                const token=exported[key].$value;
+                check(token.hex===value && token.colorSpace==='srgb' && token.alpha===1);
+                check(token.components.length===3 && token.components.every((v,j)=> Math.round(v*255)===parseInt(value.slice(1+2*j,3+2*j),16)));
+            }
         }
     });
-    if (checking) {
-        await state(ui, index === 0 ? 'Failed' : erased ? 'Ready' : lastFile ? 'Findings' : 'Clean');
-        if (index) await until(() => ui.doc.querySelector('.cm-content'));
-    } else if (!erased) await rendered(ui, data);
-    await until(() => ui.input.value === data);
-    requireThat((ui.name.textContent === 'Hill.HTM') === lastFile, 'labels');
-    if (erased) requireThat(ui.get(checking ? 'hvDownload' : 'downloadHtmlBtn').disabled, 'controls');
-    return ui;
+}
+
+export async function fileFor(ui,kind) {
+    const win=ui.doc.defaultView;
+    const objects=new Map();
+    const create=win.URL.createObjectURL, link=win.HTMLAnchorElement.prototype, send=link.click;
+    let download;
+    try {
+        win.URL.createObjectURL=function(data) {
+            const url=create.call(this,data);
+            objects.set(url,data);
+            return url;
+        };
+        link.click=function() {
+            download={file:this.download, body:objects.get(this.href)};
+        };
+        ui.by('DownloadBtn').click();
+        await wait(()=>download,'events');
+        check(download.file===(kind==='css'?'palette.css':'palette.'+kind+'.json'),'selection');
+        check((await download.body.text()).trim()===ui.read().data,'preview');
+    } finally {
+        win.URL.createObjectURL=create;
+        link.click=send;
+    }
 }
