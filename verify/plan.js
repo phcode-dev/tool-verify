@@ -1,31 +1,57 @@
-export const pages = ['en', 'fr', 'de', 'pt-br', 'es'].map(lang => ({
-    delays: Array(4).fill('/assets/builder-tool-html-to-markdown-CtTbDp0K.js'), lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + 'html-to-markdown.html'
-}));
-
-const actions = [
-    'recipe', 'article', 'multilingual', 'shortcut', 'inert-media', 'invalid-input',
-    'guide', 'tabs', 'native-fields', 'captions', 'table-size', 'cancel', 'guide-grid',
-    'long-page', 'compact', 'preview', 'spacers', 'badge', 'catalog', 'spans',
-    'candidate', 'jump', 'fence', 'numbering', 'nine-digits', 'literals', 'checklist',
-    'line-break', 'tooltips', 'keep-edits', 'deferred-file', 'image-addresses',
-    'resolve', 'symbols', 'live-switch', 'retry', 'newer-file', 'restore',
-    'translated-pages', 'change-language'
+export const pages = [
+    {
+        "lang": "en",
+        "path": "/tools/markdown-to-word.html",
+        "delays": [
+            "/assets/tool-docx-markdown-converter-BJfoAiO8.js",
+            "/assets/tool-docx-markdown-converter-BJfoAiO8.js",
+            "/assets/tool-docx-markdown-converter-BJfoAiO8.js"
+        ]
+    }
 ];
 export const cases = [
-    ...['compose', 'html', 'htm'].flatMap(via => ['title', 'path'].map(kind => ({
-        id: via + '-' + kind, via, kind
-    }))),
-    ...actions.map(id => ({ id }))
+    {
+        "id": "picker-at-load"
+    },
+    {
+        "id": "typing-order"
+    },
+    {
+        "id": "open-md",
+        "ext": "md"
+    },
+    {
+        "id": "open-markdown",
+        "ext": "markdown"
+    },
+    {
+        "id": "open-txt",
+        "ext": "txt"
+    },
+    {
+        "id": "protect-work"
+    },
+    {
+        "id": "replace-draft"
+    },
+    {
+        "id": "pictures"
+    },
+    {
+        "id": "symbols"
+    }
 ];
 
-// Check the first interaction on a fresh document before any other case.
-cases.unshift({ id:'pending-picker' });
-
-cases.splice(1, 0, { id: 'revise-at-load' });
+cases.push({ id: 'move-between-languages' });
 
 
 // Allow only reviewed workers from this page on the snapshot server.
-for (const route of pages) route.workers = ["/assets/html-to-markdown-worker-B-LCVmwM.js","/assets/markdown-render-worker-sL3XxES5.js"];
-
-pages[0].delays.push({ missing: '/assets/markdown-code-editor-D_6W7oxj.js' });
-cases.unshift(cases.splice(cases.findIndex(row => row.id === 'native-fields'), 1)[0]);
+for (const route of pages) route.workers = ["/assets/worker-CuaYDNGh.js"];
+for (const route of pages) route.workers.push('/assets/image-converter-contract-CzL4jBrJ.js', '/assets/underline-DSTmuuQC.js');
+pages[0].documentSamples = true;
+pages[0].workerImports = {
+    '/assets/worker-CuaYDNGh.js': [
+        '/assets/image-converter-contract-CzL4jBrJ.js',
+        '/assets/underline-DSTmuuQC.js'
+    ]
+};

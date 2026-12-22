@@ -1,21 +1,7 @@
-import { reviseAtLoad } from './entry.js';
-import { firstPick } from './entry.js';
+import { check } from './entry.js';
 import { cases, pages } from './plan.js';
-import { openPage, convert } from './controls.js';
-import { journeys } from './journeys.js';
-import { published, switchLanguage } from './locales.js';
 
-async function check(item) {
-    if (item.id === 'native-fields') return journeys[item.id]();
-    if (item.id === 'revise-at-load') return reviseAtLoad(document.querySelector('iframe'));
-    if (item.id === 'pending-picker') return firstPick(document.querySelector('iframe'));
-    if (item.id === 'translated-pages') return published();
-    const ui = await openPage();
-    if (item.via) return convert(ui, item);
-    if (item.id === 'change-language') return switchLanguage(ui);
-    return journeys[item.id](ui);
-}
-
+const frame = document.querySelector('iframe');
 // Visit only the first part of the published form. No module has started yet.
 // The last edit may intentionally leave an empty draft.
 async function immediateInput(page, filename, independent) {
@@ -65,10 +51,10 @@ async function immediateInput(page, filename, independent) {
 }
 
 async function runVisit(item) {
-    if (item.id === 'revise-at-load') {
-        for (const route of pages) await immediateInput(route, 'draft.htm', false);
+    if (item.id === 'typing-order') {
+        for (const route of pages) await immediateInput(route, 'draft.md', false);
     }
-    return check(item);
+    return check(frame, item);
 }
 
 const results = [];
@@ -76,14 +62,15 @@ for (const item of cases) {
     let timer, status = 'pass';
     try {
         await Promise.race([runVisit(item), new Promise((_, reject) => {
-            timer = setTimeout(() => reject(Error('timeout')), item.id === 'cancel' ? 90000 : 30000);
+            timer = setTimeout(() => reject(Error('timeout')), 65000);
         })]);
     } catch (error) {
-        status = error?.name === 'CheckFailed' || error?.message === 'timeout' ? error.message : 'browser';
+        status = error?.message && error.message !== 'pass' ? error.message : 'browser';
     } finally {
         clearTimeout(timer);
     }
     results.push({ id: item.id, status });
+    void fetch('/progress/' + results.length).catch(() => {});
     if (status === 'timeout') break;
 }
 await fetch('/done', { method: 'POST', body: JSON.stringify(results) });
