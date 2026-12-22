@@ -1,1 +1,0 @@
-Synthetic fixture without bundled fonts.
