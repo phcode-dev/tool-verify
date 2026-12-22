@@ -1,330 +1,393 @@
-import { requireThat as ok, until } from './controls.js';
-import { state, release, waitSlot } from './entry.js';
+import { until, requireThat as ok, bounds, resize } from './controls.js';
+import { visit } from './entry.js';
 import { change } from './locales.js';
+import { pages } from './plan.js';
 
-const raw = 'Salt &amp; pepper &#169;';
-const cooked = 'Salt & pepper ©';
-const quoted = 'Salt &amp;amp; pepper &amp;#169;';
-function reveal(ui, side) {
-    if (ui.get('hdShow'+side).offsetWidth) ui.click('hdShow'+side);
-    ok(ui.get('hd'+side+'Pane').offsetHeight,'layout');
+export const base = '<h1>Oaks</h1><script>addEventListener("load",()=>{const n=document.querySelector("h1");console.log("Tree="+n.textContent+" "+getComputedStyle(n).color)})</script>';
+export const theme = 'h1{color:rgb(42, 68, 81)!important}';
+export const code = 'document.querySelector("h1").textContent="Birch";';
+
+export async function setup(ui) {
+    ui.click('AutoRun');
+    ui.edit('page',base);
+    ui.edit('theme','h1{color:#010203!important}');
+    ui.edit('code','// Ready');
+    ui.click('Run');
+    await ui.phase('success');
+    await until(() => ui.logs().includes('Tree=Oaks rgb(1, 2, 3)'), 'preview');
 }
-function mode(ui, encode) {
-    const radio=ui.get(encode?'hdEncode':'hdDecode');
-    const button=radio.labels[0];
-    ok(button.offsetWidth>=44&&button.offsetHeight>=44,'bounds');
-    button.click();
-    ok(radio.checked,'controls');
+
+export async function checkFile(ui, { source, target, auto }) {
+    await setup(ui);
+    if (auto) ui.click('AutoRun');
+    const text = { page:base.replace('Oaks','Pine'), theme, code }[source];
+    const stamp = {page:'Tree=Pine',theme:'Tree=Oaks rgb(42, 68, 81)',code:'Tree=Birch'}[source];
+    const before = ui.pane();
+    ui.edit(source,text);
+    await ui.phase(auto ? 'success' : 'paused');
+    if (auto) await until(() => ui.logs().includes(stamp), 'preview');
+    const prior = ui.pane();
+    await change(ui,target);
+    const active = ui.doc.querySelector('[data-editor-file][aria-selected=true]');
+    ok(active?.dataset.editorFile === {page:'index.html',theme:'style.css',code:'script.js'}[source], 'controls');
+    ok(ui.read() === text && ui.get('AutoRun').checked === auto, 'selection');
+    ok(prior === ui.pane(), 'preview');
+    if (!auto) {
+        ok(before === ui.pane() && ui.logs().includes('Tree=Oaks rgb(1, 2, 3)') && !ui.logs().includes(stamp),'preview');
+        ui.click('Run');
+    }
+    await ui.phase('success');
+    await until(() => ui.logs().includes(stamp),'preview');
 }
-async function output(ui, value) {
-    await until(()=>ui.get('hdResult').value===value,'preview');
-    ok(!ui.get('hdDownload').disabled&&!ui.get('hdCopy').disabled,'controls');
+
+async function sendClick(ui, count) {
+    ui.pane().contentWindow.postMessage('garden-demo','*');
+    await until(() => ui.logs().includes('Output=Hello! You clicked ' + count + ' time'), 'events');
 }
-function unavailable(ui) {
-    ok(!ui.get('hdResult').value&&ui.get('hdDownload').disabled&&ui.get('hdCopy').disabled,'controls');
+
+async function garden(ui) {
+    ui.edit('page', ui.read() + '<script>addEventListener("message",e=>{' +
+        'if(e.data!=="garden-demo")return;' +
+        'document.getElementById("greet").click();' +
+        'console.log("Output="+document.getElementById("message").textContent);' +
+        'const h=document.querySelector("h1");console.log(h.textContent,getComputedStyle(h).color)' +
+        '})</script>');
+    await ui.phase('success');
+    ui.tab('Preview');
+    await sendClick(ui,1);
+    await until(() => ui.logs().includes('rgb(194, 86, 12)') && ui.logs().includes('Hello, world!'), 'css');
 }
-async function save(ui, name, text) {
-    reveal(ui,'Result');
-    await ui.download('hdDownload',name,text);
-}
-async function read(ui, data, name='yard.html') {
-    ui.load(data,name);
-    await until(()=>ui.input.value===data.replace(/\r\n?/g,'\n')&&ui.name.textContent===name,'selection');
-}
-const pairs={
-    symbols:['&pound; &copy; &lt;&gt;', '£ © <>', '&amp;pound; &amp;copy; &amp;lt;&amp;gt;'],
-    codes:['&#90; &#x2600;', 'Z ☀', '&amp;#90; &amp;#x2600;'],
-    world:['£ € ©', '£ € ©', '&pound; &euro; &copy;'],
-    tag:['<i>"Tea" & water</i>', '<i>"Tea" & water</i>', '&lt;i&gt;&quot;Tea&quot; &amp; water&lt;/i&gt;']
-};
-async function transform(ui, item) {
-    const [text, plain, escaped]=pairs[item.style];
-    const suffix={note:'txt',page:'htm',source:'html'}[item.source];
-    const encode=item.direction==='write';
-    if(encode)mode(ui,true);
-    if(suffix)await read(ui,text,'mint.draft.'+suffix);
-    else ui.paste(text);
-    const value=encode?escaped:plain;
-    await output(ui,value);
-    ok(ui.input.value===text,'selection');
-    await save(ui,(suffix?'mint.draft_':'')+(encode?'encoded.txt':'decoded.txt'),value);
-}
-const reads={
-    boundary:['&pound &qxyz; &#78 &#xAF; &pound;', '&pound &qxyz; &#78 ¯ £'],
-    numbers:['&#xDFFF;&#x110042; &#x80; &#0;', '�� € �'],
-    twice:['&amp;quot;X&amp;quot;', '&quot;X&quot;'],
-    marks:['&quot;It&apos;s here&quot;', '"It\'s here"'],
-    spaces:['&#9;&nbsp;&#10;', '\t\u00a0\n'],
-    literal:['42% plus+minus %7E','42% plus+minus %7E'],
-    comments:['<!-- &#33; --><script type="text/plain">&gt;</script>', '<!-- ! --><script type="text/plain">></script>']
-};
-const errors={
-    suffix:['A','wrong.rtf','Type'],unknown:[new Uint8Array([0xf4,0x91,0x80,0x80]),'bad.htm','Encoding'],
-    empty:['','zero.txt','Empty'],binary:['x\0y','bits.htm','Encoding'],excess:['ø'.repeat(131072)+'a','many.txt','Large']
-};
-async function rejected(ui, bad) {
-    const [bytes,filename,reason]=bad;
-    ui.load(bytes,filename);
-    await until(()=>!ui.get('hdFileError').hidden&&ui.get('hdFileError').textContent===ui.get('hdText'+reason).textContent,'recovery');
-}
-async function interrupted(ui) {
-    const proto=ui.win.File.prototype, before=proto.arrayBuffer;
-    let resume,returned;
-    proto.arrayBuffer=async function() {
-        await new Promise(resolve=>{resume=resolve;});
-        const data=await before.call(this);
-        returned=true;
-        return data;
-    };
+
+async function savedDocument({click,win}) {
+    const blobs = new Map();
+    const create = win.URL.createObjectURL;
+    const proto = win.HTMLAnchorElement.prototype;
+    const original = proto.click;
+    let result;
     try {
-        ui.load(raw);
-        await until(()=>resume);
-        ui.paste('Day &amp; night');
-        await output(ui,'Day & night');
-        resume();
-        await until(()=>returned);
-        await output(ui,'Day & night');
-        ok(ui.name.textContent==='source.txt');
+        win.URL.createObjectURL = value => {
+            const key = create.call(win.URL,value);
+            blobs.set(key, value);
+            return key;
+        };
+        proto.click = function () {
+            if (this.download === 'index.html') result = blobs.get(this.href);
+        };
+        click('Download');
     } finally {
-        resume?.();
-        proto.arrayBuffer=before;
+        proto.click = original;
+        win.URL.createObjectURL = create;
     }
-}
-async function layout(ui,wide) {
-    const lines='&nbsp; Rain\n'.repeat(280);
-    await read(ui,lines);
-    mode(ui,true);
-    const target='&amp;nbsp; Rain\n'.repeat(280);
-    await output(ui,target);
-    reveal(ui,'Result');
-    if(wide) {
-        for(const size of [1024,768,320,1150]) {
-            ui.frame.width=size;
-            await until(()=>Math.abs(ui.doc.documentElement.clientWidth-size)<26,'layout');
-            // A new frame width is observable before its media query change is delivered.
-            const role=size>960?'region':'tabpanel';
-            await until(()=>['Source','Result'].every(side=>
-                ui.get('hd'+side+'Pane').getAttribute('role')===role),'layout');
-            reveal(ui,'Result');
-            const box=part=>ui.get('hd'+part+'Frame').getBoundingClientRect();
-            if(size>960) {
-                const a=box('Source'),b=box('Result');
-                ok(a.width>0&&Math.abs(a.top-b.top)<2&&Math.abs(a.height-b.height)<2,'alignment');
-            }
-            ok(ui.doc.documentElement.scrollWidth<=size+1,'overflow');
-            ok(ui.input.value===lines&&ui.name.textContent==='yard.html'&&ui.get('hdEncode').checked);
-            await output(ui,target);
-        }
-    } else {
-        const pane=ui.get('hdResultEditor').querySelector('.cm-scroller');
-        await until(()=>pane.scrollHeight>pane.clientHeight+300,'layout');
-        pane.scrollTop=pane.scrollHeight;
-        await until(()=>pane.scrollTop>300,'layout');
-        reveal(ui,'Source');
-        mode(ui,false);
-        await output(ui,'\u00a0 Rain\n'.repeat(280));
-        ok(ui.input.value===lines);
-    }
+    ok(result, 'labels');
+    return result.text();
 }
 
-async function checkKeyboard(ui) {
-    const {doc,get}=ui;
-    get('hdSourceTitle').click();
-    ok(doc.activeElement===doc.querySelector('#hdSourceEditor .cm-content'),'selection');
-    get('hdEncode').focus();
-    ok(doc.activeElement===get('hdEncode'),'selection');
-    mode(ui,true);
-    await output(ui,quoted);
-    const tabs=doc.querySelector('[role=tablist]');
-    ok(tabs?.querySelector('[aria-selected=true]')===get('hdShowSource'),'labels');
-    get('hdShowSource').focus();
-    for(const [key,side] of [['End','Result'],['ArrowLeft','Source'],['ArrowRight','Result'],['Home','Source']]){
-        doc.activeElement.dispatchEvent(new ui.win.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
-        const selected=tabs.querySelector('[aria-selected=true]');
-        ok(selected===get('hdShow'+side)&&doc.activeElement===selected&&selected.tabIndex===0,'selection');
-        const content=get(selected.getAttribute('aria-controls'));
-        ok(content.offsetHeight&&content.getAttribute('aria-labelledby')===selected.id&&
-            content.getAttribute('role')==='tabpanel','labels');
+async function exportPage(ui) {
+    const { click, edit, win, pane } = ui;
+    const before = pane();
+    click('AutoRun');
+    const first = '<h1>Lake</h1>';
+    // Gecko can return an empty computed value even at load, before the first layout.
+    const last = code + 'addEventListener("load",()=>requestAnimationFrame(()=>{' +
+        'const h=document.querySelector("h1");parent.postMessage([h.textContent,getComputedStyle(h).color],"*")}));';
+    edit('page',first);
+    edit('theme',theme);
+    edit('code',last);
+    await change(ui,'de');
+    await ui.phase('paused');
+    const html = await savedDocument(ui);
+    ok(html.includes(first) && html.includes(theme) && html.includes(last), 'selection');
+    const preview = document.createElement('iframe');
+    preview.setAttribute('sandbox','allow-scripts');
+    let content;
+    function report(e) {
+        if (e.source === preview.contentWindow && e.origin === 'null') content = e.data;
     }
-    await output(ui,quoted);
+    addEventListener('message', report);
+    try {
+        // Cross-origin frames below the viewport can stop receiving animation
+        // frames. Keep the exported page visible while checking its first paint.
+        preview.style.cssText = 'position:fixed;top:0;left:0';
+        preview.srcdoc = html;
+        document.body.append(preview);
+        await until(() => content, 'load-timeout');
+        ok(content[0] === 'Birch' && content[1] === 'rgb(42, 68, 81)', 'css');
+    } finally {
+        preview.remove();
+        removeEventListener('message',report);
+    }
+    ok(before === pane() && !ui.get('AutoRun').checked, 'sync');
 }
-async function translate(ui) {
-    const {doc,win,get}=ui;
-    mode(ui,true);
-    await output(ui,quoted);
-    await until(()=>doc.querySelector('.language-option[data-lang="ar"]'),'language-menu');
-    doc.querySelector('.language-option[data-lang="ar"]').click();
-    await waitSlot(6);
-    try { await change(ui,'es'); }
-    finally { await release(6); }
-    await until(()=>win.performance.getEntriesByType('resource').some(entry=>
-        entry.responseEnd>0&&new URL(entry.name).pathname.endsWith('/ar.json')),'translation');
-    await new Promise(resolve=>setTimeout(resolve,350));
-    ok(doc.documentElement.lang==='es'&&win.localStorage.getItem('phcode-language')==='es','active-language');
-    ok(ui.input.value===raw&&ui.name.textContent==='yard.html'&&get('hdEncode').checked);
-    await output(ui,quoted);
-    await save(ui,'yard_encoded.txt',quoted);
-}
-export async function task(ui,item) {
-    const {input,get,doc,load,click,paste,name}=ui;
-    const id=item.id;
-    if(item.source)return transform(ui,item);
-    if(id==='tour') {
-        click('hdExample');
-        await state(ui,'Changed');
-        const first=input.value,after=get('hdResult').value;
-        ok(first.includes('&amp;')&&after.includes('North & West · → ✓')&&after.includes('&lt;span&gt; &copy'));
-        mode(ui,true);
-        await until(()=>get('hdResult').value.includes('North &amp;amp; West'));
-        mode(ui,false);
-        ok(input.value===first);
-        await output(ui,after);
-        return save(ui,'decoded.txt',after);
+
+export async function checkTask(ui,id) {
+    const {get,phase,tab,pane,click,doc,win,frame,read,edit,resizing,logs,input,pulse} = ui;
+    const editPage = async text => {
+        edit('page',text);
+        await phase('success');
+        ok(pane().srcdoc.includes(text), 'preview');
+    };
+    if (id === 'download-document') return exportPage(ui);
+    if (id === 'switch-first') {
+        const selector = '.language-option[data-lang=es]';
+        await until(() => doc.querySelector(selector));
+        doc.querySelector(selector).click();
+        return until(() => frame.contentDocument !== doc && frame.contentDocument?.location.pathname === pages[3].path &&
+            frame.contentDocument.getElementById('htmlEditorStatus')?.dataset.state === 'success', 'navigation');
     }
-    if(id==='initial'){
-        unavailable(ui);
-        ok(get('hdClear').disabled&&!get('hdExample').disabled);
+    if (id === 'unfinished-run') {
+        ok(!get('AutoRun').checked && get('NoticeText').textContent.includes("didn't finish"));
+        await change(ui,'es');
+        await phase('paused');
+        ok(!get('AutoRun').checked);
+        click('Run');
+        return phase('success');
+    }
+    if (id === 'hold-code') {
+        await setup(ui);
+        resizing(390);
+        edit('code',code);
+        const previous = pane();
+        for (const lang of ['ar','es','en']) {
+            await change(ui,lang);
+            await phase('paused');
+            ok(pane() === previous && !get('AutoRun').checked && read() === code);
+            ok(get('Viewport').value === '390' && get('JsTab').getAttribute('aria-selected') === 'true');
+        }
+        click('Run');
+        return until(() => logs().includes('Tree=Birch'), 'preview');
+    }
+    if (id === 'keep-width') {
+        await editPage('<h1>Shore</h1>');
+        tab('Preview');
+        resizing(1280);
+        const live = pane();
+        await resize(ui,844);
+        await change(ui,'ar');
+        await resize(ui,320);
+        bounds(get('Viewport'),doc);
+        ok(doc.documentElement.dir === 'rtl' && get('Viewport').value === '1280');
+        ok(live === pane() && live.srcdoc.includes('Shore'));
         return;
     }
-    if(reads[id]){
-        const [origin,target]=reads[id];
-        paste(origin);
-        await output(ui,target);
-        await state(ui,id==='spaces'?'Whitespace':origin===target?'Unchanged':'Changed');
-        return save(ui,'decoded.txt',target);
+    if (['intro','live-button','result-page','scroll-result'].includes(id)) {
+        const ref = pane();
+        ok(ref.getAttribute('sandbox') === 'allow-scripts allow-forms' &&
+            ref.referrerPolicy === 'no-referrer' && ref.hasAttribute('credentialless'),'layer');
+        await garden(ui);
+        if (id === 'intro') return ok(logs().includes('Button clicked 1'));
+        if (id === 'scroll-result') {
+            resizing(1280);
+            const wrap = get('PreviewCanvas');
+            await until(() => wrap.scrollWidth > wrap.clientWidth);
+            wrap.scrollLeft = 53;
+            return until(() => Math.abs(wrap.scrollLeft - 53) < 2, 'events');
+        }
+        if (id === 'live-button') tab('Code');
+        const live = pane();
+        await change(ui, id === 'result-page' ? 'fr' : 'pt-br');
+        const key = id === 'result-page' ? 'PreviewTab' : 'CodeTab';
+        ok(live === pane() && get(key).getAttribute('aria-selected') === 'true');
+        tab('Preview');
+        return sendClick(ui,2);
     }
-    if(errors[id]){
-        await rejected(ui,errors[id]);
-        unavailable(ui);
-        await read(ui,raw);
-        await output(ui,cooked);
-        ok(get('hdFileError').hidden);
+    if (id === 'reload' || id === 'history') {
+        const original = '<h1>Garden</h1>';
+        await editPage(original);
+        if (id === 'reload') {
+            await until(() => localStorage.getItem('phcode.htmlEditor.draft.v1')?.includes('Garden'));
+            ui = await visit(frame,{},true);
+            ok(ui.read() === original && ui.pane().srcdoc.includes(original));
+        } else {
+            await change(ui,'ar');
+            edit('page','More',true);
+            ok(read().includes('More'));
+            pulse('z');
+            await until(() => read() === original, 'events');
+        }
+        ui.click('Reset');
+        await until(() => ui.pane()?.srcdoc.includes('Hello, world!'), 'reset');
+        if (id === 'history') await change(ui,'fr');
+        ok(!ui.get('Undo').hidden, 'reset');
+        ui.click('Undo');
+        return until(() => ui.pane()?.srcdoc.includes(original), 'reset');
+    }
+    if (id === 'on-demand') {
+        click('AutoRun');
+        const old = pane();
+        edit('page','<h1>Flowers</h1>');
+        await phase('paused');
+        ok(pane() === old && !old.srcdoc.includes('Flowers'));
+        click('Run');
+        await phase('success');
+        return ok(pane().srcdoc.includes('Flowers'));
+    }
+    if (['parse','line-number','time-limit'].includes(id)) {
+        const scripts = {
+            parse:'function pick() {\n  const price = 1;',
+            'line-number':'const fruit = null;\nfruit.grow();',
+            'time-limit':'const stop = Date.now()+1900;\nwhile(Date.now()<stop) { Math.sqrt(17); }\nconsole.log("resumed");'
+        };
+        click('AutoRun');
+        edit('page','<p>Harvest</p>');
+        edit('code',scripts[id]);
+        click('Run');
+        await phase('error');
+        const location = () => doc.querySelector('.html-editor-console-location');
+        await until(() => location()?.textContent.includes('script.js:'), 'labels');
+        const address = location().textContent.trim();
+        ok(pane().srcdoc.includes('Harvest'), 'preview');
+        if (id === 'parse') return ok(/^script\.js:[23]$/.test(address), 'labels');
+        ok(address === 'script.js:2', 'labels');
+        if (id === 'time-limit') {
+            ok(logs().includes('Stopped a loop') && logs().includes('resumed'), 'events');
+            click('CssTab');
+            return ok(get('CssTab').getAttribute('aria-selected') === 'true');
+        }
+        ok(logs().includes('grow'));
+        click('HtmlTab');
+        location().click();
+        await until(() => get('JsTab').getAttribute('aria-selected') === 'true' &&
+            doc.querySelector('.cm-lineNumbers .cm-activeLineGutter')?.textContent === '2','selection');
         return;
     }
-    if(id==='maximum'||id==='larger') {
-        const large=id==='larger';
-        const data=large?'&'.repeat(262144):'ø'.repeat(131072);
-        if(large)mode(ui,true);
-        await read(ui,data);
-        const result=large?'&amp;'.repeat(262144):data;
-        await output(ui,result);
-        await save(ui,large?'yard_encoded.txt':'yard_decoded.txt',result);
-        if(!large) {
-            reveal(ui,'Source');
-            paste('.');
-            await state(ui,'Large');
-            unavailable(ui);
+    if (id === 'reveal-log') {
+        win.scrollTo(0,0);
+        click('ConsoleToggle');
+        return until(() => {
+            const area = get('Console').getBoundingClientRect();
+            return area.height > 0 && area.top < win.innerHeight && area.bottom > 0;
+        }, 'layout');
+    }
+    if (id === 'suggest') {
+        edit('page','<ar');
+        pulse(' ');
+        await until(() => doc.querySelector('.cm-tooltip-autocomplete'), 'controls');
+        ok(doc.querySelector('.cm-tooltip-autocomplete').closest('[data-clarity-mask=true]'), 'layer');
+        return;
+    }
+    if (['download-fit','continue-editing','short-source'].includes(id)) {
+        if (id === 'download-fit') await resize(ui,320);
+        if (id === 'continue-editing') ok(!get('Handoff').getClientRects().length && !get('CommandCta').getClientRects().length,'initial');
+        await editPage('<h1>Willow</h1>');
+        if (id === 'short-source') {
+            const scroller = doc.querySelector('#htmlEditorEditorHost .cm-scroller');
+            const range = hasMore => until(() => (scroller.scrollHeight > scroller.clientHeight) === hasMore &&
+                win.getComputedStyle(scroller).overscrollBehaviorY === (hasMore ? 'contain' : 'auto'), 'events');
+            await range(false);
+            // CodeMirror renders only a viewport. Check the complete preview and export.
+            const source = Array.from({length:140},(_,i) => '<p>Cloud-' + i + '</p>').join('\n');
+            ui.paste('page',source);
+            await until(() => pane()?.srcdoc.includes(source),'preview');
+            await phase('success');
+            ok((await savedDocument(ui)).includes(source),'preview');
+            await range(true);
+            await editPage('<h1>Pine</h1>');
+            await range(false);
+            return;
+        }
+        if (id === 'download-fit') await change(ui,'de');
+        await until(() => get('Handoff').dataset.state === 'cta','controls');
+        for (const key of ['CommandCta','HandoffDownload']) {
+            const link = get(key);
+            ok(link.target === '_blank' && link.href === win.location.origin+'/', 'labels');
+            bounds(link,doc);
         }
         return;
     }
-    if(id==='racing')return interrupted(ui);
-    if(id==='rotate'||id==='read')return layout(ui,id==='rotate');
-    if(id==='save') {
-        load('\ufeffQ\r\n&amp;\r\n&#x3a3;&#9;','pie.one.HTM');
-        await output(ui,'Q\n&\nΣ\t');
-        return save(ui,'pie.one_decoded.txt','Q\r\n&\r\nΣ\t');
-    }
-    if(id==='long'){
-        const data=Array.from({length:3600},(_,i)=>'Row '+i+'\n').join('');
-        load(raw+'\n'+data+'&#38;');
-        const target=cooked+'\n'+data+'&';
-        await output(ui,target);
-        return save(ui,'yard_decoded.txt',target);
-    }
-    if(id==='inert') {
-        const tag='<img src="/quiet-lamp.png"><script type="text/plain">Warm</script><iframe src="/quiet-room"></iframe>';
-        paste(tag.replaceAll('<','&lt;').replaceAll('>','&gt;'));
-        await output(ui,tag);
-        ok(!doc.querySelector('#hdPanel img, #hdPanel iframe, #hdPanel script'),'isolation');
-        ok(!ui.win.performance.getEntriesByType('resource').some(e=>e.name.includes('/quiet-')),'isolation');
-        return;
-    }
-    if(id==='outdated'){
-        await read(ui,'\u0099');
-        await output(ui,'\u0099');
-        mode(ui,true);
-        await state(ui,'Control');
-        unavailable(ui);
-        mode(ui,false);
-        await output(ui,'\u0099');
-        return save(ui,'yard_decoded.txt','\u0099');
-    }
-    await read(ui,raw);
-    await output(ui,cooked);
-    if(id==='focus')return checkKeyboard(ui);
-    if(id==='translate')return translate(ui);
-    if(id==='both-ways'){
-        mode(ui,true);
-        await output(ui,quoted);
-        ok(input.value===raw&&name.textContent==='yard.html');
-        await save(ui,'yard_encoded.txt',quoted);
-        mode(ui,false);
-        await output(ui,cooked);
-        ok(input.value===raw&&name.textContent==='yard.html');
-        return save(ui,'yard_decoded.txt',cooked);
-    }
-    if(id==='drop'){
-        await read(ui,'&#x41;');
-        await output(ui,'A');
-        const dispatch=target=>target.dispatchEvent(new ui.win.DragEvent('drop',{
-            bubbles:true,cancelable:true,dataTransfer:ui.data('&#x42;','bee.txt')
-        }));
-        dispatch(doc.querySelector('h1'));
-        await output(ui,'A');
-        dispatch(doc.querySelector('#hdSourceEditor .cm-content'));
-        await output(ui,'B');
-        ok(name.textContent==='bee.txt');
-        return save(ui,'bee_decoded.txt','B');
-    }
-    if(id==='discard'){
-        mode(ui,true);
-        for(const bad of [errors.unknown,errors.suffix,errors.empty,['\u0089','x.txt','Control']]) {
-            await rejected(ui,bad);
-            ok(input.value===raw&&name.textContent==='yard.html');
-            await output(ui,quoted);
-        }
-        return save(ui,'yard_encoded.txt',quoted);
-    }
-    if(id==='remove'){
-        click('hdClear');
-        await state(ui,'Ready');
-        unavailable(ui);
-        ok(!input.value&&get('hdClear').disabled&&!get('hdExample').hidden);
-        return;
-    }
-    if(id==='denied'){
-        Object.defineProperty(ui.win.navigator,'clipboard',{value:undefined,configurable:true});
-        doc.execCommand=()=>false;
-        reveal(ui,'Result');
-        click('hdCopy');
-        const alert=()=>get('hdResultPane').querySelector('[role=alert]');
-        await until(alert,'copy');
-        await output(ui,cooked);
-        mode(ui,true);
-        await output(ui,quoted);
-        ok(!alert(),'copy');
-        return;
-    }
-    if(id==='answers'){
-        const list=Array.from(doc.querySelectorAll('#faq details'));
-        ok(list.length===5);
-        for(const row of list){
-            if(!row.open)row.querySelector('summary').click();
-            await until(()=>row.open&&row.querySelector('p').offsetHeight>0,'controls');
-        }
-        const table=doc.querySelector('.hd-symbols');
-        const parent=table.closest('details');
-        if(!parent.open)parent.querySelector('summary').click();
-        await until(()=>table.offsetWidth>0,'controls');
-        const rows=Array.from(table.querySelectorAll('tbody tr'));
-        ok(rows.length===6&&doc.querySelector('.related-tools a[href$="url-encode-decode.html"]'),'labels');
-        await output(ui,cooked);
-        for(const row of rows){
-            const cells=Array.from(row.cells,c=>c.textContent);
-            await read(ui,cells.slice(0,3).join('/'));
-            await output(ui,Array(3).fill(cells[3]).join('/'));
+    if (id.startsWith('bar-')) {
+        await resize(ui,{'bar-s':320,'bar-m':360,'bar-l':375}[id]);
+        ok(get('Run').hidden);
+        click('AutoRun');
+        const area = get('').getBoundingClientRect();
+        for (const key of ['Reset','Copy','Download','Run','AutoRun']) {
+            const el = get(key);
+            const box = el.getBoundingClientRect();
+            ok(box.width && box.left>=area.left && box.right <= area.right+1, 'bounds');
         }
         return;
     }
-    throw Error('controls');
+    if (id === 'small-panels') {
+        ok(win.getComputedStyle(get('CodePane')).visibility === 'visible' &&
+            win.getComputedStyle(get('PreviewPane')).visibility === 'hidden');
+        tab('Preview');
+        await until(() => win.getComputedStyle(get('PreviewPane')).visibility === 'visible' &&
+            win.getComputedStyle(get('CodePane')).visibility === 'hidden', 'controls');
+        ok(pane().srcdoc.includes('Hello, world!') && doc.documentElement.scrollWidth <= win.innerWidth,'layout');
+        return;
+    }
+    if (id === 'desktop-width' || id === 'pocket-width') {
+        const width = win.innerWidth;
+        await garden(ui);
+        const canvas = get('PreviewCanvas');
+        for (const device of [1280,768,390]) {
+            resizing(device);
+            await until(() => Math.abs(pane().getBoundingClientRect().width - device) <= 1, 'layout');
+            ok(pane().clientWidth === device && doc.documentElement.scrollWidth <= win.innerWidth,'layout');
+            if (device <= canvas.clientWidth) continue;
+            await until(() => Math.abs(canvas.scrollLeft - (device - canvas.clientWidth)/2) <= 1, 'alignment');
+            ok(Math.abs(canvas.scrollWidth - device) <= 1 && Math.abs(canvas.clientHeight - pane().clientHeight) <= 1, 'bounds');
+            if (device === 1280) {
+                canvas.scrollLeft = 41;
+                await resize(ui,width+20);
+                ok(Math.abs(canvas.scrollLeft - 41) <= 1,'events');
+                const old = pane();
+                click('AutoRun');
+                click('Run');
+                await until(() => pane() && pane() !== old, 'preview');
+                ok(Math.abs(canvas.scrollLeft - 41) <= 1,'events');
+            }
+        }
+        return;
+    }
+    if (['inline-button','local-form','notice','stay','restrictions','keep-focus','field'].includes(id)) {
+        if (id === 'stay') await editPage('<p>Staying</p>');
+        click('AutoRun');
+        const form = '<form><button>Join</button></form>';
+        const start = 'addEventListener("load",()=>{';
+        const inputDemo = '<label>Song<input id="song"></label>';
+        const [html,script,stamp] = {
+            'inline-button': ['<button onclick="joinGroup()">Join</button>',
+                'function joinGroup(){console.log("Member");}'+start+'document.querySelector("button").click()})','Member'],
+            'local-form': [form,'document.forms[0].onsubmit = e=>{ e.preventDefault(); console.log("In list"); };'+
+                start+'document.querySelector("button").click()})','In list'],
+            notice: ['<p>Notice</p>','alert("Welcome back")','Welcome back'],
+            stay: ['<p>Leaving</p>','setTimeout(()=>{ location.href="about:blank" },400)',''],
+            restrictions: ['<a href="https://example.invalid/">Go</a>'+form,
+                start+'fetch("https://example.invalid/").catch(()=>console.log("request-rejected"));'+
+                'console.log("window-null",window.open("https://example.invalid/")===null);'+
+                'document.querySelector("a").click();document.querySelector("button").click()})','request-rejected'],
+            'keep-focus': [inputDemo, 'document.querySelector("input").focus()',''],
+            field: [inputDemo, 'addEventListener("message",e=>{if(e.data==="note"){const f=document.querySelector("input");'+
+                'f.focus();f.value+="do";console.log("Song="+f.value)}});','']
+        }[id];
+        edit('code',script);
+        edit('page',html);
+        click('Run');
+        await phase('success');
+        if (stamp) await until(() => logs().includes(stamp),'events');
+        if (id === 'notice') ok(!get('Dialog').hidden && get('DialogMessage').textContent === stamp,'layer');
+        if (id === 'restrictions') {
+            ok(logs().includes('window-null true') && logs().includes("Links don't open") && logs().includes('Form submission is blocked'),'layer');
+        }
+        if (id === 'stay') {
+            await until(() => get('NoticeText').textContent.includes('Navigation is blocked'), 'navigation');
+            ok(pane().srcdoc.includes('Staying'),'preview');
+        }
+        if (id === 'keep-focus') {
+            await until(() => doc.activeElement === input(),'selection');
+            edit('page','More',true);
+            ok(read() === html + 'More','selection');
+        }
+        if (id === 'field') {
+            for (const message of ['Song=do','Song=dodo']) {
+                pane().contentWindow.postMessage('note','*');
+                await until(() => logs().includes(message),'events');
+                if (message === 'Song=do') click('CssTab');
+            }
+            click('HtmlTab');
+            ok(read() === html);
+        }
+        return;
+    }
+    throw Error('initial');
 }

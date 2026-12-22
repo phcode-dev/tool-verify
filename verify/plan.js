@@ -1,25 +1,21 @@
-export const slug = 'html-decoder';
-const first = ['o','t','ot','otx','to'];
-const delays = first.map(() => '/assets/builder-tool-html-decoder-BtDNfu5P.js');
-delays.push({missing:'/assets/markdown-code-editor-D_6W7oxj.js'}, '/strings/translated/pages/tools/'+slug+'/ar.json');
-export const pages = ['en','de','es','fr','pt-br'].map(lang => ({
-    lang, path:'/tools/'+(lang === 'en' ? '' : lang+'/')+slug+'.html', delays
+export const slug = 'html-editor';
+export const pages = ['en','fr','de','es','pt-br'].map(lang => ({
+    path:'/tools/' + (lang === 'en' ? '' : lang + '/') + slug + '.html',
+    embeddedScripts:true, lang
 }));
-const orderNames = ['pick','write','load-then-write','erase','pick-last'];
-export const cases = first.map((order,slot) => ({id:orderNames[slot],order,slot}));
-cases.splice(1,0,{id:'no-highlighter'});
-
-for (const source of ['clipboard','note','source','page']) {
-    for (const direction of ['read','write']) {
-        for (const style of ['symbols','codes','world','tag']) {
-            cases.push({id:[source,direction,style].join('-'),source,direction,style});
-        }
-    }
+export const cases = [];
+for (const auto of [true,false]) for (const source of ['page','theme','code']) {
+    for (const target of ['es','ar']) cases.push({
+        id: [auto ? 'live' : 'button', source, target].join('-'), auto, source, target
+    });
 }
 for (const id of [
-    'tour','both-ways','boundary','numbers','twice','marks','spaces','literal','comments',
-    'initial','suffix','unknown','empty','binary','excess','maximum','larger','racing',
-    'discard','drop','remove','outdated','denied','save','long','rotate','focus','read',
-    'translate','answers','inert'
-]) cases.push({id});
-for (const locale of ["ar","bg","cs","da","de","el","en-gb","es","fa-ir","fi","fr","gl","hi","hr","hu","id","it","ja","ko","lv","ml","nb","nl","pl","pt-br","pt-pt","ro","ru","sk","sr","sv","tr","uk","ur","zh-cn","zh-tw"]) cases.push({id:'select-'+locale,locale});
+    'switch-first', 'hold-code', 'result-page', 'download-fit', 'intro', 'continue-editing',
+    'short-source', 'on-demand', 'line-number', 'inline-button', 'restrictions', 'local-form',
+    'notice', 'time-limit', 'stay', 'reload', 'keep-focus', 'field',
+    'bar-s', 'bar-m', 'bar-l', 'reveal-log', 'parse', 'unfinished-run',
+    'suggest', 'small-panels', 'desktop-width', 'pocket-width', 'scroll-result', 'live-button',
+    'keep-width', 'history', 'download-document',
+]) cases.push({ id });
+const languages = 'ar bg cs da de el en-gb es fa-ir fi fr gl hi hr hu id it ja ko lv ml nb nl pl pt-br pt-pt ro ru sk sr sv tr uk ur zh-cn zh-tw';
+for (const language of languages.split(' ')) cases.push({ id:'draft-'+language, language });
