@@ -1,266 +1,330 @@
 import { requireThat as ok, until } from './controls.js';
-import { sample, cells, compare, grid, picture, visit, finish } from './entry.js';
-import { sizes, change } from './locales.js';
+import { state, release, waitSlot } from './entry.js';
+import { change } from './locales.js';
 
-function set(ui, id, text) {
-    const elem = ui.get(id);
-    elem.value = text;
-    elem.dispatchEvent(new ui.win.Event(elem.tagName === 'SELECT' ? 'change' : 'input', { bubbles:true }));
+const raw = 'Salt &amp; pepper &#169;';
+const cooked = 'Salt & pepper ©';
+const quoted = 'Salt &amp;amp; pepper &amp;#169;';
+function reveal(ui, side) {
+    if (ui.get('hdShow'+side).offsetWidth) ui.click('hdShow'+side);
+    ok(ui.get('hd'+side+'Pane').offsetHeight,'layout');
+}
+function mode(ui, encode) {
+    const radio=ui.get(encode?'hdEncode':'hdDecode');
+    const button=radio.labels[0];
+    ok(button.offsetWidth>=44&&button.offsetHeight>=44,'bounds');
+    button.click();
+    ok(radio.checked,'controls');
+}
+async function output(ui, value) {
+    await until(()=>ui.get('hdResult').value===value,'preview');
+    ok(!ui.get('hdDownload').disabled&&!ui.get('hdCopy').disabled,'controls');
+}
+function unavailable(ui) {
+    ok(!ui.get('hdResult').value&&ui.get('hdDownload').disabled&&ui.get('hdCopy').disabled,'controls');
+}
+async function save(ui, name, text) {
+    reveal(ui,'Result');
+    await ui.download('hdDownload',name,text);
+}
+async function read(ui, data, name='yard.html') {
+    ui.load(data,name);
+    await until(()=>ui.input.value===data.replace(/\r\n?/g,'\n')&&ui.name.textContent===name,'selection');
+}
+const pairs={
+    symbols:['&pound; &copy; &lt;&gt;', '£ © <>', '&amp;pound; &amp;copy; &amp;lt;&amp;gt;'],
+    codes:['&#90; &#x2600;', 'Z ☀', '&amp;#90; &amp;#x2600;'],
+    world:['£ € ©', '£ € ©', '&pound; &euro; &copy;'],
+    tag:['<i>"Tea" & water</i>', '<i>"Tea" & water</i>', '&lt;i&gt;&quot;Tea&quot; &amp; water&lt;/i&gt;']
+};
+async function transform(ui, item) {
+    const [text, plain, escaped]=pairs[item.style];
+    const suffix={note:'txt',page:'htm',source:'html'}[item.source];
+    const encode=item.direction==='write';
+    if(encode)mode(ui,true);
+    if(suffix)await read(ui,text,'mint.draft.'+suffix);
+    else ui.paste(text);
+    const value=encode?escaped:plain;
+    await output(ui,value);
+    ok(ui.input.value===text,'selection');
+    await save(ui,(suffix?'mint.draft_':'')+(encode?'encoded.txt':'decoded.txt'),value);
+}
+const reads={
+    boundary:['&pound &qxyz; &#78 &#xAF; &pound;', '&pound &qxyz; &#78 ¯ £'],
+    numbers:['&#xDFFF;&#x110042; &#x80; &#0;', '�� € �'],
+    twice:['&amp;quot;X&amp;quot;', '&quot;X&quot;'],
+    marks:['&quot;It&apos;s here&quot;', '"It\'s here"'],
+    spaces:['&#9;&nbsp;&#10;', '\t\u00a0\n'],
+    literal:['42% plus+minus %7E','42% plus+minus %7E'],
+    comments:['<!-- &#33; --><script type="text/plain">&gt;</script>', '<!-- ! --><script type="text/plain">></script>']
+};
+const errors={
+    suffix:['A','wrong.rtf','Type'],unknown:[new Uint8Array([0xf4,0x91,0x80,0x80]),'bad.htm','Encoding'],
+    empty:['','zero.txt','Empty'],binary:['x\0y','bits.htm','Encoding'],excess:['ø'.repeat(131072)+'a','many.txt','Large']
+};
+async function rejected(ui, bad) {
+    const [bytes,filename,reason]=bad;
+    ui.load(bytes,filename);
+    await until(()=>!ui.get('hdFileError').hidden&&ui.get('hdFileError').textContent===ui.get('hdText'+reason).textContent,'recovery');
+}
+async function interrupted(ui) {
+    const proto=ui.win.File.prototype, before=proto.arrayBuffer;
+    let resume,returned;
+    proto.arrayBuffer=async function() {
+        await new Promise(resolve=>{resume=resolve;});
+        const data=await before.call(this);
+        returned=true;
+        return data;
+    };
+    try {
+        ui.load(raw);
+        await until(()=>resume);
+        ui.paste('Day &amp; night');
+        await output(ui,'Day & night');
+        resume();
+        await until(()=>returned);
+        await output(ui,'Day & night');
+        ok(ui.name.textContent==='source.txt');
+    } finally {
+        resume?.();
+        proto.arrayBuffer=before;
+    }
+}
+async function layout(ui,wide) {
+    const lines='&nbsp; Rain\n'.repeat(280);
+    await read(ui,lines);
+    mode(ui,true);
+    const target='&amp;nbsp; Rain\n'.repeat(280);
+    await output(ui,target);
+    reveal(ui,'Result');
+    if(wide) {
+        for(const size of [1024,768,320,1150]) {
+            ui.frame.width=size;
+            await until(()=>Math.abs(ui.doc.documentElement.clientWidth-size)<26,'layout');
+            // A new frame width is observable before its media query change is delivered.
+            const role=size>960?'region':'tabpanel';
+            await until(()=>['Source','Result'].every(side=>
+                ui.get('hd'+side+'Pane').getAttribute('role')===role),'layout');
+            reveal(ui,'Result');
+            const box=part=>ui.get('hd'+part+'Frame').getBoundingClientRect();
+            if(size>960) {
+                const a=box('Source'),b=box('Result');
+                ok(a.width>0&&Math.abs(a.top-b.top)<2&&Math.abs(a.height-b.height)<2,'alignment');
+            }
+            ok(ui.doc.documentElement.scrollWidth<=size+1,'overflow');
+            ok(ui.input.value===lines&&ui.name.textContent==='yard.html'&&ui.get('hdEncode').checked);
+            await output(ui,target);
+        }
+    } else {
+        const pane=ui.get('hdResultEditor').querySelector('.cm-scroller');
+        await until(()=>pane.scrollHeight>pane.clientHeight+300,'layout');
+        pane.scrollTop=pane.scrollHeight;
+        await until(()=>pane.scrollTop>300,'layout');
+        reveal(ui,'Source');
+        mode(ui,false);
+        await output(ui,'\u00a0 Rain\n'.repeat(280));
+        ok(ui.input.value===lines);
+    }
 }
 
-async function combinations(ui, mode) {
-    const bit = name => mode.includes(name);
-    const sheet = bit('tabs') ? sample.replaceAll(',', '\t') : sample;
-    if (bit('file')) ui.load(sheet, bit('tabs') ? 'swatch.tsv' : 'swatch.csv');
-    else ui.type(sheet);
-    await finish(ui);
-    if (bit('side')) ui.click('htColumn');
-    if (!bit('colors')) ui.click('htStyle');
-    if (!bit('titles')) ui.click('htHeader');
-    if (bit('legend')) set(ui,'htCaption','Ink & paper');
-    await finish(ui);
-    const { saved } = await ui.save(bit('file') ? 'swatch_table.html' : 'table.html');
-    for (const root of [saved.body, ui.get('htPreview')]) {
-        compare(root);
-        const table = root.querySelector('table');
-        ok(table.rows.length === 3, 'preview');
-        ok(Boolean(root.querySelector('[style]')) === bit('colors'), 'css');
-        ok((table.caption?.textContent || '') === (bit('legend') ? 'Ink & paper' : ''), 'labels');
-        for (const row of table.rows) {
-            ok(row.cells.length === 2);
-            for (const cell of row.cells) {
-                const axis = bit('titles') && row.rowIndex === 0 ? 'col' : bit('side') && cell.cellIndex === 0 ? 'row' : '';
-                ok(cell.tagName === (axis ? 'TH' : 'TD') && (cell.getAttribute('scope') || '') === axis, 'labels');
-            }
-        }
+async function checkKeyboard(ui) {
+    const {doc,get}=ui;
+    get('hdSourceTitle').click();
+    ok(doc.activeElement===doc.querySelector('#hdSourceEditor .cm-content'),'selection');
+    get('hdEncode').focus();
+    ok(doc.activeElement===get('hdEncode'),'selection');
+    mode(ui,true);
+    await output(ui,quoted);
+    const tabs=doc.querySelector('[role=tablist]');
+    ok(tabs?.querySelector('[aria-selected=true]')===get('hdShowSource'),'labels');
+    get('hdShowSource').focus();
+    for(const [key,side] of [['End','Result'],['ArrowLeft','Source'],['ArrowRight','Result'],['Home','Source']]){
+        doc.activeElement.dispatchEvent(new ui.win.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+        const selected=tabs.querySelector('[aria-selected=true]');
+        ok(selected===get('hdShow'+side)&&doc.activeElement===selected&&selected.tabIndex===0,'selection');
+        const content=get(selected.getAttribute('aria-controls'));
+        ok(content.offsetHeight&&content.getAttribute('aria-labelledby')===selected.id&&
+            content.getAttribute('role')==='tabpanel','labels');
     }
+    await output(ui,quoted);
 }
-
-function drop(ui, text = sample, name = 'swatch.csv', target = ui.input) {
-    const dataTransfer = ui.data(text, name);
-    ok(!target.dispatchEvent(new ui.win.DragEvent('drop',{ dataTransfer, bubbles:true, cancelable:true })), 'events');
-    return dataTransfer.files[0];
+async function translate(ui) {
+    const {doc,win,get}=ui;
+    mode(ui,true);
+    await output(ui,quoted);
+    await until(()=>doc.querySelector('.language-option[data-lang="ar"]'),'language-menu');
+    doc.querySelector('.language-option[data-lang="ar"]').click();
+    await waitSlot(6);
+    try { await change(ui,'es'); }
+    finally { await release(6); }
+    await until(()=>win.performance.getEntriesByType('resource').some(entry=>
+        entry.responseEnd>0&&new URL(entry.name).pathname.endsWith('/ar.json')),'translation');
+    await new Promise(resolve=>setTimeout(resolve,350));
+    ok(doc.documentElement.lang==='es'&&win.localStorage.getItem('phcode-language')==='es','active-language');
+    ok(ui.input.value===raw&&ui.name.textContent==='yard.html'&&get('hdEncode').checked);
+    await output(ui,quoted);
+    await save(ui,'yard_encoded.txt',quoted);
 }
-
-export async function task(ui, item) {
-    const { id, mode } = item;
-    const { get, doc, win, frame, load, type, input, save, click, name } = ui;
-    const preview = get('htPreview');
-    const blocked = () => get('htCopy').disabled && get('htDownload').disabled;
-    if (mode) return combinations(ui, mode);
-    if (id === 'tour' || id === 'focus') {
-        click('htExample');
-        await finish(ui);
-        const { saved } = await save();
-        ok(saved.querySelectorAll('tr').length === 5 && grid(saved).includes('03'), 'preview');
-        ok(get('htExample').hidden && doc.activeElement === get('htClear'), 'controls');
-        if (id === 'tour') return;
-        await picture(ui);
-        const code = doc.querySelector('#htCode .cm-content');
-        code.focus();
-        ok(doc.activeElement === code && code.getAttribute('contenteditable') !== 'true', 'selection');
-        get('htHeader').focus();
-        ok(doc.activeElement === get('htHeader'), 'selection');
-        click('htHeader');
-        ok(!get('htHeader').checked && !(await save()).saved.querySelector('th'), 'controls');
+export async function task(ui,item) {
+    const {input,get,doc,load,click,paste,name}=ui;
+    const id=item.id;
+    if(item.source)return transform(ui,item);
+    if(id==='tour') {
+        click('hdExample');
+        await state(ui,'Changed');
+        const first=input.value,after=get('hdResult').value;
+        ok(first.includes('&amp;')&&after.includes('North & West · → ✓')&&after.includes('&lt;span&gt; &copy'));
+        mode(ui,true);
+        await until(()=>get('hdResult').value.includes('North &amp;amp; West'));
+        mode(ui,false);
+        ok(input.value===first);
+        await output(ui,after);
+        return save(ui,'decoded.txt',after);
+    }
+    if(id==='initial'){
+        unavailable(ui);
+        ok(get('hdClear').disabled&&!get('hdExample').disabled);
         return;
     }
-    const samples = {
-        'angle-brackets':['Tag,Item\n<mark>Sky</mark>,=13+4',['Tag','Item','<mark>Sky</mark>','=13+4']],
-        'scripts-and-symbols':['港,码\nكوب,🍎\n伊勢,é',['港','码','كوب','🍎','伊勢','é']],
-        'two-lines':['Notes,Address\n"Top\nBottom","Home, NY"',['Notes','Address','Top\nBottom','Home, NY']],
-        'prices':['Product\tQty\nPaper\t4,500',['Product','Qty','Paper','4,500']],
-        'sparse':['Red,Orange,Blue\n,3,\n,,5',['Red','Orange','Blue','','3','','','','5']],
-        'windows':['City,Zone\r\nKyoto,04\r\n',['City','Zone','Kyoto','04']]
-    }[id];
-    if (samples) {
-        type(samples[0]);
-        await finish(ui);
-        const { saved } = await save();
-        ok(!saved.querySelector('mark'));
-        for (const root of [saved,preview]) compare(root, samples[1]);
+    if(reads[id]){
+        const [origin,target]=reads[id];
+        paste(origin);
+        await output(ui,target);
+        await state(ui,id==='spaces'?'Whitespace':origin===target?'Unchanged':'Changed');
+        return save(ui,'decoded.txt',target);
+    }
+    if(errors[id]){
+        await rejected(ui,errors[id]);
+        unavailable(ui);
+        await read(ui,raw);
+        await output(ui,cooked);
+        ok(get('hdFileError').hidden);
         return;
     }
-    if (id === 'big-snippet') {
-        type('Bird,Tree\n' + 'Owl,Pine\n'.repeat(1301));
-        await finish(ui);
-        click('htCodeBtn');
-        const raw = get('htFallback');
-        ok(!raw.hidden && raw.value.includes('</table>') && raw.value.split('Owl').length === 1302);
-        type(sample);
-        await finish(ui);
-        await until(() => raw.hidden && doc.querySelector('#htCode .cm-content'));
-        return compare((await save()).saved);
-    }
-    if (id === 'small-window') {
-        frame.width = 320;
-        type('Oranges,Bananas,Apples,Apricots,Pineapples\n5,4,3,2,1');
-        await finish(ui);
-        const strip = preview.firstElementChild;
-        await until(() => strip.scrollWidth > strip.clientWidth, 'overflow');
-        strip.scrollLeft = 100;
-        await until(() => strip.scrollLeft > 0, 'events');
-        ok(doc.documentElement.scrollWidth <= doc.documentElement.clientWidth + 1, 'overflow');
-        click('htColumn');
-        return ok((await save()).saved.querySelector('th[scope=row]')?.textContent === '5');
-    }
-    const uncertain = 'A, B\tC, D\nE, F\tG, H';
-    if (id === 'unclear' || id === 'by-extension') {
-        if (id === 'unclear') {
-            type(uncertain);
-            set(ui,'htCaption','Letters');
-            await until(() => !get('htError').hidden);
-            ok(blocked());
-            set(ui,'htSeparator','tab');
-        } else load(uncertain,'alpha.tsv');
-        await finish(ui);
-        ok(input.value === uncertain && get('htSeparator').value === 'tab');
-        const { saved } = await save(id === 'unclear' ? 'table.html' : 'alpha_table.html');
-        if (id === 'unclear') ok(saved.querySelector('caption')?.textContent === 'Letters');
-        return compare(saved,['A, B','C, D','E, F','G, H']);
-    }
-    if (['side-headings','switch','rotation','recover','alter','multi-dot','replace','erase-paste'].includes(id)) {
-        load(sample,'ink.card.CSV');
-        await finish(ui);
-        if (id === 'recover') {
-            for (const [bad,key] of [[new Uint8Array([190,190]),'characters'],['Name,Count\n1','width'],['','empty']]) {
-                load(bad,'unknown.csv');
-                const text = get('htMessage-'+key).textContent.replace('{row}', '2');
-                await until(() => get('htError').textContent === text, 'recovery');
-                ok(input.value === sample && name.textContent === 'ink.card.CSV');
-                compare((await save('ink.card_table.html')).saved);
-            }
-            return;
-        }
-        if (id === 'replace' || id === 'erase-paste') {
-            const body = 'Year\tTeam\n2018\tJays';
-            const file = id === 'replace';
-            if (file) {
-                load(body, 'jays.tsv');
-                await until(() => name.textContent === 'jays.tsv');
-            } else {
-                type('');
-                type(body);
-                ok(name.hidden);
-            }
-            await finish(ui);
-            return compare((await save(file ? 'jays_table.html' : 'table.html')).saved,['Year','Team','2018','Jays']);
-        }
-        if (id === 'alter') {
-            type(sample.replace('Lilac','Blue'));
-            await finish(ui);
-            return compare((await save('ink.card_table.html')).saved, cells.map(x => x === 'Lilac' ? 'Blue' : x));
-        }
-        if (id === 'multi-dot') return compare((await save('ink.card_table.html')).saved);
-        set(ui, 'htCaption', 'Dye');
-        await finish(ui);
-        await picture(ui);
-        const before = preview.innerHTML;
-        if (id === 'side-headings') click('htColumn');
-        if (id === 'switch') for (const locale of ['es','ar']) await change(ui, locale);
-        if (id === 'rotation') await sizes(ui);
-        ok(input.value === sample && name.textContent === 'ink.card.CSV' && !get('htCode').hidden);
-        ok(get('htCaption').value === 'Dye');
-        const { saved } = await save('ink.card_table.html');
-        if (id === 'side-headings') ok(saved.querySelectorAll('th[scope=row]').length === 2);
-        else ok(before === preview.innerHTML);
-        ok(saved.querySelector('caption').textContent === 'Dye');
-        return compare(saved);
-    }
-    type(sample);
-    await finish(ui);
-    const fault = {
-        jagged: ['width', () => 'One,Two,Three\n1,2'],
-        unfinished: ['quotes', () => 'One,Two\n"item,value'],
-        tall: ['rows', () => 'Rose\n'.repeat(2001)],
-        oversize: ['bytes', () => '雨'.repeat(174763)],
-        long: ['columns', () => Array(129).fill('Indigo').join(',')],
-        many: ['cells', () => '1,2,3,4,5,6,7,8\n'.repeat(1251)]
-    }[id];
-    if (fault) {
-        type(fault[1]());
-        const text = get('htMessage-'+fault[0]).textContent.replace('{row}', '2');
-        await until(() => get('htError').textContent === text, 'recovery');
-        ok(blocked() && !preview.querySelector('table'), 'controls');
-        type(sample);
-        await finish(ui);
-        return compare((await save()).saved);
-    }
-    if (id === 'open-saved') {
-        set(ui, 'htCaption', 'Paint box');
-        await finish(ui);
-        const { markup } = await save();
-        const viewer = await visit(frame, undefined, true);
-        viewer.load(markup, 'sample.html');
-        const pane = viewer.get('htmlPreview');
-        await until(() => pane.srcdoc.includes('Paint box'), 'preview');
-        const content = new DOMParser().parseFromString(pane.srcdoc,'text/html');
-        ok(content.querySelector('caption')?.textContent === 'Paint box');
-        return compare(content);
-    }
-    if (id === 'discard' || id === 'after-discard') {
-        if (id === 'after-discard') {
-            set(ui, 'htCaption', 'Remove this');
-            await finish(ui);
-        }
-        click('htClear');
-        ok(blocked() && doc.activeElement === input && !input.value && !get('htCaption').value);
-        ok(!preview.querySelector('table'));
-        if (id === 'after-discard') {
-            click('htExample');
-            await finish(ui);
-            ok(!(await save()).markup.includes('Remove this'));
+    if(id==='maximum'||id==='larger') {
+        const large=id==='larger';
+        const data=large?'&'.repeat(262144):'ø'.repeat(131072);
+        if(large)mode(ui,true);
+        await read(ui,data);
+        const result=large?'&amp;'.repeat(262144):data;
+        await output(ui,result);
+        await save(ui,large?'yard_encoded.txt':'yard_decoded.txt',result);
+        if(!large) {
+            reveal(ui,'Source');
+            paste('.');
+            await state(ui,'Large');
+            unavailable(ui);
         }
         return;
     }
-    if (id === 'no-permission' || id === 'late-write') {
-        let finishWrite;
-        Object.defineProperty(win.navigator,'clipboard',{ configurable:true, value:{
-            writeText: () => id === 'no-permission' ? Promise.reject(new Error('denied'))
-                : new Promise(done => { finishWrite = done; })
-        } });
-        doc.execCommand = () => false;
-        click('htCopy');
-        if (id === 'late-write') {
-            await until(() => finishWrite, 'copy');
-            type('Make\nCedar');
-            finishWrite();
-            await finish(ui);
-            ok(!get('htCopy').classList.contains('is-copied'), 'copy');
-            return compare((await save()).saved,['Make','Cedar']);
+    if(id==='racing')return interrupted(ui);
+    if(id==='rotate'||id==='read')return layout(ui,id==='rotate');
+    if(id==='save') {
+        load('\ufeffQ\r\n&amp;\r\n&#x3a3;&#9;','pie.one.HTM');
+        await output(ui,'Q\n&\nΣ\t');
+        return save(ui,'pie.one_decoded.txt','Q\r\n&\r\nΣ\t');
+    }
+    if(id==='long'){
+        const data=Array.from({length:3600},(_,i)=>'Row '+i+'\n').join('');
+        load(raw+'\n'+data+'&#38;');
+        const target=cooked+'\n'+data+'&';
+        await output(ui,target);
+        return save(ui,'yard_decoded.txt',target);
+    }
+    if(id==='inert') {
+        const tag='<img src="/quiet-lamp.png"><script type="text/plain">Warm</script><iframe src="/quiet-room"></iframe>';
+        paste(tag.replaceAll('<','&lt;').replaceAll('>','&gt;'));
+        await output(ui,tag);
+        ok(!doc.querySelector('#hdPanel img, #hdPanel iframe, #hdPanel script'),'isolation');
+        ok(!ui.win.performance.getEntriesByType('resource').some(e=>e.name.includes('/quiet-')),'isolation');
+        return;
+    }
+    if(id==='outdated'){
+        await read(ui,'\u0099');
+        await output(ui,'\u0099');
+        mode(ui,true);
+        await state(ui,'Control');
+        unavailable(ui);
+        mode(ui,false);
+        await output(ui,'\u0099');
+        return save(ui,'yard_decoded.txt','\u0099');
+    }
+    await read(ui,raw);
+    await output(ui,cooked);
+    if(id==='focus')return checkKeyboard(ui);
+    if(id==='translate')return translate(ui);
+    if(id==='both-ways'){
+        mode(ui,true);
+        await output(ui,quoted);
+        ok(input.value===raw&&name.textContent==='yard.html');
+        await save(ui,'yard_encoded.txt',quoted);
+        mode(ui,false);
+        await output(ui,cooked);
+        ok(input.value===raw&&name.textContent==='yard.html');
+        return save(ui,'yard_decoded.txt',cooked);
+    }
+    if(id==='drop'){
+        await read(ui,'&#x41;');
+        await output(ui,'A');
+        const dispatch=target=>target.dispatchEvent(new ui.win.DragEvent('drop',{
+            bubbles:true,cancelable:true,dataTransfer:ui.data('&#x42;','bee.txt')
+        }));
+        dispatch(doc.querySelector('h1'));
+        await output(ui,'A');
+        dispatch(doc.querySelector('#hdSourceEditor .cm-content'));
+        await output(ui,'B');
+        ok(name.textContent==='bee.txt');
+        return save(ui,'bee_decoded.txt','B');
+    }
+    if(id==='discard'){
+        mode(ui,true);
+        for(const bad of [errors.unknown,errors.suffix,errors.empty,['\u0089','x.txt','Control']]) {
+            await rejected(ui,bad);
+            ok(input.value===raw&&name.textContent==='yard.html');
+            await output(ui,quoted);
         }
-        await until(() => doc.querySelector('.ht-exports .tool-error')?.getBoundingClientRect().height > 0, 'copy');
-        await picture(ui);
-        return compare((await save()).saved);
+        return save(ui,'yard_encoded.txt',quoted);
     }
-    if (id === 'message-order') {
-        set(ui, 'htCaption', 'Color book');
-        drop(ui, 'ignore','note.txt');
-        await finish(ui);
-        ok(get('htError').textContent === get('htMessage-file').textContent, 'recovery');
-        const { saved } = await save();
-        ok(saved.querySelector('caption').textContent === 'Color book');
-        return compare(saved);
+    if(id==='remove'){
+        click('hdClear');
+        await state(ui,'Ready');
+        unavailable(ui);
+        ok(!input.value&&get('hdClear').disabled&&!get('hdExample').hidden);
+        return;
     }
-    ok(id.startsWith('drop-'), 'initial');
-    const sep = id === 'drop-tab' ? '\t' : ',';
-    const paper = drop(ui, ['Type','Color'].join(sep)+'\n'+['Silk','Cream'].join(sep),
-        'yarn.csv', id === 'drop-away' ? doc.body : input);
-    if (id === 'drop-write') type('Book\nForest');
-    if (id === 'drop-rows') click('htColumn');
-    if (id === 'drop-title') set(ui,'htCaption','Fibers');
-    if (id === 'drop-tab') set(ui,'htSeparator','tab');
-    if (id === 'drop-discard') click('htClear');
-    await paper.arrayBuffer();
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    if (id === 'drop-discard') return ok(!input.value && blocked() && name.hidden);
-    await finish(ui);
-    if (id === 'drop-away') return compare((await save()).saved);
-    if (id === 'drop-write') return compare((await save()).saved,['Book','Forest']);
-    await until(() => name.textContent === 'yarn.csv', 'selection');
-    const { saved } = await save('yarn_table.html');
-    compare(saved, ['Type','Color','Silk','Cream']);
-    if (id === 'drop-rows') ok(saved.querySelector('th[scope=row]').textContent === 'Silk');
-    if (id === 'drop-title') ok(saved.querySelector('caption').textContent === 'Fibers');
-    if (id === 'drop-tab') ok(get('htSeparator').value === 'tab');
+    if(id==='denied'){
+        Object.defineProperty(ui.win.navigator,'clipboard',{value:undefined,configurable:true});
+        doc.execCommand=()=>false;
+        reveal(ui,'Result');
+        click('hdCopy');
+        const alert=()=>get('hdResultPane').querySelector('[role=alert]');
+        await until(alert,'copy');
+        await output(ui,cooked);
+        mode(ui,true);
+        await output(ui,quoted);
+        ok(!alert(),'copy');
+        return;
+    }
+    if(id==='answers'){
+        const list=Array.from(doc.querySelectorAll('#faq details'));
+        ok(list.length===5);
+        for(const row of list){
+            if(!row.open)row.querySelector('summary').click();
+            await until(()=>row.open&&row.querySelector('p').offsetHeight>0,'controls');
+        }
+        const table=doc.querySelector('.hd-symbols');
+        const parent=table.closest('details');
+        if(!parent.open)parent.querySelector('summary').click();
+        await until(()=>table.offsetWidth>0,'controls');
+        const rows=Array.from(table.querySelectorAll('tbody tr'));
+        ok(rows.length===6&&doc.querySelector('.related-tools a[href$="url-encode-decode.html"]'),'labels');
+        await output(ui,cooked);
+        for(const row of rows){
+            const cells=Array.from(row.cells,c=>c.textContent);
+            await read(ui,cells.slice(0,3).join('/'));
+            await output(ui,Array(3).fill(cells[3]).join('/'));
+        }
+        return;
+    }
+    throw Error('controls');
 }
