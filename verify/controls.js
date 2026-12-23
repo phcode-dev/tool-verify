@@ -12,17 +12,17 @@ export function uiFor(frame) {
     const doc = frame.contentDocument;
     const win = doc.defaultView;
     const get = id => doc.getElementById(id);
-    const input = get('htInput');
-    const picker = get('htFile') || get('htmlFileInput');
-    const name = get('htName');
+    const input = get('hdSource');
+    const picker = get('hdFile');
+    const name = get('hdSourceName');
     function click(id) {
         const target = get(id);
         requireThat(target && !target.disabled, 'controls');
         target.click();
     }
-    function data(body, fileName = 'list.csv') {
+    function data(body, fileName = 'yard.html') {
         const transfer = new win.DataTransfer();
-        transfer.items.add(new win.File([body], fileName, { type: fileName.endsWith('.html') ? 'text/html' : 'text/plain' }));
+        transfer.items.add(new win.File([body], fileName, { type: 'text/html' }));
         return transfer;
     }
     function load(body, fileName) {
@@ -34,8 +34,20 @@ export function uiFor(frame) {
         input.value = body;
         input.dispatchEvent(new win.Event('input', { bubbles: true }));
     }
+    function paste(text) {
+        const editor = doc.querySelector('#hdSourceEditor .cm-content');
+        requireThat(editor, 'controls');
+        editor.focus();
+        const transfer = new win.DataTransfer();
+        transfer.setData('text/plain', text);
+        const event = new win.ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: transfer });
+        // Some engines make a new data store for a synthetic clipboard event.
+        if (!event.clipboardData?.getData('text/plain')) event.clipboardData?.setData('text/plain', text);
+        requireThat(event.clipboardData?.getData('text/plain') === text, 'events');
+        requireThat(!editor.dispatchEvent(event), 'events');
+    }
     // Keep downloads in memory and capture the bytes linked by the generated anchor.
-    async function save(expectedName = 'table.html') {
+    async function download(id, expectedName, contents) {
         const urls = new Map();
         const create = win.URL.createObjectURL, link = win.HTMLAnchorElement.prototype;
         const previous = link.click;
@@ -48,18 +60,13 @@ export function uiFor(frame) {
         link.click = function () {
             if (this.download) result = { bytes: urls.get(this.href), name: this.download };
         };
-        try { click('htDownload'); }
+        try { click(id); }
         finally {
             link.click = previous;
             win.URL.createObjectURL = create;
         }
         requireThat(result?.name === expectedName, 'labels');
-        requireThat(result.bytes?.type.startsWith('text/html'));
-        const markup = await result.bytes.text();
-        requireThat(/^<!doctype html>/i.test(markup), 'preview');
-        const saved = new DOMParser().parseFromString(markup, 'text/html');
-        requireThat(saved.querySelectorAll('table').length === 1 && !saved.querySelector('script'), 'preview');
-        return { markup, saved };
+        requireThat(result.bytes && await result.bytes.text() === contents);
     }
-    return { frame, doc, win, get, input, picker, name, click, data, load, type, save };
+    return { frame, doc, win, get, input, picker, name, click, data, load, type, paste, download };
 }

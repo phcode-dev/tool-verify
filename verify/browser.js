@@ -1,19 +1,49 @@
 import { cases, pages } from './plan.js';
-import { visit } from './entry.js';
+import { until, requireThat } from './controls.js';
+import { openEarly, visit, state } from './entry.js';
 import { inspect } from './locales.js';
 import { task } from './journeys.js';
-const frame = document.querySelector('iframe');
 
+const frame = document.querySelector('iframe');
+let current;
 async function check(item) {
-    const ui = await visit(frame, item.pause);
-    if (Number.isInteger(item.pause)) return;
-    if (item.lang) return inspect(ui, item.lang);
-    await task(ui, item);
+    if (item.order) {
+        current = await openEarly(frame, item);
+        return;
+    }
+    if (item.id === 'no-highlighter') {
+        current.type('<p>Fig &euro;</p>');
+        await state(current,'Changed');
+        current.click('hdShowResult');
+        requireThat(!current.get('hdResult').hidden && current.get('hdResult').readOnly);
+        return current.download('hdDownload','Aster_decoded.txt','<p>Fig €</p>');
+    }
+    if (item.locale) {
+        if (!current) {
+            current = await visit(frame);
+            current.load('<dl><dt>Sun</dt><dd>High</dd></dl>', 'orchard.htm');
+            await state(current, 'Unchanged');
+            await until(() => current.doc.querySelector('#hdSourceEditor .cm-content'));
+        }
+        return inspect(current,item.locale);
+    }
+    current = null;
+    if (item.id === 'tour') {
+        for (const target of pages) {
+            const translated = await visit(frame,target);
+            await until(() => translated.doc.querySelector('#hdSourceEditor .cm-content'));
+            await task(translated,item);
+        }
+        return;
+    }
+    const app = await visit(frame);
+    await until(() => app.doc.querySelector('#hdSourceEditor .cm-content'));
+    return task(app, item);
 }
 
 // Visit only the first part of the published form. No module has started yet.
 // The last edit may intentionally leave an empty draft.
-async function immediateInput(page, filename, independent) {
+async function immediateInput(page, filename) {
     const response = await fetch(page.path);
     if (!response.ok) throw Error('initial');
     const source = await response.text();
@@ -51,12 +81,6 @@ async function immediateInput(page, filename, independent) {
             box.dispatchEvent(new w.Event('input', { bubbles: true }));
             if (open.files.length || box.value !== value) throw Error('selection');
         }
-        if (independent) {
-            pick('letter.docx');
-            box.value = 'Apricot';
-            box.dispatchEvent(new w.Event('input', { bubbles: true }));
-            if (open.files[0]?.name !== 'letter.docx') throw Error('selection');
-        }
         pick(filename);
         d.close();
     } finally {
@@ -65,8 +89,8 @@ async function immediateInput(page, filename, independent) {
 }
 
 async function runVisit(item) {
-    if (item.id === 'start-grid') {
-        for (const route of pages) await immediateInput(route, 'draft.csv', false);
+    if (item.id === 'load-then-write') {
+        for (const route of pages) await immediateInput(route, 'draft.htm');
     }
     return check(item);
 }

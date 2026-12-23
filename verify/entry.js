@@ -1,58 +1,67 @@
 import { pages } from './plan.js';
-import { uiFor, requireThat as ok, until } from './controls.js';
+import { uiFor, requireThat, until } from './controls.js';
 
-export const sample = 'Color,Hex\nLilac,008\nPlum,015';
-export const cells = ['Color','Hex','Lilac','008','Plum','015'];
-
-export function grid(root) {
-    return Array.from(root.querySelectorAll('th,td'), cell => {
-        const copy = cell.cloneNode(true);
-        for (const br of copy.querySelectorAll('br')) br.replaceWith('\n');
-        return copy.textContent;
-    });
-}
-
-export function compare(root, expected = cells) {
-    ok(JSON.stringify(grid(root)) === JSON.stringify(expected), 'preview');
-}
-
-export const finish = ui => until(() => !ui.get('htDownload').disabled && ui.get('htPreview').querySelector('table'), 'preview');
-
-export async function picture(ui) {
-    ui.click('htCodeBtn');
-    await until(() => !ui.get('htCode').hidden && ui.doc.querySelector('#htCode .cm-content'), 'controls');
-}
-
-export async function visit(frame, pause, viewer = false) {
+export async function visit(frame, page = pages[0], before) {
     localStorage.removeItem('phcode-language');
-    const destination = viewer ? '/tools/html-viewer.html' : pages[0].path;
     const old = frame.contentDocument;
     frame.width = 390;
-    frame.height = 826;
-    frame.src = destination;
+    frame.height = 840;
+    frame.src = page.path;
+    return ready(frame, old, page, before);
+}
+export async function ready(frame, old, page, before) {
     await until(() => {
         const doc = frame.contentDocument;
-        return doc && doc !== old && doc.location.pathname === destination && doc.querySelector('footer') &&
-            doc.getElementById(viewer ? 'htmlFileInput' : 'htInput');
+        return doc && doc !== old && doc.location.pathname === page.path &&
+            doc.querySelector('footer') && doc.getElementById('hdClear');
     }, 'navigation');
     const ui = uiFor(frame);
-    if (Number.isInteger(pause)) {
-        await until(async () => (await fetch('/waiting/'+pause)).ok, 'startup-timeout');
+    if (before) await before(ui);
+    await until(() => ui.doc.readyState === 'complete' &&
+        !ui.get('hdExample').disabled, 'load-timeout');
+    requireThat(ui.doc.documentElement.lang.toLowerCase() === page.lang &&
+        ui.doc.querySelector('[rel=canonical]').href === 'https://phcode.dev'+(page.canonical || page.path), 'page-language');
+    return ui;
+}
+export const waitSlot = i => until(async () => (await fetch('/waiting/'+i)).ok, 'startup-timeout');
+export async function release(i) {
+    requireThat((await fetch('/resume/'+i)).ok, 'events');
+}
+export function state(ui, name) {
+    return until(() => ui.get('hdPanel').dataset.state === name, 'preview');
+}
+
+export async function openEarly(frame, test) {
+    const red = 'Lemon &amp; lime';
+    const blue = '&sect; Forty';
+    const { slot, order } = test;
+    const first = pages[0];
+    const route = slot === 0 ? { ...first, canonical:first.path, path:'/outage'+first.path } : first;
+    const ui = await visit(frame, route, async api => {
+        await waitSlot(slot);
         try {
-            ok(ui.get('htExample').disabled && ui.get('htDownload').disabled, 'initial');
-            if (pause === 0) ui.load(sample,'first.csv');
-            else ui.type(sample);
-        } finally {
-            ok((await fetch('/resume/'+pause)).ok, 'events');
+            await until(() => Array.from(api.doc.querySelectorAll('link[rel=stylesheet]')).every(link => link.sheet));
+            requireThat(api.picker.labels[0].getBoundingClientRect().height >= 44, 'bounds');
+            requireThat(api.get('hdExample').disabled, 'controls');
+            for (const input of order) {
+                if (input === 'o') api.load(red, 'Aster.HTM');
+                else api.type(input === 't' ? blue : '');
+            }
+            requireThat(api.picker.files.length === Number(order.endsWith('o')), 'selection');
+        } finally { await release(slot); }
+        if (!slot) {
+            await waitSlot(5);
+            await release(5);
         }
-    }
-    await until(() => ui.doc.readyState === 'complete' && (viewer || !ui.get('htExample').disabled), 'load-timeout');
-    ok(ui.doc.querySelector('[rel=canonical]').href === 'https://phcode.dev' + destination, 'page-language');
-    if (Number.isInteger(pause)) {
-        await finish(ui);
-        compare(ui.get('htPreview'));
-        ok(ui.input.value === sample);
-        if (!pause) ok(ui.name.textContent === 'first.csv', 'labels');
+    });
+    const opened = order.endsWith('o'), blank = order.endsWith('x');
+    await state(ui, blank ? 'Ready' : 'Changed');
+    requireThat(ui.input.value === (opened ? red : blank ? '' : blue));
+    requireThat(ui.name.textContent === (opened ? 'Aster.HTM' : 'source.txt'),'labels');
+    if (blank) {
+        requireThat(ui.get('hdCopy').disabled && ui.get('hdDownload').disabled, 'controls');
+    } else {
+        requireThat(ui.get('hdResult').value === (opened ? 'Lemon & lime' : '§ Forty'));
     }
     return ui;
 }
