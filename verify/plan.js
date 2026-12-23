@@ -1,80 +1,20 @@
-export const pages = [
-    {
-        "lang": "en",
-        "path": "/tools/docx-markdown-converter.html",
-        "delays": [
-            "/assets/tool-docx-markdown-converter-Dg0KlJdO.js",
-            "/assets/tool-docx-markdown-converter-Dg0KlJdO.js",
-            "/assets/tool-docx-markdown-converter-Dg0KlJdO.js"
-        ]
-    },
-    {
-        "lang": "de",
-        "path": "/tools/de/docx-markdown-converter.html"
-    },
-    {
-        "lang": "es",
-        "path": "/tools/es/docx-markdown-converter.html"
-    },
-    {
-        "lang": "fr",
-        "path": "/tools/fr/docx-markdown-converter.html"
-    },
-    {
-        "lang": "pt-br",
-        "path": "/tools/pt-br/docx-markdown-converter.html"
-    }
+const app = '/assets/builder-tool-svg-to-png-BMEKe_VP.js';
+export const pages = [{ lang: 'en', delays:[app,app,app,app,app], path: '/tools/svg-to-png.html' }];
+
+const paths = ['clipboard', 'picker', 'drag'];
+const interactions = [
+    'sample-art', 'switch-paper', 'change-drawing', 'keep-last-picture', 'mixed-markup',
+    'legacy-drawing', 'drop-zone', 'raster-input', 'empty-workspace', 'pixel-limits', 'focus-cycle'
 ];
+
 export const cases = [
-    {
-        "id": "picker-at-load"
-    },
-    {
-        "id": "typing-order",
-        "page": 3
-    },
-    {
-        "id": "read-en",
-        "page": 0
-    },
-    {
-        "id": "read-de",
-        "page": 1
-    },
-    {
-        "id": "read-es",
-        "page": 2
-    },
-    {
-        "id": "read-fr",
-        "page": 3
-    },
-    {
-        "id": "read-pt-br",
-        "page": 4
-    },
-    {
-        "id": "protect-work",
-        "page": 3
-    },
-    {
-        "id": "replace-draft",
-        "page": 2
-    },
-    {
-        "id": "cells",
-        "page": 3
-    }
+    ...paths.flatMap(path => ['clear', 'paper'].flatMap(surface => ['original', 'double'].map(scale => ({
+        id: [path, surface, scale].join('-'), path, paper: surface === 'paper', width: scale === 'double' ? 128 : 64
+    })))),
+    ...interactions.map(id => ({ id }))
 ];
 
+// Check the first interaction on a fresh document before any other case.
+cases.unshift({ id:'pending-picker' }, { id:'paste-at-start' }, { id:'ready-actions' });
 
-// Allow only reviewed workers from this page on the snapshot server.
-for (const route of pages) route.workers = ["/assets/html-to-markdown-worker-B-LCVmwM.js","/assets/worker-CuaYDNGh.js"];
-for (const route of pages) route.workers.push('/assets/image-converter-contract-CzL4jBrJ.js', '/assets/underline-DSTmuuQC.js');
-pages[0].documentSamples = true;
-pages[0].workerImports = {
-    '/assets/worker-CuaYDNGh.js': [
-        '/assets/image-converter-contract-CzL4jBrJ.js',
-        '/assets/underline-DSTmuuQC.js'
-    ]
-};
+cases.splice(3, 0, { id: 'revise-at-load' });
