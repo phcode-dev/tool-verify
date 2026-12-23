@@ -1,5 +1,5 @@
 // One direction is served in each run.
-export const slug = 'csv-to-json';
+export const slug = 'json-to-csv';
 const app = '/assets/tool-csv-json-Btr4Y1ff.js';
 const editor = '/assets/json-code-editor-CFvGZkVZ.js';
 export const toJson = slug === 'csv-to-json';

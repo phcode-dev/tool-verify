@@ -6,16 +6,35 @@ import { openPage, locale, help } from './locales.js';
 
 const frame = document.querySelector('iframe');
 const start = { 'welcome-file':welcome, 'plain-input':basic, 'edit-order':order, 'early-actions':boot, 'help-and-files':help };
-let sample;
+let sample, session;
 async function check(item) {
-    if (start[item.id]) return start[item.id](frame);
+    if (start[item.id]) {
+        session = undefined;
+        return start[item.id](frame);
+    }
     if (item.entry) {
         sample ??= await openPage(frame);
         return convert(sample, item);
     }
-    const ui = await openPage(frame);
-    if (item.code) return locale(ui, item.code);
-    return journeys[item.id](ui);
+    sample = undefined;
+    // A fresh page is essential for navigation, permissions and counting
+    // events. Use the visitor's Clear action for repeated conversions.
+    if (['clean-navigation','copy-declined','data-boundary'].includes(item.id)) {
+        session = undefined;
+        return journeys[item.id](await openPage(frame));
+    }
+    if (!session) session = await openPage(frame);
+    else {
+        if (session.d.documentElement.lang !== 'en') await session.language('en');
+        session.click('ClearBtn');
+        session.select('Delimiter',',');
+        frame.width = 390;
+        frame.height = 850;
+        if (session.val('Input') || session.val('Output') || !session.get('DownloadBtn').disabled ||
+            !session.get('CopyBtn').disabled || session.rows().length) throw Error('reset');
+    }
+    if (item.code) return locale(session, item.code);
+    return journeys[item.id](session);
 }
 
 // Visit only the first part of the published form. No module has started yet.
@@ -68,7 +87,7 @@ async function immediateInput(page, filename, independent) {
 
 async function runVisit(item) {
     if (item.id === 'edit-order') {
-        for (const route of pages) await immediateInput(route, 'draft.csv', false);
+        for (const route of pages) await immediateInput(route, 'draft.json', false);
     }
     return check(item);
 }
