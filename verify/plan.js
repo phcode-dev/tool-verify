@@ -1,31 +1,11 @@
-export const slug = 'html-viewer';
-export const checking = slug === 'html-validator';
-const startup = ['file','edit','file-edit','file-erase','edit-file'];
-const delays = startup.map(() => '/assets/tool-html-viewer-cp6idHgx.js');
-if (checking) delays.push({ missing: '/assets/unused.js' }, { missing: '/assets/html-highlight-worker-B0cOuCMP.js' },
-    '/strings/translated/pages/tools/html-validator/es.json');
-export const pages = ['en','de','es','fr','pt-br'].map(lang => ({
-    lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + slug + '.html',
-    workers: ['/assets/html-highlight-worker-B0cOuCMP.js'], delays
+export const slug = 'color-palette-generator';
+const pack = code => '/strings/translated/pages/tools/' + slug + '/' + code + '.json';
+export const pages = ['en','es','fr','de','pt-br'].map(lang => ({
+    path:'/tools/' + (lang === 'en' ? '' : lang + '/') + slug + '.html',
+    lang, delays:[pack('es'),pack('fr')]
 }));
-export const cases = startup.map((order,index) => ({ id:'before-'+order, order, index }));
-if (checking) {
-    cases.splice(1,0,{id:'retry-check'},{id:'text-only'});
-    cases.push({id:'early-notice'});
+export const cases = [{id:'copy-while-loading'}, {id:'choose-while-loading'}];
+for (const count of [3,5,6,10,12]) for (const kind of ['css','tokens','tailwind']) {
+    cases.push({id:kind+'-'+count, count, kind});
 }
-for (const wrap of ['page','piece']) {
-    for (const method of ['open','paste']) {
-        for (const kind of checking ? ['good','clash','nest','parent','repeated'] : ['live','step']) {
-            cases.push({ id:[wrap,method,kind].join('-'), wrap, method, kind });
-        }
-    }
-}
-const other = checking ? ['replace','twice','translate','seek','encoding','no-execution','size','to-preview',
-    'export','copy-denied','blank','focus','addresses','boundaries','limit-list'] :
-    ['translate','untouched','late-file','undo','wide-line','encoding','viewport','scripts','anchors'];
-for (const id of other) cases.push({ id });
-if (checking) {
-    for (const target of pages.slice(1)) cases.push({ id: 'to-preview-'+target.lang, target });
-}
-const languages = 'ar bg cs da de el en-gb es fa-ir fi fr gl hi hr hu id it ja ko lv ml nb nl pl pt-br pt-pt ro ru sk sr sv tr uk ur zh-cn zh-tw';
-for (const locale of languages.split(' ')) cases.push({ id:'lang-'+locale, locale });
+for (const id of ['change-language','finish-typing','change-export','default-route','photo-link','grow-shrink']) cases.push({id});
