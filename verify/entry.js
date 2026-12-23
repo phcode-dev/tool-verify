@@ -1,15 +1,12 @@
+import { waitForHold } from './navigation.js';
 import { pages } from './plan.js';
-import { controls, expect, pause, until } from './controls.js';
+import { controls, expect, until } from './controls.js';
 import { translated } from './locales.js';
 
 async function hold(slot, action) {
-    const end = Date.now() + 9000;
-    while (true) {
-        const response = await fetch('/waiting/' + slot);
-        if (response.status === 204) break;
-        expect(response.status === 409 && Date.now() < end, 'initial');
-        await pause(20);
-    }
+    // The case already has a 30 second deadline. Confirm that the request
+    // reached the server before checking the controls behind the hold.
+    await waitForHold(slot, 25000);
     try {
         await action();
     } finally {
