@@ -1,72 +1,58 @@
-export function requireThat(value, reason = 'sync') {
-    if (!value) throw Error(reason);
+export function ensure(ok, message='sync') {
+    if (!ok) throw Error(message);
 }
-export async function until(condition, reason = 'action-timeout') {
-    const deadline = Date.now() + 15800;
-    while (!await condition()) {
-        requireThat(Date.now() < deadline, reason);
-        await new Promise(resolve => setTimeout(resolve, 32));
+export async function waitFor(predicate, message='action-timeout') {
+    const end = Date.now() + 14000;
+    while (!await predicate()) {
+        ensure(Date.now() < end, message);
+        await new Promise(resolve => setTimeout(resolve, 33));
     }
 }
-export function uiFor(frame) {
-    const doc = frame.contentDocument;
-    const win = doc.defaultView;
-    const get = id => doc.getElementById(id);
-    const input = get('hvInput') || get('htmlInput');
-    const picker = get('hvFile') || get('htmlFileInput');
-    const name = get('hvName') || get('sourceFilename');
-    function click(id) {
-        const target = get(id);
-        requireThat(target && !target.disabled, 'controls');
-        target.click();
+
+export async function download(anchor) {
+    ensure(anchor.download && anchor.href.startsWith('blob:'), 'selection');
+    const file = await fetch(anchor.href);
+    ensure(file.ok, 'selection');
+    return new Uint8Array(await file.arrayBuffer());
+}
+export function equal(a,b) {
+    ensure(a.length && a.length === b.length && a.every((v,i)=>v === b[i]), 'sync');
+}
+export async function inspect(bytes, width, height) {
+    const picture = new Image();
+    picture.src = URL.createObjectURL(new Blob([bytes]));
+    try {
+        await picture.decode();
+        ensure(picture.naturalWidth === width && picture.naturalHeight === height, 'bounds');
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const pen = canvas.getContext('2d');
+        pen.drawImage(picture,0,0);
+        return (x,y) => pen.getImageData(x,y,1,1).data;
+    } finally { URL.revokeObjectURL(picture.src); }
+}
+
+// The runner constructs only small, stored archives with no ZIP64 offsets.
+export function entries(data) {
+    const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    const word = i => view.getUint16(i,true);
+    const long = i => view.getUint32(i,true);
+    ensure(long(data.length-22)===0x06054b50, 'preview');
+    const count = word(data.length-12);
+    ensure(count>0 && count<=8, 'preview');
+    const result = new Map();
+    let cursor = long(data.length-6);
+    for (let index=0; index<count; index++) {
+        ensure(long(cursor)===0x02014b50 && word(cursor+10)===0, 'preview');
+        const start = long(cursor+42);
+        const length = long(cursor+24);
+        const name = new TextDecoder().decode(data.slice(cursor+46,cursor+46+word(cursor+28)));
+        const payload = start+30+word(start+26)+word(start+28);
+        ensure(long(start)===0x04034b50 && payload+length<=cursor && !result.has(name), 'preview');
+        result.set(name,data.slice(payload,payload+length));
+        cursor+=46+word(cursor+28)+word(cursor+30)+word(cursor+32);
     }
-    function data(body, fileName = 'blue.html') {
-        const transfer = new win.DataTransfer();
-        transfer.items.add(new win.File([body], fileName, { type: 'text/html' }));
-        return transfer;
-    }
-    function load(body, fileName) {
-        picker.files = data(body, fileName).files;
-        picker.dispatchEvent(new win.Event('change', { bubbles: true }));
-    }
-    function type(body) {
-        requireThat(!input.disabled && !input.readOnly && !input.hidden, 'controls');
-        input.value = body;
-        input.dispatchEvent(new win.Event('input', { bubbles: true }));
-    }
-    function paste(text) {
-        const editor = doc.querySelector('.cm-content');
-        requireThat(editor, 'controls');
-        editor.focus();
-        const transfer = new win.DataTransfer();
-        transfer.setData('text/plain', text);
-        const event = new win.ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: transfer });
-        // Some engines make a new data store for a synthetic clipboard event.
-        if (!event.clipboardData?.getData('text/plain')) event.clipboardData?.setData('text/plain', text);
-        requireThat(event.clipboardData?.getData('text/plain') === text, 'events');
-        requireThat(!editor.dispatchEvent(event), 'events');
-    }
-    // Keep downloads in memory and capture the bytes linked by the generated anchor.
-    async function download(id, expectedName, contents) {
-        const urls = new Map();
-        const create = win.URL.createObjectURL, link = win.HTMLAnchorElement.prototype;
-        const previous = link.click;
-        let result;
-        win.URL.createObjectURL = blob => {
-            const key = create.call(win.URL, blob);
-            urls.set(key, blob);
-            return key;
-        };
-        link.click = function () {
-            if (this.download) result = { bytes: urls.get(this.href), name: this.download };
-        };
-        try { click(id); }
-        finally {
-            link.click = previous;
-            win.URL.createObjectURL = create;
-        }
-        requireThat(result?.name === expectedName, 'labels');
-        requireThat(result.bytes && await result.bytes.text() === contents);
-    }
-    return { frame, doc, win, get, input, picker, name, click, data, load, type, paste, download };
+    ensure(cursor===data.length-22, 'preview');
+    return result;
 }

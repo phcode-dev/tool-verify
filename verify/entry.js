@@ -1,70 +1,85 @@
-import { pages, checking } from './plan.js';
-import { uiFor, requireThat, until } from './controls.js';
+import { waitFor, ensure, download } from './controls.js';
+import { pages } from './plan.js';
 
-export async function visit(frame, page = pages[0], before) {
+// Generated test patterns: four quadrants on a rotated 60 by 40 grid,
+// transparent orange and an alternating two-frame WebP.
+const samples = {
+    "jpg": "/9j/4QA+RXhpZgAASUkqAAgAAAACAA4BAgAQAAAAJgAAABIBAwABAAAABgAAAAAAAABQaWVyLTQxLW1hcmtlcgAA/+AAEEpGSUYAAQEAAAEAAQAA/9sAQwABAQEBAQEBAQEBAQEBAQECAgEBAQEDAgICAgMDBAQDAwMDBAQGBQQEBQQDAwUHBQUGBgYGBgQFBwcHBgcGBgYG/9sAQwEBAQEBAQEDAgIDBgQDBAYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYG/8AAEQgAKAA8AwERAAIRAQMRAf/EABkAAQADAQEAAAAAAAAAAAAAAAAGCAkHCv/EADMQAAEAAg0LBQAAAAAAAAAAAAAGFwIDBRESExllZ6Wn4+UBBwgUFjY3g4WztAkhJTIz/8QAGgEBAAMBAQEAAAAAAAAAAAAAAAgJCgcFC//EAD4RAAEAAgoOBwkAAAAAAAAAAAAEEgIDBgkTGmeEpeUHFBUXGTM4ZGajpLTj5AERNzmDs7UFChYYISIjJDT/2gAMAwEAAhEDEQA/AM1zSwVXgAAEsQbely+f2WZCd8VyN3QTTfkYsYemO8DcrPvTUwsIZdzaQAAAACp5tgPnPgAAEsQbely+f2WZCd8VyN3QTTfkYsYemO8DcrPvTUwsIZdzaQAAAAC8EkpT/ZViRJCNGSZ01VJjXwcmkOycyJJSn+yrEhGjJM6aqkYOTSHZOZEkpT/ZViQjRkmdNVSMHJpDsnMkbS703VRI86GcNc20Oz0V8OrvVI6PbWLR+uvM4MGOhfXK/Be9n38nPLK3vAvzWuBSnA/AVoW+p+e6kPBwDYwScVc5pWWgVMYxVWW+vUr0+y59xeDX9rtdmuGu1cXr/SVtOGtxj0oH9CyVBwdtQuIZrqKfasux4mraequvCG1/DMtZwzpcaCk0pmqgraequvBfwzLWcMRoKTSmaqCtp6q68F/DMtZwxGgpNKZqoK2nqrrwX8My1nDEaCk0pmqj0QFHZNQAAA4XpK8FE06d57QdSsLdpiH4nlNhBl8nyKnRzPf0UyjJ7GU0AAAAG6BVubmAAADhekrwUTTp3ntB1Kwt2mIfieU2EGXyfIqdHM9/RTKMnsZTQAAAAf/Z",
+    "png": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoAgMAAADf1XFsAAAANmVYSWZJSSoACAAAAAIADgECABAAAAAmAAAAEgEDAAEAAAAGAAAAAAAAAFBpZXItNDEtbWFya2VyAACRtzJ8AAAADFBMVEUgYOD6NjbyyQUW1BStgz2fAAAAHklEQVQoz2NggADWUAhgGOWTxl8FAev/Q8AonzQ+AE+wJQhctAKdAAAAAElFTkSuQmCC",
+    "webp": "UklGRpwAAABXRUJQVlA4WAoAAAAIAAAAOwAAJwAAVlA4TEAAAAAvO8AJAB8gECACnMhy61Aggsjc/lATTCAkIJLsg/lWzn88QRUdFDWSpKxENrlHEnEE7DOi/xOw8UpcHIQ5cHEARVhJRjYAAABJSSoACAAAAAIADgECABAAAAAmAAAAEgEDAAEAAAAGAAAAAAAAAFBpZXItNDEtbWFya2VyAAA=",
+    "clear": "UklGRioAAABXRUJQVlA4TB0AAAAvO8AJEA8wgAM/GfMf8CCTtsn8i66FnRH9j2rwGwA=",
+    "motion": "UklGRtQAAABXRUJQVlA4WAoAAAACAAAAFwAAFwAAQU5JTQYAAAD/////AABBTk1GTgAAAAAAAAAAABcAABcAAFAAAAJWUDggNgAAABADAJ0BKhgAGAA+kUKcSiWjoqGoCACwEgllAHYAAICgoAD+75rH/WoXbeR//8K1vZ7A9RwAAEFOTUZSAAAAAAAAAAAAFwAAFwAAUAAAAFZQOCA6AAAAFAMAnQEqGAAYAD6RQpxKAoCAAAEgllAMz+gH4AAEGUEAAP7e1j/82BXNc+/3/+We8xu9q8i/AAAAAA=="
+};
+export const pattern = (kind,name) => new File([Uint8Array.from(atob(samples[kind]), c=>c.charCodeAt(0))],
+    name || 'pier.'+kind, { type: kind==='jpg'?'image/jpeg':kind==='png'?'image/png':'image/webp' });
+
+export async function drawing(name='kite.png', width=76, height=48, detail=true) {
+    const canvas=document.createElement('canvas');
+    canvas.width=width;
+    canvas.height=height;
+    const pen=canvas.getContext('2d');
+    pen.fillStyle='#f1f1f1'; pen.fillRect(0,0,width,height);
+    if (detail) {
+        pen.fillStyle='#ee1133'; pen.fillRect(0,0,width/8,height);
+        pen.fillStyle='#22ee55'; pen.fillRect(width/4,0,width/2,height/6);
+        pen.clearRect(width*0.4,height*0.4,width/5,height/5);
+    }
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve));
+    ensure(blob,'initial');
+    return new File([blob],name,{type:'image/png'});
+}
+
+export async function open(frame, route=pages[0], width=390) {
     localStorage.removeItem('phcode-language');
-    localStorage.removeItem('phoenix-html-viewer-preview:v1');
-    const old = frame.contentDocument;
-    frame.width = 390;
-    frame.height = 840;
-    frame.src = page.path;
-    return ready(frame, old, page, before);
-}
-export async function ready(frame, old, page, before) {
-    await until(() => {
-        const doc = frame.contentDocument;
-        return doc && doc !== old && doc.location.pathname === page.path &&
-            doc.querySelector('footer') && doc.getElementById(checking ? 'hvClear' : 'clearBtn');
-    }, 'navigation');
-    const ui = uiFor(frame);
-    if (before) await before(ui);
-    await until(() => ui.doc.readyState === 'complete' &&
-        !ui.get(checking ? 'hvExample' : 'loadSampleBtn').disabled, 'load-timeout');
-    requireThat(ui.doc.documentElement.lang.toLowerCase() === page.lang &&
-        ui.doc.querySelector('[rel=canonical]').href === 'https://phcode.dev'+page.path, 'page-language');
-    return ui;
-}
-export const waitSlot = i => until(async () => (await fetch('/waiting/'+i)).ok, 'startup-timeout');
-export async function release(i) {
-    requireThat((await fetch('/resume/'+i)).ok, 'events');
-}
-export function state(ui, name) {
-    return until(() => ui.get('hvPanel').dataset.state === name, 'preview');
-}
-export function rendered(ui, token) {
-    return until(() => ui.get('htmlPreview').srcdoc.includes(token) &&
-        !ui.get('previewViewport').hidden && !ui.get('phoenixEditorBtn').hidden, 'preview');
-}
-export async function opening(frame, item) {
-    const picked = checking ? '<p id="r">Red</p><p id="r">Rose</p>' : '<p>Lake view</p>';
-    const typed = '<p>Hillside</p>';
-    const { order, index } = item;
-    const lastFile = order === 'file' || order === 'edit-file';
-    const erased = order === 'file-erase';
-    const data = lastFile ? picked : erased ? '' : typed;
-    const ui = await visit(frame, pages[0], async api => {
-        await waitSlot(index);
-        try {
-            // Firefox can finish parsing before the styles controlling the tap target arrive.
-            await until(() => [...api.doc.querySelectorAll('link[rel=stylesheet]')].every(link => link.sheet), 'load-timeout');
-            requireThat(api.get(checking ? 'hvExample' : 'loadSampleBtn').disabled, 'controls');
-            requireThat(api.picker.labels[0]?.getBoundingClientRect().height >= 44, 'bounds');
-            if (order.startsWith('file')) api.load(picked, 'Hill.HTM');
-            if (order !== 'file') api.type(typed);
-            if (erased) api.type('');
-            if (order === 'edit-file') api.load(picked, 'Hill.HTM');
-            requireThat(api.picker.files.length === Number(lastFile), 'selection');
-        } finally { await release(index); }
-        if (checking && index === 0) {
-            for (const slot of [5, 6]) { await waitSlot(slot); await release(slot); }
+    const old=frame.contentDocument;
+    frame.width=width;
+    frame.height=850;
+    frame.src=route.path;
+    await waitFor(()=>frame.contentDocument!==old && frame.contentDocument?.location.pathname===route.path &&
+        frame.contentDocument?.readyState==='complete' && frame.contentDocument?.querySelector('#resizeChoose:enabled'),'load-timeout');
+    const doc=frame.contentDocument, win=frame.contentWindow;
+    const control = part=>doc.getElementById('resize'+part);
+    ensure(doc.documentElement.lang.toLowerCase()===route.lang.toLowerCase() &&
+        doc.querySelector('link[rel=canonical]').href==='https://phcode.dev'+route.path,'page-language');
+    const list=()=>[...control('List').querySelectorAll('li')];
+    const idle=()=>!control('Choose').disabled;
+    async function attach(files,expected=files.length,via='browse') {
+        const box=new win.DataTransfer();
+        // Use the same window as the file picker, as a native selection would.
+        for(const f of files) box.items.add(new win.File([f],f.name,{type:f.type}));
+        if(via==='drop') {
+            const zone=control('Workbench');
+            const event=new win.Event('drop',{bubbles:true,cancelable:true});
+            Object.defineProperty(event,'dataTransfer',{value:box});
+            zone.dispatchEvent(event);
+        } else {
+            const picker=control('Input');
+            picker.files=box.files;
+            picker.dispatchEvent(new win.Event('change',{bubbles:true}));
         }
-    });
-    if (checking) {
-        await state(ui, index === 0 ? 'Failed' : erased ? 'Ready' : lastFile ? 'Findings' : 'Clean');
-        if (index) await until(() => ui.doc.querySelector('.cm-content'));
-    } else if (!erased) await rendered(ui, data);
-    await until(() => ui.input.value === data);
-    requireThat((ui.name.textContent === 'Hill.HTM') === lastFile, 'labels');
-    if (erased) requireThat(ui.get(checking ? 'hvDownload' : 'downloadHtmlBtn').disabled, 'controls');
-    return ui;
+        await waitFor(()=>idle() && list().length===expected,'selection');
+    }
+    function set(part,value) {
+        const field=control(part);
+        field.value=String(value);
+        field.dispatchEvent(new win.Event('input',{bubbles:true}));
+    }
+    function size(width,height='',crop=false) {
+        doc.querySelector('input[name="resizeMode"][value="'+(crop?'crop':'fit')+'"]').click();
+        set('Width',width);
+        set('Height',height);
+    }
+    async function save() {
+        const a=control('Download');
+        ensure(!control('Submit').disabled && !control('Submit').hidden,'controls');
+        control('Submit').click();
+        await waitFor(idle,'action-timeout');
+        ensure(!a.hidden && a.download,'preview');
+        return download(a);
+    }
+    async function clear() {
+        control('Clear').click();
+        await waitFor(()=>!list().length && !control('Download').hasAttribute('href'),'reset');
+    }
+    return {frame,win,doc,control,list,idle,attach,size,save,set,clear};
 }
