@@ -1,11 +1,12 @@
 export const slug = 'json-compare';
-const entry = '/assets/tool-json-compare-DFpwY7YI.js';
+const entry = '/assets/tool-json-compare-BPLAyBEC.js';
 const editor = '/assets/json-code-editor-CT8081VE.js';
 const worker = '/assets/json-compare-worker-DngpOQNJ.js';
 
 // The runner holds each of these requests once, in order. The first visit
 // uses /outage so a failed dynamic import cannot affect later WebKit visits.
-const delays = [entry, {missing:editor}, entry, entry, entry, entry, entry];
+export const frenchBundle = '/strings/translated/pages/tools/' + slug + '/fr.json';
+const delays = [entry, {missing:editor}, entry, entry, entry, entry, entry, frenchBundle];
 export const pages = ['en','es','pt-BR','de','fr'].map(lang => ({
     lang, path:'/tools/' + (lang === 'en' ? '' : lang.toLowerCase() + '/') + slug + '.html',
     workers:[worker], delays
@@ -21,6 +22,7 @@ add('early', {hold:3, first:'Changed'});
 add('supersede', {hold:4});
 add('fallback', {hold:5});
 add('startup', {hold:6});
+add('early-locale', {page:pages.find(page=>page.lang==='fr'), bundleHold:7});
 
 for (const first of ['Original','Changed']) {
     for (const via of ['file','drop','paste']) {

@@ -129,6 +129,16 @@ export async function open(frame,item,timing) {
     const c=id=>doc.getElementById('cmp'+id);
     const ui={win,doc,frame,c};
     if (item.hold!==undefined) await held(item.hold,()=>beforeStartup(ui,item));
+    if (item.bundleHold!==undefined) await held(item.bundleHold,async()=>{
+        await waitFor(()=>!c('CompareBtn').disabled,'controls');
+        const greeting=c('Status').textContent.trim();
+        pick(ui,'Changed','{"north":17}');
+        await waitFor(()=>c('Changed').value==='{"north":17}' && !c('CompareBtn').disabled,'selection');
+        ensure(greeting && c('Status').textContent.trim()===greeting,'translation');
+        pick(ui,'Original','{"north":12}');
+        await result(ui);
+        ensure(c('Pointer').textContent.trim()==='/north','preview');
+    });
     if (native) await held(1,()=>{});
     await waitFor(()=>state()==='ready','load-timeout');
     ensure(doc.documentElement.lang.toLowerCase()===route.lang.toLowerCase() &&

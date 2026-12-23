@@ -2,6 +2,7 @@ import {ensure,waitFor,pause,visible,sides,other,click,selected,current,toggle,d
     editor,focusPath,result,copy,clipboard,clear,checkReport,reportRows,checkWidth,text,masked,holdOperation} from './controls.js';
 import {pick,paste,compare,submit,earlyPair,earlyDraft} from './entry.js';
 import {change,selectedResult,terrain} from './locales.js';
+import {frenchBundle} from './plan.js';
 
 const pair=[
     '{"cover":"sand","knots":19,"shade":{"hue":"indigo"},"dock":null}',
@@ -391,6 +392,18 @@ async function help(ui) {
 export async function exercise(ui,item) {
     const {group}=item, {c}=ui;
     switch (group) {
+        case 'early-locale': {
+            const response=await fetch(frenchBundle);
+            ensure(response.ok,'translation');
+            const {strings}=await response.json();
+            const expected=strings.JSON_COMPARE_SUMMARY.replace('{0}','0').replace('{1}','0').replace('{2}','1');
+            await waitFor(()=>c('Summary').textContent===expected &&
+                c('Status').textContent===strings.JSON_COMPARE_STATUS_ONE,'translation');
+            ensure(selected(ui)==='/north' && !c('CopyBtn').disabled,'selection');
+            const resources=ui.win.performance.getEntriesByType('resource');
+            ensure(!resources.some(r=>/^\/strings\/translated\/(?!languages\.)[a-z-]+\.json$/i.test(new URL(r.name).pathname)),'translation');
+            return;
+        }
         case 'startup':
             // The delayed startup probe already exercised the disabled controls.
             ensure(['CompareBtn','ExampleBtn','ClearBtn'].every(key=>!c(key).disabled),'controls');
