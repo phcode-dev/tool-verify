@@ -1,100 +1,72 @@
-import { openPage } from './controls.js';
-import { pages } from './plan.js';
+import { pages, checking } from './plan.js';
+import { uiFor, requireThat, until } from './controls.js';
 
-const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-function requireResult(ok, code) {
-    if (!ok) throw Error(code);
-}
-async function until(test, code) {
-    const start = Date.now();
-    while (!test()) {
-        requireResult(Date.now() - start < 12000, code);
-        await wait(25);
-    }
-}
-
-// This uses the browser's native label activation, then supplies an in-memory
-// file. No OS dialog or real files on the device are used by this driver.
-function choose(doc, file) {
-    const win = doc.defaultView;
-    const input = doc.querySelector('main input[type=file]');
-    const label = input.labels[0];
-    const box = label.getBoundingClientRect();
-    requireResult(input && input.accept && !input.disabled && box.width >= 44 && box.height >= 44, 'controls');
-    let clicks = 0;
-    const intercept = event => { clicks++; event.preventDefault(); };
-    input.addEventListener('click', intercept);
-    label.click();
-    input.removeEventListener('click', intercept);
-    requireResult(clicks === 1, 'events');
-    const transfer = new win.DataTransfer();
-    // Keep the File and its ArrayBuffer in the same browser realm as the tool.
-    transfer.items.add(new win.File([file], file.name, { type: file.type }));
-    input.files = transfer.files;
-    input.dispatchEvent(new win.Event('change', { bubbles: true }));
-    return input;
-}
-
-export async function firstPick(frame) {
+export async function visit(frame, page = pages[0], before) {
     localStorage.removeItem('phcode-language');
+    localStorage.removeItem('phoenix-html-viewer-preview:v1');
+    const old = frame.contentDocument;
     frame.width = 390;
-    frame.height = 850;
-    let doc, input;
-    const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once:true }));
-    frame.src = pages[0].path;
-    try {
-        await until(() => {
-            doc = frame.contentDocument;
-            return doc?.readyState === 'interactive' && doc.querySelector('main input[type=file]');
-        }, 'initial');
-        await until(() => Array.from(doc.querySelectorAll('link[rel=stylesheet]')).every(el => el.sheet), 'layout');
-        input = choose(doc, await sample());
-        requireResult(input.files.length === 1, 'selection');
-    } finally {
-        const response = await fetch('/resume/1');
-        requireResult(response.status === 204, 'initial');
-    }
-    await loaded;
-    requireResult(frame.contentDocument === doc, 'navigation');
-    await until(() => input.files.length === 0 && converted(doc), 'sync');
+    frame.height = 840;
+    frame.src = page.path;
+    return ready(frame, old, page, before);
 }
-
-
-const sample = () => new File(['<h2>North pier</h2>'], 'pier.html', { type:'text/html' });
-const converted = doc => doc.getElementById('markdown-result').value.trim() === '## North pier' && doc.getElementById('result-filename').textContent === 'pier.md';
-
-export async function reviseAtLoad(frame) {
-    const markup = '<h1>West garden</h1>';
-    for (const [index, value] of [markup, ''].entries()) {
-        const slot = index + 2;
-        const arrival = openPage();
-        frame = document.querySelector('iframe');
-        const older = frame.contentDocument;
-        let doc, draft;
+export async function ready(frame, old, page, before) {
+    await until(() => {
+        const doc = frame.contentDocument;
+        return doc && doc !== old && doc.location.pathname === page.path &&
+            doc.querySelector('footer') && doc.getElementById(checking ? 'hvClear' : 'clearBtn');
+    }, 'navigation');
+    const ui = uiFor(frame);
+    if (before) await before(ui);
+    await until(() => ui.doc.readyState === 'complete' &&
+        !ui.get(checking ? 'hvExample' : 'loadSampleBtn').disabled, 'load-timeout');
+    requireThat(ui.doc.documentElement.lang.toLowerCase() === page.lang &&
+        ui.doc.querySelector('[rel=canonical]').href === 'https://phcode.dev'+(page.canonical || page.path), 'page-language');
+    return ui;
+}
+export const waitSlot = i => until(async () => (await fetch('/waiting/'+i)).ok, 'startup-timeout');
+export async function release(i) {
+    requireThat((await fetch('/resume/'+i)).ok, 'events');
+}
+export function state(ui, name) {
+    return until(() => ui.get('hvPanel').dataset.state === name, 'preview');
+}
+export function rendered(ui, token) {
+    return until(() => ui.get('htmlPreview').srcdoc.includes(token) &&
+        !ui.get('previewViewport').hidden && !ui.get('phoenixEditorBtn').hidden, 'preview');
+}
+export async function opening(frame, item) {
+    const picked = checking ? '<p id="r">Red</p><p id="r">Rose</p>' : '<p>Lake view</p>';
+    const typed = '<p>Hillside</p>';
+    const { order, index } = item;
+    const lastFile = order === 'file' || order === 'edit-file';
+    const erased = order === 'file-erase';
+    const data = lastFile ? picked : erased ? '' : typed;
+    const first = pages[0];
+    const page = checking && index === 0 ? { ...first, path: '/outage'+first.path, canonical: first.path } : first;
+    const ui = await visit(frame, page, async api => {
+        await waitSlot(index);
         try {
-            await until(() => {
-                doc = frame.contentDocument;
-                return doc && doc !== older && doc.readyState === 'interactive' &&
-                    Array.from(doc.querySelectorAll('link[rel=stylesheet]')).every(node => node.sheet);
-            }, 'initial');
-            requireResult((await fetch('/waiting/' + slot)).status === 204, 'initial');
-            draft = doc.getElementById('html-source');
-            const change = text => {
-                draft.value = text;
-                draft.dispatchEvent(new doc.defaultView.Event('input', { bubbles:true }));
-            };
-            change('Old draft');
-            const file = choose(doc, sample());
-            change(value);
-            requireResult(!file.files.length, 'selection');
-        } finally {
-            requireResult((await fetch('/resume/' + slot)).ok, 'initial');
+            // Firefox can finish parsing before the styles controlling the tap target arrive.
+            await until(() => [...api.doc.querySelectorAll('link[rel=stylesheet]')].every(link => link.sheet), 'load-timeout');
+            requireThat(api.get(checking ? 'hvExample' : 'loadSampleBtn').disabled, 'controls');
+            requireThat(api.picker.labels[0]?.getBoundingClientRect().height >= 44, 'bounds');
+            if (order.startsWith('file')) api.load(picked, 'Hill.HTM');
+            if (order !== 'file') api.type(typed);
+            if (erased) api.type('');
+            if (order === 'edit-file') api.load(picked, 'Hill.HTM');
+            requireThat(api.picker.files.length === Number(lastFile), 'selection');
+        } finally { await release(index); }
+        if (checking && index === 0) {
+            for (const slot of [5, 6]) { await waitSlot(slot); await release(slot); }
         }
-        const ui = await arrival;
-        requireResult(ui.doc === doc && draft.value === value, 'recovery');
-        if (value) {
-            await ui.ready('# West garden');
-            await ui.save('document.md', '# West garden');
-        } else requireResult(!ui.output.value && ui.get('download').disabled, 'controls');
-    }
+    });
+    if (checking) {
+        await state(ui, index === 0 ? 'Failed' : erased ? 'Ready' : lastFile ? 'Findings' : 'Clean');
+        if (index) await until(() => ui.doc.querySelector('.cm-content'));
+    } else if (!erased) await rendered(ui, data);
+    await until(() => ui.input.value === data);
+    requireThat((ui.name.textContent === 'Hill.HTM') === lastFile, 'labels');
+    if (erased) requireThat(ui.get(checking ? 'hvDownload' : 'downloadHtmlBtn').disabled, 'controls');
+    return ui;
 }

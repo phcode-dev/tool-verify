@@ -1,19 +1,33 @@
-import { reviseAtLoad } from './entry.js';
-import { firstPick } from './entry.js';
-import { cases, pages } from './plan.js';
-import { openPage, convert } from './controls.js';
-import { journeys } from './journeys.js';
-import { published, switchLanguage } from './locales.js';
-
+import { cases, pages, checking } from './plan.js';
+import { until, requireThat } from './controls.js';
+import { opening, visit, state, rendered } from './entry.js';
+import { inspect } from './locales.js';
+import { task } from './journeys.js';
+const frame = document.querySelector('iframe');
+let ui;
 async function check(item) {
-    if (item.id === 'native-fields') return journeys[item.id]();
-    if (item.id === 'revise-at-load') return reviseAtLoad(document.querySelector('iframe'));
-    if (item.id === 'pending-picker') return firstPick(document.querySelector('iframe'));
-    if (item.id === 'translated-pages') return published();
-    const ui = await openPage();
-    if (item.via) return convert(ui, item);
-    if (item.id === 'change-language') return switchLanguage(ui);
-    return journeys[item.id](ui);
+    if (item.order) {
+        ui = await opening(frame, item);
+        return;
+    }
+    if (item.locale) {
+        if (!ui) {
+            ui = await visit(frame);
+            ui.load(checking ? '<b id="x">Vine</b><i id="x">Rose</i>' : '<p>Flora</p>');
+            if (checking) await state(ui, 'Findings');
+            else await rendered(ui,'Flora');
+        }
+        return inspect(ui, item.locale);
+    }
+    if (item.id === 'retry-check' || item.id === 'text-only') {
+        requireThat(ui,'initial');
+        return task(ui,item);
+    }
+    ui = null;
+    if (item.id === 'early-notice') return task({frame},item);
+    const current = await visit(frame,item.target);
+    if (checking) await until(() => current.doc.querySelector('.cm-content'),'initial');
+    return task(current,item);
 }
 
 // Visit only the first part of the published form. No module has started yet.
@@ -65,7 +79,7 @@ async function immediateInput(page, filename, independent) {
 }
 
 async function runVisit(item) {
-    if (item.id === 'revise-at-load') {
+    if (item.id === 'before-file-edit') {
         for (const route of pages) await immediateInput(route, 'draft.htm', false);
     }
     return check(item);
@@ -76,14 +90,17 @@ for (const item of cases) {
     let timer, status = 'pass';
     try {
         await Promise.race([runVisit(item), new Promise((_, reject) => {
-            timer = setTimeout(() => reject(Error('timeout')), item.id === 'cancel' ? 90000 : 30000);
+            timer = setTimeout(() => reject(Error('timeout')), 30000);
         })]);
     } catch (error) {
-        status = error?.name === 'CheckFailed' || error?.message === 'timeout' ? error.message : 'browser';
+        status = error?.message && error.message !== 'pass' ? error.message : 'browser';
     } finally {
         clearTimeout(timer);
     }
     results.push({ id: item.id, status });
     if (status === 'timeout') break;
+    if (results.length === 1 || results.length % 8 === 0 || results.length === cases.length) {
+        await fetch('/progress/' + results.length);
+    }
 }
 await fetch('/done', { method: 'POST', body: JSON.stringify(results) });
