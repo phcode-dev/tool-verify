@@ -1,593 +1,323 @@
-import { choose, expect, releaseHold, tick, until, visible, visit, waitForHold } from './entry.js';
-import { pages } from './plan.js';
+import { requireThat as ok, until } from './controls.js';
+import { state, waitSlot, release } from './entry.js';
+import { change } from './locales.js';
 
-const marker='Jupiter';
-const entry=(content='# '+marker, name='Study.v3.md')=>({content,name});
-const early=(slot,act)=>visit({slot:slot+(Number.isInteger(pages[0].saveSlot)?1:0),early:act});
-const draft=(doc,text)=>{
-    const area=doc.querySelector('#mdInput');
-    area.value=text;
-    area.dispatchEvent(new doc.defaultView.Event('input',{bubbles:true}));
+const fruit = '<p style="margin:1em">Pear</p>';
+const short = '<p>Pear</p>';
+const reset = async (ui, data, name) => {
+    ui.load(data, name);
+    await until(() => ui.input.value === data.replace(/\r\n?/g,'\n'));
 };
 
-// A clipped tab can keep its iframe laid out to preserve the reading position.
-function pageVisible(get) {
-    const panel=get('mdPreviewPane');
-    const style=panel.ownerDocument.defaultView.getComputedStyle(panel);
-    return visible(get('mdPreview')) && panel.getBoundingClientRect().height>0 &&
-        style.visibility==='visible' && Number(style.opacity)>0 && !panel.inert;
+function option(ui, name) {
+    const input = ui.doc.querySelector('#hcSettings [name='+name+']');
+    if (!input.offsetWidth) ui.click('hcToggle');
+    const old = input.checked;
+    const label = input.labels[0];
+    ok(label.offsetHeight >= 44 && label.offsetWidth >= 44, 'bounds');
+    label.click();
+    ok(input.checked !== old, 'controls');
+}
+function show(ui, name) {
+    if (ui.get('hcShow'+name).offsetWidth) ui.click('hcShow'+name);
+    ok(ui.get('hc'+name+'Pane').offsetWidth, 'controls');
+}
+async function result(ui, text) {
+    await until(() => ui.get('hcPanel').dataset.state !== 'Busy' &&
+        ui.get('hcResult').value === text,'preview');
+    const empty = !text.trim();
+    ok(ui.get('hcCopy').disabled === empty && ui.get('hcDownload').disabled === empty, 'controls');
 }
 
-export async function exercise(item) {
-    if(item.id==='new-document-save') {
-        const p=pages[0];
-        const job=await visit({page:p,slot:0,early:doc=>choose(doc,[entry('# Marsh','Tide.md')])});
-        await job.ready('Marsh');
-        job.option('pdfPaper','a4');
-        await job.ready('Marsh');
-        const first=job.download('Tide','Marsh');
-        // Keep both paths observed if an interrupted request fails first.
-        const blocked=waitForHold(p.saveSlot);
-        await Promise.race([blocked,first.then(()=>{throw Error('initial');})]);
-        try {
-            expect(job.output.disabled&&job.output.getAttribute('aria-busy')==='true','controls');
-            choose(job.doc,[entry('# Arctic','River.md')]);
-            await until(()=>job.rendered()?.querySelector('h1')?.textContent==='Arctic','preview');
-            job.option('pdfPaper','letter');
-            expect(job.output.disabled,'controls');
-        } finally {
-            await releaseHold(p.saveSlot);
-        }
-        const pdf=await first;
-        expect(pageSize(pdf,'a4')&&!pdf.text.includes('Arctic'),'preview');
-        await job.ready('Arctic');
-        const second=await job.download('River','Arctic');
-        expect(pageSize(second,'letter')&&!second.text.includes('Marsh'),'preview');
-        return;
+const choices = ['styles','classes','spans','comments'];
+const head = '<!doctype html><html lang="en"><head><title>Harvest</title></head><body>';
+const foot = '</body></html>';
+async function combine(ui, item) {
+    const format = body => item.full ? head+body+foot : body;
+    const text = 'Crème &amp; <a href="./list">fruit</a>';
+    const fragment = '<div style="color:gold" class="ripe"><span>'+text+'</span><!--first--></div>';
+    const source = format(fragment);
+    if (item.fromDisk) ui.load(source);
+    else ui.paste(source);
+    await state(ui,'Changed');
+    const active = bit => Boolean(item.flags & (1<<bit));
+    for (const [bit,key] of choices.entries()) {
+        if (active(bit) !== (bit===0)) option(ui,key);
     }
-    if (item.extension) {
-        const w=await visit();
-        const grid=item.view==='grid';
-        const source=grid ? '| Moon |\n| --- |\n| Callisto |' : '# Callisto';
-        choose(w.doc,[entry(source,'Río.v4.'+item.extension)]);
-        await w.ready('Callisto',grid?'td':'h1');
-        const file=await w.download('Río.v4','Callisto');
-        if(!w.pdf) expect(file.querySelector(grid?'td':'h1')?.textContent==='Callisto','preview');
-        return;
-    }
-    if (item.id==='pick-before-load') {
-        const w=await early(0,d=>choose(d,[entry()]));
-        await w.ready(marker);
-        await w.download('Study.v3',marker);
-        return;
-    }
-    if (item.id==='choice-order') {
-        for (const [slot,last] of [[1,'text'],[2,'empty'],[3,'file']]) {
-            const w=await early(slot,d=>{
-                if(last!=='file') choose(d,[entry()]);
-                draft(d,'# Venus');
-                if(last==='empty') draft(d,'');
-                if(last==='file') choose(d,[entry()]);
-            });
-            if(last==='empty') {
-                await tick(450);
-                expect(w.output.disabled && !w.input.value,'reset');
-                await w.edit('# Neptune');
-                await w.ready('Neptune');
-                await w.download('markdown','Neptune');
-            } else {
-                const file=last==='file', word=file?marker:'Venus';
-                await w.ready(word);
-                expect(w.input.value==='# '+word,'selection');
-                await w.download(file?'Study.v3':'markdown',word);
-            }
-        }
-        return;
-    }
-    if (item.id==='start-with-typing') {
-        const w=await early(4,doc=>draft(doc,'# Europa'));
-        await w.ready('Europa');
-        await w.download('markdown','Europa');
-
-        // Also edit the translated page before its localized labels arrive.
-        const es=pages.find(p=>p.lang==='es'),waiting=pages[0].dictionarySlot;
-        const later=await visit({page:es});
-        await waitForHold(waiting);
-        try{
-            await later.edit('# Europa');
-            await later.ready('Europa');
-        }finally{
-            await releaseHold(waiting);
-        }
-        const lang=await (await fetch(pages[0].delays[waiting])).json();
-        const label=lang.strings[later.pdf?'MD_PDF_RENDERED':'MD_VIEWER_RENDERED'];
-        expect(!!label,'translation');
-        await until(()=>later.get('mdStatus').textContent===label,'translation');
-        expect(later.input.value==='# Europa'&&later.rendered().querySelector('h1').textContent==='Europa','sync');
-        return;
-    }
-    const page=item.locale?pages.find(p=>p.lang===item.locale):pages[0];
-    expect(page,'page-language');
-    if(item.id==='letter-paper'||item.id==='a4-paper'){
-        const plain=await visit();
-        const letters='US CA MX PH CL CO VE PR GT CR PA DO SV NI HN'.split(' ');
-        // A missing or malformed browser language must start on A4.
-        const language=plain.win.navigator.language;
-        let territory;
-        if(language){
-            try { territory=new Intl.Locale(language).maximize().region; }
-            catch(error){ if(!(error instanceof RangeError)) throw error; }
-        }
-        expect(plain.get('pdfPaper').value===(letters.includes(territory)?'letter':'a4'),'initial');
-    }
-    const options=item.id==='letter-paper'?{paper:'letter'}:item.id==='a4-paper'?{paper:'a4'}:item.options;
-    const w=await visit({page,width:item.width,options});
-    const {doc,input,get,output,rendered}=w;
-    if (item.locale) {
-        choose(doc,[entry('# Saturn','Notices.md')]);
-        await w.ready('Saturn');
-        await w.download('Notices','Saturn');
-        const text=w.get('mdStatus').textContent;
-        expect(text && !text.includes('MD_PDF_') && !text.includes('PDF downloaded.'),'translation');
-        return;
-    }
-    if(item.width) {
-        expect(doc.documentElement.scrollWidth<=doc.documentElement.clientWidth+1,'overflow');
-        await w.edit('# Neptune');
-        w.show(false);
-        await w.ready('Neptune');
-        await doc.fonts.ready;
-        expect(doc.documentElement.scrollWidth<=doc.documentElement.clientWidth+1,'overflow');
-        for(const id of ['mdOpenBtn','mdSampleBtn','mdClearBtn',output.id,'pdfPaper','pdfMargins']) {
-            const el=get(id);
-            if(!el||!visible(el))continue;
-            const b=el.getBoundingClientRect();
-            expect(b.width>=43.5&&b.height>=43.5&&b.left>=-1&&b.right<=item.width+1,'bounds');
-        }
-        return;
-    }
-    switch(item.id) {
-    case 'new-language-route':
-        await w.language('es',false);
-        break;
-    case 'switch-document': {
-        choose(doc,[entry()]);
-        await w.ready(marker);
-        if(w.pdf){w.option('pdfPaper','letter');w.option('pdfMargins','wide');}
-        for(const l of ['es','ar']){
-            await w.language(l);
-            await w.ready(marker);
-            expect(input.value==='# '+marker,'active-language');
-            if(w.pdf) expect(get('pdfPaper').value==='letter'&&get('pdfMargins').value==='wide','active-language');
-        }
-        await w.download('Study.v3',marker);
-        break;
-    }
-    case 'switch-after-paste':
-        await w.edit('# Moon');
-        await w.ready('Moon');
-        for(const target of ['es','ar','en']){
-            await w.language(target);
-            await w.ready('Moon');
-            expect(input.value==='# Moon','active-language');
-        }
-        await w.ready('Moon');
-        await w.download('markdown','Moon');
-        break;
-    case 'reset-title':
-        choose(doc,[entry()]);
-        await w.ready(marker);
-        await w.edit('# Mars');
-        await w.ready('Mars');
-        await w.download('Study.v3','Mars');
-        get('mdClearBtn').click();
-        expect(!input.value&&output.disabled,'reset');
-        await w.edit('# Earth');
-        await w.ready('Earth');
-        await w.download('markdown','Earth');
-        break;
-    case 'empty-render':
-        await w.edit('# Star');
-        await w.ready('Star');
-        await w.edit('<!-- A note without visible text -->');
-        await until(()=>output.disabled&&get('mdStatus').dataset.i18n==='MD_NO_VISIBLE_CONTENT','reset');
-        expect(!rendered()?.querySelector('h1'),'preview');
-        await w.edit('# Morning');
-        await w.ready('Morning');
-        break;
-    case 'unreadable-name':
-        await w.edit('# Clouds\n\n![](/missing/not%valid.png)');
-        await until(()=>rendered()?.querySelector('.markdown-missing-image')?.textContent.includes('not%valid.png'),'preview');
-        await w.ready('Clouds');
-        break;
-    case 'begin-empty':
-        expect(!input.value&&output.disabled&&get('mdClearBtn').disabled,'initial');
-        break;
-    case 'revise-starter':
-        get('mdSampleBtn').click();
-        await until(()=>!output.disabled&&rendered()?.querySelector('h1'),'initial');
-        await w.edit('# Mariner');
-        await w.ready('Mariner');
-        await w.download('markdown','Mariner');
-        break;
-    case 'empty-document':
-        choose(doc,[entry()]);
-        await w.ready(marker);
-        get('mdClearBtn').click();
-        expect(!input.value && output.disabled && get('mdClearBtn').disabled,'reset');
-        await until(()=>!rendered()?.querySelector('h1'),'reset');
-        break;
-    case 'narrow-screen':
-        await w.edit('# Orbit');
-        await w.ready('Orbit');
-        w.show(false);
-        expect(get('mdPreviewTab').getAttribute('aria-selected')==='true'&&pageVisible(get),'layout');
-        w.show(true);
-        expect(get('mdSourceTab').getAttribute('aria-selected')==='true'&&visible(w.editor()),'layout');
-        break;
-    case 'keep-reading': {
-        const text=Array.from({length:85},(_,n)=>'Orbit '+n).join('\n\n');
-        await w.edit('# Orbit\n\n'+text);
-        await w.ready('Orbit');
-        w.show(false);
-        expect(get('mdPreviewTab').getAttribute('aria-selected')==='true'&&pageVisible(get),'layout');
-        const root=()=>rendered().ownerDocument.scrollingElement;
-        root().scrollTop=280;
-        await until(()=>root().scrollTop>230,'layout');
-        w.show(true);
-        expect(get('mdSourceTab').getAttribute('aria-selected')==='true'&&visible(w.editor()),'layout');
-        const panel=get('mdPreviewPane');
-        expect(panel.inert&&panel.getBoundingClientRect().height===0,'layout');
-        await tick(100);
-        w.show(false);
-        await tick(160);
-        expect(pageVisible(get)&&root().scrollTop>200,'layout');
-        await w.edit('# Horizon\n\n'+text);
-        w.show(false);
-        await w.ready('Horizon');
-        await tick(230);
-        expect(pageVisible(get)&&root().scrollTop>200,'layout');
-        break;
-    }
-    case 'local-only':
-        await w.edit('# Orchid935');
-        await w.ready('Orchid935');
-        for (const storage of [localStorage,sessionStorage]) {
-            expect(!Object.keys(storage).some(key=>key.includes('Orchid935')||storage.getItem(key).includes('Orchid935')),'events');
-        }
-        expect(get('mdInput').closest('[data-clarity-mask]')&&get('mdPreview').closest('[data-clarity-mask]'),'labels');
-        break;
-    case 'document-info':
-        for(const p of pages) {
-            const raw=await (await fetch(p.path)).text();
-            const h=new DOMParser().parseFromString(raw,'text/html');
-            expect(h.documentElement.lang.toLowerCase()===p.lang&&h.title&&h.querySelector('h1')&&
-                h.querySelector('link[rel=canonical]')?.href==='https://phcode.dev'+p.path,'language');
-            expect(h.querySelectorAll('h1').length===1&&h.querySelector('meta[name=description]')?.content,'labels');
-        }
-        break;
-    case 'large-manuscript': {
-        const lines=Array.from({length:1600},(_,i)=>'Parcel '+i).join('\n\n');
-        await w.edit('# Compass\n\n'+lines+'\n\n## Sunset');
-        await w.ready('Sunset','h2');
-        expect(rendered().querySelectorAll('p').length===1600,'preview');
-        // A populated draft that crosses the upload limit must invalidate this result.
-        draft(doc,'*'.repeat(2*1024*1024+1));
-        await until(()=>get('mdError').offsetHeight>0&&get('mdError').textContent.includes('2 MB'),'recovery');
-        expect(output.disabled&&!rendered()?.querySelector('h2')&&get('mdPreviewShell').dataset.empty==='true','reset');
-        await w.edit('# Return');
-        await w.ready('Return');
-        expect(!get('mdError').offsetHeight,'recovery');
-        break;
-    }
-    default:
-        return runSpecific(w,item);
+    const tag = '<div'+(active(0) ? '' : ' style="color:gold"')+(active(1) ? '' : ' class="ripe"')+'>';
+    const want = format(tag+(active(2) ? text : '<span>'+text+'</span>')+(active(3) ? '' : '<!--first-->')+'</div>');
+    await result(ui,want);
+    ok(ui.get('hcPanel').dataset.state === (item.flags ? 'Changed' : 'Unchanged'));
+    ok(ui.input.value === source && ui.get('hcResultName').textContent ===
+        (item.fromDisk ? 'yard_cleaned.html' : 'cleaned.html'),'selection');
+    if (item.flags===15) {
+        show(ui,'Result');
+        await ui.download('hcDownload',item.fromDisk ? 'yard_cleaned.html' : 'cleaned.html',want);
     }
 }
-async function rectangle(doc){
-    const canvas=doc.createElement('canvas');
-    canvas.width=120;
-    canvas.height=72;
-    const paint=canvas.getContext('2d');
-    paint.fillStyle='#ff0000';
-    paint.fillRect(0,0,120,72);
-    return {name:'field.png',type:'image/png',content:await new Promise(done=>canvas.toBlob(done))};
+
+const sampleText = '<span id="local" lang="de">Äpfel</span><span aria-hidden="true">3</span>';
+const literals = '<pre>  Fresh\n &lt;!-- --&gt;</pre><textarea><span>red</span></textarea>';
+const script = '<script type="text/plain"><span style="color:blue">inert</span></script>';
+const foreign = '<svg><desc class="extra">Plum</desc></svg><math><mo style="color:blue">+</mo></math>';
+const samples = {
+    'trim-all':['<b class="a"><span style="color:red">1</span><!--two--></b>','<b>1</b>'],
+    depth:['<span>A<span>B</span><strong>C</strong></span>','AB<strong>C</strong>'],
+    access:['<span>'+sampleText+'</span>',sampleText],
+    encoded:['<p class=x>&copy; 11&#160;kg 🍎</p>','<p>&copy; 11&#160;kg 🍎</p>'],
+    'sample-js':[script+'<!--remove-->',script],
+    quoted:['<span>'+literals+'</span>',literals],
+    inactive:['<template><a href="/" style="margin:0">Up</a></template>','<template><a href="/">Up</a></template>'],
+    cells:['<td class="cell" rowspan=2>5</td>','<td rowspan=2>5</td>'],
+    formula:[foreign+fruit,foreign+short]
+};
+
+async function reverse(ui,id) {
+    const source = '<div class="pick" style="margin:2em"><span>Apple</span><!--note--></div>';
+    const normal = '<div class="pick"><span>Apple</span><!--note--></div>';
+    const [control, changed] = {
+        paint:['styles',source], groups:['classes','<div><span>Apple</span><!--note--></div>'],
+        wrap:['spans','<div class="pick">Apple<!--note--></div>'],
+        notes:['comments','<div class="pick"><span>Apple</span></div>']
+    }[id];
+    ui.load(source,'fruit.htm');
+    await result(ui,normal);
+    const read = () => choices.map(name => ui.doc.querySelector('[name='+name+']').checked);
+    const start = read();
+    for (const [index,value] of [changed, normal].entries()) {
+        option(ui,control);
+        await result(ui,value);
+        const active = read();
+        ok(start.every((was,i)=> active[i] === (index===0 && choices[i]===control ? !was : was)));
+        ok(ui.input.value===source && ui.name.textContent==='fruit.htm');
+    }
+    await ui.download('hcDownload','fruit_cleaned.html',normal);
 }
 
-function pageSize(report,kind){
-    const [width,height]=kind==='letter'?[612,792]:[595,842];
-    return report.pages>0 && report.boxes.every(([x,y])=>Math.abs(width-x)<1&&Math.abs(height-y)<1);
+async function replacement(ui) {
+    await reset(ui,fruit,'pear.html');
+    await result(ui,short);
+    for (const [bad, filename] of [['', 'none.htm'],['no','pear.css'],['<b class="a" class="b">M</b>', 'two.htm']]) {
+        ui.load(bad,filename);
+        await until(()=>!ui.get('hcFileError').hidden && ui.get('hcPanel').dataset.state==='Changed','recovery');
+        await result(ui,short);
+        ok(ui.name.textContent==='pear.html' && ui.input.value===fruit);
+    }
+    await ui.download('hcDownload','pear_cleaned.html',short);
 }
-
-async function runSpecific(w,item){
-    const {input,doc,win,output,get,editor,option,edit,ready,download,rendered}=w;
-    const paper=get('pdfPaper'), margins=get('pdfMargins'), numbers=get('pdfNumbers');
-    const prefix='# Lantern';
-    const read=async (text=prefix)=>{
-        await edit(text);
-        await ready('Lantern');
+async function race(ui) {
+    const proto=ui.win.File.prototype, read=proto.arrayBuffer;
+    let release, finished=false;
+    proto.arrayBuffer=async function() {
+        await new Promise(done=>{ release=done; });
+        const bytes=await read.call(this);
+        finished=true;
+        return bytes;
     };
-    // The frame body can be absent during a document swap. Keep polling for the decoded image.
-    const source=()=>rendered()?.querySelector('img');
-    switch(item.id){
-    case 'late-illustration': {
-        // Keep the preview unfinished while a warm writer takes its copy.
-        await read();
-        await download('markdown','Lantern');
-        const uri='http://localhost:'+location.port+'/media/later.png';
-        await read(prefix+'\n\n![Crane]('+uri+')');
-        w.show(false);
-        await until(async()=> (await fetch('/media/ready/later')).ok,'startup-timeout');
-        const preview=source();
-        expect(preview&&!preview.complete,'initial');
-        get('mdPreview').contentDocument.addEventListener('load',e=>{
-            if(e.target===preview)e.stopImmediatePropagation();
-        },true);
-        const saving=download('markdown','Lantern');
-        try {
-            await until(()=>output.disabled&&output.getAttribute('aria-busy')==='true','controls');
-            await tick(500);
-            expect(!preview.complete,'initial');
-        } finally {
-            expect((await fetch('/media/serve/later')).ok,'load-timeout');
-        }
-        await until(()=>preview.naturalWidth===3,'preview');
-        // Detect a stall before pagination. The time to encode a page can vary.
-        const [report]=await Promise.all([saving,until(()=>!output.disabled||
-            get('pdfProgressMeter').hasAttribute('aria-valuenow'),'action-timeout',6500)]);
-        expect(report.text.includes('Crane')&&!get('pdfImageActions').hidden,'preview');
-        break;
+    try {
+        ui.load(fruit);
+        await until(()=>release);
+        ui.paste('<i>Tree</i>');
+        await until(()=>ui.input.value==='<i>Tree</i>');
+        release();
+        await until(()=>finished);
+        await result(ui,'<i>Tree</i>');
+        ok(ui.name.textContent==='index.html');
+    } finally {
+        proto.arrayBuffer=read;
     }
-    case 'a4-paper':
-    case 'letter-paper': {
-        const region=item.id.split('-')[0];
-        expect(!input.value && output.disabled && numbers.checked && margins.value==='normal'&&
-            paper.value===region,'initial');
-        await read();
-        expect(pageSize(await download('markdown','Lantern'),region),'layout');
-        break;
+}
+async function size(ui, excess) {
+    const source = 'ß'.repeat(262144)+(excess?'!':'');
+    ui.load(source);
+    if (excess) {
+        await until(()=>!ui.get('hcFileError').hidden);
+        ok(!ui.input.value && ui.get('hcCopy').disabled);
+        ui.paste(source);
+        await state(ui,'Large');
+        ok(ui.get('hcDownload').disabled);
+    } else {
+        await result(ui,source);
+        ok(ui.input.value===source);
+        await ui.download('hcDownload','yard_cleaned.html',source);
+        ui.click('hcClear');
+        ui.paste(source);
+        await result(ui,source);
     }
-    case 'print-settings': {
-        await read();
-        option('pdfPaper','letter');
-        option('pdfMargins','wide');
-        numbers.click();
-        w.show(false);
-        const saved=JSON.parse(localStorage.getItem('phcode.markdownToPdf'));
-        expect(saved.paper==='letter'&&saved.margin==='wide'&&saved.numbers===false,'events');
-        expect(get('pdfCaption').textContent.includes('Letter')&&get('pdfCaption').textContent.includes('Wide'),'labels');
-        expect(rendered().ownerDocument.querySelector('style')&&input.value===prefix,'preview');
-        expect(pageSize(await download('markdown','Lantern'),'letter'),'layout');
-        break;
-    }
-    case 'visible-progress': {
-        await read(prefix+'\n\n<!-- pagebreak -->\n\n# Echo\n\n<!-- pagebreak -->\n\n# Farm');
-        const meter=get('pdfProgressMeter'), progress=get('pdfProgress');
-        const changes=[];
-        const observer=new win.MutationObserver(()=>{
-            if(!progress.hidden)changes.push([output.disabled,output.getAttribute('aria-busy'),meter.getAttribute('aria-valuenow')]);
-        });
-        observer.observe(progress,{attributes:true,subtree:true,childList:true});
-        let file;
-        try{file=await download('markdown','Farm');}finally{observer.disconnect();}
-        expect(changes.length>=2&&changes.some(([busy,flag,now])=>busy&&flag==='true'&&Number(now)>0)&&
-            progress.hidden&&!output.disabled&&file.pages===3,'events');
-        break;
-    }
-    case 'size-and-export': {
-        await read();
-        for (const size of ['letter','a4']) {
-            option('pdfPaper',size);
-            const saved=await download('markdown','Lantern');
-            expect(saved.pages===1 && pageSize(saved,size),'layout');
-        }
-        break;
-    }
-    case 'manual-break': {
-        await read(prefix+'\n\n<!-- pagebreak -->\n\n# Tide\n\n\\newpage\n\n# Marlin');
-        const report=await download('markdown','Tide');
-        expect(report.pages===3 && report.text.includes('Lantern') && report.text.includes('Marlin'),'preview');
-        break;
-    }
-    case 'translation-content': {
-        const languages=pages[0].dictionaries;
-        const dict=async path=>(await (await fetch(path)).json()).strings;
-        const english=await dict(languages.find(p=>p.endsWith('/en.json')));
-        const examples=Object.keys(english).filter(k=>k.startsWith('TOOL_')&&english[k].includes('<code>'));
-        const snippets=html=>[...new DOMParser().parseFromString(html,'text/html').querySelectorAll('code')].map(el=>el.textContent.trim());
-        expect(languages.length>=37&&examples.some(k=>snippets(english[k]).includes('[TOC]')),'labels');
-        for(let from=0;from<languages.length;from+=5){
-            const segment=await Promise.all(languages.slice(from,from+5).map(dict));
-            for(const strings of segment)for(const key of examples){
-                const reference=snippets(english[key]),observed=snippets(strings[key]);
-                expect(observed.length===reference.length && observed.every(Boolean),'translation');
-                if(reference.includes('[TOC]')) expect(observed.includes('[TOC]'),'translation');
+}
+async function narrow(ui,landscape) {
+    const unit = '<p style="font-size:small">June</p>\n';
+    const sources = unit.repeat(190);
+    const target = '<p>June</p>\n'.repeat(190);
+    ui.load(sources);
+    await result(ui,target);
+    show(ui,'Result');
+    if (landscape) {
+        for (const size of [1024, 767, 320, 1150]) {
+            ui.frame.width=size;
+            await until(()=>Math.abs(ui.doc.documentElement.clientWidth-size)<26,'layout');
+            show(ui,'Result');
+            const rect = name=>ui.get('hc'+name+'Frame').getBoundingClientRect();
+            if(size>960) {
+                const a = rect('Source'), b = rect('Result');
+                ok(a.width>0 && Math.abs(a.top-b.top)<=1 && Math.abs(a.height-b.height)<=1,'alignment');
             }
+            ok(ui.doc.documentElement.scrollWidth<=size+1,'overflow');
+            ok(ui.input.value===sources && ui.get('hcResult').value===target && ui.name.textContent==='yard.html');
         }
-        for(const page of pages){
-            const raw=await (await fetch(page.path)).text();
-            const parsed=new DOMParser().parseFromString(raw,'text/html');
-            const save=parsed.querySelector('#pdfSaveBtn').textContent.trim();
-            const caption=parsed.querySelector('#pdfHelp').textContent.trim();
-            expect(save.includes('PDF')&&!/\bMD_/.test(save)&&caption.length>=18,'translation');
-            if(page.lang!=='en')expect(save!==output.textContent.trim()&&caption!==get('pdfHelp').textContent.trim(),'translation');
+    } else {
+        const scroller=ui.get('hcResultEditor').querySelector('.cm-scroller');
+        await until(()=>scroller.scrollHeight>scroller.clientHeight+300,'layout');
+        scroller.scrollTop=scroller.scrollHeight;
+        await until(()=>scroller.scrollTop>300,'layout');
+        show(ui,'Source');
+        option(ui,'styles');
+        await result(ui,sources);
+        ok(ui.input.value===sources);
+    }
+}
+
+export async function task(ui, item) {
+    const { get, doc, input, name, click, load, paste } = ui, { id } = item;
+    if (Number.isInteger(item.flags)) return combine(ui,item);
+    if (['paint','groups','wrap','notes'].includes(id)) return reverse(ui,id);
+    if (samples[id]) {
+        const [raw,clean] = samples[id];
+        await reset(ui,raw);
+        for (const choice of choices.slice(1)) option(ui,choice);
+        await result(ui,clean);
+        ok(input.value===raw);
+        return;
+    }
+    if (id==='tour') {
+        click('hcExample');
+        await state(ui,'Changed');
+        const body=input.value, basic=get('hcResult').value;
+        ok(body.includes('MsoNormal') && basic.includes('MsoNormal') && !basic.includes(' style='));
+        option(ui,'classes'); option(ui,'spans');
+        await state(ui,'Changed');
+        const final=get('hcResult').value;
+        ok(final.includes('See <a href="./map">map</a>.') && !final.includes('MsoNormal'));
+        show(ui,'Result');
+        await ui.download('hcDownload','cleaned.html',final);
+        option(ui,'classes'); option(ui,'spans');
+        await result(ui,basic);
+        ok(input.value===body);
+        return;
+    }
+    if (id==='visibility') {
+        const after='<label hidden>7</label><p class="quiet">B</p>';
+        paste('<p style="display:none">A</p>'+after);
+        return result(ui,'<p>A</p>'+after);
+    }
+    if (id==='keep-code') {
+        paste(short);await state(ui,'Unchanged');return result(ui,short);
+    }
+    if (id==='no-text') {
+        const note='<!--summer-->';
+        load(note);await result(ui,note);
+        option(ui,'comments');await state(ui,'Empty');await result(ui,'');
+        option(ui,'comments');return result(ui,note);
+    }
+    if (id==='partial') {
+        paste('<p style="green');await state(ui,'Markup');
+        ok(get('hcDownload').disabled);
+        load(fruit);return result(ui,short);
+    }
+    if (id==='unicode') {
+        load(new Uint8Array([240,159,140]));
+        await until(()=>!get('hcFileError').hidden);
+        ok(!input.value && get('hcDownload').disabled);
+        await reset(ui,'<i>🍓</i>');
+        return result(ui,'<i>🍓</i>');
+    }
+    if (id==='too-many'||id==='exact') return size(ui,id==='too-many');
+    if (id==='read-race') return race(ui);
+    if (id==='keep-name') return replacement(ui);
+    if (id==='landscape'||id==='scroll') return narrow(ui,id==='landscape');
+    if (id==='save'||id==='long') {
+        const joiner=id==='save'?'\r\n':'<hr>\n'.repeat(4000);
+        load(fruit+joiner+fruit,'Arboretum.1.HTM');
+        await result(ui,short+joiner.replace(/\r/g,'')+short);
+        return ui.download('hcDownload','Arboretum.1_cleaned.html',short+joiner+short);
+    }
+    if (id==='isolated') {
+        const tag = '<img src="/media-blue.png"><a href="./flower">Flower</a><script type="text/plain">Label</script>';
+        const hits = () => ui.win.performance.getEntriesByType('resource').filter(e=>e.name.includes('/media-blue.png'));
+        paste(fruit+tag);
+        await result(ui,short+tag);
+        ok(!doc.querySelector('#hcPanel img, #hcPanel script') && !hits().length,'isolation');
+        return;
+    }
+    load(fruit);
+    await result(ui,short);
+    if (id==='second-visit') {
+        load('<span>New</span>');await result(ui,'<span>New</span>');
+        load(short,'b.htm');await result(ui,short);ok(name.textContent==='b.htm');
+    } else if (id==='remove') {
+        click('hcClear');await state(ui,'Ready');
+        ok(!input.value && get('hcResultName').textContent==='cleaned.html');
+        await result(ui,'');
+    } else if (id==='dirty') {
+        paste('One ');
+        await until(()=>input.value!==fruit);
+        ok(get('hcCopy').disabled && get('hcDownload').disabled);
+        await result(ui,'One '+short);
+    } else if (id==='denied') {
+        Object.defineProperty(ui.win.navigator,'clipboard',{ value:undefined, configurable:true });
+        doc.execCommand = () => false;
+        show(ui,'Result');click('hcCopy');
+        const alert=()=>get('hcResultPane').querySelector('[role=alert]');
+        await until(alert,'copy');
+        ok(get('hcResult').value===short);
+        option(ui,'styles');await result(ui,fruit);ok(!alert(),'copy');
+    } else if (id==='keys') {
+        get('hcSourceTitle').click();
+        ok(doc.activeElement===doc.querySelector('#hcSourceEditor .cm-content'),'selection');
+        ui.get('hcToggle').focus();
+        ok(doc.activeElement===ui.get('hcToggle'),'controls');
+        click('hcToggle');
+        const input=doc.querySelector('[name=styles]');
+        input.focus();ok(doc.activeElement===input,'controls');
+        input.click();await result(ui,fruit);
+        const switcher = doc.querySelector('[role=tablist]');
+        ok(switcher && switcher.querySelector('[role=tab][aria-selected=true]')===get('hcShowSource'),'labels');
+        get('hcShowSource').focus();
+        for (const [key, pane] of [['End','Result'],['ArrowLeft','Source'],['ArrowRight','Result'],['Home','Source']]) {
+            doc.activeElement.dispatchEvent(new ui.win.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+            const tab = switcher.querySelector('[role=tab][aria-selected=true]');
+            ok(tab===get('hcShow'+pane) && tab===doc.activeElement && tab.tabIndex===0,'selection');
+            const shown = doc.getElementById(tab.getAttribute('aria-controls'));
+            ok(shown?.offsetHeight && shown.getAttribute('role')==='tabpanel' &&
+                shown.getAttribute('aria-labelledby')===tab.id,'controls');
         }
-        break;
-    }
-    case 'open-a-document':
-        choose(doc,[entry(prefix,'envelope.txt')]);
-        await ready('Lantern');
-        expect(input.value===prefix&&get('mdFile').value===''&&!output.disabled,'selection');
-        await download('envelope','Lantern');
-        break;
-    case 'noninteractive':
-        await read(prefix+'\n\n<form><input value="skies"></form>\n\n<iframe></iframe>');
-        expect(!rendered().querySelector('form,iframe,script,input')&&!get('mdPreview').sandbox.contains('allow-scripts'),'preview');
-        await download('markdown','Lantern');
-        break;
-    case 'queued-edit':
-    case 'busy-render': {
-        await read();
-        const target='# Orchid'+(item.id==='busy-render'?'\n\n'+('Sand dune\n\n'.repeat(400)):'');
-        const task=edit(target);
-        await until(()=>output.disabled,'controls');
-        await task;
-        await ready('Orchid');
-        expect(!rendered().textContent.includes('Lantern')&&input.value===target,'sync');
-        if(item.id==='queued-edit')await download('markdown','Orchid');
-        break;
-    }
-    case 'slow-file': {
-        await read();
-        let open;
-        const gate=new Promise(resolve=>{open=resolve;});
-        let reading=false;
-        choose(doc,[entry('# Grove')],files=>{
-            const f=files[0],read=f.arrayBuffer.bind(f);
-            f.arrayBuffer=async()=>{reading=true;await gate;return read();};
-        });
-        try{
-            await until(()=>reading,'events');
-            await edit('# Firefly');
-            await ready('Firefly');
-        }finally{open();}
-        await tick(310);
-        expect(input.value==='# Firefly'&&!rendered().textContent.includes('Grove'),'selection');
-        await download('markdown','Firefly');
-        break;
-    }
-    case 'packaged-picture':
-    case 'add-picture':
-    case 'picture-alone': {
-        const image=await rectangle(doc);
-        const body=prefix+'\n\n![Beacon](./icons/field.png)';
-        if(item.id==='packaged-picture')choose(doc,[entry(body),image]);
-        if(item.id==='add-picture'){
-            await read(body);
-            expect(rendered().querySelector('.markdown-missing-image')?.textContent==='Beacon','preview');
-            choose(doc,[image]);
+        await result(ui,fruit);
+    } else if (id==='to-spanish') {
+        option(ui,'styles');await result(ui,fruit);
+        // The first translation arrives last. The last selection must still win.
+        await until(()=>doc.querySelector('button.language-option[data-lang="ar"]'),'language-menu');
+        doc.querySelector('button.language-option[data-lang="ar"]').click();
+        await waitSlot(7);
+        try {
+            await change(ui,'es');
+        } finally {
+            await release(7);
         }
-        if(item.id==='picture-alone') choose(doc,[image]);
-        await until(()=>source()?.naturalWidth===120&&!output.disabled,'preview');
-        const alone=item.id==='picture-alone';
-        const result=await download(item.id==='packaged-picture'?'Study.v3':'markdown',alone?null:'Lantern');
-        expect((await result.countRed())>300&&result.pages===1,'preview');
-        if(!alone) {
-            choose(doc,[entry('# Twilight\n\n![New image](field.png)','Fresh.mkd')]);
-            await ready('Twilight');
-            expect(!source()&&rendered().querySelector('.markdown-missing-image')?.textContent==='New image','reset');
-            const fresh=await download('Fresh','Twilight');
-            expect((await fresh.countRed())===0,'reset');
+        const win = doc.defaultView, lang = doc.documentElement;
+        await until(()=>win.performance.getEntriesByType('resource').some(entry =>
+            entry.responseEnd > 0 && new URL(entry.name).pathname.endsWith('/ar.json')), 'translation');
+        await new Promise(resolve=>setTimeout(resolve,350));
+        ok(lang.lang==='es' && lang.dir==='ltr' && win.localStorage.getItem('phcode-language')==='es','active-language');
+        ok(input.value===fruit && name.textContent==='yard.html' && !doc.querySelector('[name=styles]').checked);
+        await result(ui,fruit);
+        await ui.download('hcDownload','yard_cleaned.html',fruit);
+    } else if (id==='answers') {
+        const list=Array.from(doc.querySelectorAll('#faq details'));
+        ok(list.length===4);
+        for(const entry of list) {
+            if (!entry.open) entry.querySelector('summary').click();
+            await until(()=>entry.open && entry.querySelector('p').offsetHeight>0,'controls');
         }
-        break;
-    }
-    case 'repeat-path': {
-        const file=await rectangle(doc);
-        const text=prefix+'\n\n![East](east/field.png)\n\n![West](west/field.png)';
-        choose(doc,[entry(text),file]);
-        await ready('Lantern');
-        const missing=rendered().querySelectorAll('.markdown-missing-image');
-        expect(!source()&&missing.length===2&&missing[0].textContent==='East'&&missing[1].textContent==='West','preview');
-        const result=await download('Study.v3','Lantern');
-        expect(!(await result.countRed())&&result.text.includes('West')&&result.text.includes('East'),'preview');
-        break;
-    }
-    case 'missing-picture': {
-        await read(prefix+'\n\n![Driftwood]('+location.origin+'/unavailable/wood.png)');
-        const result=await download('markdown','Lantern');
-        expect(result.text.includes('Driftwood')&&get('mdStatus').textContent.includes('Driftwood')&&get('pdfImageActions').hidden,'preview');
-        break;
-    }
-    case 'hidden-filename': {
-        const blob=await rectangle(doc);
-        const url=win.URL.createObjectURL(blob.content);
-        try{
-            await read(prefix+'\n\n![Beacon]('+url+')');
-            await until(()=>source()?.naturalWidth===120,'preview');
-            const stable=source();
-            win.URL.revokeObjectURL(url);
-            const result=await download('markdown','Lantern');
-            expect((await result.countRed())>300&&!result.text.includes('Beacon')&&source()===stable,'preview');
-        }finally{win.URL.revokeObjectURL(url);}
-        break;
-    }
-    case 'original-pixels': {
-        const uri=location.origin+'/media/current.svg';
-        await read(prefix+'\n\n![Beacon]('+uri+')');
-        // One of the size pairs can reflect CSS zoom. Require the full
-        // intrinsic size or full layout plus decoded dimensions at that scale.
-        const decoded=img=>{
-            if (!img?.complete)return false;
-            if (img.naturalWidth===120&&img.naturalHeight===72)return true;
-            const zoom=Number(img.ownerDocument.documentElement.style.zoom);
-            return zoom>0 && zoom<1 && img.width===120 && img.height===72 &&
-                Math.abs(img.naturalWidth-120*zoom)<1 && Math.abs(img.naturalHeight-72*zoom)<1;
-        };
-        await until(()=>decoded(source()),'preview');
-        const stable=source();
-        expect((await fetch('/media/replace')).ok,'events');
-        const replacement=await fetch(uri);
-        expect((await replacement.text()).includes('fill="blue"'),'initial');
-        const result=await download('markdown','Lantern');
-        expect((await result.countRed())>300&&stable===source()&&decoded(stable),'preview');
-        break;
-    }
-    case 'refused-picture':
-    case 'slow-picture':
-    case 'printing-again':
-    case 'new-document': {
-        const pending=item.id==='slow-picture'||item.id==='new-document';
-        const name={'slow-picture':'later','new-document':'another','printing-again':'receipt','refused-picture':'remote'}[item.id];
-        const uri='http://localhost:'+location.port+'/media/'+name+'.png';
-        await read(prefix+'\n\n![Ribbon]('+uri+')');
-        w.show(false);
-        if(pending) {
-            await until(async()=> (await fetch('/media/ready/'+name)).ok,'startup-timeout');
-            expect(source()&&!source().complete,'initial');
-        }else await until(()=>source()?.naturalWidth===3,'preview');
-        const action=download('markdown','Lantern');
-        if(pending) {
-            try{
-                expect(output.disabled&&output.getAttribute('aria-busy')==='true','controls');
-                if(item.id==='new-document'){
-                    await edit('# Birch');
-                    await until(()=>rendered()?.querySelector('h1')?.textContent==='Birch','preview');
-                }
-            }finally{expect((await fetch('/media/serve/'+name)).ok,'load-timeout');}
-        }
-        const file=await action;
-        if(item.id==='new-document'){
-            await ready('Birch');
-            expect(!file.text.includes('Birch')&&get('pdfImageActions').hidden,'reset');
-            const next=await download('markdown','Birch');
-            expect(!next.text.includes('Lantern'),'preview');
-            break;
-        }
-        expect(source()?.naturalWidth===3 && file.text.includes('Ribbon') && !get('pdfImageActions').hidden,'preview');
-        if(item.id==='printing-again'){
-            const printing=get('pdfPrintImages'),frame=get('mdPreview').contentWindow;
-            const print=frame.print;
-            let attempts=0;
-            try{
-                frame.print=()=>{attempts++;if(attempts===1)throw Error('dialog unavailable');};
-                printing.click();
-                await until(()=>attempts===1&&!printing.disabled&&get('mdError').offsetHeight>0,'recovery');
-                printing.click();
-                await until(()=>attempts===2&&!printing.disabled&&!get('mdError').offsetHeight,'recovery');
-            }finally{frame.print=print;}
-            await edit('# Cedar');
-            await ready('Cedar');
-            expect(get('pdfImageActions').hidden,'reset');
-        }
-        if(item.id==='refused-picture'){
-            const local=await rectangle(doc);
-            choose(doc,[{...local,name:'remote.png'}]);
-            await until(()=>source()?.naturalWidth===120&&!output.disabled,'recovery');
-            const retry=await download('markdown','Lantern');
-            expect((await retry.countRed())>300&&get('pdfImageActions').hidden,'preview');
-        }
-        break;
-    }
-    default: throw Error('initial');
-    }
+        await result(ui,short);
+    } else throw Error('controls');
 }
