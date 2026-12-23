@@ -1,57 +1,23 @@
-export const pages = [
-    {
-        "lang": "en",
-        "path": "/tools/markdown-to-word.html",
-        "delays": [
-            "/assets/tool-docx-markdown-converter-Dg0KlJdO.js",
-            "/assets/tool-docx-markdown-converter-Dg0KlJdO.js",
-            "/assets/tool-docx-markdown-converter-Dg0KlJdO.js"
-        ]
-    }
-];
+export const slug = 'html-table-generator';
+export const pages = ['en','es','fr','de','pt-br'].map(lang => ({
+    lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + slug + '.html',
+    delays: Array(2).fill('/assets/builder-tool-html-table-generator-CWgJFuNj.js')
+}));
 export const cases = [
-    {
-        "id": "picker-at-load"
-    },
-    {
-        "id": "typing-order"
-    },
-    {
-        "id": "open-md",
-        "ext": "md"
-    },
-    {
-        "id": "open-markdown",
-        "ext": "markdown"
-    },
-    {
-        "id": "open-txt",
-        "ext": "txt"
-    },
-    {
-        "id": "protect-work"
-    },
-    {
-        "id": "replace-draft"
-    },
-    {
-        "id": "pictures"
-    },
-    {
-        "id": "symbols"
-    }
+    { id:'start-upload', pause:0 }, { id:'start-grid', pause:1 }
 ];
-
-cases.push({ id: 'move-between-languages' });
-
-
-// Allow only reviewed workers from this page on the snapshot server.
-for (const route of pages) route.workers = ["/assets/worker-CuaYDNGh.js"];
-for (const route of pages) route.workers.push('/assets/image-converter-contract-CzL4jBrJ.js', '/assets/underline-DSTmuuQC.js');
-pages[0].documentSamples = true;
-pages[0].workerImports = {
-    '/assets/worker-CuaYDNGh.js': [
-        '/assets/image-converter-contract-CzL4jBrJ.js',
-        '/assets/underline-DSTmuuQC.js'
-    ]
-};
+for (let n = 0; n < 64; n++) {
+    const mode = ['file','tabs','titles','side','colors','legend'].filter((_,bit) => n & (1 << bit));
+    cases.push({ id:'sheet-' + (mode.join('-') || 'plain'), mode });
+}
+for (const key of [
+    'tour', 'angle-brackets', 'scripts-and-symbols', 'two-lines', 'prices', 'sparse',
+    'windows', 'jagged', 'unfinished', 'tall', 'oversize', 'long',
+    'many', 'discard', 'late-write', 'no-permission', 'big-snippet', 'small-window',
+    'side-headings', 'switch', 'rotation', 'recover', 'alter', 'multi-dot',
+    'replace', 'focus', 'open-saved', 'unclear', 'by-extension', 'drop-here',
+    'drop-away', 'drop-write', 'after-discard', 'erase-paste', 'drop-rows', 'drop-title',
+    'drop-tab', 'drop-discard', 'message-order',
+]) cases.push({ id:key });
+const choices = 'ar bg cs da de el en-gb es fa-ir fi fr gl hi hr hu id it ja ko lv ml nb nl pl pt-br pt-pt ro ru sk sr sv tr uk ur zh-cn zh-tw';
+for (const lang of choices.split(' ')) cases.push({ id:'in-'+lang, lang });
