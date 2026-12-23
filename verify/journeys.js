@@ -1,229 +1,289 @@
-import { ensure, waitFor, pause, sample, suffix, view } from './controls.js';
-import { toJson, pages } from './plan.js';
+import { ensure, waitFor } from './controls.js';
+import { pages } from './plan.js';
 
-async function begin(ui) {
-    ui.choose(sample);
-    await ui.done();
+const basket = { bins: [{ item:'apple' }, { item:'apple' }], total:2 };
+const source = JSON.stringify(basket);
+const printed = pad => JSON.stringify(basket, null, pad);
+const frameTick = w => new Promise(done => w.requestAnimationFrame(() => w.requestAnimationFrame(done)));
+async function populated(ui) {
+    ui.choose(source);
+    await ui.done(printed(2));
+    ui.hit('jsonTreeTab');
+    await ui.search('apple', '/bins/0/item');
+    ui.hit('jsonSearchNext');
+    intact(ui);
 }
-function switchMode(ui, change) {
-    if (toJson) ui.d.querySelector('label[for=cjRebuild]').click();
-    else ui.select('RowPath', change ? '' : 'stops');
+function intact(ui) {
+    ensure(ui.value('jsonInput') === source && ui.value('jsonSearch') === 'apple', 'selection');
+    ensure(ui.value('jsonPointer') === '/bins/1/item' && !ui.get('jsonCopyPath').disabled, 'selection');
 }
-async function save(ui, base = 'harbor.log') {
-    const { URL, HTMLAnchorElement } = ui.w;
-    const create = URL.createObjectURL, click = HTMLAnchorElement.prototype.click;
-    let blob, link;
-    try {
-        URL.createObjectURL = file => { blob = file; return create.call(URL, file); };
-        HTMLAnchorElement.prototype.click = function() { link = this; };
-        ui.click('DownloadBtn');
-        await waitFor(() => link && blob, 'events');
-        ensure(link.download === base + suffix && link.href.startsWith('blob:'), 'selection');
-        return await blob.text();
-    } finally {
-        URL.createObjectURL = create;
-        HTMLAnchorElement.prototype.click = click;
-    }
+async function resize(ui, width) {
+    ui.frame.width = width;
+    ui.frame.height = width > 700 ? 450 : 850;
+    await waitFor(() => Math.abs(ui.w.innerWidth - width) < 2, 'layout');
+    await frameTick(ui.w);
+    ensure(ui.d.documentElement.scrollWidth <= ui.d.documentElement.clientWidth + 1, 'overflow');
 }
-function pending(ui) {
-    const transfer = new ui.w.DataTransfer();
-    const file = new ui.w.File([sample.replace('Bonn','Porto')], 'next.txt');
-    transfer.items.add(file);
-    const input = ui.get('File');
-    input.files = transfer.files;
-    const picked = input.files[0];
-    const bytes = picked.arrayBuffer();
-    let finish;
-    const hold = new Promise(resolve => { finish = resolve; });
-    picked.arrayBuffer = async () => { await hold; return bytes; };
-    input.dispatchEvent(new ui.w.Event('change',{bubbles:true}));
-    ensure(ui.get('DownloadBtn').disabled, 'events');
-    return async () => {
-        finish();
-        await bytes;
-        await pause(35);
+async function rejected(ui) {
+    await waitFor(() => ui.get('errorDisplay').getClientRects().length && ui.get('errorDisplay').textContent.trim(), 'recovery');
+}
+function clipboard(ui) {
+    const observed = [];
+    Object.defineProperty(ui.w.navigator, 'clipboard', { configurable:true, value:{
+        async writeText(value) { observed.push(value); }
+    } });
+    return observed;
+}
+function readLater(ui) {
+    let resume;
+    const proto = ui.w.File.prototype, read = proto.arrayBuffer;
+    proto.arrayBuffer = function () {
+        proto.arrayBuffer = read;
+        const body = read.call(this);
+        return new Promise(resolve => { resume = () => resolve(body); });
     };
+    ui.choose(source);
+    ensure(typeof resume === 'function' && ui.get('jsonWorkbench').getAttribute('aria-busy') === 'true', 'initial');
+    return resume;
 }
-const result = ui => JSON.stringify([ui.rows(), ui.val('Output'), ui.val('Delimiter')]);
+
 export const journeys = {
-    async 'reverse-choice'(ui) {
-        await begin(ui);
-        const prior = result(ui);
-        switchMode(ui, true);
-        ensure(ui.val('Input') === sample && result(ui) !== prior);
-        if (toJson) ensure(JSON.parse(ui.val('Output'))[0].home.port === 'Bonn');
-        else ensure(ui.rows().length === 2 && ui.rows()[1][1].includes('Metz'));
-        switchMode(ui, false);
-        ensure(ui.val('Input') === sample && result(ui) === prior && !ui.get('CopyBtn').disabled);
+    async 'view-boundary'(ui) {
+        await populated(ui);
+        await ui.d.fonts.ready;
+        for (const width of [320, 390, 901]) {
+            await resize(ui, width);
+            const menu = ui.get('jsonIndent');
+            menu.scrollIntoView({ block:'center' });
+            await frameTick(ui.w);
+            const area = menu.getBoundingClientRect();
+            ensure(Math.min(area.width, area.height) >= 44, 'bounds');
+            ensure(menu.contains(ui.d.elementFromPoint(area.left + area.width / 2, Math.floor(area.top + 43))), 'bounds');
+            for (const key of ['Code','Tree']) {
+                const tab = ui.get('json' + key + 'Tab');
+                tab.scrollIntoView({ block:'center' });
+                await frameTick(ui.w);
+                const box = tab.getBoundingClientRect();
+                ensure(box.width >= 44 && box.height >= 44, 'bounds');
+                const target = ui.d.elementFromPoint(box.left + box.width / 2, Math.floor(box.top + 43));
+                ensure(tab.contains(target), 'bounds');
+                target.click();
+                ensure(tab.getAttribute('aria-selected') === 'true' && !ui.get(tab.getAttribute('aria-controls')).hidden, 'controls');
+                intact(ui);
+                await ui.done(printed(2));
+            }
+        }
     },
-    async 'keep-language'(ui) {
-        await begin(ui);
-        if (toJson) {
-            switchMode(ui, true);
-            ui.get('Source').querySelector('summary').click();
-        } else ui.select('Delimiter',';');
-        const before = result(ui);
+    async 'keep-selection'(ui) {
+        await populated(ui);
+        for (const indent of ['tab','3','2']) {
+            ui.set('jsonIndent', indent);
+            await ui.done(printed(indent === 'tab' ? '\t' : +indent));
+            ensure(!ui.get('jsonTreePanel').hidden, 'selection');
+            intact(ui);
+        }
+        const writes = clipboard(ui);
+        ui.hit('jsonCopyPath');
+        await waitFor(() => writes[0] === '/bins/1/item', 'copy');
+    },
+    async 'translate-open'(ui) {
+        await populated(ui);
+        ui.set('jsonIndent','4');
+        await ui.done(printed(4));
         for (const code of ['es','ar','en']) {
             await ui.language(code);
-            ensure(ui.w.location.pathname === pages[0].path && ui.val('Input') === sample && result(ui) === before,
-                'active-language');
-            ensure(ui.get('Status').textContent === ui.get('Table').caption.textContent, 'labels');
-            ensure(toJson ? ui.get('Source').open && ui.get('Rebuild').checked : ui.val('RowPath') === 'stops', 'selection');
+            ensure(ui.w.location.pathname === pages[0].path && !ui.get('jsonTreePanel').hidden, 'navigation');
+            ensure(ui.value('jsonIndent') === '4', 'active-language');
+            intact(ui);
+            await ui.done(printed(4));
         }
-        ensure((await save(ui)).includes('Bonn'), 'active-language');
+        ui.hit('jsonSearchPrev');
+        ensure(ui.value('jsonPointer') === '/bins/0/item', 'selection');
     },
-    async 'clean-navigation'(ui) {
-        const arrival = new Promise(resolve => ui.frame.addEventListener('load', resolve, { once:true }));
-        ui.d.querySelector('button.language-option[data-lang=es]').click();
-        await arrival;
-        const next = view(ui.frame);
-        ensure(next.d !== ui.d && next.w.location.pathname === pages[1].path &&
-            next.d.documentElement.lang === 'es', 'navigation');
-        await waitFor(next.loaded, 'load-timeout');
+    async swivel(ui) {
+        const doc = { notes:'fruit'.repeat(550) };
+        ui.choose(JSON.stringify(doc));
+        await ui.done(JSON.stringify(doc, null, 2));
+        await ui.language('ar');
+        for (const width of [960, 320, 1024, 375]) {
+            await resize(ui, width);
+            for (const pane of ui.d.querySelectorAll('.json-cm .cm-scroller')) pane.scrollLeft = 80;
+            ui.hit('jsonTreeTab');
+            ensure(!ui.get('jsonTree').hidden && ui.value('jsonInput') === JSON.stringify(doc), 'layout');
+            ui.hit('jsonCodeTab');
+        }
     },
-    async 'form-edges'(ui) {
-        ui.choose(sample.replace('Bonn', 'Bonn' + 'm'.repeat(440)));
-        await ui.done();
-        for (const size of [844,320,390]) {
-            ui.frame.width = size;
-            ui.frame.height = size === 844 ? 390 : 805;
+    async 'bad-import'(ui) {
+        await populated(ui);
+        ui.choose(null);
+        intact(ui);
+        ui.choose(new ui.w.Uint8Array([0xc3, 0x28]));
+        await rejected(ui);
+        ensure(ui.value('jsonOutput') === printed(2), 'recovery');
+        intact(ui);
+        ui.choose('true');
+        await ui.done('true');
+        ensure(ui.value('jsonPointer') === '', 'selection');
+    },
+    async 'read-settings'(ui) {
+        ui.choose('42');
+        await ui.done('42');
+        const finish = readLater(ui);
+        ui.set('jsonIndent','4');
+        finish();
+        await ui.done(printed(4));
+    },
+    async superseded(ui) {
+        const finish = readLater(ui);
+        ui.set('jsonIndent','3');
+        await ui.paste('[9]');
+        finish();
+        ui.hit('validateBtn');
+        await ui.done('[\n   9\n]');
+        ensure(ui.value('jsonInput') === '[9]');
+    },
+    async 'clear-start-over'(ui) {
+        await populated(ui);
+        let answers = 0;
+        ui.w.confirm = () => ++answers === 2;
+        ui.hit('jsonExampleBtn');
+        intact(ui);
+        ui.hit('jsonExampleBtn');
+        await waitFor(() => ui.value('jsonOutput').includes('9007199254740993'));
+        ensure(answers === 2, 'events');
+        ui.hit('clearBtn');
+        for (const id of ['jsonInput','jsonOutput','jsonPointer','jsonSearch']) ensure(!ui.value(id), 'reset');
+        ensure(ui.get('copyOutputBtn').disabled && ui.get('jsonDownloadBtn').disabled, 'reset');
+    },
+    async 'path-ambiguity'(ui) {
+        ui.choose('{"~/":8,"~/":9}');
+        await ui.done('{\n  "~/": 8,\n  "~/": 9\n}');
+        ui.hit('jsonTreeTab');
+        ui.d.querySelector('#jsonTree [role=treeitem]:last-child').click();
+        ensure(ui.get('jsonCopyPath').disabled && !ui.get('jsonDuplicate').hidden &&
+            ui.value('jsonPointer') === '/~0~1', 'selection');
+        const writes = clipboard(ui);
+        ui.hit('jsonCopyValue');
+        await waitFor(() => writes[0] === '9', 'copy');
+    },
+    async 'save-exact'(ui) {
+        const literal = '{"n":9007199254740997,"n":-0,"v":3.500e+3}';
+        await ui.paste(' ' + literal + ' ');
+        ui.hit('minifyBtn');
+        await ui.done(literal);
+        let bytes, filename;
+        const create = ui.w.URL.createObjectURL.bind(ui.w.URL);
+        ui.w.URL.createObjectURL = blob => { bytes = blob; return create(blob); };
+        ui.w.HTMLAnchorElement.prototype.click = function () { filename = this.download; };
+        ui.hit('jsonDownloadBtn');
+        ensure(filename === 'formatted.json' && await bytes.text() === literal, 'events');
+        const writes = clipboard(ui);
+        ui.hit('copyOutputBtn');
+        await waitFor(() => writes[0] === literal, 'copy');
+    },
+    async 'repair-typo'(ui) {
+        ui.choose('0');
+        await ui.done('0');
+        ui.choose('[1,]');
+        await rejected(ui);
+        ensure(/line 1, column [0-9]+/.test(ui.get('errorDisplay').textContent) && !ui.get('jsonStale').hidden, 'recovery');
+        ensure(ui.value('jsonOutput') === '0' && ui.get('jsonDownloadBtn').disabled && ui.get('copyOutputBtn').disabled);
+        ui.choose('[1]');
+        await ui.done('[\n  1\n]');
+        ensure(ui.get('jsonStale').hidden, 'recovery');
+    },
+    async 'outside-window'(ui) {
+        const doc = ['seed', ...Array(503).fill(false), 'seed'];
+        ui.choose(JSON.stringify(doc));
+        await ui.done(JSON.stringify(doc, null, 2));
+        ui.hit('jsonTreeTab');
+        await ui.search('seed', '/0');
+        ui.hit('jsonSearchNext');
+        ensure(ui.value('jsonPointer') === '/504' && !ui.get('jsonTreePrev').disabled, 'selection');
+        ui.hit('jsonSearchNext');
+        ensure(ui.value('jsonPointer') === '/0', 'selection');
+        await ui.language('ml');
+        for (const width of [768,320]) {
+            ui.frame.width = width;
             await ui.d.fonts.ready;
-            await new Promise(r => ui.w.requestAnimationFrame(() => ui.w.requestAnimationFrame(r)));
-            ensure(ui.d.documentElement.scrollWidth <= ui.d.documentElement.clientWidth + 1, 'overflow');
-            const controls = ui.get('Workbench').querySelectorAll('button,select,.cj-check,summary,#cjOpenBtn');
-            for (const node of controls) {
-                if (!node.getClientRects().length) continue;
-                node.scrollIntoView({block:'center'});
-                const b = node.getBoundingClientRect();
-                ensure(b.width >= 44 && b.height >= 44, 'bounds');
-                const hit = ui.d.elementFromPoint(b.left + b.width / 2, b.bottom - 3);
-                ensure(hit && node.contains(hit), 'layer');
-            }
-        }
-        ensure(ui.val('Input').includes('m'.repeat(440)), 'layout');
-    },
-    async 'import-errors'(ui) {
-        await begin(ui);
-        const before = await save(ui);
-        const cols = Array.from({length:501}, (_, i) => 'item' + i);
-        const wide = toJson ? cols.join(',') + '\n' + cols.join(',') : JSON.stringify(Object.fromEntries(cols.map(k => [k,2])));
-        for (const invalid of [new Uint8Array([255,129]),new Uint8Array(2097153),[sample,sample],wide,'  ']) {
-            ui.choose(invalid, 'drop', 'bad');
-            await waitFor(() => ui.get('Error').getClientRects().length && !ui.get('DownloadBtn').disabled, 'recovery');
-            ensure(ui.val('Input') === sample && await save(ui) === before, 'recovery');
-        }
-        ui.choose(sample.replace('Bonn','Lyon'));
-        await ui.done('Lyon');
-    },
-    async 'delayed-import'(ui) {
-        await begin(ui);
-        for (const action of ['clear','replace','type']) {
-            const complete = pending(ui);
-            if (action === 'clear') ui.click('ClearBtn');
-            if (action === 'replace') ui.choose(sample);
-            if (action === 'type') ui.write(sample.replace('Bonn','Jena'));
-            await complete();
-            if (action === 'clear') ensure(!ui.val('Input') && ui.get('CopyBtn').disabled, 'reset');
-            else {
-                await ui.done(action === 'type' ? 'Jena' : 'Bonn');
-                ensure(!ui.val('Input').includes('Porto'), 'selection');
-            }
+            const pager = ui.get('jsonTreePagination');
+            ensure(pager.clientWidth > 0 && pager.scrollWidth <= pager.clientWidth + 1, 'pager');
+            const panel = ui.get('jsonTreePanel').getBoundingClientRect();
+            ensure(ui.get('jsonPointerHint').getBoundingClientRect().bottom <= panel.bottom + 1, 'tree-size');
+            ui.hit('jsonTreeNext');
+            ensure(!ui.get('jsonTreePrev').disabled, 'next-page');
+            ui.hit('jsonTreePrev');
+            ensure(!ui.get('jsonTreeNext').disabled, 'previous-page');
         }
     },
-    async 'select-format'(ui) {
-        await begin(ui);
-        const complete = pending(ui);
-        ui.select('Delimiter',';');
-        await complete();
-        await ui.done('Porto');
-        ensure(ui.val('Delimiter') === ';', 'selection');
-        const file = await save(ui, 'next');
-        ensure(toJson ? JSON.parse(file)[0]['code,home.port,pieces'] === '091,Porto,8' : file.includes('091;Porto'));
+    async 'depth-limit'(ui) {
+        ui.choose(new ui.w.Uint8Array(2097153));
+        await rejected(ui);
+        ensure(ui.get('errorDisplay').textContent.includes('2 MiB'), 'recovery');
+        const wrap = count => '['.repeat(count) + '0' + ']'.repeat(count);
+        ui.choose(wrap(129));
+        await rejected(ui);
+        ensure(ui.get('errorDisplay').textContent.includes('128'), 'recovery');
+        ui.choose(wrap(128));
+        await ui.done(JSON.stringify(JSON.parse(wrap(128)), null, 2));
     },
-    async 'start-over'(ui) {
-        await begin(ui);
-        ui.click('ClearBtn');
-        ensure(ui.get('DownloadBtn').disabled && !ui.rows().length && !ui.val('Input'), 'reset');
-        ui.click('ExampleBtn');
-        await ui.done('Ada');
-        ensure((await save(ui,'data')).includes('Ada'), 'reset');
+    async 'worker-unavailable'(ui) {
+        let attempts = 0;
+        ui.w.Worker = class { constructor() { attempts++; throw Error(); } };
+        ui.choose(source);
+        await ui.done(printed(2));
+        ensure(attempts === 1, 'events');
     },
-    async 'repair'(ui) {
-        await begin(ui);
-        ui.write(toJson ? 'key\n"unfinished' : '{"port":}');
-        ensure(ui.get('DownloadBtn').disabled && ui.get('CopyBtn').disabled, 'recovery');
-        await waitFor(() => ui.get('Error').getClientRects().length, 'recovery');
-        ensure(!ui.rows().length, 'preview');
-        ui.write(sample.replace('Bonn','Nice'));
-        await ui.done('Nice');
+    async 'load-denied'(ui) {
+        let blocked = false;
+        ui.d.addEventListener('securitypolicyviolation', event => {
+            if (event.effectiveDirective === 'worker-src') blocked = true;
+        });
+        ui.choose(source);
+        await ui.done(printed(2));
+        await waitFor(() => blocked, 'events');
+        ui.choose('[false,]');
+        await rejected(ui);
+        ensure(ui.get('errorDisplay').textContent.includes('line 1') && ui.get('jsonDownloadBtn').disabled, 'recovery');
     },
     async 'copy-declined'(ui) {
-        await begin(ui);
-        Object.defineProperty(ui.w.navigator, 'clipboard', { value:{ writeText:async () => { throw Error(); } } });
-        ui.d.execCommand = () => false;
-        ui.click('CopyBtn');
-        await waitFor(() => ui.d.querySelector('.visible[data-i18n=JSON_TREE_COPY_ERROR]'), 'copy');
-        const out = ui.get('Output');
-        if (toJson) ensure(ui.get('OutputCode').getClientRects().length && JSON.parse(out.value)[0].code === '091', 'copy');
-        else ensure(out.getClientRects().length && out.selectionStart === 0 && out.selectionEnd === out.value.length &&
-            out.value === 'code,port\n091,Bonn\n091,Metz', 'copy');
-        ui.click('ClearBtn');
-        ensure(!ui.val('Output'), 'reset');
+        ui.choose(source);
+        await ui.done(printed(2));
+        let denied = false, manual = false;
+        Object.defineProperty(ui.w.navigator,'clipboard',{value:{ async writeText() { denied = true; throw Error(); } }});
+        ui.d.execCommand = action => { manual = action === 'copy'; return false; };
+        ui.hit('copyOutputBtn');
+        await rejected(ui);
+        ensure(denied && manual && ui.get('errorDisplay').textContent.includes('manually'), 'copy');
+        ensure(!ui.get('jsonDownloadBtn').disabled && ui.value('jsonOutput') === printed(2), 'recovery');
     },
-    async 'data-boundary'(ui) {
-        const value = 'Bay-1426375', stem = 'shipyard-581318';
-        ui.choose(sample.replace('Bonn', value),'choose',stem);
-        await ui.done(value);
-        ensure((await save(ui,stem)).includes(value), 'selection');
-        const logs = JSON.stringify([ui.w.location.href,ui.w.dataLayer,ui.w.performance.getEntriesByType('resource').map(r => r.name)]);
-        ensure(!logs.includes(value) && !logs.includes(stem), 'events');
-    },
-    async 'distinct-columns'(ui) {
-        ui.choose(toJson ? 'bay,bay,bay__2\nA,B,C' : '{"bay":"A","bay__2":"C","bins":[{"bay":"B"}]}');
-        await ui.done('C');
-        const file = await save(ui);
-        if (toJson) {
-            const [r] = JSON.parse(file);
-            ensure(r.bay === 'A' && r.bay__2 === 'C' && r.bay__3 === 'B', 'preview');
-        } else ensure(file === 'bay,bay__2,bay__3\r\nA,C,B', 'preview');
-    },
-    async 'preserve-arrays'(ui) {
-        if (toJson) {
-            ui.choose('town,loads\n"Bonn ""West""","[4,3]"');
-            await ui.done();
-            ui.d.querySelector('label[for=cjParseTypes]').click();
-            const [line] = JSON.parse(await save(ui));
-            ensure(line.town === 'Bonn "West"' && JSON.stringify(line.loads) === '[4,3]', 'preview');
-            ui.choose('town,town.zip\nBonn,199');
-            await ui.done('199');
-            switchMode(ui, true);
-            ensure(ui.get('DownloadBtn').disabled && ui.get('Error').getClientRects().length, 'recovery');
-            switchMode(ui, false);
-            await ui.done();
-        } else {
-            ui.choose('[{"places":[{"town":"Bonn"}]},{"places":[2,3]}]');
-            await ui.done();
-            ensure(ui.rows()[1][0] === '[{"town":"Bonn"}]' && ui.rows()[2][0] === '2|3', 'preview');
-            ui.choose('{"unit.cargo":[{"n":67},{"n":68}]}');
-            await ui.done('68');
-            ensure(await save(ui) === 'n\r\n67\r\n68', 'preview');
+    async 'key-navigation'(ui) {
+        ui.choose(source);
+        await ui.done(printed(2));
+        for (const [key,from,to] of [['End','Code','Tree'],['Home','Tree','Code'],['ArrowRight','Code','Tree']]) {
+            const tab = name => ui.get('json' + name + 'Tab');
+            tab(from).focus();
+            tab(from).dispatchEvent(new ui.w.KeyboardEvent('keydown',{ key, bubbles:true, cancelable:true }));
+            ensure(tab(to) === ui.d.activeElement && tab(to).getAttribute('aria-selected') === 'true', 'navigation');
+            await ui.done(printed(2));
         }
     },
-    async 'save-as'(ui) {
-        await begin(ui);
-        if (toJson) ui.d.querySelector('label[for=cjParseTypes]').click();
-        else ui.select('Delimiter',';');
-        const text = await save(ui);
-        ensure(toJson ? JSON.parse(text)[0].pieces === 8 : text === 'code;port\r\n091;Bonn\r\n091;Metz', 'selection');
+    async 'data-boundary'(ui) {
+        ui.choose('{"fruit":"citrus-9601"}');
+        await ui.done('{\n  "fruit": "citrus-9601"\n}');
+        const events = [...ui.w.dataLayer].map(item => Array.from(item));
+        const urls = ui.w.performance.getEntriesByType('resource').map(entry => entry.name);
+        ensure(events.filter(x => x[1] === 'tool_success').length === 1, 'events');
+        ensure(!/orchard-731|citrus-9601/.test(JSON.stringify([events,urls,ui.w.location.href])), 'events');
+        for (const id of ['jsonInputCode','jsonOutputCode','jsonTree','jsonSearch','jsonFile','jsonPointer']) {
+            ensure(ui.get(id).closest('[data-clarity-mask=true]'), 'labels');
+        }
     },
-    async 'preview-boundary'(ui) {
-        const list = Array.from({length:1001},(_, i) => 'boat' + i);
-        const data = list.map(name => ({name}));
-        ui.choose(toJson ? 'name\n' + list.join('\n') : JSON.stringify(data));
-        await ui.done('boat999');
-        ensure(ui.get('Table').tBodies[0].rows.length === 1000, 'preview');
-        const text = await save(ui);
-        ensure(toJson ? JSON.stringify(JSON.parse(text)) === JSON.stringify(data) :
-            text === 'name\r\n' + list.join('\r\n'), 'preview');
+    async 'clean-navigation'(ui) {
+        const loaded = new Promise(done => ui.frame.addEventListener('load', done, { once:true }));
+        ui.d.querySelector('button.language-option[data-lang=es]').click();
+        await loaded;
+        await waitFor(() => ui.frame.contentDocument.documentElement.lang === 'es', 'language');
+        ensure(ui.frame.contentWindow.location.pathname === '/tools/es/json-formatter.html','navigation');
     }
 };
