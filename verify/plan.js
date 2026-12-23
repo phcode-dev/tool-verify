@@ -1,5 +1,5 @@
-export const slug = 'hex-to-rgb';
-const app = '/assets/tool-hex-to-rgb-DY4aD5F6.js';
+export const slug = 'color-picker';
+const app = '/assets/tool-color-picker-DHx3sbwL.js';
 const words = '/strings/translated/pages/tools/' + slug + '/en.json';
 export const pages = ['en', 'es', 'de', 'fr', 'pt-br'].map(lang => ({
     path: '/tools/' + (lang === 'en' ? '' : lang + '/') + slug + '.html',

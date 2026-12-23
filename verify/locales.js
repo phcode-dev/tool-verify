@@ -37,9 +37,29 @@ export async function translate(ui, id) {
         const original = collect();
         check(read('paper') === '#101020');
         if (id === 'keep-working') check(el('alpha').valueAsNumber === 0 && ratio() === '1.00:1');
-        for (const code of ['es', 'en']) {
+        const verifyLayout = picker && id === 'keep-working';
+        const widths = verifyLayout ? [['ml', 320], ['de', 992], ['pl', 992]] : [];
+        for (const [code, width] of [...widths, ['es', 360], ['en', 360]]) {
+            ui.frame.width = width;
             await changeLanguage(ui, code, 'STATUS_UPDATED');
             check(collect() === original);
+            if (!verifyLayout) continue;
+            const field = el('code');
+            const reset = el('reset');
+            const region = reset.parentElement;
+            const labels = ui.doc.querySelectorAll('#colorPickerShadeRow button span');
+            check(labels.length === 5, 'shades');
+            region.getBoundingClientRect();
+            await ui.doc.fonts.ready;
+            const inside = (box, area) => box.left >= area.left - 1 && box.right <= area.right + 1;
+            check(inside(reset.getBoundingClientRect(), region.getBoundingClientRect()), 'reset-fit');
+            check(field.clientWidth > 0 && field.scrollWidth <= field.clientWidth + 1, 'hex-fit');
+            for (const label of labels) {
+                const text = ui.doc.createRange();
+                text.selectNodeContents(label);
+                const button = label.closest('button').getBoundingClientRect();
+                check([...text.getClientRects()].every(part => inside(part, button)), 'shade-fit');
+            }
         }
     }
 }
