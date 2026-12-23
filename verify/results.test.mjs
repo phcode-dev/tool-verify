@@ -305,3 +305,30 @@ test('only the expected acknowledgement can allow an early action', async () => 
     await assert.rejects(waitForHold(0, 50, (_, { signal }) =>
         new Promise(resolve => signal.addEventListener('abort', () => resolve({ status: 204 })))), /startup-timeout/);
 });
+
+test('a timed-out simulator command can deliver a late visit without duplicate navigations', async () => {
+    for (const firstVisit of [75000, 163500, Infinity]) {
+        let time = 0;
+        const calls = [];
+        const start = launchIOS(async attempt => {
+            calls.push(attempt);
+            throw Object.assign(Error('timeout'), { killed: true });
+        }, () => time >= firstVisit, async ms => { time += ms; });
+        if (firstVisit === Infinity) await assert.rejects(start, /startup/);
+        else await start;
+        assert.deepEqual(calls, [1]);
+        assert.equal(time, Math.min(firstVisit, 190000));
+    }
+});
+
+test('a timeout after refusal spends only the remaining visit budget', async () => {
+    let time = 0, calls = 0;
+    const open = async () => {
+        calls++;
+        if (calls === 1) throw Error('rejected');
+        throw Object.assign(Error('timeout'), { killed: true });
+    };
+    await assert.rejects(launchIOS(open, () => false, async ms => { time += ms; }), /startup/);
+    assert.equal(time, 190000);
+    assert.equal(calls, 2);
+});

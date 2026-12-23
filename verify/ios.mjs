@@ -14,17 +14,22 @@ export async function launchIOS(open, visited, sleep = delay) {
     let remaining = 190000;
     let refusals = 0;
     for (let attempt = 0; attempt < maxSimulatorOpens && !visited(); attempt++) {
+        let timedOut = false;
         try {
             await open(attempt + 1);
         } catch (error) {
-            // A timed-out command may still be opening Safari.
-            if (!error?.killed) refusals++;
+            // Stopping simctl cannot cancel a URL already queued in Safari.
+            // A second navigation can interrupt an active fetch even on HTTP 204.
+            timedOut = error?.killed === true;
+            if (!timedOut) refusals++;
         }
-        // If neither early request was accepted, reserve the last launch for
-        // later in the same startup window. Continue watching for a visit.
-        const waitMs = attempt === maxSimulatorOpens - 1 ? remaining : refusals === 2 ? 100000 : 20000;
+        // Give a queued command the rest of the existing observation window.
+        // Keep the ordinary retries for rejections and missing visits.
+        const waitMs = timedOut || attempt === maxSimulatorOpens - 1
+            ? remaining : refusals === 2 ? 100000 : 20000;
         remaining -= waitMs;
         for (let elapsed = 0; elapsed < waitMs && !visited(); elapsed += 500) await sleep(500);
+        if (timedOut) break;
     }
     if (!visited()) throw Error('startup');
 }
