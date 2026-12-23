@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { evaluate, browserMatches, evidence, navigationSummary } from './results.mjs';
-import { loadState } from './navigation.js';
+import { loadState, waitForHold } from './navigation.js';
 import { cases } from './plan.js';
 import { contentType } from './content-type.mjs';
 
@@ -286,4 +286,22 @@ test('classify Chrome startup without exposing command output or accepting a fai
     assert.equal(calls.at(-1), 'start');
     assert.equal(calls.length, 3);
     assert.deepEqual(logs, ['Android opening local startup page', 'Android Chrome launch failed: activity unavailable']);
+});
+
+test('a deferred script may be requested after the document becomes interactive', async () => {
+    const seen = [];
+    await waitForHold(3, 3000, async path => {
+        seen.push(path);
+        return { status: seen.length === 1 ? 409 : 204 };
+    });
+    assert.deepEqual(seen, ['/waiting/3', '/waiting/3']);
+});
+
+test('only the expected acknowledgement can allow an early action', async () => {
+    for (const status of [200, 404, 500]) {
+        await assert.rejects(waitForHold(1, 3000, async () => ({ status })), /navigation/);
+    }
+    await assert.rejects(waitForHold(0, 50, async () => ({ status: 409 })), /startup-timeout/);
+    await assert.rejects(waitForHold(0, 50, (_, { signal }) =>
+        new Promise(resolve => signal.addEventListener('abort', () => resolve({ status: 204 })))), /startup-timeout/);
 });

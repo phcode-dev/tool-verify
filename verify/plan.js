@@ -3,7 +3,7 @@ export const bundles = '/strings/translated/pages/tools/' + slug + '/';
 export const pages = ['en','es','pt-br','de','fr'].map(lang => ({
     lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + slug + '.html'
 }));
-const entry = '/assets/builder-tool-find-and-replace-tkyXk9AW.js';
+const entry = '/assets/builder-tool-find-and-replace-Dd1dj7VH.js';
 pages[0].delays = [entry, entry, bundles + 'fr.json'];
 export const cases = [];
 const add = (action, args = {}) => cases.push({ id:'r' + String(cases.length + 1).padStart(2, '0'), action, ...args });
