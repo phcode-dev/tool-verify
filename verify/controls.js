@@ -1,72 +1,63 @@
-import { pages, slug } from './plan.js';
-
-export function check(condition, code = 'sync') {
-    if (!condition) throw new Error(code);
-}
-
-export async function until(condition, code = 'action-timeout') {
-    const limit = performance.now() + 12000;
-    while (!await condition()) {
-        check(performance.now() < limit, code);
-        await new Promise(resolve => setTimeout(resolve, 36));
+// Read text operators in our small generated PDFs. This is deliberately
+// limited to single-byte lettering on synthetic pages from this exporter.
+export async function inspectPdf(file) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const decode = new TextDecoder('latin1');
+    const raw = decode.decode(bytes);
+    if (!raw.startsWith('%PDF-') || !raw.trim().endsWith('%%EOF')) throw Error('preview');
+    let pages = 0;
+    const words = [], boxes = [];
+    let images = 0;
+    for (const match of raw.matchAll(/(?:^|\n)(\d+)\s+\d+\s+obj\s*<<([^]*?)>>\s*stream\r?\n/g)) {
+        const dict = match[2];
+        const byteCount = /\/Length\s+(\d+)\b/.exec(dict);
+        if (!byteCount || !dict.includes('/FlateDecode')) continue;
+        const start = match.index + match[0].length;
+        if (/\/Subtype\s*\/Image\b/.test(dict)) {
+            images++;
+            continue;
+        }
+        const body = file.slice(start, start + Number(byteCount[1]));
+        const stream = body.stream().pipeThrough(new DecompressionStream('deflate'));
+        const source = decode.decode(await new Response(stream).arrayBuffer());
+        pages += [...source.matchAll(/\/Type\s*\/Page\b/g)].length;
+        for (const box of source.matchAll(/\/MediaBox\s*\[\s*0\s+0\s+([.\d]+)\s+([.\d]+)\s*\]/g)) {
+            boxes.push([Number(box[1]), Number(box[2])]);
+        }
+        for (const token of source.matchAll(/<([0-9A-Fa-f]+)>\s*Tj\b/g)) {
+            const text = token[1].match(/../g).map(code => String.fromCharCode(parseInt(code, 16))).join('');
+            words.push(text);
+        }
     }
+    if (!pages || !images || boxes.length !== pages) throw Error('preview');
+    return { pages, boxes, text: words.join(' '), images };
 }
 
-export const picker = slug === 'color-picker';
-const names = picker ? {
-    code:'colorPickerHexInput', triplet:'colorPickerRgbInput', hue:'colorPickerHslInput',
-    alpha:'colorPickerAlphaInput', paper:'colorPickerBackgroundInput', well:'colorPickerNativeInput',
-    ratio:'colorPickerContrastRatio', reset:'colorPickerResetBtn', feedback:'colorPickerStatus'
-} : {
-    code:'hexInput', triplet:'rgbInput', hue:'hslInput', alpha:'alphaInput',
-    paper:'contrastBackgroundInput', well:'hexNativeInput', ratio:'contrastRatio',
-    reset:'hexConverterResetBtn', feedback:'hexConverterStatus'
-};
-
-export async function open(frame, hold) {
-    localStorage.removeItem('phcode-language');
-    const old = frame.contentDocument;
-    frame.width = 360;
-    frame.height = 840;
-    frame.src = pages[0].path;
-    if (hold !== undefined) await waiting(hold);
-    await until(() => {
-        const doc = frame.contentDocument;
-        return doc && doc !== old && doc.location.pathname === pages[0].path && doc.getElementById(names.reset) &&
-               doc.getElementById(names.paper);
-    }, 'load-timeout');
-    const doc = frame.contentDocument;
-    const el = key => doc.getElementById(names[key]);
-    const read = key => el(key).value;
-    const notice = () => el('feedback').textContent.trim();
-    const ratio = () => el('ratio').textContent.trim();
-    const field = key => {
-        const node = el(key);
-        node.focus();
-        return node;
-    };
-    const dispatch = node => node.dispatchEvent(new doc.defaultView.Event('input', {bubbles:true}));
-    const change = (key, value) => {
-        const node = field(key);
-        node.value = value;
-        dispatch(node);
-    };
-    const append = (key, part) => {
-        const node = el(key);
-        check(doc.activeElement === node, 'selection');
-        node.setRangeText(part, node.selectionStart, node.selectionEnd, 'end');
-        dispatch(node);
-    };
-    const language = code => doc.querySelector('button.language-option[data-lang="' + code + '"]');
-    const ready = () => until(() => !el('reset').disabled && language('es') && doc.readyState === 'complete', 'load-timeout');
-    if (hold === undefined) await ready();
-    else check(el('reset').disabled, 'initial');
-    return {frame, doc, el, read, change, ratio, field, append, notice, ready, language};
-}
-
-export async function waiting(slot) {
-    await until(async () => (await fetch('/waiting/' + slot)).status === 204, 'startup-timeout');
-}
-export async function release(slot) {
-    check((await fetch('/resume/' + slot)).status === 204, 'initial');
+// Intercept the native download before it would show system UI. The page
+// creates the actual file, including layout, images, type and name.
+export async function takeFile(doc, button, until) {
+    const win = doc.defaultView, link = win.HTMLAnchorElement.prototype;
+    const make = win.URL.createObjectURL, activate = link.click;
+    const files = new Map();
+    let result;
+    if (!button || button.disabled) throw Error('controls');
+    try {
+        win.URL.createObjectURL = function (file) {
+            const url = make.call(this, file);
+            files.set(url, file);
+            return url;
+        };
+        link.click = function () {
+            if (!this.download) return activate.call(this);
+            if (result) throw Error('events');
+            result = { name: this.download.normalize('NFC'), file: files.get(this.href) };
+        };
+        button.click();
+        await until(() => result || doc.querySelector('#mdError')?.offsetHeight > 0, 'action-timeout');
+        if (!result?.file?.size) throw Error('events');
+        return result;
+    } finally {
+        link.click = activate;
+        win.URL.createObjectURL = make;
+    }
 }

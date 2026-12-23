@@ -1,39 +1,70 @@
-import {cases} from './plan.js';
-import {open, check} from './controls.js';
-import {start} from './entry.js';
-import {convert, adjust} from './journeys.js';
-import {translate} from './locales.js';
+import { exercise } from './journeys.js';
+import { cases, pages } from './plan.js';
 
-const frame = document.querySelector('iframe');
-let table;
-async function exercise(item) {
-    if (item.step !== undefined) return start(frame, item);
-    if (item.input) {
-        table ??= await open(frame);
-        const box = table.el('reset').getBoundingClientRect();
-        check(box.width >= 44 && box.height >= 44, 'bounds');
-        return convert(table, item);
+// Visit only the first part of the published form. No module has started yet.
+// The last edit may intentionally leave an empty draft.
+async function immediateInput(page, filename) {
+    const response = await fetch(page.path);
+    if (!response.ok) throw Error('initial');
+    const raw = (await response.text()).split(/<main\b/i).at(1);
+    const file = /<input\b[^>]*\btype="file"[^>]*>/i.exec(raw);
+    const draft = /<textarea\b(?![^>]*\breadonly\b)[^>]*>[\s\S]*?<\/textarea>/i.exec(raw);
+    if (!draft || !file) throw Error('controls');
+    const last = token => token.index + token[0].length;
+    const fragment = raw.slice(Math.min(draft.index, file.index), Math.max(last(draft), last(file)));
+    if (/<(?:img|iframe|object|embed|link)\b|<script[^>]*\bsrc=/i.test(fragment)) throw Error('initial');
+    const target = document.createElement('iframe');
+    target.hidden = true;
+    document.body.append(target);
+    try {
+        const d = target.contentDocument, w = target.contentWindow;
+        d.open();
+        d.write('<!doctype html><body>' + fragment);
+        const box = d.querySelector('textarea:not([readonly])');
+        const open = d.querySelector('input[type=file]');
+        const pick = name => {
+            const selection = new w.DataTransfer();
+            selection.items.add(new w.File(['Orange'], name));
+            open.files = selection.files;
+            open.dispatchEvent(new w.Event('change', { bubbles: true }));
+            if (open.files[0]?.name !== name) throw Error('selection');
+        };
+        box.value = 'Apple';
+        for (const value of ['Pear', '']) {
+            pick(filename);
+            box.value = value;
+            box.dispatchEvent(new w.Event('input', { bubbles: true }));
+            if (open.files.length || box.value !== value) throw Error('selection');
+        }
+
+        pick(filename);
+        d.close();
+    } finally {
+        target.remove();
     }
-    const ui = await open(frame);
-    if (['fade-restore', 'compare-restore', 'replace-hue'].includes(item.id)) return adjust(ui, item.id);
-    await translate(ui, item.id);
+}
+
+async function runVisit(item) {
+    if (item.id === 'choice-order') {
+        for (const route of pages) await immediateInput(route, 'draft.md');
+    }
+    return exercise(item);
 }
 
 const results = [];
 for (const item of cases) {
-    let timer;
-    let status = 'pass';
+    let timer, status = 'pass';
     try {
-        await Promise.race([exercise(item), new Promise((_, reject) => {
-            timer = setTimeout(() => reject(new Error('timeout')), 30000);
+        await Promise.race([runVisit(item), new Promise((_, reject) => {
+            timer = setTimeout(() => reject(Error('timeout')), 65000);
         })]);
     } catch (error) {
-        status = /^[a-z-]{1,32}$/.test(error?.message) && error.message !== 'pass' ? error.message : 'browser';
+        status = error?.message && error.message !== 'pass' ? error.message : 'browser';
     } finally {
         clearTimeout(timer);
     }
-    results.push({id: item.id, status});
+    results.push({ id: item.id, status });
+    void fetch('/progress/' + results.length).catch(() => {});
     if (status === 'timeout') break;
-    if (results.length % 6 === 0) await fetch('/progress/' + results.length);
 }
-await fetch('/done', {method:'POST', body:JSON.stringify(results)});
+await fetch('/done', { method: 'POST', body: JSON.stringify(results) });
