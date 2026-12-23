@@ -1,151 +1,69 @@
-import {pages} from './plan.js';
-import {ensure,waitFor,visible,editor,sides,other,draft,click,result} from './controls.js';
+import { pages } from './plan.js';
+import { controls, expect, pause, until } from './controls.js';
+import { translated } from './locales.js';
 
-function transferEvent(ui,node,type,transfer,key='dataTransfer') {
-    const e=new ui.win.Event(type,{bubbles:true,cancelable:true,composed:true});
-    Object.defineProperty(e,key,{value:transfer});
-    return node.dispatchEvent(e);
-}
-function input(ui,area,value) {
-    area.value=value;
-    area.dispatchEvent(new ui.win.Event('input',{bubbles:true}));
-}
-export function paste(ui,side,value) {
-    const area=editor(ui,side);
-    ensure(visible(area),'controls');
-    area.focus({preventScroll:true});
-    const box=new ui.win.DataTransfer();
-    box.setData('text/plain',value);
-    const native=transferEvent(ui,area,'paste',box,'clipboardData');
-    // Synthetic paste has no browser default action in a plain textarea.
-    if (native && area.tagName==='TEXTAREA') input(ui,area,value);
-}
-export function pick(ui,side,value,via='file',name='notes.json') {
-    const {win,c}=ui;
-    const transfer=new win.DataTransfer();
-    transfer.items.add(new win.File([value],name,{type:'application/json'}));
-    if (via==='drop') {
-        const target=c(side+'Editor');
-        transferEvent(ui,target,'dragover',transfer);
-        ensure(!transferEvent(ui,target,'drop',transfer),'selection');
-    } else {
-        const field=c(side+'File');
-        field.files=transfer.files;
-        field.dispatchEvent(new win.Event('change',{bubbles:true}));
+async function hold(slot, action) {
+    const end = Date.now() + 9000;
+    while (true) {
+        const response = await fetch('/waiting/' + slot);
+        if (response.status === 204) break;
+        expect(response.status === 409 && Date.now() < end, 'initial');
+        await pause(20);
     }
-}
-export async function submit(ui,left,right,first='Original',via='paste') {
-    const pair={Original:left,Changed:right};
-    if (via==='paste') {
-        for (const side of [first,other(first)]) paste(ui,side,pair[side]);
-        click(ui,'CompareBtn');
-    } else {
-        pick(ui,first,pair[first],via);
-        await waitFor(()=>draft(ui,first)===pair[first],'selection');
-        ensure(!visible(ui.c('DiffBar')) && !textError(ui),'initial');
-        pick(ui,other(first),pair[other(first)],via);
-    }
-}
-const textError=ui=>ui.c('Error').textContent.trim();
-export async function compare(ui,left,right,first,via) {
-    await submit(ui,left,right,first,via);
-    await result(ui);
-}
-
-const pending='/waiting/',resume='/resume/';
-async function held(slot,action) {
-    await waitFor(async()=>(await fetch(pending+slot)).ok,'startup-timeout');
-    try { await action(); }
-    finally { ensure((await fetch(resume+slot)).ok,'events'); }
-}
-export const earlyPair={Original:'{"trace":"north"}',Changed:'{"trace":"south"}'};
-export const earlyDraft='{"trace":"later"';
-function beforeStartup(ui,item) {
-    const {c,win}=ui;
-    for (const key of ['CompareBtn','ExampleBtn','ClearBtn']) {
-        ensure(c(key).disabled,'initial');
-        c(key).click();
-    }
-    ensure(!visible(c('DiffBar')) && sides.every(side=>!c(side).value),'initial');
-    for (const side of sides) {
-        const label=c('Open'+side),field=c(side+'File');
-        ensure(label.tagName==='LABEL' && label.control===field && field.type==='file' &&
-            !field.disabled && visible(label),'labels');
-        let reached=false;
-        field.addEventListener('click',event=>{
-            reached=true;
-            event.preventDefault();
-        },{once:true});
-        label.click();
-        ensure(reached,'controls');
-    }
-    if (item.group==='early') {
-        pick(ui,item.first,earlyPair[item.first]);
-    } else if (item.group==='supersede') {
-        pick(ui,'Original',earlyPair.Original);
-        input(ui,c('Original'),earlyDraft);
-    } else if (item.group==='fallback') {
-        ui.refusals=0;
-        win.Worker=class {
-            constructor() {
-                ui.refusals++;
-                throw new win.DOMException('Unavailable','SecurityError');
-            }
-        };
+    try {
+        await action();
+    } finally {
+        expect((await fetch('/resume/' + slot)).status === 204, 'navigation');
     }
 }
 
-export function loadState(doc,old,path,selector) {
-    if (!doc || doc===old) return 'previous';
-    if (doc.location.pathname!==path) return 'destination';
-    if (doc.readyState!=='complete') return 'loading';
-    return doc.querySelector(selector) ? 'ready' : 'control';
-}
-
-export async function open(frame,item,timing) {
-    const route=item.page||pages[0], native=item.group==='native';
+export async function entry(frame, {action,slot}) {
     localStorage.removeItem('phcode-language');
-    const old=frame.contentDocument;
-    frame.width=item.width || (item.group==='rotate' ? 1120 : item.locale ? 340 : 390);
-    frame.height=850;
-    const path=(native?'/outage':'')+route.path;
-    frame.src=path;
-    const start=performance.now();
-    let last=start;
-    const state=()=>{
-        const doc=frame.contentDocument;
-        const now=performance.now();
-        timing.ms=Math.round(now-start);
-        timing.gap=Math.max(timing.gap||0,Math.round(now-last));
-        last=now;
-        timing.state=loadState(doc,old,path,'#cmpExampleBtn:enabled');
-        return timing.state;
-    };
-    // Native inputs work as soon as the markup arrives, including before the
-    // deferred application module is released. Full readiness is checked below.
-    await waitFor(()=>!['previous','destination'].includes(state()) &&
-        frame.contentDocument.getElementById('cmpChangedFile'),'load-timeout');
-    const doc=frame.contentDocument, win=frame.contentWindow;
-    const c=id=>doc.getElementById('cmp'+id);
-    const ui={win,doc,frame,c};
-    if (item.hold!==undefined) await held(item.hold,()=>beforeStartup(ui,item));
-    if (item.bundleHold!==undefined) await held(item.bundleHold,async()=>{
-        await waitFor(()=>!c('CompareBtn').disabled,'controls');
-        const greeting=c('Status').textContent.trim();
-        pick(ui,'Changed','{"north":17}');
-        await waitFor(()=>c('Changed').value==='{"north":17}' && !c('CompareBtn').disabled,'selection');
-        ensure(greeting && c('Status').textContent.trim()===greeting,'translation');
-        pick(ui,'Original','{"north":12}');
-        await result(ui);
-        ensure(c('Pointer').textContent.trim()==='/north','preview');
+    const loaded = new Promise(resolve => frame.addEventListener('load',resolve,{once:true}));
+    const page = action === 'counts' ? pages[4] : pages[0];
+    const before = frame.contentDocument;
+    frame.width = 390;
+    frame.height = 760;
+    frame.src = page.path;
+    let ui;
+    await hold(slot,async () => {
+        await until(() => frame.contentDocument !== before &&
+            frame.contentDocument?.getElementById('replaceOutput') &&
+            Array.from(frame.contentDocument.querySelectorAll('link[rel=stylesheet]')).every(link => link.sheet), 'navigation');
+        ui = controls(frame);
+        if (action === 'counts') {
+            await until(() => !ui.get('replaceExample').disabled, 'controls');
+            ui.pick(new Uint8Array([0xff]));
+            await until(() => ui.status().includes('UTF-8'),'recovery');
+            ui.edit(ui.source,'lake lake');
+            ui.terms('lake','sea');
+            expect(ui.output.value === 'sea sea', 'preview');
+        } else {
+            expect(ui.get('replaceExample').disabled && ui.copy.disabled && ui.download.disabled,'controls');
+            ui.pick('harbor,bay');
+            expect(ui.file.files.length === 1,'selection');
+            if (action === 'typing') {
+                ui.edit(ui.source,'lake,bay');
+                ui.terms('lake','sea');
+                expect(!ui.file.files.length,'selection');
+            }
+        }
     });
-    if (native) await held(1,()=>{});
-    await waitFor(()=>state()==='ready','load-timeout');
-    ensure(doc.documentElement.lang.toLowerCase()===route.lang.toLowerCase() &&
-        doc.querySelector('link[rel=canonical]').href==='https://phcode.dev'+route.path,'page-language');
-    await waitFor(()=>sides.every(side=>{
-        const area=editor(ui,side);
-        return visible(area) && (native?area.tagName==='TEXTAREA':area.isContentEditable);
-    }),'controls');
-    return ui;
+    await loaded;
+    expect(frame.contentDocument === ui.doc, 'navigation');
+    await translated(ui,page.lang);
+    if (action === 'counts') {
+        expect(ui.count.textContent === ui.words.FIND_COUNT.replace('{0}','2').replace('{1}','2'),'translation');
+        const requests = ui.win.performance.getEntriesByType('resource');
+        expect(!requests.some(r => /^\/strings\/translated\/(?!languages\.json)[a-z-]+\.json$/i.test(new URL(r.name).pathname)), 'events');
+        return ui.both('sea sea');
+    }
+    if (action === 'picker') {
+        await until(() => ui.source.value === 'harbor,bay' && !ui.file.files.length, 'selection');
+        ui.terms(',', ' / ');
+        expect(ui.output.value === 'harbor / bay', 'preview');
+        return ui.both('harbor / bay','tide.log_replaced.txt');
+    }
+    expect(ui.source.value === 'lake,bay' && ui.output.value === 'sea,bay', 'preview');
+    await ui.both('sea,bay');
 }

@@ -1,151 +1,137 @@
-// Only deliberate, bounded failures can reach the runner. Browser exception
-// messages can contain document contents or machine-specific information.
-export class CheckFailure extends Error {}
-export function ensure(value,category='sync') {
-    if (!value) throw new CheckFailure(category);
+export const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+export function expect(ok, reason) {
+    if (!ok) throw Error(reason);
 }
-export const pause = ms => new Promise(resolve => setTimeout(resolve,ms));
-export async function waitFor(predicate,category='action-timeout') {
-    const end = Date.now()+14000;
-    while (!await predicate()) {
-        ensure(Date.now()<end,category);
-        await pause(33);
+export async function until(ready, reason) {
+    const end = Date.now() + 9000;
+    while (!ready()) {
+        expect(Date.now() < end, reason);
+        await pause(20);
     }
 }
-export function visible(element) {
-    return !!element?.getClientRects().length &&
-        element.ownerDocument.defaultView.getComputedStyle(element).visibility!=='hidden';
-}
-export const sides = ['Original','Changed'];
-export const other = side => side==='Original' ? 'Changed' : 'Original';
-export const text = node => node.textContent.trim().replace(/\s+/g,' ');
-export const masked = node => !!node?.closest('[data-clarity-mask="true"]');
 
-export function click(ui,name) {
-    const element=ui.c(name);
-    ensure(visible(element) && !element.disabled,'controls');
-    element.click();
+export const plainName = 'replaced-text.txt';
+export function matchesBytes(bytes, text) {
+    const expected = new TextEncoder().encode(text);
+    return bytes.length === expected.length && expected.every((b, i) => b === bytes[i]);
 }
 
-export function editor(ui,side) {
-    const rich=ui.c(side+'Code').querySelector('.cm-content');
-    return visible(rich) ? rich : ui.c(side);
-}
-export function rows(ui,side) {
-    return Array.from(ui.c(side+'Code').querySelectorAll('.cm-line'));
-}
-// Inspect only short drafts through the visible editor. Long documents
-// use rendered row geometry and an independently expected change report.
-export function draft(ui,side) {
-    const area=editor(ui,side);
-    return area.tagName==='TEXTAREA' ? area.value :
-        rows(ui,side).map(line=>{
-            // A blank editor renders its placeholder inside the empty line.
-            if (!line.querySelector('.cm-placeholder')) return line.textContent;
-            const copy=line.cloneNode(true);
-            copy.querySelector('.cm-placeholder').remove();
-            return copy.textContent;
-        }).join('\n');
-}
-export function scroller(ui,side) {
-    return ui.c(side+'Code').querySelector('.cm-scroller');
-}
-export function selected(ui) {
-    return text(ui.c('Pointer'));
-}
-export function current(ui,side) {
-    return ui.c(side+'Code').querySelector('.cm-cmp-current, .cm-cmp-current-gap');
-}
-export async function result(ui) {
-    await waitFor(()=>visible(ui.c('DiffBar')) && visible(ui.c('CopyBtn')) &&
-        !ui.c('CopyBtn').disabled && text(ui.c('Summary')),'preview');
-    ensure(!visible(ui.c('Equal')) && !visible(ui.c('Error')),'preview');
-}
-export async function focusPath(ui,path) {
-    await waitFor(()=>visible(ui.c('DiffBar')) && selected(ui)===path,'selection');
-}
-export async function toggle(ui,enabled) {
-    const box=ui.c('Highlight');
-    if (box.checked!==enabled) click(ui,'Highlight');
-    ensure(box.checked===enabled,'controls');
-    await waitFor(()=>sides.every(side=>!!current(ui,side)===enabled),'layer');
-}
-export async function clear(ui) {
-    click(ui,'ClearBtn');
-    await waitFor(()=>sides.every(s=>draft(ui,s)==='') && !visible(ui.c('DiffBar')) &&
-        !visible(ui.c('Equal')) && !visible(ui.c('Error')),'reset');
-    ensure(!visible(ui.c('Report')) && !visible(ui.c('Handoff')),'reset');
-}
-export function checkWidth(ui) {
-    ensure(ui.doc.documentElement.scrollWidth<=ui.win.innerWidth+1,'overflow');
-}
-
-export function clipboard(ui,denied=false) {
-    const capture={modern:0,legacy:0,value:''};
-    Object.defineProperty(ui.win.navigator,'clipboard',{configurable:true,value:{
-        async writeText(value) {
-            capture.modern++;
-            if (denied) throw new ui.win.DOMException('Unavailable','NotAllowedError');
-            capture.value=value;
-        }
-    }});
-    const native=ui.doc.execCommand;
-    ui.doc.execCommand=function(command,...args) {
-        if (command.toLowerCase()!=='copy') return native.call(this,command,...args);
-        capture.legacy++;
-        return false;
+export function controls(frame) {
+    const win = frame.contentWindow;
+    const doc = win.document;
+    const get = name => doc.getElementById(name);
+    const [source, find, value, output, exact, once, file, clear, copy, download, count, note] =
+        ['replaceSource','findText','replacement','replaceOutput','matchCase','firstOnly','replaceFile',
+         'replaceClear','replaceCopy','replaceDownload','replaceCounts','replaceStatus'].map(get);
+    const ui = { frame, win, doc, get, source, find, value, output, exact, once, file, clear, copy, download, count, note };
+    const status = () => note.textContent.trim();
+    const writes = [], saves = [], blobs = new Map();
+    function empty() {
+        expect(![source,find,value,output].some(el => el.value) && !once.checked && !exact.checked &&
+            !get('replaceExample').hidden && clear.hidden && copy.disabled && download.disabled, 'controls');
+    }
+    function masks() {
+        expect([source,find,value,output,file,count,note].every(el => el.closest('[data-clarity-mask="true"]')), 'initial');
+    }
+    function edit(el, text) {
+        el.value = text;
+        el.dispatchEvent(new win.Event('input',{bubbles:true}));
+    }
+    function terms(query, next) {
+        edit(find, query);
+        edit(value, next);
+    }
+    function enter(text) {
+        source.focus({preventScroll:true});
+        const data = new win.DataTransfer();
+        data.setData('text/plain', text);
+        const ev = new win.Event('paste',{bubbles:true,cancelable:true});
+        Object.defineProperty(ev,'clipboardData',{value:data});
+        // A synthetic event has no native insertion in a textarea.
+        if (source.dispatchEvent(ev)) edit(source, text);
+        expect(source.value === text,'sync');
+    }
+    function pick(bytes, name = 'tide.log.txt') {
+        const label = get('replaceOpen');
+        const rect = label.getBoundingClientRect();
+        expect(!file.disabled && rect.height >= 44 && rect.width >= 44, 'controls');
+        let opened = 0;
+        const observe = e => { opened++; e.preventDefault(); };
+        file.addEventListener('click', observe);
+        label.click();
+        file.removeEventListener('click',observe);
+        expect(opened === 1, 'events');
+        const data = new win.DataTransfer();
+        data.items.add(new win.File([bytes], name, {type:'text/plain'}));
+        file.files = data.files;
+        file.dispatchEvent(new win.Event('change',{bubbles:true}));
+    }
+    function drop(parts, target = source) {
+        const data = new win.DataTransfer();
+        for (const [i, part] of parts.entries()) data.items.add(new win.File([part], 'list.' + i + '.txt', {type:'text/plain'}));
+        if (!parts.length) data.setData('text/plain','words');
+        const ev = new win.Event('drop',{bubbles:true,cancelable:true});
+        Object.defineProperty(ev, 'dataTransfer', {value:data});
+        return target.dispatchEvent(ev);
+    }
+    function clipboard(writer = async text => { writes.push(text); }) {
+        Object.defineProperty(win.navigator, 'clipboard', {
+            configurable: true, value: writer ? { writeText: writer } : undefined
+        });
+    }
+    clipboard();
+    // Intercept just the download dispatch. Preserve the browser's object URL
+    // generation and pair the clicked link with its actual Blob before revocation.
+    const create = win.URL.createObjectURL.bind(win.URL);
+    win.URL.createObjectURL = blob => {
+        const url = create(blob);
+        blobs.set(url, blob);
+        return url;
     };
-    return capture;
-}
-export async function copy(ui) {
-    const capture=clipboard(ui);
-    click(ui,'CopyBtn');
-    await waitFor(()=>capture.value,'copy');
-    ensure(capture.modern===1 && !capture.legacy,'copy');
-    return capture.value;
-}
-export function reportRows(report,counts,expected) {
-    const [heading,...rows]=report.trim().split(/\r?\n/).filter(line=>line.trim());
-    ensure(heading==='JSON differences: '+counts,'copy');
-    const actual=rows.sort();
-    const wanted=[...expected].sort();
-    ensure(actual.length===wanted.length && wanted.every((line,i)=>actual[i]===line),'copy');
-}
-export function checkReport(ui,report,counts,expected) {
-    ensure(text(ui.c('Summary'))===counts.replaceAll(', ',' · '),'preview');
-    reportRows(report,counts,expected);
+    const click = win.HTMLAnchorElement.prototype.click;
+    win.HTMLAnchorElement.prototype.click = function () {
+        if (!this.hasAttribute('download')) return click.call(this);
+        saves.push({ name: this.download, blob: blobs.get(this.href) });
+        blobs.delete(this.href);
+    };
+    async function copied(text) {
+        const previous = writes.length;
+        expect(text && !copy.disabled, 'controls');
+        copy.click();
+        await pause(0);
+        expect(writes.length === previous + 1 && writes[previous] === text &&
+            status() === (ui.words?.TOOLS_COPIED ?? 'Copied!'), 'copy');
+    }
+    async function saved(text, name = plainName) {
+        const previous = saves.length;
+        expect(!download.disabled, 'controls');
+        download.click();
+        await pause(0);
+        const entry = saves[previous];
+        expect(saves.length === previous + 1 && entry.name === name && entry.blob instanceof win.Blob, 'preview');
+        expect(matchesBytes(new Uint8Array(await entry.blob.arrayBuffer()), text), 'sync');
+        expect(status() === (ui.words?.ALPHA_DOWNLOADED ?? 'Download started.'), 'labels');
+    }
+    async function both(text, name) {
+        await copied(text);
+        await saved(text, name);
+    }
+    return Object.assign(ui, { empty, masks, enter, edit, terms, drop, pick, status, clipboard, saved, copied, both });
 }
 
-// Defer just the next matching browser operation, keeping its arguments
-// inside this frame. Do not inspect worker messages or record file payloads.
-export function holdOperation(ui,kind) {
-    let start,release;
-    const pending=new Promise(resolve=>{ release=resolve; });
-    const deferred=[];
-    function hold(target,method,mode) {
-        if (typeof target?.[method]!=='function') return;
-        const original=target[method];
-        target[method]=function(...args) {
-            const file=mode==='promise' ? this : args[0];
-            if (start || (kind==='file' && file?.name!=='slow.json')) return original.apply(this,args);
-            start=true;
-            const eventual=pending.then(()=>original.apply(this,args));
-            if (mode==='promise') return eventual;
-        };
-        deferred.push(()=>{target[method]=original;});
-    }
-    const w=ui.win;
-    if (kind==='file') {
-        for (const key of ['text','arrayBuffer','bytes']) hold(w.Blob.prototype,key,'promise');
-        for (const key of ['readAsText','readAsArrayBuffer']) hold(w.FileReader.prototype,key);
-    } else {
-        hold(w.Worker.prototype,'postMessage');
-    }
-    return {
-        wait:()=>waitFor(()=>start,'events'),
-        release() {
-            for (const restore of deferred) restore();
-            release();
-        }
-    };
+export async function sweep(ui, {via, exact, once, change}) {
+    const source = 'bay Bay bay';
+    const name = {file:'tide.log_replaced.txt',drop:'list.0_replaced.txt',paste:plainName}[via];
+    if (via === 'paste') ui.enter(source);
+    else if (via === 'file') ui.pick(source);
+    else expect(!ui.drop([source]),'selection');
+    await until(() => ui.source.value === source, 'selection');
+    if (once) ui.once.click();
+    if (exact) ui.exact.click();
+    const token = {symbol:'$1',delete:'',split:'\n'}[change];
+    ui.terms('bay',token);
+    const expected = once ? [token,'Bay','bay'] : [token,exact ? 'Bay' : token,token];
+    expect(ui.output.value === expected.join(' ') && ui.source.value === source, 'preview');
+    expect(ui.count.textContent === 'Matches ' + (exact ? 2 : 3) + ' · Changes ' + (once ? 1 : exact ? 2 : 3), 'labels');
+    await ui.both(expected.join(' '),name);
 }

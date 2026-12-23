@@ -1,618 +1,223 @@
-import {ensure,waitFor,pause,visible,sides,other,click,selected,current,toggle,draft,rows,scroller,
-    editor,focusPath,result,copy,clipboard,clear,checkReport,reportRows,checkWidth,text,masked,holdOperation} from './controls.js';
-import {pick,paste,compare,submit,earlyPair,earlyDraft} from './entry.js';
-import {change,selectedResult,terrain} from './locales.js';
-import {frenchBundle} from './plan.js';
+import { pages } from './plan.js';
+import { changeLanguage, openPage } from './locales.js';
+import { expect, pause, until } from './controls.js';
 
-const pair=[
-    '{"cover":"sand","knots":19,"shade":{"hue":"indigo"},"dock":null}',
-    '{"shade":{"hue":"amber"},"knots":23,"dock":null,"pennant":true}'
-];
-const counts='1 added, 1 removed, 2 changed';
-const lines=['- /cover: "sand"','~ /knots: 19 -> 23','~ /shade/hue: "indigo" -> "amber"','+ /pennant: true'];
-const one='0 added, 0 removed, 1 changed';
-
-async function matrix(ui,item) {
-    await compare(ui,...pair,item.first,item.via);
-    const pointer=selected(ui);
-    ensure(['/cover','/knots','/shade/hue','/pennant'].includes(pointer),'preview');
-    await toggle(ui,item.highlight);
-    checkReport(ui,await copy(ui),counts,lines);
-    ensure(selected(ui)===pointer && ui.c('Highlight').checked===item.highlight,'selection');
-    ensure(sides.every((s,i)=>JSON.parse(draft(ui,s)).knots===(i===0?19:23)),'sync');
+const result = (ui, text) => expect(ui.output.value === text, 'preview');
+function use(ui, entry, from, to, after) {
+    ui.edit(ui.source, entry);
+    ui.terms(from, to);
+    result(ui, after);
 }
+const starter = 'Studio A\nStudio B\nStudio C\nGallery\nWorkshop';
 
-async function manual(ui) {
-    const attempts=clipboard(ui,true);
-    await compare(ui,...pair);
-    const before=sides.map(s=>draft(ui,s));
-    click(ui,'CopyBtn');
-    const field=ui.c('Report');
-    await waitFor(()=>visible(field) && field.value,'copy');
-    ensure(attempts.modern && attempts.legacy && masked(field) && field.readOnly &&
-        field.selectionStart===0 && field.selectionEnd===field.value.length,'copy');
-    reportRows(field.value,counts,lines);
-    const english=field.value;
-    await change(ui,'fr');
-    const [title,...body]=field.value.split('\n');
-    ensure(visible(field) && title==='Différences JSON : 1 ajouts, 1 suppressions, 2 modifications' &&
-        body.join('\n')===english.split('\n').slice(1).join('\n'),'copy');
-    field.setSelectionRange(1,6);
-    ensure(field.selectionStart===1 && field.selectionEnd===6 &&
-        sides.every((s,i)=>draft(ui,s)===before[i]),'selection');
-    await clear(ui);
-    ensure(field.value==='','reset');
-}
-
-function undo(ui,side) {
-    const area=editor(ui,side);
-    area.focus({preventScroll:true});
-    const mac=/Mac|iPad|iPhone/.test(ui.win.navigator.platform);
-    area.dispatchEvent(new ui.win.KeyboardEvent('keydown',{key:'z',code:'KeyZ',keyCode:90,
-        ctrlKey:!mac,metaKey:mac,bubbles:true,cancelable:true}));
-}
-
-async function invalid(ui,side,duplicate) {
-    const bad=duplicate?'{"lane":7,"la\\u006ee":8}':'{\n  "lane": 7,\n  "extra": ]\n}';
-    paste(ui,side,bad);
-    paste(ui,other(side),'{"lane":7}');
-    click(ui,'CompareBtn');
-    const err=ui.c('Error');
-    await waitFor(()=>visible(err) && text(err),'recovery');
-    const message=text(err).toLowerCase();
-    ensure(message.includes(side.toLowerCase()) && (duplicate ? message.includes('duplicate') :
-        /line\s+3\b/.test(message) && /column\s+\d+/.test(message)),'recovery');
-    ensure(!visible(ui.c('DiffBar')) && !visible(ui.c('Equal')) && draft(ui,side)===bad,'preview');
-    pick(ui,side,'{"lane":9}');
-    await result(ui);
-    await focusPath(ui,'/lane');
-}
-
-async function semantics(ui,group) {
-    switch (group) {
-        case 'same':
-            await submit(ui,'{"base":-0,"depth":12.50e-2,"tag":"g\\u006fm","arc":{"b":3,"a":4}}',
-                '  { "arc": {"a": 4, "b": 3}, "tag": "gom", "depth": 0.125, "base":0.0 }');
-            await waitFor(()=>visible(ui.c('Equal')),'preview');
-            ensure(!visible(ui.c('DiffBar')) && !text(ui.c('Error')),'preview');
-            return clear(ui);
-        case 'exact':
-            await compare(ui,'{"r":15564440312192400121,"s":0.1000000000000000001,"t":75e90}',
-                '{"t":7.50e91,"r":15564440312192400122,"s":0.1000000000000000002}');
-            return checkReport(ui,await copy(ui),'0 added, 0 removed, 2 changed',[
-                '~ /r: 15564440312192400121 -> 15564440312192400122',
-                '~ /s: 0.1000000000000000001 -> 0.1000000000000000002'
-            ]);
-        case 'scalar':
-            await compare(ui,'false','"false"');
-            ensure((await copy(ui)).includes('false -> "false"') &&
-                draft(ui,'Original')==='false' && draft(ui,'Changed')==='"false"','copy');
-            return;
-        case 'array':
-            await compare(ui,'[3,5,11]','[7,3,5,11]');
-            return checkReport(ui,await copy(ui),'1 added, 0 removed, 3 changed',[
-                '~ /0: 3 -> 7','~ /1: 5 -> 3','~ /2: 11 -> 5','+ /3: 11'
-            ]);
-        case 'missing':
-            await compare(ui,'{"left":null,"stay":null}','{"right":null,"stay":null}');
-            return checkReport(ui,await copy(ui),'1 added, 1 removed, 0 changed',['- /left: null','+ /right: null']);
-        case 'types': {
-            await compare(ui,'{"north":14,"south":true}','{"north":"14","south":1}');
-            const report=await copy(ui);
-            ensure(report.includes('/north: 14 -> "14"') && report.includes('/south: true -> 1'),'copy');
-            return;
+export const journeys = {
+    async starter(ui) {
+        ui.get('replaceExample').click();
+        result(ui,starter);
+        ui.once.click();
+        expect(ui.source.value === starter.replaceAll('\n',',') && ui.find.value === ',' &&
+            ui.value.value === '\n' && !ui.exact.checked, 'sync');
+        result(ui,'Studio A\nStudio B,Studio C,Gallery,Workshop');
+        ui.clear.click();
+        ui.empty();
+        expect(ui.doc.activeElement === ui.source, 'controls');
+    },
+    async punctuation(ui) {
+        for (const test of [['bbbbb','bb','!','!!b'], ['[x].[x]','[x]','$&','$&.$&'],
+            ['🚤Łódź, łódź','łódź','Port','🚤Port, Port'], ['\\n\n','\\n','!','!\n'],
+            ['a\tb\nX','\tb\n',':','a:X']]) use(ui,...test);
+        await ui.both('a:X');
+    },
+    async separators(ui) {
+        ui.pick('blue\r\nlight wind\r\nbay');
+        await until(() => ui.source.value === 'blue\nlight wind\nbay','selection');
+        ui.get('findBreak').click();
+        expect(!ui.get('findTextHint').hidden && ui.find.value === '\n','controls');
+        ui.edit(ui.value, ', ');
+        result(ui,'blue, light wind, bay');
+        ui.terms('light wind','new day');
+        ui.value.setSelectionRange(3,4);
+        ui.get('replaceBreak').click();
+        result(ui,'blue\nnew\nday\nbay');
+        await ui.saved('blue\r\nnew\r\nday\r\nbay','tide.log_replaced.txt');
+    },
+    async erase(ui) {
+        use(ui,'bbb','b','','');
+        expect(ui.copy.disabled && !ui.download.disabled,'controls');
+        await ui.saved('');
+        ui.terms('a','c');
+        expect(ui.status().includes('No matches') && ui.download.disabled,'labels');
+        ui.terms('b','b');
+        expect(ui.status().includes('unchanged') && ui.download.disabled,'labels');
+        ui.terms('', 'a');
+        result(ui,'');
+    },
+    async languages(ui) {
+        ui.pick('Port port port');
+        await until(() => ui.source.value === 'Port port port','selection');
+        ui.terms('port','pier');
+        ui.exact.click();
+        ui.once.click();
+        for (const lang of ['hi','es']) {
+            await changeLanguage(ui,lang);
+            expect(ui.source.value === 'Port port port' && ui.find.value === 'port' && ui.value.value === 'pier' &&
+                ui.exact.checked && ui.once.checked,'sync');
+            result(ui,'Port pier port');
+            await ui.both('Port pier port','tide.log_replaced.txt');
         }
-        case 'escape':
-            await compare(ui,'{"s~t/u":1,"s~t":{"u":5},"__proto__":3}',
-                '{"s~t/u":4,"s~t":{"u":7},"__proto__":8}');
-            return checkReport(ui,await copy(ui),'0 added, 0 removed, 3 changed',[
-                '~ /s~0t~1u: 1 -> 4','~ /s~0t/u: 5 -> 7','~ /__proto__: 3 -> 8'
-            ]);
-        default: ensure(false,'controls');
-    }
-}
-
-// Relative offsets allow both a stacked phone layout and two columns.
-// A row must itself be visible. Matching offscreen estimates cannot pass.
-function aligned(ui,key) {
-    const offsets=[];
-    for (const side of sides) {
-        const line=current(ui,side);
-        if (!visible(line) || !line.textContent.includes('"'+key+'"')) return false;
-        const box=scroller(ui,side).getBoundingClientRect(), row=line.getBoundingClientRect();
-        if (row.top<box.top-2 || row.bottom>box.bottom+2) return false;
-        offsets.push(row.top-box.top);
-    }
-    return Math.abs(offsets[0]-offsets[1])<=3;
-}
-async function at(ui,key) {
-    await focusPath(ui,'/'+key);
-    await waitFor(()=>aligned(ui,key),'alignment');
-    await pause(90);
-    ensure(aligned(ui,key),'alignment');
-}
-async function markers(ui) {
-    const profile=plain=>JSON.stringify({...JSON.parse(plain),trail:stones(60)});
-    await compare(ui,...terrain.map(profile));
-    click(ui,'Next');
-    await at(ui,'peak');
-    const changes=['~ /base: 14 -> 26','~ /peak: 31 -> 73','~ /ridge: 45 -> 53'];
-    const heading='0 added, 0 removed, 3 changed';
-    checkReport(ui,await copy(ui),heading,changes);
-    const left=scroller(ui,'Original'),right=scroller(ui,'Changed');
-    left.scrollTop=100;
-    await waitFor(()=>Math.abs(right.scrollTop-100)<3,'sync');
-    await toggle(ui,false);
-    await pause(90);
-    const fixed=right.scrollTop;
-    left.scrollTop=260;
-    await pause(120);
-    ensure(selected(ui)==='/peak' && Math.abs(right.scrollTop-fixed)<2 && left.scrollTop>250,'sync');
-    checkReport(ui,await copy(ui),heading,changes);
-    await toggle(ui,true);
-    await at(ui,'peak');
-    checkReport(ui,await copy(ui),heading,changes);
-    await toggle(ui,false);
-    await change(ui,'de');
-    ensure(!ui.c('Highlight').checked && selected(ui)==='/peak','sync');
-    await toggle(ui,true);
-    await at(ui,'peak');
-    click(ui,'Prev');
-    await at(ui,'base');
-    const ridge=rows(ui,'Changed').find(line=>line.textContent.includes('"ridge"'));
-    ensure(visible(ridge),'layer');
-    const pos=ridge.getBoundingClientRect();
-    ridge.dispatchEvent(new ui.win.MouseEvent('click',{bubbles:true,cancelable:true,
-        clientX:pos.left+18,clientY:pos.top+pos.height/2}));
-    await at(ui,'ridge');
-    click(ui,'Prev');
-    await at(ui,'peak');
-    ensure(sides.every((s,i)=>current(ui,s).textContent.includes(i===0?'31':'73')),'sync');
-}
-
-const stones=n=>Array.from({length:n},(_,i)=>i+107);
-async function offscreen(ui) {
-    const documentFor=n=>JSON.stringify({start:n,up:stones(210),bridge:n,down:stones(192),finish:n});
-    await compare(ui,documentFor(37),documentFor(51));
-    await at(ui,'start');
-    click(ui,'Next');
-    await at(ui,'bridge');
-    const a=scroller(ui,'Original'), b=scroller(ui,'Changed');
-    ensure(a.scrollTop>2*a.clientHeight && b.scrollTop>2*b.clientHeight,'alignment');
-    const start=b.scrollTop;
-    a.scrollTop+=65;
-    await waitFor(()=>Math.abs(a.scrollTop-b.scrollTop)<3 && b.scrollTop>start+40,'sync');
-    await toggle(ui,false);
-    await pause(100);
-    const frozen=b.scrollTop;
-    a.scrollTop=0;
-    await pause(120);
-    ensure(a.scrollTop<2 && Math.abs(b.scrollTop-frozen)<2,'sync');
-    b.scrollTop=b.scrollHeight;
-    await pause(120);
-    ensure(a.scrollTop<2 && b.scrollTop>frozen+100 && selected(ui)==='/bridge','sync');
-    await toggle(ui,true);
-    await at(ui,'bridge');
-    click(ui,'Next');
-    await at(ui,'finish');
-    click(ui,'Prev');
-    await at(ui,'bridge');
-}
-// On a phone both editors can be below the fold. Verify navigation within
-// each pane first. Then expose the pair using only the surrounding page.
-// A virtualized row need not exist until its editor is in view.
-async function checkLanding(ui) {
-    await focusPath(ui,'/landing');
-    const panes=sides.map(s=>scroller(ui,s));
-    await waitFor(()=>panes.every(p=>p.scrollTop>2*p.clientHeight) &&
-        Math.abs(panes[0].scrollTop-panes[1].scrollTop)<=3,'alignment');
-    // The first scroll event precedes layout of newly measured rows.
-    await new Promise(done=>ui.win.requestAnimationFrame(()=>ui.win.requestAnimationFrame(()=>done())));
-    const before=panes.map(p=>p.scrollTop);
-    const top=Math.min(...panes.map(p=>p.getBoundingClientRect().top));
-    const bottom=Math.max(...panes.map(p=>p.getBoundingClientRect().bottom));
-    if (top<0 || bottom>ui.win.innerHeight) {
-        ui.win.scrollTo({top:ui.win.scrollY+(top+bottom-ui.win.innerHeight)/2,behavior:'instant'});
-    }
-    await at(ui,'landing');
-    for (const [i,side] of sides.entries()) {
-        const row=current(ui,side).getBoundingClientRect();
-        ensure(row.top>=-1 && row.bottom<=ui.win.innerHeight+1 &&
-            Math.abs(panes[i].scrollTop-before[i])<=3,'alignment');
-    }
-}
-
-async function gap(ui,group) {
-    const large={steps:stones(146)};
-    const small=group==='multiline'?{steps:'easy'}:{};
-    const add=group!=='remove-gap';
-    const side=add?'Changed':'Original';
-    const sheet=(block,depth)=>JSON.stringify({trip:block,landing:depth,padding:stones(21)});
-    if (group==='immediate') {
-        // Exercise the first available navigation before the deferred layout.
-        const observer=new ui.win.MutationObserver(()=>{
-            if (ui.c('DiffBar').hidden) return;
-            observer.disconnect();
-            click(ui,'Next');
-        });
-        observer.observe(ui.c('DiffBar'),{attributes:true,attributeFilter:['hidden']});
-        try {
-            await submit(ui,sheet(large,39),sheet(small,48));
-            await checkLanding(ui);
-        } finally { observer.disconnect(); }
-        return;
-    }
-    await compare(ui,sheet(add?small:large,39),sheet(add?large:small,48));
-    await focusPath(ui,'/trip/steps');
-    await waitFor(()=>visible(current(ui,side)) && visible(current(ui,other(side))),'layer');
-    if (group!=='multiline') ensure(!!ui.c(other(side)+'Code').querySelector('.cm-cmp-current-gap'),'layer');
-    click(ui,'Next');
-    await checkLanding(ui);
-    click(ui,'Prev');
-    await focusPath(ui,'/trip/steps');
-    click(ui,'Next');
-    await checkLanding(ui);
-}
-async function adjacent(ui) {
-    const origin='{"shore":true}';
-    const extra='{"shore":true,"hill":7,"bay":{"boat":1},"cove":12}';
-    for (const side of sides) {
-        const items=side==='Original'?[extra,origin]:[origin,extra];
-        await compare(ui,...items);
-        for (const [path,lines] of [['/hill',1],['/bay',3],['/cove',1]]) {
-            if (path!=='/hill') click(ui,'Next');
-            await focusPath(ui,path);
-            await waitFor(()=>{
-                const blank=current(ui,other(side));
-                const selected=ui.c(side+'Code').querySelectorAll('.cm-cmp-current');
-                if (!visible(blank) || !blank.classList.contains('cm-cmp-current-gap') || selected.length!==lines) return false;
-                const first=selected[0].getBoundingClientRect(), last=selected[lines-1].getBoundingClientRect();
-                const spacer=blank.getBoundingClientRect();
-                const inset=first.top-scroller(ui,side).getBoundingClientRect().top;
-                return Math.abs(spacer.top-scroller(ui,other(side)).getBoundingClientRect().top-inset)<=1 &&
-                    Math.abs(spacer.height-(last.bottom-first.top))<=1;
-            },'alignment');
-        }
-        await clear(ui);
-    }
-}
-async function rotate(ui) {
-    const long='sundial / '.repeat(65);
-    const page=n=>JSON.stringify({caption:long+n,trail:stones(78),cairn:n,ending:stones(39)});
-    await compare(ui,page(18),page(29));
-    await at(ui,'caption');
-    click(ui,'Next');
-    await at(ui,'cairn');
-    for (const width of [320,922,360]) {
-        ui.frame.width=width;
-        await waitFor(()=>ui.win.innerWidth===width,'layout');
-        await pause(140);
-        checkWidth(ui);
-        await at(ui,'cairn');
-    }
-    click(ui,'Prev');
-    await at(ui,'caption');
-    const pane=scroller(ui,'Changed');
-    ensure(pane.scrollWidth>pane.clientWidth+100,'wrapping');
-    pane.scrollLeft=120;
-    await waitFor(()=>pane.scrollLeft>40,'wrapping');
-    checkWidth(ui);
-}
-
-const slow='{"tide":"ebb"}', fresh='{"tide":"rise"}', fixed='{"tide":"still"}';
-async function pendingRead(ui,group) {
-    pick(ui,'Changed',fixed);
-    await waitFor(()=>draft(ui,'Changed')===fixed,'selection');
-    const gate=holdOperation(ui,'file');
-    try {
-        pick(ui,'Original',slow,'file','slow.json');
-        await gate.wait();
-        if (group==='clear-read') {
-            await clear(ui);
-            paste(ui,'Original',earlyDraft);
-        } else if (group==='replacement') {
-            pick(ui,'Original',fresh,'file','now.json');
-            await result(ui);
-        } else {
-            await change(ui,'es');
-            ensure(draft(ui,'Changed')===fixed,'sync');
-        }
-    } finally { gate.release(); }
-    await pause(180);
-    if (group==='clear-read') {
-        ensure(draft(ui,'Original')===earlyDraft && draft(ui,'Changed')==='' &&
-            !visible(ui.c('DiffBar')) && !text(ui.c('Error')),'reset');
-        return;
-    }
-    await result(ui);
-    await focusPath(ui,'/tide');
-    const expected=group==='replacement'?fresh:slow;
-    ensure(JSON.parse(draft(ui,'Original')).tide===JSON.parse(expected).tide &&
-        JSON.parse(draft(ui,'Changed')).tide==='still','sync');
-    if (group==='replacement') checkReport(ui,await copy(ui),one,['~ /tide: "rise" -> "still"']);
-}
-async function activeComparison(ui) {
-    const gate=holdOperation(ui,'worker');
-    try {
-        await submit(ui,...terrain);
-        await gate.wait();
-        await change(ui,'fr');
-    } finally { gate.release(); }
-    await result(ui);
-    await at(ui,'base');
-    click(ui,'Next');
-    await at(ui,'peak');
-    ensure(sides.every((s,i)=>JSON.parse(draft(ui,s)).peak===JSON.parse(terrain[i]).peak),'sync');
-}
-
-// Observe only the synthetic canaries. Never copy a browser request or
-// storage value into the test result. The page runs on the runner's loopback.
-async function privacy(ui) {
-    const {win,doc,c}=ui;
-    const secret='dune71r64', filename='cove62n17';
-    const contains=value=>typeof value==='string' && (value.includes(secret)||value.includes(filename));
-    let leaked=false;
-    function watch(object,key) {
-        const original=object?.[key];
-        if (typeof original!=='function') return;
-        object[key]=function(...args) {
-            for (const arg of args) {
-                let sample=arg;
-                if (arg instanceof win.Request) sample=arg.url;
-                else if (arg instanceof win.FormData) sample=Array.from(arg.values(),v=>v.name||v);
-                else if (arg instanceof win.File) sample=arg.name;
-                if (contains(sample) || contains(JSON.stringify(sample))) leaked=true;
-            }
-            return original.apply(this,args);
+        ui.clear.click();
+        ui.empty();
+    },
+    async race(ui) {
+        const base = ui.win.File.prototype.arrayBuffer;
+        let resume;
+        ui.win.File.prototype.arrayBuffer = async function () {
+            if (this.name === 'later.txt') await new Promise(resolve => { resume = resolve; });
+            return base.call(this);
         };
-    }
-    for (const [target,method] of [[win,'fetch'],[win.navigator,'sendBeacon'],
-        [win.XMLHttpRequest.prototype,'open'],[win.XMLHttpRequest.prototype,'send'],
-        [win.Storage.prototype,'setItem'],[win.IDBObjectStore?.prototype,'add'],[win.IDBObjectStore?.prototype,'put']]) {
-        watch(target,method);
-    }
-    const keys=['Original','Changed','OriginalFile','ChangedFile','OriginalEditor','ChangedEditor',
-        'Error','Position','Summary','Pointer','Kind','Report'];
-    ensure(keys.every(name=>masked(c(name))),'layer');
-    const value=n=>JSON.stringify({[secret]:n});
-    pick(ui,'Original',value(17),'file',filename+'.json');
-    await waitFor(()=>draft(ui,'Original')===value(17),'selection');
-    pick(ui,'Changed',value(29),'drop');
-    await result(ui);
-    ensure((await copy(ui)).includes('/'+secret+': 17 -> 29'),'copy');
-    await waitFor(()=>visible(c('Handoff')),'preview');
-    const link=c('PhoenixLink');
-    ensure(link.href==='https://web.phcode.dev/' && link.target==='_blank' && link.relList.contains('noopener') &&
-        !contains(c('PhoenixDownload').href),'navigation');
-    await clear(ui);
-    await pause(100);
-    const records=[win.location.href,doc.cookie,JSON.stringify(win.dataLayer||[]),
-        JSON.stringify(win.localStorage),JSON.stringify(win.sessionStorage),
-        ...win.performance.getEntriesByType('resource').map(item=>item.name)];
-    ensure(!leaked && !records.some(contains),'events');
-}
-
-async function help(ui) {
-    for (const selector of ['.tool-guide','.tool-faq']) {
-        const area=ui.doc.querySelector(selector);
-        const details=Array.from(area.querySelectorAll('details'));
-        const control=area.querySelector('.tool-accordion-toggle');
-        ensure(details.length>=2 && visible(control) && control.getAttribute('aria-label'),'labels');
-        const first=details[0],was=first.open;
-        first.querySelector('summary').click();
-        await waitFor(()=>first.open!==was,'controls');
-        first.querySelector('summary').click();
-        if (details.some(node=>node.open)) {
-            for (const node of details) if (node.open) node.querySelector('summary').click();
-        }
-        control.click();
-        await waitFor(()=>details.every(node=>node.open && visible(node.querySelector('p'))),'controls');
-        ensure(details.every(node=>text(node.querySelector('summary')) && text(node.querySelector('p'))),'labels');
-        control.click();
-        await waitFor(()=>details.every(node=>!node.open),'controls');
-    }
-    checkWidth(ui);
-}
-export async function exercise(ui,item) {
-    const {group}=item, {c}=ui;
-    switch (group) {
-        case 'early-locale': {
-            const response=await fetch(frenchBundle);
-            ensure(response.ok,'translation');
-            const {strings}=await response.json();
-            const expected=strings.JSON_COMPARE_SUMMARY.replace('{0}','0').replace('{1}','0').replace('{2}','1');
-            await waitFor(()=>c('Summary').textContent===expected &&
-                c('Status').textContent===strings.JSON_COMPARE_STATUS_ONE,'translation');
-            ensure(selected(ui)==='/north' && !c('CopyBtn').disabled,'selection');
-            const resources=ui.win.performance.getEntriesByType('resource');
-            ensure(!resources.some(r=>/^\/strings\/translated\/(?!languages\.)[a-z-]+\.json$/i.test(new URL(r.name).pathname)),'translation');
-            return;
-        }
-        case 'startup':
-            // The delayed startup probe already exercised the disabled controls.
-            ensure(['CompareBtn','ExampleBtn','ClearBtn'].every(key=>!c(key).disabled),'controls');
-            click(ui,'ExampleBtn');
-            await result(ui);
-            return clear(ui);
-        case 'reselect': {
-            const docs=await selectedResult(ui);
-            for (const on of [false,true]) {
-                await toggle(ui,on);
-                ensure(selected(ui)==='/peak' && sides.every((side,i)=>draft(ui,side)===docs[i]),'sync');
-                checkReport(ui,await copy(ui),'0 added, 0 removed, 3 changed',
-                    ['~ /base: 14 -> 26','~ /peak: 31 -> 73','~ /ridge: 45 -> 53']);
+        for (const choice of ['edit','file','clear']) {
+            use(ui,'bay','bay','town','town');
+            resume = null;
+            ui.pick('bay bay','later.txt');
+            await until(() => resume,'selection');
+            expect(ui.download.disabled && ui.copy.disabled,'controls');
+            if (choice === 'clear') ui.clear.click();
+            else if (choice === 'file') ui.pick('new bay','new.txt');
+            else ui.edit(ui.source,'new bay');
+            resume();
+            await until(() => choice === 'clear' || ui.output.value === 'new town','sync');
+            await pause(50);
+            if (choice === 'clear') ui.empty();
+            else {
+                expect(ui.source.value === 'new bay','sync');
+                await ui.saved('new town',choice === 'file' ? 'new_replaced.txt' : undefined);
+                ui.clear.click();
             }
-            click(ui,'Next');
-            return at(ui,'ridge');
         }
-        case 'native':
-            ensure(sides.every(side=>editor(ui,side)===c(side)),'controls');
-            await compare(ui,...pair);
-            checkReport(ui,await copy(ui),counts,lines);
-            return clear(ui);
-        case 'early': {
-            const second=other(item.first);
-            await waitFor(()=>draft(ui,item.first)===earlyPair[item.first],'selection');
-            ensure(!draft(ui,second) && !visible(c('DiffBar')),'initial');
-            pick(ui,second,earlyPair[second]);
-            await result(ui);
-            return checkReport(ui,await copy(ui),one,['~ /trace: "north" -> "south"']);
+    },
+    async invalid(ui) {
+        ui.pick('dock:bay');
+        await until(() => ui.source.value === 'dock:bay','selection');
+        ui.terms(':','/');
+        for (const sample of ['', 'A\0B', new Uint8Array([194])]) {
+            ui.pick(sample, 'failed.txt');
+            await until(() => ui.status().includes(sample === '' ? 'empty' : 'UTF-8'),'recovery');
+            result(ui,'dock/bay');
+            expect(ui.source.value === 'dock:bay', 'sync');
+            await ui.saved('dock/bay','tide.log_replaced.txt');
         }
-        case 'supersede':
-            await pause(160);
-            ensure(draft(ui,'Original')===earlyDraft && !draft(ui,'Changed'),'sync');
-            return clear(ui);
-        case 'fallback':
-            await compare(ui,...pair);
-            ensure(ui.refusals>0,'events');
-            return checkReport(ui,await copy(ui),counts,lines);
-        case 'report': return matrix(ui,item);
-        case 'example':
-            ensure(!visible(c('DiffBar')) && !visible(c('Handoff')) && !visible(c('Report')),'initial');
-            click(ui,'ExampleBtn');
-            await result(ui);
-            ensure(!visible(c('Handoff')) && sides.every(side=>draft(ui,side)),'initial');
-            ensure((await copy(ui)).startsWith('JSON differences:'),'copy');
-            return clear(ui);
-        case 'manual': return manual(ui);
-        case 'adjacent': return adjacent(ui);
-        case 'undo':
-            paste(ui,'Original','32');
-            undo(ui,'Original');
-            await waitFor(()=>draft(ui,'Original')==='','controls');
-            await compare(ui,...terrain);
-            await clear(ui);
-            for (const side of sides) undo(ui,side);
-            await pause(100);
-            ensure(sides.every(s=>!draft(ui,s)) && !visible(c('DiffBar')),'reset');
-            return;
-        case 'invalid-left': return invalid(ui,'Original',false);
-        case 'invalid-right': return invalid(ui,'Changed',false);
-        case 'duplicate': return invalid(ui,'Changed',true);
-        case 'markers': return markers(ui);
-        case 'offscreen': return offscreen(ui);
-        case 'multiline': {
-            const long='river'.repeat(625);
-            await compare(ui,JSON.stringify({river:long}),JSON.stringify({river:long+'!'}));
-            checkReport(ui,await copy(ui),one,['~ /river: "'+long+'" -> "'+long+'!"']);
-            await clear(ui);
-            return gap(ui,group);
+    },
+    async size(ui) {
+        const full = 'ø'.repeat(524288);
+        ui.pick(full);
+        await until(() => ui.source.value === full,'selection');
+        ui.pick(full + 'a');
+        expect(ui.status().includes('1 MiB') && ui.source.value === full,'recovery');
+    },
+    async answers(ui) {
+        use(ui,'Red bus, red bike','red','blue','blue bus, blue bike');
+        ui.once.click();
+        result(ui,'blue bus, red bike');
+        use(ui,'AB-12','-','','AB12');
+        for (const code of ['en','ml']) {
+            if (code === 'ml') await changeLanguage(ui,code);
+            const entries = section => [...ui.doc.querySelectorAll('.tool-' + section + ' details')];
+            const toggle = section => ui.doc.querySelector('.tool-' + section + ' .tool-accordion-toggle').click();
+            const questions = entries('faq');
+            expect(questions.length === 6 && questions.every(q => q.querySelector('summary').textContent.trim() &&
+                q.querySelector('p').textContent.trim()),'labels');
+            questions[0].querySelector('summary').click();
+            toggle('guide');
+            expect(questions.filter(q => q.open).length === 1 && entries('guide').filter(q => q.open).length === 4,'events');
+            toggle('guide');
+            toggle('faq');
+            expect(questions.every(q => q.open),'events');
+            toggle('faq');
+            expect(questions.every(q => !q.open) && entries('guide').every(q => !q.open),'events');
         }
-        case 'add-gap': case 'remove-gap': case 'immediate': return gap(ui,group);
-        case 'rotate': return rotate(ui);
-        case 'one-draft': case 'two-drafts': {
-            const second=group==='one-draft'?'':'[ 43,\n  {"leaf": ';
-            paste(ui,'Original',earlyDraft);
-            if (second) paste(ui,'Changed',second);
-            for (const locale of ['es','ar']) {
-                await change(ui,locale);
-                ensure(draft(ui,'Original')===earlyDraft && draft(ui,'Changed')===second &&
-                    !visible(c('DiffBar')),'sync');
+    },
+    async retry(ui) {
+        use(ui,'April','April','May','May');
+        ui.clipboard(async () => { throw Error('denied'); });
+        ui.doc.execCommand = () => false;
+        ui.copy.click();
+        await until(() => ui.status().includes('blocked'), 'copy');
+        result(ui,'May');
+        const create = ui.win.URL.createObjectURL;
+        ui.win.URL.createObjectURL = () => { throw Error('blocked'); };
+        try { ui.download.click(); }
+        finally { ui.win.URL.createObjectURL = create; }
+        expect(ui.status().includes('could not start'),'recovery');
+        result(ui,'May');
+        ui.clipboard();
+        await ui.both('May');
+    },
+    async capacity(ui) {
+        ui.enter('a'.repeat(5000));
+        ui.terms('a', 'z'.repeat(900));
+        expect(ui.status().includes('too large') && ui.download.disabled && ui.copy.disabled,'recovery');
+        ui.once.click();
+        result(ui,'z'.repeat(900) + 'a'.repeat(4999));
+        const word = '🚲'.repeat(4096);
+        ui.edit(ui.source,word);
+        ui.terms(word + 'a','ok');
+        expect(ui.status().includes('shorter') && ui.download.disabled,'recovery');
+        ui.terms(word, 'ok');
+        result(ui,'ok');
+        await ui.saved('ok');
+    },
+    async drag(ui) {
+        use(ui,'Oak street','Oak','Main','Main street');
+        expect(!ui.drop(['a'],ui.doc.querySelector('h1')) && ui.drop([]),'events');
+        expect(!ui.drop(['a','b'],ui.find) && ui.status().includes('one file'),'recovery');
+        result(ui,'Main street');
+        expect(ui.source.value === 'Oak street','sync');
+    },
+    async labels(ui,checkpoint) {
+        for (const page of pages) {
+            if (page.lang !== 'en') ui = await openPage(ui.frame,page);
+            ui.get('replaceExample').click();
+            await ui.doc.fonts.ready;
+            result(ui,starter);
+            for (const size of [320,720,721,844,1280]) {
+                ui.frame.width = size;
+                ui.frame.height = size === 844 ? 390 : 800;
+                await pause(45);
+                const width = ui.doc.documentElement.clientWidth;
+                expect(width > 290 && ui.doc.documentElement.scrollWidth <= width+1,'layout');
+                for (const target of ui.doc.querySelectorAll('.replace-panel :is(button,.tool-checkbox-label,.tool-file-action)')) {
+                    if (!target.hidden) expect(Math.min(target.offsetHeight,target.offsetWidth) >= 44,'controls');
+                }
+                for (const [a,b] of [[ui.source,ui.output],[ui.find,ui.value]]) {
+                    const gap = b.getBoundingClientRect().top - a.getBoundingClientRect().top;
+                    expect(ui.win.matchMedia('(min-width: 721px)').matches ? Math.abs(gap)<1.1 : gap>30,'alignment');
+                }
             }
-            return;
+            checkpoint();
         }
-        case 'active-read': case 'replacement': case 'clear-read': return pendingRead(ui,group);
-        case 'active-comparison': return activeComparison(ui);
-        case 'privacy': return privacy(ui);
-        case 'help': return help(ui);
-        case 'direct': return direct(ui,item.width);
-        case 'empty': return empty(ui);
-        case 'identity': return identity(ui);
-        case 'versions': return versions(ui);
-        case 'manual-input': return manualInput(ui);
-        case 'rtl': {
-            await selectedResult(ui);
-            await change(ui,'ar');
-            ensure(ui.doc.documentElement.dir==='rtl','layout');
-            await at(ui,'peak');
-            click(ui,'Prev');
-            return at(ui,'base');
-        }
-        default: return semantics(ui,group);
+    },
+    async bidi(ui) {
+        use(ui,'ليل نهار ليل','ليل','صباح','صباح نهار صباح');
+        await changeLanguage(ui,'ar');
+        expect(ui.doc.documentElement.dir === 'rtl', 'language');
+        await ui.both('صباح نهار صباح');
+    },
+    async snippet(ui) {
+        use(ui,'<b>A,B</b>,"C,D"',',','|','<b>A|B</b>|"C|D"');
+        expect(!ui.doc.querySelector('.replace-panel b'),'preview');
+        await ui.saved('<b>A|B</b>|"C|D"');
+    },
+    async local(ui) {
+        const before = ui.win.performance.getEntriesByType('resource').length;
+        const deny = () => { throw Error('offline'); };
+        ui.win.fetch = deny;
+        ui.win.XMLHttpRequest.prototype.send = deny;
+        ui.pick('low high');
+        await until(() => ui.source.value === 'low high','selection');
+        ui.terms('high','low');
+        result(ui,'low low');
+        await ui.both('low low','tide.log_replaced.txt');
+        expect(ui.win.performance.getEntriesByType('resource').slice(before).every(r =>
+            !['fetch','xmlhttprequest','beacon'].includes(r.initiatorType)),'events');
     }
-}
-
-async function empty(ui) {
-    const {c}=ui;
-    ensure(!visible(c('Equal')) && !visible(c('DiffBar')) && !text(c('Error')) &&
-        !visible(c('Handoff')) && !visible(c('Report')),'initial');
-    for (const side of sides) {
-        const area=editor(ui,side);
-        ensure(!draft(ui,side) && area.isContentEditable && visible(area),'initial');
-        area.focus({preventScroll:true});
-        ensure(ui.doc.activeElement===area,'controls');
-    }
-    paste(ui,'Changed','{"wind":18}');
-    ensure(!draft(ui,'Original') && draft(ui,'Changed')==='{"wind":18}' &&
-        !visible(c('DiffBar')) && !text(c('Error')),'sync');
-    paste(ui,'Original','{"wind":22}');
-    click(ui,'CompareBtn');
-    await result(ui);
-    checkReport(ui,await copy(ui),one,['~ /wind: 22 -> 18']);
-}
-
-function identity(ui) {
-    const {doc,c}=ui;
-    ensure(doc.querySelectorAll('main h1').length===1 && /JSON Compare/i.test(text(doc.querySelector('main h1'))) &&
-        /JSON Compare/i.test(doc.title) && doc.querySelectorAll('link[rel=canonical]').length===1 &&
-        doc.querySelector('link[rel=canonical]').href==='https://phcode.dev/tools/json-compare.html','page-language');
-    ensure(doc.querySelectorAll('main .tool-sr-live[aria-live="polite"]').length===1 &&
-        c('Status').getAttribute('role')==='status' && c('Error').getAttribute('role')==='alert','labels');
-    const links=Array.from(doc.querySelectorAll('.related-tools a'));
-    for (const path of ['json-formatter.html','json-to-csv.html','csv-to-json.html','']) {
-        ensure(links.some(link=>visible(link) && text(link) && link.pathname==='/tools/'+path &&
-            link.origin===ui.win.location.origin),'navigation');
-    }
-}
-
-async function versions(ui) {
-    const reference='{"gates":8,"beacon":"west"}';
-    await compare(ui,reference,'{"gates":12,"beacon":"west"}','Original','file');
-    checkReport(ui,await copy(ui),one,['~ /gates: 8 -> 12']);
-    const original=draft(ui,'Original');
-    pick(ui,'Changed','{"beacon":"north","path":44}','file','revision.json');
-    await waitFor(()=>text(ui.c('Summary')).includes('1 added'),'preview');
-    await result(ui);
-    checkReport(ui,await copy(ui),'1 added, 1 removed, 1 changed',
-        ['- /gates: 8','+ /path: 44','~ /beacon: "west" -> "north"']);
-    ensure(draft(ui,'Original')===original && JSON.parse(draft(ui,'Changed')).path===44,'sync');
-}
-
-async function manualInput(ui) {
-    clipboard(ui,true);
-    await compare(ui,...terrain);
-    click(ui,'CopyBtn');
-    const field=ui.c('Report');
-    await waitFor(()=>visible(field) && field.value,'copy');
-    pick(ui,'Changed','{"base":14,"peak":31,"ridge":999}');
-    await waitFor(()=>selected(ui)==='/ridge' && !visible(field),'selection');
-    ensure(!field.value,'reset');
-    click(ui,'CopyBtn');
-    await waitFor(()=>visible(field) && field.value,'copy');
-    reportRows(field.value,one,['~ /ridge: 45 -> 999']);
-}
-
-async function direct(ui,width) {
-    await selectedResult(ui);
-    await at(ui,'peak');
-    checkWidth(ui);
-    await clear(ui);
-    click(ui,'ExampleBtn');
-    await result(ui);
-    await ui.doc.fonts.ready;
-    ensure(ui.win.innerWidth===width,'bounds');
-    for (const side of sides) {
-        const box=scroller(ui,side).getBoundingClientRect();
-        ensure(box.left>=-1 && box.right<=width+1 && box.width>=120 && box.height>=80 &&
-            draft(ui,side),'bounds');
-    }
-    for (const name of ['OpenOriginal','OpenChanged','CompareBtn','ClearBtn','ExampleBtn','Prev','Next','CopyBtn']) {
-        const button=ui.c(name), box=button.getBoundingClientRect();
-        const min=width<=390 ? 44 : 24;
-        ensure(visible(button) && (text(button)||button.getAttribute('aria-label')) &&
-            box.left>=-1 && box.right<=width+1 && box.width>=min-0.5 && box.height>=min-0.5,'bounds');
-    }
-    ensure(visible(ui.c('Highlight')) && ui.c('Highlight').labels.length,'labels');
-    checkWidth(ui);
-    await clear(ui);
-}
+};

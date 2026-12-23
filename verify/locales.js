@@ -1,45 +1,48 @@
-import {slug} from './plan.js';
-import {compare} from './entry.js';
-import {ensure,waitFor,click,focusPath,draft,visible,text,current,checkWidth,sides,editor} from './controls.js';
+import { bundles } from './plan.js';
+import { controls, expect, until } from './controls.js';
 
-export async function change(ui,locale) {
-    const {frame,doc,c}=ui;
-    const menu=()=>doc.querySelector('.language-option[data-lang="'+locale+'"]');
-    await waitFor(menu,'language-menu');
-    menu().click();
-    const reply=await fetch('/strings/translated/pages/tools/'+slug+'/'+locale+'.json');
-    ensure(reply.ok,'translation');
-    const {strings,dir}=await reply.json();
-    const heading=doc.querySelector('main h1');
-    await waitFor(()=>doc.documentElement.lang.toLowerCase()===locale &&
-        doc.documentElement.dir===dir && heading.textContent.trim()===strings[heading.dataset.i18n],'active-language');
-    await doc.fonts.ready;
-    ensure(frame.contentDocument===doc,'navigation');
-    ensure(text(c('CompareBtn'))===strings.JSON_COMPARE_RUN.trim().replace(/\s+/g,' ') &&
-        c('Prev').getAttribute('aria-label')===strings.JSON_COMPARE_PREV,'translation');
-    if (dir==='rtl') {
-        ensure([c('Pointer'),...sides.map(s=>editor(ui,s))].every(node=>
-            ui.win.getComputedStyle(node).direction==='ltr'),'layout');
-    }
-    checkWidth(ui);
+const option = (doc, code) => doc.querySelector('button.language-option[data-lang="' + code + '"]');
+const heading = doc => doc.querySelector('main h1').textContent.trim();
+
+export async function translated(ui, code) {
+    const { win, doc } = ui;
+    const response = await fetch(bundles + code + '.json');
+    expect(response.ok, 'translation');
+    const { lang, dir, strings } = await response.json();
+    expect(lang.toLowerCase() === code && strings.TOOL_FIND_AND_REPLACE, 'translation');
+    await until(() => doc.documentElement.lang.toLowerCase() === code &&
+        option(doc, code)?.classList.contains('active') && heading(doc) === strings.TOOL_FIND_AND_REPLACE, 'language');
+    expect(win.document === doc && doc.documentElement.dir === dir, 'language');
+    ui.words = strings;
 }
 
-export const terrain=['{"base":14,"peak":31,"ridge":45}','{"base":26,"peak":73,"ridge":53}'];
-export async function selectedResult(ui) {
-    await compare(ui,...terrain);
-    await focusPath(ui,'/base');
-    click(ui,'Next');
-    await focusPath(ui,'/peak');
-    return sides.map(side=>draft(ui,side));
+export async function openPage(frame, page) {
+    localStorage.removeItem('phcode-language');
+    frame.width = 390;
+    frame.height = 844;
+    const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
+    frame.src = page.path;
+    await loaded;
+    const ui = controls(frame);
+    const { doc, win } = ui;
+    expect(win.location.pathname === page.path && doc.title &&
+        doc.title === doc.querySelector('meta[property="og:title"]').content &&
+        doc.querySelector('link[rel="canonical"]').href.endsWith(page.path), 'navigation');
+    await translated(ui, page.lang);
+    ui.empty();
+    ui.masks();
+    return ui;
 }
-export async function translated(ui,locale,before) {
-    await change(ui,locale);
-    await focusPath(ui,'/peak');
-    const {c}=ui;
-    ensure(sides.every((s,i)=>draft(ui,s)===before[i] && current(ui,s)?.textContent.includes('"peak"')),'sync');
-    ensure(visible(c('Summary')) && text(c('Summary')) && !c('CopyBtn').disabled,'preview');
-    click(ui,'Prev');
-    await focusPath(ui,'/base');
-    click(ui,'Next');
-    await focusPath(ui,'/peak');
+
+export async function changeLanguage(ui, code) {
+    const { win, doc } = ui;
+    const path = win.location.pathname;
+    const toggle = [...doc.querySelectorAll('button.language-selector-btn')].find(el => el.getClientRects().length);
+    expect(toggle, 'controls');
+    toggle.click();
+    const target = doc.querySelector('.language-selector.open button.language-option[data-lang="' + code + '"]');
+    expect(target && target.getClientRects().length, 'language');
+    target.click();
+    await translated(ui, code);
+    expect(win.document === doc && win.location.pathname === path, 'navigation');
 }
