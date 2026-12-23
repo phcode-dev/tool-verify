@@ -1,171 +1,204 @@
-export function expect(ok, reason) {
-    if (!ok) throw Error(reason);
-}
+import { pages } from './plan.js';
 
-export async function until(predicate, reason) {
-    const end = performance.now() + 9000;
-    while (!predicate()) {
-        expect(performance.now() < end, reason);
-        await new Promise(resolve => setTimeout(resolve, 20));
+export function expect(ok, reason = 'sync') {
+    if (!ok) throw Object.assign(Error(reason), { name: 'CheckFailed' });
+}
+export const tick = () => new Promise(resolve => setTimeout(resolve, 16));
+export async function until(ready, reason = 'sync', limit = 9000) {
+    const end = Date.now() + limit;
+    while (!ready()) {
+        expect(Date.now() < end, reason);
+        await tick();
     }
 }
+export const visible = element => Boolean(element?.getClientRects().length);
+export const texts = (root, selector) => [...root.querySelectorAll(selector)].map(node => node.textContent.trim());
+export const equal = (a, b, reason) => expect(JSON.stringify(a) === JSON.stringify(b), reason);
+export async function read(path) {
+    const response = await fetch(path);
+    expect(response.ok, 'navigation');
+    return response.text();
+}
 
-// Observe the download link and the exact Blob its URL refers to. The link is
-// detached, so a capture listener on the document would miss the click.
-function capture(win, button) {
-    const urls = new Map(), saves = [];
-    const create = win.URL.createObjectURL;
-    const prototype = win.HTMLAnchorElement.prototype;
-    const descriptor = Object.getOwnPropertyDescriptor(prototype, 'click');
-    const activate = prototype.click;
-    win.URL.createObjectURL = function(blob) {
-        const url = create.call(this, blob);
-        urls.set(url, blob);
-        return url;
-    };
-    prototype.click = function() {
-        this.addEventListener('click', event => {
-            event.preventDefault();
-            saves.push({ name: this.download, blob: urls.get(this.href) });
-        }, { once: true });
-        activate.call(this);
-    };
+// Discover versioned, same-origin dependencies from the snapshot.
+async function asset(doc, pattern) {
+    const entry = doc.querySelector('script[type=module][src*="html-to-markdown"]').src;
+    const name = (await read(entry)).match(pattern)?.[0];
+    expect(name, 'initial');
+    return new URL(name, entry).href;
+}
+
+// Use the bundled Markdown reader in a separate thread on the saved bytes.
+// Its HTML stays inert. In particular, images never enter the page.
+let renderer;
+export async function reopen(ui, markdown) {
+    renderer ??= await asset(ui.doc, /markdown-render-worker-[\w-]+\.js/);
+    const reader = new ui.win.Worker(renderer);
     try {
-        button.click();
+        const reply = await new Promise((resolve, reject) => {
+            reader.onmessage = event => resolve(event.data);
+            reader.onerror = reader.onmessageerror = reject;
+            reader.postMessage({ markdown });
+        });
+        expect(typeof reply.html === 'string', 'preview');
+        const template = document.createElement('template');
+        template.innerHTML = reply.html;
+        return template.content;
     } finally {
-        win.URL.createObjectURL = create;
-        if (descriptor) Object.defineProperty(prototype, 'click', descriptor);
-        else delete prototype.click;
-    }
-    expect(saves.length === 1 && saves[0].blob?.type === 'image/png', 'events');
-    return saves[0];
-}
-
-async function readPng(blob, w, h) {
-    const bytes = await blob.arrayBuffer();
-    const header = new DataView(bytes);
-    expect(bytes.byteLength > 32 && header.getUint32(0) === 0x89504e47 && header.getUint32(4) === 0x0d0a1a0a &&
-        header.getUint32(12) === 0x49484452 && header.getUint32(16) === w && header.getUint32(20) === h &&
-        header.getUint32(bytes.byteLength - 8) === 0x49454e44, 'bounds');
-    const image = new Image();
-    image.src = URL.createObjectURL(blob);
-    try {
-        await image.decode();
-        expect(image.naturalWidth === w && image.naturalHeight === h, 'bounds');
-        const bitmap = document.createElement('canvas');
-        bitmap.width = w;
-        bitmap.height = h;
-        bitmap.getContext('2d').drawImage(image, 0, 0);
-        return bitmap;
-    } finally {
-        URL.revokeObjectURL(image.src);
+        reader.terminate();
     }
 }
 
-function checkPixels(bitmap, w, h, pixel, detail) {
-    expect(bitmap.width === w && bitmap.height === h, 'bounds');
-    const bytes = bitmap.getContext('2d').getImageData(0, 0, w, h).data;
-    for (let y = 0; y < h; y++) {
-        for (let x = 0; x < w; x++) {
-            const rgba = pixel(x, y);
-            if (!rgba) continue;
-            const offset = (y * w + x) * 4;
-            for (let channel = 0; channel < 4; channel++) {
-                if (Math.abs(bytes[offset + channel] - rgba[channel]) <= 1) continue;
-                if (!detail) throw Error('preview');
-                // Only classify a mismatch. Blank means the entire image has zero alpha.
-                const visible = bytes.some((value, i) => i % 4 === 3 && value > 0);
-                const alpha = Math.abs(bytes[offset + 3] - rgba[3]) > 1;
-                throw Error(detail + (!visible ? '-blank' : alpha ? '-alpha' : '-color'));
+export async function openPage(page = pages[0], withoutEditor) {
+    localStorage.removeItem('phcode-language');
+    const frame = document.createElement('iframe');
+    frame.width = 390;
+    frame.height = 844;
+    const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
+    frame.src = (withoutEditor ? '/outage' : '') + page.path;
+    document.querySelector('iframe').replaceWith(frame);
+    if (withoutEditor) {
+        for (const id of [0, 4]) {
+            const deadline = Date.now() + 11000;
+            while (!(await fetch('/waiting/' + id)).ok) {
+                expect(Date.now() < deadline, 'startup-timeout');
+                await tick();
             }
+            expect((await fetch('/resume/' + id)).ok, 'initial');
         }
     }
+    await loaded;
+    const win = frame.contentWindow, doc = win.document;
+    const get = id => doc.getElementById(id);
+    const input = get('html-source'), output = get('markdown-result'), status = get('conversion-status');
+    const editor = () => doc.querySelector('#html-editor .cm-content');
+    const result = () => doc.querySelector('#markdown-editor .cm-content');
+    await until(() => doc.readyState === 'complete' && get('source-panel')?.hasAttribute('role'), 'initial');
+    if (withoutEditor) {
+        await until(() => win.performance.getEntriesByName(location.origin + '/outage' + page.delays[4].missing).length > 0, 'events');
+        expect(visible(input) && !editor() && !result(), 'recovery');
+    } else {
+        await until(() => editor() && result() && doc.querySelector('button.language-option[data-lang="en"]'), 'initial');
+        expect(win.location.pathname === page.path && doc.documentElement.lang.toLowerCase() === page.lang, 'language');
+        expect(editor().isContentEditable && !result().isContentEditable &&
+            result().getAttribute('aria-readonly') === 'true', 'controls');
+    }
+    function pane(name) {
+        const tab = get(name + '-tab');
+        if (visible(tab) && tab.getAttribute('aria-selected') === 'false') tab.click();
+        expect(visible(get(name + '-panel')), 'selection');
+    }
+    function key(target, key, options = {}) {
+        target.focus({ preventScroll: true });
+        const event = new win.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options });
+        expect(!target.dispatchEvent(event), 'events');
+    }
+    async function edit(html) {
+        pane('source');
+        const apple = /Mac|iPhone|iPad/.test(win.navigator.platform);
+        key(editor(), 'a', apple ? { metaKey: true } : { ctrlKey: true });
+        const data = new win.DataTransfer();
+        data.setData('text/plain', html);
+        const paste = new win.Event('paste', { bubbles: true, cancelable: true });
+        Object.defineProperty(paste, 'clipboardData', { value: data });
+        expect(!editor().dispatchEvent(paste), 'events');
+        await until(() => input.value === html);
+    }
+    function choose(name, bytes, intercept) {
+        const picker = get('file');
+        let opened = false;
+        picker.addEventListener('click', event => { event.preventDefault(); opened = true; }, { once: true });
+        get('open').click();
+        expect(opened && picker.accept.includes('.htm'), 'controls');
+        const files = new win.DataTransfer();
+        files.items.add(new win.File([bytes], name, { type: 'text/html' }));
+        picker.files = files.files;
+        if (intercept) intercept(picker.files[0]);
+        picker.dispatchEvent(new win.Event('change', { bubbles: true }));
+    }
+    function empty() {
+        expect(!output.value && ['htmd-copy', 'download', 'htmd-preview-toggle'].every(id => get(id).disabled), 'reset');
+    }
+    async function ready(expected, limit) {
+        await until(() => status.dataset.mode === 'error' || (!get('download').disabled && output.value), 'conversion-timeout', limit);
+        expect(status.dataset.mode !== 'error', input.value ? 'conversion-error' : 'import-error');
+        expect(!get('htmd-copy').disabled && !get('htmd-preview-toggle').disabled, 'controls');
+        if (expected !== undefined) expect(output.value === expected, 'result-text');
+        return output.value;
+    }
+    async function file(name, html, expected) {
+        choose(name, html);
+        await until(() => input.value === html && get('source-filename').textContent === name);
+        return ready(expected);
+    }
+    async function error(message) {
+        await until(() => status.dataset.mode === 'error' && message.test(status.textContent), 'recovery');
+        expect(visible(status), 'recovery');
+    }
+
+    // Capture only the detached download link during this button click.
+    // Match its object URL to the exact Blob the browser would save.
+    async function save(name, expected = output.value) {
+        pane('result');
+        expect(expected && output.value === expected && !get('download').disabled, 'download-state');
+        const urls = new Map(), downloads = [];
+        const create = win.URL.createObjectURL, anchors = win.HTMLAnchorElement.prototype;
+        const click = anchors.click;
+        try {
+            win.URL.createObjectURL = function (blob) {
+                const url = create.call(this, blob);
+                urls.set(url, blob);
+                return url;
+            };
+            anchors.click = function () {
+                if (!this.download) return click.call(this);
+                downloads.push({ name: this.download, data: urls.get(this.href) });
+            };
+            get('download').click();
+        } finally {
+            win.URL.createObjectURL = create;
+            anchors.click = click;
+        }
+        expect(downloads.length === 1 && downloads[0].name === name &&
+            get('result-filename').textContent === name, 'labels');
+        const blob = downloads[0].data;
+        expect(blob?.type.startsWith('text/markdown'), 'download-type');
+        const bytes = await blob.arrayBuffer();
+        const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+        expect(text === expected, 'download-bytes');
+        return text;
+    }
+    async function copy(expected) {
+        pane('result');
+        const writes = [];
+        Object.defineProperty(win.navigator, 'clipboard', { configurable: true,
+            value: { async writeText(value) { writes.push(value); } } });
+        get('htmd-copy').click();
+        await until(() => get('htmd-copy').classList.contains('is-copied'), 'copy');
+        equal(writes, [expected], 'copy');
+    }
+    async function preview() {
+        pane('result');
+        const article = get('htmd-preview'), toggle = get('htmd-preview-toggle');
+        if (article.hidden) toggle.click();
+        await until(() => article.childElementCount && !article.querySelector('[role="status"]'), 'preview');
+        expect(visible(article) && toggle.getAttribute('aria-pressed') === 'true' &&
+            !visible(get('htmd-source-view')), 'preview');
+        return article;
+    }
+    return { doc, win, get, input, output, editor, result, status, pane, key, edit, choose, empty, ready,
+        file, error, save, copy, preview };
 }
 
-export function controls(frame) {
-    const win = frame.contentWindow, doc = frame.contentDocument;
-    const el = id => doc.getElementById(id);
-    const area = doc.querySelector('.svg-png-panel');
-    const source = el('svgSource'), preview = el('pngPreview'), canvas = el('pngCanvas');
-    const save = el('downloadPng'), paper = el('pngBackground'), width = el('pngWidth');
-    const status = el('svgStatus');
-    const attempted = [];
-    doc.addEventListener('securitypolicyviolation', event => attempted.push(event.blockedURI));
-    function checkResources() {
-        const observed = win.performance.getEntriesByType('resource').map(entry => entry.name);
-        expect([...observed, ...attempted].every(url => !/picture\.invalid|w3\.org/i.test(url)), 'navigation');
-        expect(!win.sampleScriptRan, 'events');
-    }
-
-    function empty() {
-        expect(!source.value && !width.value && !paper.checked && !el('pngFileName').textContent &&
-            !el('pngSize').textContent && !status.textContent && save.disabled && canvas.hidden &&
-            el('clearSvg').hidden && !el('exampleSvg').hidden, 'reset');
-    }
-
-    async function update(action, error = false) {
-        const before = preview.dataset.render;
-        action();
-        await until(() => preview.dataset.render !== before, 'render-pending');
-        expect(Boolean(status.textContent) === error && status.classList.contains('file-error') === error, 'recovery');
-    }
-
-    function setWidth(number, error) {
-        return update(() => {
-            width.value = String(number);
-            width.dispatchEvent(new win.Event('input', { bubbles: true }));
-        }, error);
-    }
-
-    async function paste(text) {
-        const editor = doc.querySelector('#svgEditor .cm-content');
-        editor.focus({ preventScroll: true });
-        win.getSelection().selectAllChildren(editor);
-        const event = new win.ClipboardEvent('paste', {
-            bubbles: true, cancelable: true, clipboardData: new win.DataTransfer()
-        });
-        // The event can own a different clipboard from the constructor input.
-        event.clipboardData.setData('text/plain', text);
-        await update(() => editor.dispatchEvent(event));
-        expect(source.value === text, 'pasted-content');
-    }
-
-    function transfer(name, data, type = 'image/svg+xml') {
-        const payload = new win.DataTransfer();
-        payload.items.add(new win.File([data], name, { type }));
-        return payload;
-    }
-
-    function open(payload, error) {
-        return update(() => {
-            const picker = el('svgFile');
-            picker.files = payload.files;
-            picker.dispatchEvent(new win.Event('change', { bubbles: true }));
-        }, error);
-    }
-
-    function drag(target, type, dataTransfer) {
-        const event = new win.DragEvent(type, { bubbles: true, cancelable: true, dataTransfer });
-        target.dispatchEvent(event);
-        return event.defaultPrevented;
-    }
-
-    function drop(payload) {
-        const active = () => area.classList.contains('is-drop-target');
-        expect(drag(area, 'dragover', payload) && active(), 'events');
-        return update(() => expect(drag(area, 'drop', payload) && !active(), 'events'));
-    }
-
-    async function picture(name, w, h, pixel, example) {
-        expect(!canvas.hidden && canvas.getBoundingClientRect().width && !save.disabled &&
-            el('pngFileName').textContent === name && el('pngSize').textContent === w + ' × ' + h &&
-            width.valueAsNumber === w, 'output-controls');
-        checkPixels(canvas, w, h, pixel, example && example + '-preview');
-        const output = capture(win, save);
-        expect(output.name === name, 'labels');
-        checkPixels(await readPng(output.blob, w, h), w, h, pixel, example && example + '-export');
-    }
-
-    return { win, doc, el, source, width, status, area, paper, canvas, save, update, empty, checkResources,
-        paste, transfer, open, drag, drop, setWidth, picture };
+export async function convert(ui, { via, kind }) {
+    const [html, markdown] = {
+        title: ['<h3>Trail markers</h3>', '### Trail markers'],
+        path: ['<p>View the <a href="../walks/oak.md">oak loop</a>.</p>', 'View the [oak loop](../walks/oak.md).']
+    }[kind];
+    const stem = via === 'compose' ? 'document' : 'forest.' + kind;
+    if (via === 'compose') await ui.edit(html);
+    else await ui.file(stem + '.' + via, html, markdown);
+    await ui.ready(markdown);
+    await ui.save(stem + '.md', markdown);
+    equal(texts(ui.result(), '.cm-line'), [markdown]);
 }
