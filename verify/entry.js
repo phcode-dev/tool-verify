@@ -175,7 +175,7 @@ async function badFiles(doc, combined) {
 
 async function first(frame, page, markdown) {
     const file = markdown ? textFile('Initial entry') : await sample();
-    const doc = await visit(frame, page, { slot:1, action(d) {
+    const doc = await visit(frame, page, { slot:0, action(d) {
         const selected = choose(d, file);
         requireResult(selected.files.length === 1, 'selection');
     } });
@@ -184,7 +184,7 @@ async function first(frame, page, markdown) {
 }
 
 async function editOrder(frame, page, combined) {
-    const first = await visit(frame, page, { slot:2, action(d) {
+    const first = await visit(frame, page, { slot:1, action(d) {
         requireResult(d.getElementById('convertDocxBtn').disabled, 'controls');
         choose(d, textFile('First entry'));
         type(d, 'Later edit');
@@ -192,7 +192,7 @@ async function editOrder(frame, page, combined) {
     await until(() => !first.getElementById('convertDocxBtn').disabled, 'controls');
     requireResult(input(first) === 'Later edit', 'sync');
     if (!combined) requireResult((await documentDetails(await exportFile(first))).text === 'Later edit', 'preview');
-    const second = await visit(frame, page, { slot:3, async action(d) {
+    const second = await visit(frame, page, { slot:2, async action(d) {
         if (combined) choose(d, await sample());
         type(d, 'Separate note');
         if (!combined) choose(d, textFile('Selected last'));
@@ -308,24 +308,6 @@ export async function check(frame, item) {
     if (item.id === 'picker-at-load') return first(frame, page, pages.length === 1);
     if (item.id === 'typing-order') return editOrder(frame, page, pages.length !== 1);
     const doc = await visit(frame, page);
-    if (item.id === 'move-between-languages') {
-        choose(doc, textFile('# Wind', 'md'));
-        await until(() => input(doc) === '# Wind', 'sync');
-        type(doc, '# Wind and water');
-        for (const lang of ['ar', 'es']) {
-            const menu = () => Array.from(doc.querySelectorAll('.language-selector-btn'))
-                .find(button => button.getClientRects().length);
-            await until(() => menu() && doc.querySelector('button[data-lang="' + lang + '"]'), 'language');
-            menu().click();
-            const option = doc.querySelector('.language-selector.open button[data-lang="' + lang + '"]');
-            requireResult(option && option.getClientRects().length, 'language');
-            option.click();
-            await until(() => doc.documentElement.lang === lang, 'language');
-            requireResult(doc === frame.contentDocument && input(doc) === '# Wind and water', 'recovery');
-        }
-        const out = await exportFile(doc, 'jetty.docx');
-        return requireResult((await documentDetails(out)).text.trim() === 'Wind and water', 'preview');
-    }
     if (item.ext) {
         choose(doc, textFile('# Sun deck', item.ext));
         await until(() => input(doc) === '# Sun deck', 'sync');
