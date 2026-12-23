@@ -3,13 +3,15 @@ import { loadState } from './navigation.js';
 import { controls, expect, pause, until } from './controls.js';
 import { translated } from './locales.js';
 
-async function hold(slot, action) {
-    const end = Date.now() + 9000;
+// The case deadline also covers cold navigation. Poll until the server
+// confirms the exact request, or stop when the case ends.
+async function hold(slot, signal, observed, action) {
     while (true) {
-        const response = await fetch('/waiting/' + slot);
+        const response = await fetch('/waiting/' + slot, { signal });
+        observed();
         if (response.status === 204) break;
-        expect(response.status === 409 && Date.now() < end, 'initial');
-        await pause(20);
+        expect(response.status === 409, 'navigation');
+        await pause(50);
     }
     try {
         await action();
@@ -18,16 +20,25 @@ async function hold(slot, action) {
     }
 }
 
-export async function entry(frame, {action,slot}) {
+export async function entry(frame, {action,slot}, signal, timing) {
     localStorage.removeItem('phcode-language');
     const loaded = new Promise(resolve => frame.addEventListener('load',resolve,{once:true}));
     const page = action === 'counts' ? pages[4] : pages[0];
     const before = frame.contentDocument;
+    const start = performance.now();
+    let last = start;
+    function observed() {
+        const now = performance.now();
+        timing.ms = Math.round(now - start);
+        timing.gap = Math.max(timing.gap || 0, Math.round(now - last));
+        timing.state = loadState(frame.contentDocument, before, page.path, '#findBreak:enabled');
+        last = now;
+    }
     frame.width = 390;
     frame.height = 760;
     frame.src = page.path;
     let ui;
-    await hold(slot,async () => {
+    await hold(slot,signal,observed,async () => {
         await until(() => frame.contentDocument !== before &&
             frame.contentDocument?.getElementById('replaceOutput') &&
             Array.from(frame.contentDocument.querySelectorAll('link[rel=stylesheet]')).every(link => link.sheet), 'navigation');
@@ -52,7 +63,8 @@ export async function entry(frame, {action,slot}) {
     });
     await loaded;
     expect(frame.contentDocument === ui.doc, 'navigation');
-    expect(loadState(ui.doc, before, page.path, '#findBreak:enabled') === 'ready', 'controls');
+    observed();
+    expect(timing.state === 'ready', 'controls');
     await translated(ui,page.lang);
     if (action === 'counts') {
         expect(ui.count.textContent === ui.words.FIND_COUNT.replace('{0}','2').replace('{1}','2'),'translation');

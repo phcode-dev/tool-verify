@@ -6,8 +6,8 @@ import { openPage } from './locales.js';
 
 const frame = document.querySelector('iframe');
 let sample;
-async function check(item, checkpoint) {
-    if (item.slot !== undefined) return entry(frame, item);
+async function check(item, checkpoint, signal, timing) {
+    if (item.slot !== undefined) return entry(frame, item, signal, timing);
     if (item.action === 'sample') {
         sample ??= await openPage(frame, pages[0]);
         sample.empty();
@@ -63,11 +63,11 @@ async function immediateInput(page, filename) {
     }
 }
 
-async function runVisit(item, checkpoint) {
+async function runVisit(item, checkpoint, signal, timing) {
     if (item.action === 'typing') {
         for (const route of pages) await immediateInput(route, 'draft.txt');
     }
-    return check(item, checkpoint);
+    return check(item, checkpoint, signal, timing);
 }
 
 const results = [];
@@ -75,6 +75,8 @@ for (const item of cases) {
     // Each completed language must pass the whole layout sweep. A stalled
     // group still fails at 30 seconds, and only the full visit earns a pass.
     let timer, checkpoint, status = 'pass';
+    const visit = new AbortController();
+    const timing = item.slot === undefined ? undefined : {};
     const timeout = new Promise((_, reject) => {
         checkpoint = () => {
             clearTimeout(timer);
@@ -83,14 +85,15 @@ for (const item of cases) {
         checkpoint();
     });
     try {
-        await Promise.race([runVisit(item, () => checkpoint?.()), timeout]);
+        await Promise.race([runVisit(item, () => checkpoint?.(), visit.signal, timing), timeout]);
     } catch (error) {
         status = error?.message && error.message !== 'pass' ? error.message : 'browser';
     } finally {
         checkpoint = undefined;
         clearTimeout(timer);
+        visit.abort();
     }
-    results.push({ id: item.id, status });
+    results.push({ id: item.id, status, timing });
     if (results.length % 8 === 0 || status !== 'pass' || results.length === cases.length) {
         void fetch('/progress/' + results.length).catch(() => {});
     }
