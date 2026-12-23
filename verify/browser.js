@@ -1,29 +1,7 @@
+import { check } from './entry.js';
 import { cases, pages } from './plan.js';
-import { entry } from './entry.js';
-import { sweep } from './controls.js';
-import { journeys } from './journeys.js';
-import { openPage } from './locales.js';
 
 const frame = document.querySelector('iframe');
-let workspace;
-async function check(item) {
-    if (item.start) return entry(frame, item);
-    if (item.values) {
-        // Clear through the page and check the reset before each new list.
-        // Repeated imports must work in the same document.
-        if (!workspace) workspace = await openPage(frame, pages[0]);
-        else {
-            workspace.clear.click();
-            if (workspace.option.value !== 'asc') workspace.toggle();
-            workspace.empty();
-        }
-        return sweep(workspace, item.values);
-    }
-    workspace = undefined;
-    const ui = await openPage(frame, pages[0]);
-    return journeys[item.check](ui);
-}
-
 // Visit only the first part of the published form. No module has started yet.
 // The last edit may intentionally leave an empty draft.
 async function immediateInput(page, filename, independent) {
@@ -73,10 +51,10 @@ async function immediateInput(page, filename, independent) {
 }
 
 async function runVisit(item) {
-    if (item.id === 'A40') {
-        for (const route of pages) await immediateInput(route, 'draft.txt', false);
+    if (item.id === 'typing-order') {
+        for (const route of pages.filter(p => p.lang !== 'en')) await immediateInput(route, 'draft.MD', true);
     }
-    return check(item);
+    return check(frame, item);
 }
 
 const results = [];
@@ -84,7 +62,7 @@ for (const item of cases) {
     let timer, status = 'pass';
     try {
         await Promise.race([runVisit(item), new Promise((_, reject) => {
-            timer = setTimeout(() => reject(Error('timeout')), 30000);
+            timer = setTimeout(() => reject(Error('timeout')), 65000);
         })]);
     } catch (error) {
         status = error?.message && error.message !== 'pass' ? error.message : 'browser';
@@ -92,9 +70,7 @@ for (const item of cases) {
         clearTimeout(timer);
     }
     results.push({ id: item.id, status });
-    if (results.length % 8 === 0 || status !== 'pass' || results.length === cases.length) {
-        void fetch('/progress/' + results.length).catch(() => {});
-    }
+    void fetch('/progress/' + results.length).catch(() => {});
     if (status === 'timeout') break;
 }
 await fetch('/done', { method: 'POST', body: JSON.stringify(results) });

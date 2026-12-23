@@ -1,89 +1,278 @@
 import { pages } from './plan.js';
-import { controls, expect, pause, until } from './controls.js';
-import { translated } from './locales.js';
 
-async function hold(slot, action) {
-    const end = Date.now() + 9000;
-    while (true) {
-        const response = await fetch('/waiting/' + slot);
-        if (response.status === 204) break;
-        expect(response.status === 409 && Date.now() < end, 'initial');
-        await pause(20);
-    }
-    try {
-        await action();
-    } finally {
-        expect((await fetch('/resume/' + slot)).status === 204, 'navigation');
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+function requireResult(ok, code) {
+    if (!ok) throw Error(code);
+}
+async function until(test, code) {
+    const start = Date.now();
+    while (!test()) {
+        requireResult(Date.now() - start < 35000, code);
+        await wait(25);
     }
 }
 
-function blocked(ui) {
-    expect(ui.sample.disabled && ui.copy.disabled && ui.download.disabled && !ui.input.disabled &&
-        !ui.option.disabled && !ui.file.disabled, 'controls');
+// This uses the browser's native label activation, then supplies an in-memory
+// file. No OS dialog or real files on the device are used by this driver.
+function choose(doc, file) {
+    const win = doc.defaultView;
+    const input = doc.querySelector('main input[type=file]');
+    const label = input.labels[0];
+    const box = label.getBoundingClientRect();
+    requireResult(input && input.accept && !input.disabled && box.width >= 44 && box.height >= 44, 'controls');
+    let clicks = 0;
+    const intercept = event => { clicks++; event.preventDefault(); };
+    input.addEventListener('click', intercept);
+    label.click();
+    input.removeEventListener('click', intercept);
+    requireResult(clicks === 1, 'events');
+    const transfer = new win.DataTransfer();
+    // Keep the File and its ArrayBuffer in the same browser realm as the tool.
+    transfer.items.add(new win.File([file], file.name, { type: file.type }));
+    input.files = transfer.files;
+    input.dispatchEvent(new win.Event('change', { bubbles: true }));
+    return input;
+}
+// Read the main XML part of a small generated OOXML download in the browser.
+async function documentDetails(buffer) {
+    const view = new DataView(buffer);
+    const u16 = p => view.getUint16(p, true);
+    const u32 = p => view.getUint32(p, true);
+    const end = buffer.byteLength - 22;
+    requireResult(end >= 0 && u32(0) === 0x04034b50 && u32(end) === 0x06054b50, 'preview');
+    let start = u32(end + 16), media = 0, details;
+    while (start < end) {
+        requireResult(u32(start) === 0x02014b50, 'preview');
+        const length = u16(start + 28);
+        const name = new TextDecoder().decode(buffer.slice(start + 46, start + 46 + length));
+        if (name.startsWith('word/media/')) media++;
+        if (name === 'word/document.xml') {
+            const local = u32(start + 42);
+            const content = local + 30 + u16(local + 26) + u16(local + 28);
+            const compressed = new Blob([buffer.slice(content, content + u32(start + 20))]);
+            const xml = u16(start + 10) === 0 ? await compressed.text() :
+                await new Response(compressed.stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+            const doc = new DOMParser().parseFromString(xml, 'application/xml');
+            const text = root => Array.from(root.getElementsByTagNameNS('*', 't'), el => el.textContent).join('');
+            const underline = Array.from(doc.getElementsByTagNameNS('*', 'r'))
+                .filter(el => el.getElementsByTagNameNS('*', 'u').length).map(text).join('');
+            details = { text:text(doc), underline };
+        }
+        start += 46 + length + u16(start + 30) + u16(start + 32);
+    }
+    requireResult(details, 'preview');
+    return { ...details, media };
 }
 
-export async function entry(frame, { start, slot }) {
+function type(doc, value) {
+    const draft = doc.getElementById('mdInput');
+    draft.value = value;
+    draft.dispatchEvent(new doc.defaultView.Event('input', { bubbles:true }));
+}
+
+function textFile(text, ext = 'md') {
+    return new File([text], 'jetty.' + ext, { type:'text/plain' });
+}
+
+async function sample() {
+    const response = await fetch('/sample.docx');
+    requireResult(response.ok, 'initial');
+    return new File([await response.blob()], 'bay.docx', {
+        type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    });
+}
+
+async function visit(frame, page, beforeLoad) {
     localStorage.removeItem('phcode-language');
+    const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once:true }));
     const previous = frame.contentDocument;
-    const page = pages[start === 'menu' ? 1 : 0];
     frame.width = 390;
-    frame.height = 844;
-    const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
+    frame.height = 850;
     frame.src = page.path;
-    let ui;
-    const source = 'Pier 11\nPier 2', ordered = 'Pier 2\nPier 11';
-    if (start === 'menu') await hold(1, async () => {
-        await until(() => frame.contentDocument !== previous && frame.contentDocument?.readyState === 'interactive' &&
-            frame.contentDocument?.getElementById('sortInput'), 'initial');
-        const sample = frame.contentDocument.getElementById('sortExample');
-        expect(sample.disabled, 'controls');
-    });
-    await hold(slot, async () => {
-        await until(() => frame.contentDocument !== previous &&
-            frame.contentDocument?.readyState !== 'loading' && frame.contentDocument?.getElementById('sortInput'), 'initial');
-        ui = controls(frame);
-        ui.masks();
-        if (start === 'menu') {
-            await until(() => !ui.sample.disabled, 'initial');
-            ui.edit(source);
-            const label = ui.doc.querySelector('[data-i18n="ALPHA_COPIED"]').textContent;
-            ui.copy.click();
-            await until(() => ui.status() === label && ui.writes[0] === ordered, 'copy');
-            const link = ui.doc.querySelector('a.language-option[hreflang="fr"]');
-            expect(link?.pathname === pages[4].path, 'navigation');
-            link.click();
-            return;
-        }
-        expect(ui.doc.readyState === 'interactive', 'initial');
-        blocked(ui);
-        ui.file.focus({ preventScroll: true });
-        expect(ui.doc.activeElement === ui.file, 'controls');
-        ui.pick('South.TXT', source);
-        expect(ui.file.files.length === 1 && !ui.input.value, 'initial');
-        if (start === 'typing') {
-            ui.edit('Loft\nTower');
-            ui.toggle();
-            expect(!ui.file.files.length && ui.option.value === 'desc' && !ui.output.value, 'initial');
-        }
-        blocked(ui);
-    });
-    await loaded;
-    expect(frame.contentDocument === ui.doc, 'navigation');
-    await translated(ui, start === 'menu' ? 'fr' : page.lang);
-    if (start === 'menu') {
-        ui.result(source, ordered);
-        expect(ui.status() === ui.words.ALPHA_COPIED, 'translation');
-        await ui.saved(ordered);
-        ui.edit('Gull');
-        expect(ui.status() === '', 'reset');
-    } else if (start === 'picker') {
-        await until(() => ui.input.value === source, 'initial');
-        ui.result(source, ordered);
-        await ui.saved(ordered, 'South_sorted.txt');
-        await ui.read('New.txt', 'Q\nK', 'Q\nK');
-        await ui.saved('K\nQ', 'New_sorted.txt');
-    } else {
-        ui.result('Loft\nTower', 'Tower\nLoft', 'desc');
-        await ui.both('Tower\nLoft');
+    if (beforeLoad) {
+        await until(() => {
+            const doc = frame.contentDocument;
+            return doc !== previous && doc?.readyState === 'interactive' && doc.getElementById('documentFile');
+        }, 'startup-timeout');
+        const pending = frame.contentDocument;
+        await until(() => Array.from(pending.querySelectorAll('link[rel=stylesheet]')).every(link => link.sheet), 'layout');
+        requireResult((await fetch('/waiting/' + beforeLoad.slot)).ok, 'initial');
+        try { await beforeLoad.action(pending); }
+        finally { requireResult((await fetch('/resume/' + beforeLoad.slot)).ok, 'initial'); }
     }
+    await loaded;
+    const doc = frame.contentDocument;
+    requireResult(doc.location.pathname === page.path, 'navigation');
+    await until(() => doc.documentElement.lang.toLowerCase() === page.lang, 'language');
+    return doc;
+}
+
+// Capture the file at the same activation that would present the system
+// download sheet. The converter and worker create all file bytes.
+async function save(doc, id, name) {
+    const win = doc.defaultView;
+    const button = doc.getElementById(id);
+    await until(() => !button.disabled, 'controls');
+    const link = win.HTMLAnchorElement.prototype;
+    const normal = link.click;
+    const create = win.URL.createObjectURL;
+    const downloads = new Map();
+    let output;
+    try {
+        win.URL.createObjectURL = function (data) {
+            const url = create.call(this, data);
+            downloads.set(url, data);
+            return url;
+        };
+        link.click = function () {
+            if (!this.download) return normal.call(this);
+            requireResult(!output, 'events');
+            output = { name:this.download, data:downloads.get(this.href) };
+        };
+        button.click();
+        await until(() => output || !doc.getElementById('errorDisplay').hidden &&
+            doc.getElementById('errorDisplay').offsetHeight > 0, 'events');
+        // Separate a visible export error from the browser capture and the
+        // suggested name. Only fixed categories leave this page.
+        const fresh = name === 'document.docx';
+        requireResult(output, fresh ? 'recovery' : 'initial');
+        requireResult(output.data, fresh ? 'events' : 'selection');
+        requireResult(output.name === name, fresh ? 'reset' : 'labels');
+        return await output.data.arrayBuffer();
+    } finally {
+        link.click = normal;
+        win.URL.createObjectURL = create;
+    }
+}
+
+const exportFile = (doc, name = 'document.docx') => save(doc, 'convertDocxBtn', name);
+const input = doc => doc.getElementById('mdInput').value;
+const result = doc => doc.getElementById('mdOutput').textContent;
+async function readback(doc) {
+    const bytes = await save(doc, 'downloadMdBtn', 'bay.md');
+    const text = new TextDecoder('utf-8', { fatal:true }).decode(bytes);
+    requireResult(text === result(doc), 'preview');
+    return text;
+}
+
+async function badFiles(doc, combined) {
+    type(doc, 'Keep this draft');
+    if (combined) {
+        choose(doc, await sample());
+        await until(() => result(doc).trim() === 'North pier', 'sync');
+    }
+    for (const bytes of [[194], [0,66], [], [32,10]]) {
+        choose(doc, textFile(new Uint8Array(bytes)));
+        await until(() => doc.getElementById('errorDisplay').offsetHeight > 0, 'recovery');
+        requireResult(input(doc) === 'Keep this draft', 'recovery');
+        if (combined) requireResult((await readback(doc)).trim() === 'North pier', 'sync');
+    }
+    choose(doc, textFile('\ufeffUpdated café'));
+    await until(() => input(doc) === 'Updated café', 'recovery');
+    requireResult(doc.getElementById('errorDisplay').offsetHeight === 0, 'recovery');
+}
+
+async function first(frame, page, markdown) {
+    const file = markdown ? textFile('Initial entry') : await sample();
+    const doc = await visit(frame, page, { slot:0, action(d) {
+        const selected = choose(d, file);
+        requireResult(selected.files.length === 1, 'selection');
+    } });
+    await until(() => !doc.getElementById('documentFile').files.length &&
+        (markdown ? input(doc) === 'Initial entry' : result(doc).trim() === 'North pier'), 'sync');
+}
+
+async function editOrder(frame, page, combined) {
+    const first = await visit(frame, page, { slot:1, action(d) {
+        requireResult(d.getElementById('convertDocxBtn').disabled, 'controls');
+        choose(d, textFile('First entry'));
+        type(d, 'Later edit');
+    } });
+    await until(() => !first.getElementById('convertDocxBtn').disabled, 'controls');
+    requireResult(input(first) === 'Later edit', 'sync');
+    if (!combined) requireResult((await documentDetails(await exportFile(first))).text === 'Later edit', 'preview');
+    const second = await visit(frame, page, { slot:2, async action(d) {
+        if (combined) choose(d, await sample());
+        type(d, 'Separate note');
+        if (!combined) choose(d, textFile('Selected last'));
+    } });
+    if (combined) {
+        await until(() => result(second).trim() === 'North pier', 'sync');
+        requireResult(input(second) === 'Separate note', 'sync');
+    } else await until(() => input(second) === 'Selected last', 'sync');
+}
+
+async function importWord(doc, bytes) {
+    choose(doc, new File([bytes], 'bay.docx', { type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
+    await until(() => result(doc).length > 0, 'sync');
+    return readback(doc);
+}
+
+async function clearName(doc, combined) {
+    choose(doc, textFile('Old draft'));
+    await until(() => input(doc) === 'Old draft', 'sync');
+    if (!combined) {
+        type(doc, 'Revision');
+        const saved = await exportFile(doc, 'jetty.docx');
+        requireResult((await documentDetails(saved)).text === 'Revision', 'preview');
+    }
+    type(doc, '');
+    type(doc, combined ? 'C++11 and C++23\n\n![Map](harbour.jpg)' : 'New voyage');
+    const bytes = await exportFile(doc);
+    if (combined) {
+        const content = await importWord(doc, bytes);
+        requireResult(content.includes('C++11 and C++23') && content.includes('Map'), 'preview');
+    } else requireResult((await documentDetails(bytes)).text === 'New voyage', 'preview');
+}
+
+async function pictures(doc) {
+    const base = doc.location.origin;
+    const text = [
+        '![Local](../media-path.png)', '![Part](#start)',
+        '[Station](' + base + '/media-link)', '![Signal](' + base + '/media-blue.png)',
+        '![Notice](' + base + '/media-note.png)'
+    ].join('\n\n');
+    choose(doc, textFile(text));
+    await until(() => input(doc) === text, 'sync');
+    const info = await documentDetails(await exportFile(doc, 'jetty.docx'));
+    requireResult(info.media === 1 && ['Local','Part','Station','Notice'].every(s => info.text.includes(s)) &&
+        !info.text.includes('Signal'), 'preview');
+    const counts = await (await fetch('/counts')).json();
+    requireResult(counts.join(',') === '1,1,0,0', 'events');
+}
+
+export async function check(frame, item) {
+    const page = pages[item.page ?? 0];
+    if (item.id === 'picker-at-load') return first(frame, page, pages.length === 1);
+    if (item.id === 'typing-order') return editOrder(frame, page, pages.length !== 1);
+    const doc = await visit(frame, page);
+    if (item.ext) {
+        choose(doc, textFile('# Sun deck', item.ext));
+        await until(() => input(doc) === '# Sun deck', 'sync');
+        const bytes = await exportFile(doc, 'jetty.docx');
+        return requireResult((await documentDetails(bytes)).text.trim() === 'Sun deck', 'preview');
+    }
+    if (item.id.startsWith('read-')) {
+        choose(doc, await sample());
+        await until(() => result(doc).trim() === 'North pier', 'sync');
+        return requireResult((await readback(doc)).trim() === 'North pier', 'preview');
+    }
+    if (item.id === 'protect-work') return badFiles(doc, pages.length !== 1);
+    if (item.id === 'replace-draft') return clearName(doc, pages.length !== 1);
+    if (item.id === 'pictures') return pictures(doc);
+    if (item.id === 'symbols') {
+        type(doc, 'C++14 and C++23\n\nSee ++section two++ now.');
+        const info = await documentDetails(await exportFile(doc));
+        requireResult(info.text.includes('C++14 and C++23') && info.underline === 'section two', 'preview');
+        return;
+    }
+    if (item.id === 'cells') {
+        type(doc, '| Item | Deck |\n| --- | --- |\n| Port \\| Bow | **3** |');
+        const table = await importWord(doc, await exportFile(doc));
+        const rows = table.trim().split('\n');
+        requireResult(rows.length === 3 && /^\| Item \| Deck \|$/.test(rows[0]) &&
+            /^\| -+ \| -+ \|$/.test(rows[1]) && rows[2] === '| Port \\| Bow | **3** |', 'preview');
+        return;
+    }
+    throw Error('controls');
 }
