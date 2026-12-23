@@ -50,7 +50,20 @@ export async function exercise(frame, ui, task) {
             verifyExport(ui,count,'css');
             colors=after.colors;
             copied=null;
-            ui.items()[count-1].querySelector(".palette-generator-swatch-copy").click();
+            // Check the actual hit area as the new row appears. A direct
+            // button.click() can activate a button hidden by a transition.
+            const button = ui.items()[count - 1].querySelector('.palette-generator-swatch-copy');
+            button.scrollIntoView({block: 'center', inline: 'center', behavior: 'instant'});
+            const sample = () => {
+                const box = button.getBoundingClientRect();
+                const hit = doc.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+                check(hit && button.contains(hit), 'layout');
+                return hit;
+            };
+            await new Promise(resolve => frame.contentWindow.requestAnimationFrame(resolve));
+            sample();
+            await new Promise(resolve => frame.contentWindow.requestAnimationFrame(resolve));
+            sample().click();
             await wait(()=>copied===colors[count-1],"copy");
         }
         return;
