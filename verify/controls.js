@@ -1,151 +1,154 @@
-// Only deliberate, bounded failures can reach the runner. Browser exception
-// messages can contain document contents or machine-specific information.
-export class CheckFailure extends Error {}
-export function ensure(value,category='sync') {
-    if (!value) throw new CheckFailure(category);
+export const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+export function expect(ok, reason) {
+    if (!ok) throw Error(reason);
 }
-export const pause = ms => new Promise(resolve => setTimeout(resolve,ms));
-export async function waitFor(predicate,category='action-timeout') {
-    const end = Date.now()+14000;
-    while (!await predicate()) {
-        ensure(Date.now()<end,category);
-        await pause(33);
+export async function until(ready, reason) {
+    const end = Date.now() + 9000;
+    while (!ready()) {
+        expect(Date.now() < end, reason);
+        await pause(20);
     }
 }
-export function visible(element) {
-    return !!element?.getClientRects().length &&
-        element.ownerDocument.defaultView.getComputedStyle(element).visibility!=='hidden';
-}
-export const sides = ['Original','Changed'];
-export const other = side => side==='Original' ? 'Changed' : 'Original';
-export const text = node => node.textContent.trim().replace(/\s+/g,' ');
-export const masked = node => !!node?.closest('[data-clarity-mask="true"]');
 
-export function click(ui,name) {
-    const element=ui.c(name);
-    ensure(visible(element) && !element.disabled,'controls');
-    element.click();
+export const plainName = 'alphabetized-list.txt';
+export const publicSample = {
+    input: 'Room 10\nStudio B\nRoom 2\nAtrium\nStudio A\nRoom 1\nLibrary',
+    up: 'Atrium\nLibrary\nRoom 1\nRoom 2\nRoom 10\nStudio A\nStudio B',
+    down: 'Studio B\nStudio A\nRoom 10\nRoom 2\nRoom 1\nLibrary\nAtrium'
+};
+
+export function matchesBytes(bytes, text) {
+    const expected = new TextEncoder().encode(text);
+    return bytes.length === expected.length && expected.every((b, i) => b === bytes[i]);
 }
 
-export function editor(ui,side) {
-    const rich=ui.c(side+'Code').querySelector('.cm-content');
-    return visible(rich) ? rich : ui.c(side);
-}
-export function rows(ui,side) {
-    return Array.from(ui.c(side+'Code').querySelectorAll('.cm-line'));
-}
-// Inspect only short drafts through the visible editor. Long documents
-// use rendered row geometry and an independently expected change report.
-export function draft(ui,side) {
-    const area=editor(ui,side);
-    return area.tagName==='TEXTAREA' ? area.value :
-        rows(ui,side).map(line=>{
-            // A blank editor renders its placeholder inside the empty line.
-            if (!line.querySelector('.cm-placeholder')) return line.textContent;
-            const copy=line.cloneNode(true);
-            copy.querySelector('.cm-placeholder').remove();
-            return copy.textContent;
-        }).join('\n');
-}
-export function scroller(ui,side) {
-    return ui.c(side+'Code').querySelector('.cm-scroller');
-}
-export function selected(ui) {
-    return text(ui.c('Pointer'));
-}
-export function current(ui,side) {
-    return ui.c(side+'Code').querySelector('.cm-cmp-current, .cm-cmp-current-gap');
-}
-export async function result(ui) {
-    await waitFor(()=>visible(ui.c('DiffBar')) && visible(ui.c('CopyBtn')) &&
-        !ui.c('CopyBtn').disabled && text(ui.c('Summary')),'preview');
-    ensure(!visible(ui.c('Equal')) && !visible(ui.c('Error')),'preview');
-}
-export async function focusPath(ui,path) {
-    await waitFor(()=>visible(ui.c('DiffBar')) && selected(ui)===path,'selection');
-}
-export async function toggle(ui,enabled) {
-    const box=ui.c('Highlight');
-    if (box.checked!==enabled) click(ui,'Highlight');
-    ensure(box.checked===enabled,'controls');
-    await waitFor(()=>sides.every(side=>!!current(ui,side)===enabled),'layer');
-}
-export async function clear(ui) {
-    click(ui,'ClearBtn');
-    await waitFor(()=>sides.every(s=>draft(ui,s)==='') && !visible(ui.c('DiffBar')) &&
-        !visible(ui.c('Equal')) && !visible(ui.c('Error')),'reset');
-    ensure(!visible(ui.c('Report')) && !visible(ui.c('Handoff')),'reset');
-}
-export function checkWidth(ui) {
-    ensure(ui.doc.documentElement.scrollWidth<=ui.win.innerWidth+1,'overflow');
-}
+export function controls(frame) {
+    const win = frame.contentWindow;
+    const doc = win.document;
+    const get = name => doc.getElementById(name);
+    const input = get('sortInput'), output = get('sortOutput');
+    const file = get('sortFile'), open = get('sortOpen'), option = get('sortOrder');
+    const sample = get('sortExample'), clear = get('sortClear');
+    const copy = get('sortCopy'), download = get('sortDownload');
+    const status = () => get('sortStatus').textContent.trim();
+    const visible = element => element.getClientRects().length && win.getComputedStyle(element).visibility === 'visible';
+    const ui = { win, doc, get, input, output, file, open, option, sample, clear, copy, download, status, visible };
 
-export function clipboard(ui,denied=false) {
-    const capture={modern:0,legacy:0,value:''};
-    Object.defineProperty(ui.win.navigator,'clipboard',{configurable:true,value:{
-        async writeText(value) {
-            capture.modern++;
-            if (denied) throw new ui.win.DOMException('Unavailable','NotAllowedError');
-            capture.value=value;
+    function masks() {
+        for (const el of [file, input, output, get('sortStatus')]) {
+            expect(el.dataset.clarityMask === 'true', 'controls');
         }
-    }});
-    const native=ui.doc.execCommand;
-    ui.doc.execCommand=function(command,...args) {
-        if (command.toLowerCase()!=='copy') return native.call(this,command,...args);
-        capture.legacy++;
-        return false;
+    }
+
+    function result(source, sorted, order = 'asc') {
+        expect(input.value === source && output.value === sorted && option.value === order, 'sync');
+        expect(visible(input) && !input.readOnly && visible(output) && output.readOnly, 'controls');
+        expect(copy.disabled === !sorted && download.disabled === !sorted &&
+            clear.disabled === !source && !sample.disabled, 'controls');
+    }
+    function empty(order) {
+        result('', '', order);
+        expect(!status(), 'reset');
+    }
+    function edit(text) {
+        expect(visible(input) && !input.readOnly && !input.disabled, 'controls');
+        input.focus({ preventScroll: true });
+        input.value = text;
+        input.dispatchEvent(new win.Event('input', { bubbles: true }));
+    }
+    function toggle() {
+        option.value = option.value === 'asc' ? 'desc' : 'asc';
+        option.dispatchEvent(new win.Event('change', { bubbles: true }));
+    }
+
+    // Let the native label activate its associated file control. Cancel the
+    // system dialog and supply a browser File through the input's FileList.
+    function pick(name, content) {
+        expect(open.control === file && open.contains(file) && visible(open) &&
+            file.type === 'file' && !file.disabled && file.accept.includes('.txt'), 'controls');
+        let requested = 0;
+        const capture = event => { requested++; event.preventDefault(); };
+        file.addEventListener('click', capture);
+        open.click();
+        file.removeEventListener('click', capture);
+        expect(requested === 1, 'controls');
+        if (name === undefined) {
+            file.dispatchEvent(new win.Event('cancel', { bubbles: true }));
+            return;
+        }
+        const transfer = new win.DataTransfer();
+        transfer.items.add(new win.File([content], name, { type: 'text/plain' }));
+        file.files = transfer.files;
+        expect(file.files.length === 1 && file.files[0].name === name, 'controls');
+        file.dispatchEvent(new win.Event('change', { bubbles: true }));
+    }
+    async function read(name, content, expected, message = '') {
+        pick(name, content);
+        await until(() => status() === message && input.value === expected && !file.files.length, 'recovery');
+    }
+
+    const writes = [], saves = [], blobs = new Map();
+    function clipboard(writer = async text => { writes.push(text); }) {
+        Object.defineProperty(win.navigator, 'clipboard', {
+            configurable: true, value: writer ? { writeText: writer } : undefined
+        });
+    }
+    clipboard();
+    // Intercept just the download dispatch. Preserve the browser's object URL
+    // generation and pair the clicked link with its actual Blob before revocation.
+    const create = win.URL.createObjectURL.bind(win.URL);
+    win.URL.createObjectURL = blob => {
+        const url = create(blob);
+        blobs.set(url, blob);
+        return url;
     };
-    return capture;
-}
-export async function copy(ui) {
-    const capture=clipboard(ui);
-    click(ui,'CopyBtn');
-    await waitFor(()=>capture.value,'copy');
-    ensure(capture.modern===1 && !capture.legacy,'copy');
-    return capture.value;
-}
-export function reportRows(report,counts,expected) {
-    const [heading,...rows]=report.trim().split(/\r?\n/).filter(line=>line.trim());
-    ensure(heading==='JSON differences: '+counts,'copy');
-    const actual=rows.sort();
-    const wanted=[...expected].sort();
-    ensure(actual.length===wanted.length && wanted.every((line,i)=>actual[i]===line),'copy');
-}
-export function checkReport(ui,report,counts,expected) {
-    ensure(text(ui.c('Summary'))===counts.replaceAll(', ',' · '),'preview');
-    reportRows(report,counts,expected);
+    const click = win.HTMLAnchorElement.prototype.click;
+    win.HTMLAnchorElement.prototype.click = function () {
+        if (!this.hasAttribute('download')) return click.call(this);
+        saves.push({ name: this.download, blob: blobs.get(this.href) });
+        blobs.delete(this.href);
+    };
+    async function copied(text) {
+        const previous = writes.length;
+        expect(text && !copy.disabled, 'controls');
+        copy.click();
+        await pause(0);
+        expect(writes.length === previous + 1 && writes[previous] === text &&
+            status() === (ui.words?.ALPHA_COPIED ?? 'Sorted list copied.'), 'copy');
+    }
+    async function saved(text, name = plainName) {
+        const previous = saves.length;
+        expect(text && !download.disabled, 'controls');
+        download.click();
+        await pause(0);
+        const entry = saves[previous];
+        expect(saves.length === previous + 1 && entry.name === name && entry.blob instanceof win.Blob, 'preview');
+        expect(matchesBytes(new Uint8Array(await entry.blob.arrayBuffer()), text), 'sync');
+        expect(status() === (ui.words?.ALPHA_DOWNLOADED ?? 'Download started.'), 'labels');
+    }
+    async function both(text, name) {
+        await copied(text);
+        await saved(text, name);
+    }
+    return Object.assign(ui, { masks, result, empty, edit, toggle, pick, read, writes, saves, clipboard, copied, saved, both });
 }
 
-// Defer just the next matching browser operation, keeping its arguments
-// inside this frame. Do not inspect worker messages or record file payloads.
-export function holdOperation(ui,kind) {
-    let start,release;
-    const pending=new Promise(resolve=>{ release=resolve; });
-    const deferred=[];
-    function hold(target,method,mode) {
-        if (typeof target?.[method]!=='function') return;
-        const original=target[method];
-        target[method]=function(...args) {
-            const file=mode==='promise' ? this : args[0];
-            if (start || (kind==='file' && file?.name!=='slow.json')) return original.apply(this,args);
-            start=true;
-            const eventual=pending.then(()=>original.apply(this,args));
-            if (mode==='promise') return eventual;
-        };
-        deferred.push(()=>{target[method]=original;});
-    }
-    const w=ui.win;
-    if (kind==='file') {
-        for (const key of ['text','arrayBuffer','bytes']) hold(w.Blob.prototype,key,'promise');
-        for (const key of ['readAsText','readAsArrayBuffer']) hold(w.FileReader.prototype,key);
-    } else {
-        hold(w.Worker.prototype,'postMessage');
-    }
-    return {
-        wait:()=>waitFor(()=>start,'events'),
-        release() {
-            for (const restore of deferred) restore();
-            release();
-        }
-    };
+// The input includes a gap and two equal labels. State the order explicitly
+// so the check does not use the implementation's collation algorithm.
+export async function sweep(ui, { source, direction, lineBreak, digits }) {
+    const width = digits === 'extended' ? 254 : 1;
+    const high = 'Gate 1' + '0'.repeat(width);
+    const low = 'Gate ' + '9'.repeat(width);
+    const first = 'Gate 2', second = 'gate 02';
+    const sep = { LF: '\n', CR: '\r', CRLF: '\r\n' }[lineBreak];
+    const values = [high, '', first, low, '  ', second, high, ''];
+    const raw = values.join(sep);
+    const input = values.join('\n');
+    const output = (direction === 'asc' ? [first, second, low, high, high] :
+        [high, high, low, first, second]).join('\n');
+    if (direction === 'desc') ui.toggle();
+    if (source === 'file') await ui.read('Gate.1.TXT', raw, input);
+    else ui.edit(raw);
+    ui.result(input, output, direction);
+    await ui.both(output, source === 'file' ? 'Gate.1_sorted.txt' : plainName);
 }

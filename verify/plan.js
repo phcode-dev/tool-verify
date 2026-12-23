@@ -1,42 +1,44 @@
-export const slug = 'json-compare';
-const entry = '/assets/tool-json-compare-C0o16XmI.js';
-const editor = '/assets/json-code-editor-CT8081VE.js';
-const worker = '/assets/json-compare-worker-DngpOQNJ.js';
-
-// The runner holds each of these requests once, in order. The first visit
-// uses /outage so a failed dynamic import cannot affect later WebKit visits.
-export const frenchBundle = '/strings/translated/pages/tools/' + slug + '/fr.json';
-const delays = [entry, {missing:editor}, entry, entry, entry, entry, entry, frenchBundle];
-export const pages = ['en','es','pt-BR','de','fr'].map(lang => ({
-    lang, path:'/tools/' + (lang === 'en' ? '' : lang.toLowerCase() + '/') + slug + '.html',
-    workers:[worker], delays
+export const pages = ['en', 'es', 'pt-br', 'de', 'fr'].map(lang => ({
+    lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + 'alphabetize-list.html'
 }));
+export const bundles = '/strings/translated/pages/tools/alphabetize-list/';
+const modulePath = '/assets/builder-tool-alphabetize-list-Du0yxQ2D.js';
+pages[0].delays = ['/strings/translated/languages.json', modulePath, modulePath, modulePath];
 
-export const cases = [];
-function add(group, params={}) {
-    cases.push({id:'q'+String(cases.length+1).padStart(3,'0'), group, ...params});
-}
-add('native', {hold:0});
-add('early', {hold:2, first:'Original'});
-add('early', {hold:3, first:'Changed'});
-add('supersede', {hold:4});
-add('fallback', {hold:5});
-add('startup', {hold:6});
-add('early-locale', {page:pages.find(page=>page.lang==='fr'), bundleHold:7});
-
-for (const first of ['Original','Changed']) {
-    for (const via of ['file','drop','paste']) {
-        for (const highlight of [true,false]) add('report',{first,via,highlight});
+const combinations = [];
+for (const source of ['text', 'file']) {
+    for (const direction of ['asc', 'desc']) {
+        for (const lineBreak of ['LF', 'CR', 'CRLF']) {
+            for (const digits of ['short', 'extended']) {
+                const id = 'A' + String(1 + combinations.length).padStart(2, '0');
+                combinations.push({ id, values: { source, direction, lineBreak, digits } });
+            }
+        }
     }
 }
-for (const group of [
-    'example','manual','undo','invalid-left','invalid-right','duplicate',
-    'same','exact','scalar','array','missing','types','escape',
-    'markers','offscreen','add-gap','remove-gap','multiline','rotate',
-    'one-draft','two-drafts','active-read','active-comparison',
-    'replacement','clear-read','privacy','help',
-    'empty','identity','versions','rtl','manual-input','reselect','adjacent','immediate'
-]) add(group);
-pages.slice(1).forEach((page,i)=>add('direct',{page,width:[320,390,768,1280][i]}));
-const languages = 'ar bg cs da de el en-gb es fa-ir fi fr gl hi hr hu id it ja ko lv ml nb nl pl pt-br pt-pt ro ru sk sr sv tr uk ur zh-cn zh-tw';
-for (const locale of languages.split(' ')) add('translate',{locale});
+
+export const cases = [
+    { id: 'A41', start: 'menu', slot: 0 },
+    { id: 'A39', start: 'picker', slot: 2 },
+    { id: 'A40', start: 'typing', slot: 3 },
+    ...combinations,
+    { id: 'A25', check: 'sample' },
+    { id: 'A26', check: 'instructions' },
+    { id: 'A27', check: 'translations' },
+    { id: 'A28', check: 'spelling' },
+    { id: 'A29', check: 'equalKeys' },
+    { id: 'A30', check: 'bytes' },
+    { id: 'A31', check: 'events' },
+    { id: 'A32', check: 'local' },
+    { id: 'A33', check: 'select' },
+    { id: 'A34', check: 'limits' },
+    { id: 'A35', check: 'delay' },
+    { id: 'A36', check: 'names' },
+    { id: 'A37', check: 'widths' },
+    { id: 'A38', check: 'languages' },
+    { id: 'A42', check: 'direction' },
+    { id: 'A43', check: 'targets' },
+    { id: 'A44', check: 'lengths' },
+    { id: 'A45', check: 'replace' },
+    { id: 'A46', check: 'recovery' }
+];
