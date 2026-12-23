@@ -2,9 +2,32 @@ import { workerAsset, startupPaths, routePath, checkPage } from './preflight.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { evaluate, browserMatches, evidence } from './results.mjs';
+import { evaluate, browserMatches, evidence, navigationSummary } from './results.mjs';
+import { loadState } from './entry.js';
 import { cases } from './plan.js';
 import { contentType } from './content-type.mjs';
+
+test('a fresh navigation still needs the correct, complete page and enabled control', () => {
+    const page={location:{pathname:'/check'},readyState:'complete',querySelector:selector=>selector==='#resizeChoose:enabled'};
+    const state=doc=>loadState(doc,page,'/check');
+    assert.equal(state(null),'previous');
+    assert.equal(state(page),'previous');
+    assert.equal(state({...page,location:{pathname:'/other'}}),'destination');
+    assert.equal(state({...page,readyState:'interactive'}),'loading');
+    assert.equal(state({...page,querySelector:()=>null}),'control');
+    assert.equal(state({...page}),'ready');
+});
+
+test('diagnostics report bounded states and times without changing evidence', () => {
+    const pass={id:'one',status:'pass',timing:{ms:201,gap:37,state:'ready'}};
+    const fail={id:'two',status:'load-timeout',timing:{ms:14005,gap:301,state:'control'}};
+    assert.equal(navigationSummary([pass]),'Navigations 1, slowest 201 ms, largest gap 37 ms');
+    assert.equal(navigationSummary([pass,fail]),'Last navigation state control at 14005 ms, largest gap 301 ms');
+    assert.throws(()=>evaluate([pass,fail],[pass,fail]),{message:'two load-timeout'});
+    for (const unsafe of [{state:'unexpected text'},{ms:10000000},{gap:-1},{ms:'raw'}]) {
+        assert.equal(navigationSummary([{...fail,timing:{...fail.timing,...unsafe}}]),undefined);
+    }
+});
 
 test('only exact, pinned worker scripts can have periods in the filename', () => {
     const ok = ['/assets/task-Z.js', '/assets/task.part-U2.js', '/assets/a.b.c.js'];

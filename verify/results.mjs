@@ -1,5 +1,22 @@
 import { createHash } from 'node:crypto';
 
+// Never print a browser-supplied label, path, error or payload.
+export function navigationSummary(rows) {
+    if (!Array.isArray(rows)) return;
+    const valid=n=>Number.isSafeInteger(n) && n>=0 && n<=600000;
+    let slowest=0, gap=0, count=0;
+    for (const row of rows) {
+        const t=row?.timing;
+        if (!t || !valid(t.ms) || !valid(t.gap) ||
+            !['previous','destination','loading','control','ready'].includes(t.state)) continue;
+        if (row.status!=='pass') return 'Last navigation state '+t.state+' at '+t.ms+' ms, largest gap '+t.gap+' ms';
+        slowest=Math.max(slowest,t.ms);
+        gap=Math.max(gap,t.gap);
+        count++;
+    }
+    if (count) return 'Navigations '+count+', slowest '+slowest+' ms, largest gap '+gap+' ms';
+}
+
 export function fingerprint(records) {
     const ids = records.map(record => record.id).sort();
     return createHash('sha256').update(JSON.stringify(ids)).digest('hex');

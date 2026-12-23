@@ -7,7 +7,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { contentType } from './content-type.mjs';
 import { fileURLToPath } from 'node:url';
-import { browserMatches, evidence } from './results.mjs';
+import { browserMatches, evidence, navigationSummary } from './results.mjs';
 import { launchIOS, openFailure, safariDeadline } from './ios.mjs';
 import { launchAndroid } from './android.mjs';
 import { checkSnapshot } from './snapshot.mjs';
@@ -258,6 +258,8 @@ if (engine === 'serve') {
         }
         category = 'wrong-browser';
         if (!browserMatches(engine, result.agent)) throw Error();
+        const summary=navigationSummary(result.rows);
+        if (summary) console.log(summary);
         try { console.log(evidence(engine, cases, result.rows)); }
         catch (err) { category = err.message; throw err; }
     } catch {

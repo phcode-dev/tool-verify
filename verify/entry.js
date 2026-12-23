@@ -29,14 +29,29 @@ export async function drawing(name='kite.png', width=76, height=48, detail=true)
     return new File([blob],name,{type:'image/png'});
 }
 
-export async function open(frame, route=pages[0], width=390) {
+export function loadState(doc, old, path) {
+    if (!doc || doc===old) return 'previous';
+    if (doc.location.pathname!==path) return 'destination';
+    if (doc.readyState!=='complete') return 'loading';
+    return doc.querySelector('#resizeChoose:enabled') ? 'ready' : 'control';
+}
+
+export async function open(frame, route=pages[0], width=390, timing={}) {
     localStorage.removeItem('phcode-language');
     const old=frame.contentDocument;
     frame.width=width;
     frame.height=850;
     frame.src=route.path;
-    await waitFor(()=>frame.contentDocument!==old && frame.contentDocument?.location.pathname===route.path &&
-        frame.contentDocument?.readyState==='complete' && frame.contentDocument?.querySelector('#resizeChoose:enabled'),'load-timeout');
+    const start=performance.now();
+    let last=start;
+    await waitFor(()=>{
+        const now=performance.now();
+        timing.gap=Math.max(timing.gap||0,Math.round(now-last));
+        timing.ms=Math.round(now-start);
+        last=now;
+        timing.state=loadState(frame.contentDocument,old,route.path);
+        return timing.state==='ready';
+    },'load-timeout');
     const doc=frame.contentDocument, win=frame.contentWindow;
     const control = part=>doc.getElementById('resize'+part);
     ensure(doc.documentElement.lang.toLowerCase()===route.lang.toLowerCase() &&
