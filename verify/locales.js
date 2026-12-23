@@ -1,26 +1,45 @@
-import {ensure, waitFor, download, equal} from './controls.js';
 import {slug} from './plan.js';
-export async function change(ui,language) {
-    const {doc,frame}=ui, root=doc.documentElement;
-    const find=()=>doc.querySelector('.language-option[data-lang="'+language+'"]');
-    await waitFor(find,'language-menu');
-    find().click();
-    const reply=await fetch('/strings/translated/pages/tools/'+slug+'/'+language+'.json');
+import {compare} from './entry.js';
+import {ensure,waitFor,click,focusPath,draft,visible,text,current,checkWidth,sides,editor} from './controls.js';
+
+export async function change(ui,locale) {
+    const {frame,doc,c}=ui;
+    const menu=()=>doc.querySelector('.language-option[data-lang="'+locale+'"]');
+    await waitFor(menu,'language-menu');
+    menu().click();
+    const reply=await fetch('/strings/translated/pages/tools/'+slug+'/'+locale+'.json');
     ensure(reply.ok,'translation');
     const {strings,dir}=await reply.json();
-    await waitFor(()=>root.lang.toLowerCase()===language && root.dir===dir &&
-        doc.querySelector('main h1').textContent.trim()===strings.TOOL_IMAGE_RESIZER,'active-language');
+    const heading=doc.querySelector('main h1');
+    await waitFor(()=>doc.documentElement.lang.toLowerCase()===locale &&
+        doc.documentElement.dir===dir && heading.textContent.trim()===strings[heading.dataset.i18n],'active-language');
+    await doc.fonts.ready;
     ensure(frame.contentDocument===doc,'navigation');
-    return strings;
+    ensure(text(c('CompareBtn'))===strings.JSON_COMPARE_RUN.trim().replace(/\s+/g,' ') &&
+        c('Prev').getAttribute('aria-label')===strings.JSON_COMPARE_PREV,'translation');
+    if (dir==='rtl') {
+        ensure([c('Pointer'),...sides.map(s=>editor(ui,s))].every(node=>
+            ui.win.getComputedStyle(node).direction==='ltr'),'layout');
+    }
+    checkWidth(ui);
 }
-export async function translated(ui,lang,bytes) {
-    const strings=await change(ui,lang);
-    await ui.doc.fonts.ready;
-    const link=ui.control('Download');
-    ensure(ui.control('Width').value==='44' && ui.control('Height').value==='32' &&
-        ui.doc.querySelector('input[name="resizeMode"]:checked').value==='crop' &&
-        ui.list()[0].querySelector('bdi').textContent==='kite.png' && link.download==='kite.png','sync');
-    equal(bytes,await download(link));
-    ensure(ui.control('Submit').textContent.trim()===strings.IRS_RESIZE,'translation');
-    ensure(ui.doc.documentElement.scrollWidth<=ui.win.innerWidth+1,'overflow');
+
+export const terrain=['{"base":14,"peak":31,"ridge":45}','{"base":26,"peak":73,"ridge":53}'];
+export async function selectedResult(ui) {
+    await compare(ui,...terrain);
+    await focusPath(ui,'/base');
+    click(ui,'Next');
+    await focusPath(ui,'/peak');
+    return sides.map(side=>draft(ui,side));
+}
+export async function translated(ui,locale,before) {
+    await change(ui,locale);
+    await focusPath(ui,'/peak');
+    const {c}=ui;
+    ensure(sides.every((s,i)=>draft(ui,s)===before[i] && current(ui,s)?.textContent.includes('"peak"')),'sync');
+    ensure(visible(c('Summary')) && text(c('Summary')) && !c('CopyBtn').disabled,'preview');
+    click(ui,'Prev');
+    await focusPath(ui,'/base');
+    click(ui,'Next');
+    await focusPath(ui,'/peak');
 }

@@ -8,8 +8,8 @@ import { cases } from './plan.js';
 import { contentType } from './content-type.mjs';
 
 test('a fresh navigation still needs the correct, complete page and enabled control', () => {
-    const page={location:{pathname:'/check'},readyState:'complete',querySelector:selector=>selector==='#resizeChoose:enabled'};
-    const state=doc=>loadState(doc,page,'/check');
+    const page={location:{pathname:'/check'},readyState:'complete',querySelector:selector=>selector==='#start:enabled'};
+    const state=doc=>loadState(doc,page,'/check','#start:enabled');
     assert.equal(state(null),'previous');
     assert.equal(state(page),'previous');
     assert.equal(state({...page,location:{pathname:'/other'}}),'destination');

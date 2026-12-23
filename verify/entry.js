@@ -1,100 +1,141 @@
-import { waitFor, ensure, download } from './controls.js';
-import { pages } from './plan.js';
+import {pages} from './plan.js';
+import {ensure,waitFor,visible,editor,sides,other,draft,click,result} from './controls.js';
 
-// Generated test patterns: four quadrants on a rotated 60 by 40 grid,
-// transparent orange and an alternating two-frame WebP.
-const samples = {
-    "jpg": "/9j/4QA+RXhpZgAASUkqAAgAAAACAA4BAgAQAAAAJgAAABIBAwABAAAABgAAAAAAAABQaWVyLTQxLW1hcmtlcgAA/+AAEEpGSUYAAQEAAAEAAQAA/9sAQwABAQEBAQEBAQEBAQEBAQECAgEBAQEDAgICAgMDBAQDAwMDBAQGBQQEBQQDAwUHBQUGBgYGBgQFBwcHBgcGBgYG/9sAQwEBAQEBAQEDAgIDBgQDBAYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYG/8AAEQgAKAA8AwERAAIRAQMRAf/EABkAAQADAQEAAAAAAAAAAAAAAAAGCAkHCv/EADMQAAEAAg0LBQAAAAAAAAAAAAAGFwIDBRESExllZ6Wn4+UBBwgUFjY3g4WztAkhJTIz/8QAGgEBAAMBAQEAAAAAAAAAAAAAAAgJCgcFC//EAD4RAAEAAgoOBwkAAAAAAAAAAAAEEgIDBgkTGmeEpeUHFBUXGTM4ZGajpLTj5AERNzmDs7UFChYYISIjJDT/2gAMAwEAAhEDEQA/AM1zSwVXgAAEsQbely+f2WZCd8VyN3QTTfkYsYemO8DcrPvTUwsIZdzaQAAAACp5tgPnPgAAEsQbely+f2WZCd8VyN3QTTfkYsYemO8DcrPvTUwsIZdzaQAAAAC8EkpT/ZViRJCNGSZ01VJjXwcmkOycyJJSn+yrEhGjJM6aqkYOTSHZOZEkpT/ZViQjRkmdNVSMHJpDsnMkbS703VRI86GcNc20Oz0V8OrvVI6PbWLR+uvM4MGOhfXK/Be9n38nPLK3vAvzWuBSnA/AVoW+p+e6kPBwDYwScVc5pWWgVMYxVWW+vUr0+y59xeDX9rtdmuGu1cXr/SVtOGtxj0oH9CyVBwdtQuIZrqKfasux4mraequvCG1/DMtZwzpcaCk0pmqgraequvBfwzLWcMRoKTSmaqCtp6q68F/DMtZwxGgpNKZqoK2nqrrwX8My1nDEaCk0pmqj0QFHZNQAAA4XpK8FE06d57QdSsLdpiH4nlNhBl8nyKnRzPf0UyjJ7GU0AAAAG6BVubmAAADhekrwUTTp3ntB1Kwt2mIfieU2EGXyfIqdHM9/RTKMnsZTQAAAAf/Z",
-    "png": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoAgMAAADf1XFsAAAANmVYSWZJSSoACAAAAAIADgECABAAAAAmAAAAEgEDAAEAAAAGAAAAAAAAAFBpZXItNDEtbWFya2VyAACRtzJ8AAAADFBMVEUgYOD6NjbyyQUW1BStgz2fAAAAHklEQVQoz2NggADWUAhgGOWTxl8FAev/Q8AonzQ+AE+wJQhctAKdAAAAAElFTkSuQmCC",
-    "webp": "UklGRpwAAABXRUJQVlA4WAoAAAAIAAAAOwAAJwAAVlA4TEAAAAAvO8AJAB8gECACnMhy61Aggsjc/lATTCAkIJLsg/lWzn88QRUdFDWSpKxENrlHEnEE7DOi/xOw8UpcHIQ5cHEARVhJRjYAAABJSSoACAAAAAIADgECABAAAAAmAAAAEgEDAAEAAAAGAAAAAAAAAFBpZXItNDEtbWFya2VyAAA=",
-    "clear": "UklGRioAAABXRUJQVlA4TB0AAAAvO8AJEA8wgAM/GfMf8CCTtsn8i66FnRH9j2rwGwA=",
-    "motion": "UklGRtQAAABXRUJQVlA4WAoAAAACAAAAFwAAFwAAQU5JTQYAAAD/////AABBTk1GTgAAAAAAAAAAABcAABcAAFAAAAJWUDggNgAAABADAJ0BKhgAGAA+kUKcSiWjoqGoCACwEgllAHYAAICgoAD+75rH/WoXbeR//8K1vZ7A9RwAAEFOTUZSAAAAAAAAAAAAFwAAFwAAUAAAAFZQOCA6AAAAFAMAnQEqGAAYAD6RQpxKAoCAAAEgllAMz+gH4AAEGUEAAP7e1j/82BXNc+/3/+We8xu9q8i/AAAAAA=="
-};
-export const pattern = (kind,name) => new File([Uint8Array.from(atob(samples[kind]), c=>c.charCodeAt(0))],
-    name || 'pier.'+kind, { type: kind==='jpg'?'image/jpeg':kind==='png'?'image/png':'image/webp' });
-
-export async function drawing(name='kite.png', width=76, height=48, detail=true) {
-    const canvas=document.createElement('canvas');
-    canvas.width=width;
-    canvas.height=height;
-    const pen=canvas.getContext('2d');
-    pen.fillStyle='#f1f1f1'; pen.fillRect(0,0,width,height);
-    if (detail) {
-        pen.fillStyle='#ee1133'; pen.fillRect(0,0,width/8,height);
-        pen.fillStyle='#22ee55'; pen.fillRect(width/4,0,width/2,height/6);
-        pen.clearRect(width*0.4,height*0.4,width/5,height/5);
+function transferEvent(ui,node,type,transfer,key='dataTransfer') {
+    const e=new ui.win.Event(type,{bubbles:true,cancelable:true,composed:true});
+    Object.defineProperty(e,key,{value:transfer});
+    return node.dispatchEvent(e);
+}
+function input(ui,area,value) {
+    area.value=value;
+    area.dispatchEvent(new ui.win.Event('input',{bubbles:true}));
+}
+export function paste(ui,side,value) {
+    const area=editor(ui,side);
+    ensure(visible(area),'controls');
+    area.focus({preventScroll:true});
+    const box=new ui.win.DataTransfer();
+    box.setData('text/plain',value);
+    const native=transferEvent(ui,area,'paste',box,'clipboardData');
+    // Synthetic paste has no browser default action in a plain textarea.
+    if (native && area.tagName==='TEXTAREA') input(ui,area,value);
+}
+export function pick(ui,side,value,via='file',name='notes.json') {
+    const {win,c}=ui;
+    const transfer=new win.DataTransfer();
+    transfer.items.add(new win.File([value],name,{type:'application/json'}));
+    if (via==='drop') {
+        const target=c(side+'Editor');
+        transferEvent(ui,target,'dragover',transfer);
+        ensure(!transferEvent(ui,target,'drop',transfer),'selection');
+    } else {
+        const field=c(side+'File');
+        field.files=transfer.files;
+        field.dispatchEvent(new win.Event('change',{bubbles:true}));
     }
-    const blob=await new Promise(resolve=>canvas.toBlob(resolve));
-    ensure(blob,'initial');
-    return new File([blob],name,{type:'image/png'});
+}
+export async function submit(ui,left,right,first='Original',via='paste') {
+    const pair={Original:left,Changed:right};
+    if (via==='paste') {
+        for (const side of [first,other(first)]) paste(ui,side,pair[side]);
+        click(ui,'CompareBtn');
+    } else {
+        pick(ui,first,pair[first],via);
+        await waitFor(()=>draft(ui,first)===pair[first],'selection');
+        ensure(!visible(ui.c('DiffBar')) && !textError(ui),'initial');
+        pick(ui,other(first),pair[other(first)],via);
+    }
+}
+const textError=ui=>ui.c('Error').textContent.trim();
+export async function compare(ui,left,right,first,via) {
+    await submit(ui,left,right,first,via);
+    await result(ui);
 }
 
-export function loadState(doc, old, path) {
+const pending='/waiting/',resume='/resume/';
+async function held(slot,action) {
+    await waitFor(async()=>(await fetch(pending+slot)).ok,'startup-timeout');
+    try { await action(); }
+    finally { ensure((await fetch(resume+slot)).ok,'events'); }
+}
+export const earlyPair={Original:'{"trace":"north"}',Changed:'{"trace":"south"}'};
+export const earlyDraft='{"trace":"later"';
+function beforeStartup(ui,item) {
+    const {c,win}=ui;
+    for (const key of ['CompareBtn','ExampleBtn','ClearBtn']) {
+        ensure(c(key).disabled,'initial');
+        c(key).click();
+    }
+    ensure(!visible(c('DiffBar')) && sides.every(side=>!c(side).value),'initial');
+    for (const side of sides) {
+        const label=c('Open'+side),field=c(side+'File');
+        ensure(label.tagName==='LABEL' && label.control===field && field.type==='file' &&
+            !field.disabled && visible(label),'labels');
+        let reached=false;
+        field.addEventListener('click',event=>{
+            reached=true;
+            event.preventDefault();
+        },{once:true});
+        label.click();
+        ensure(reached,'controls');
+    }
+    if (item.group==='early') {
+        pick(ui,item.first,earlyPair[item.first]);
+    } else if (item.group==='supersede') {
+        pick(ui,'Original',earlyPair.Original);
+        input(ui,c('Original'),earlyDraft);
+    } else if (item.group==='fallback') {
+        ui.refusals=0;
+        win.Worker=class {
+            constructor() {
+                ui.refusals++;
+                throw new win.DOMException('Unavailable','SecurityError');
+            }
+        };
+    }
+}
+
+export function loadState(doc,old,path,selector) {
     if (!doc || doc===old) return 'previous';
     if (doc.location.pathname!==path) return 'destination';
     if (doc.readyState!=='complete') return 'loading';
-    return doc.querySelector('#resizeChoose:enabled') ? 'ready' : 'control';
+    return doc.querySelector(selector) ? 'ready' : 'control';
 }
 
-export async function open(frame, route=pages[0], width=390, timing={}) {
+export async function open(frame,item,timing) {
+    const route=item.page||pages[0], native=item.group==='native';
     localStorage.removeItem('phcode-language');
     const old=frame.contentDocument;
-    frame.width=width;
+    frame.width=item.width || (item.group==='rotate' ? 1120 : item.locale ? 340 : 390);
     frame.height=850;
-    frame.src=route.path;
+    const path=(native?'/outage':'')+route.path;
+    frame.src=path;
     const start=performance.now();
     let last=start;
-    await waitFor(()=>{
+    const state=()=>{
+        const doc=frame.contentDocument;
         const now=performance.now();
-        timing.gap=Math.max(timing.gap||0,Math.round(now-last));
         timing.ms=Math.round(now-start);
+        timing.gap=Math.max(timing.gap||0,Math.round(now-last));
         last=now;
-        timing.state=loadState(frame.contentDocument,old,route.path);
-        return timing.state==='ready';
-    },'load-timeout');
+        timing.state=loadState(doc,old,path,'#cmpExampleBtn:enabled');
+        return timing.state;
+    };
+    // Native inputs work as soon as the markup arrives, including before the
+    // deferred application module is released. Full readiness is checked below.
+    await waitFor(()=>!['previous','destination'].includes(state()) &&
+        frame.contentDocument.getElementById('cmpChangedFile'),'load-timeout');
     const doc=frame.contentDocument, win=frame.contentWindow;
-    const control = part=>doc.getElementById('resize'+part);
+    const c=id=>doc.getElementById('cmp'+id);
+    const ui={win,doc,frame,c};
+    if (item.hold!==undefined) await held(item.hold,()=>beforeStartup(ui,item));
+    if (native) await held(1,()=>{});
+    await waitFor(()=>state()==='ready','load-timeout');
     ensure(doc.documentElement.lang.toLowerCase()===route.lang.toLowerCase() &&
         doc.querySelector('link[rel=canonical]').href==='https://phcode.dev'+route.path,'page-language');
-    const list=()=>[...control('List').querySelectorAll('li')];
-    const idle=()=>!control('Choose').disabled;
-    async function attach(files,expected=files.length,via='browse') {
-        const box=new win.DataTransfer();
-        // Use the same window as the file picker, as a native selection would.
-        for(const f of files) box.items.add(new win.File([f],f.name,{type:f.type}));
-        if(via==='drop') {
-            const zone=control('Workbench');
-            const event=new win.Event('drop',{bubbles:true,cancelable:true});
-            Object.defineProperty(event,'dataTransfer',{value:box});
-            zone.dispatchEvent(event);
-        } else {
-            const picker=control('Input');
-            picker.files=box.files;
-            picker.dispatchEvent(new win.Event('change',{bubbles:true}));
-        }
-        await waitFor(()=>idle() && list().length===expected,'selection');
-    }
-    function set(part,value) {
-        const field=control(part);
-        field.value=String(value);
-        field.dispatchEvent(new win.Event('input',{bubbles:true}));
-    }
-    function size(width,height='',crop=false) {
-        doc.querySelector('input[name="resizeMode"][value="'+(crop?'crop':'fit')+'"]').click();
-        set('Width',width);
-        set('Height',height);
-    }
-    async function save() {
-        const a=control('Download');
-        ensure(!control('Submit').disabled && !control('Submit').hidden,'controls');
-        control('Submit').click();
-        await waitFor(idle,'action-timeout');
-        ensure(!a.hidden && a.download,'preview');
-        return download(a);
-    }
-    async function clear() {
-        control('Clear').click();
-        await waitFor(()=>!list().length && !control('Download').hasAttribute('href'),'reset');
-    }
-    return {frame,win,doc,control,list,idle,attach,size,save,set,clear};
+    await waitFor(()=>sides.every(side=>{
+        const area=editor(ui,side);
+        return visible(area) && (native?area.tagName==='TEXTAREA':area.isContentEditable);
+    }),'controls');
+    return ui;
 }
