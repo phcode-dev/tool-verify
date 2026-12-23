@@ -1,11 +1,20 @@
-export const slug = 'color-palette-generator';
-const pack = code => '/strings/translated/pages/tools/' + slug + '/' + code + '.json';
-export const pages = ['en','es','fr','de','pt-br'].map(lang => ({
-    path:'/tools/' + (lang === 'en' ? '' : lang + '/') + slug + '.html',
-    lang, delays:[pack('es'),pack('fr')]
+const worker = '/assets/image-converter-worker-DpWi-GIs.js';
+const imports = [
+    '/assets/image-converter-contract-CzL4jBrJ.js',
+    '/assets/canvas-png-pixels-DX2luBeY.js',
+    '/assets/__vite-browser-external-B9Vix4NB.js',
+    '/assets/pdf.image_decoders-DsBcdHEl.js',
+    '/assets/jpeg-icc-bZ1EYXfV.js'
+];
+export const pages = ['en', 'fr', 'de', 'pt-br', 'es'].map(lang => ({
+    lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + 'jpg-to-png.html',
+    workers: [worker, ...imports], workerImports: lang === 'en' ? { [worker]: imports } : undefined
 }));
-export const cases = [{id:'copy-while-loading'}, {id:'choose-while-loading'}];
-for (const count of [3,5,6,10,12]) for (const kind of ['css','tokens','tailwind']) {
-    cases.push({id:kind+'-'+count, count, kind});
-}
-for (const id of ['change-language','finish-typing','change-export','default-route','photo-link','grow-shrink']) cases.push({id});
+export const cases = [
+    ...pages.map(page => ({ id: 'example-' + page.lang, page })),
+    ...['browse', 'drop'].flatMap(method => ['jpg','jpeg','jfif'].map(ext => ({
+        id: method + '-' + ext, method, ext
+    }))),
+    ...['translated-buttons','keep-draft','short-display','deduplicate','interrupt','quantity',
+        'camera','camera-inline','calibration','calibration-inline','local-data','backup-writer'].map(id => ({ id }))
+];
