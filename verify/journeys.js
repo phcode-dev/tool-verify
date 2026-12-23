@@ -198,6 +198,30 @@ async function offscreen(ui) {
     click(ui,'Prev');
     await at(ui,'bridge');
 }
+// On a phone both editors can be below the fold. Verify navigation within
+// each pane first. Then expose the pair using only the surrounding page.
+// A virtualized row need not exist until its editor is in view.
+async function checkLanding(ui) {
+    await focusPath(ui,'/landing');
+    const panes=sides.map(s=>scroller(ui,s));
+    await waitFor(()=>panes.every(p=>p.scrollTop>2*p.clientHeight) &&
+        Math.abs(panes[0].scrollTop-panes[1].scrollTop)<=3,'alignment');
+    // The first scroll event precedes layout of newly measured rows.
+    await new Promise(done=>ui.win.requestAnimationFrame(()=>ui.win.requestAnimationFrame(()=>done())));
+    const before=panes.map(p=>p.scrollTop);
+    const top=Math.min(...panes.map(p=>p.getBoundingClientRect().top));
+    const bottom=Math.max(...panes.map(p=>p.getBoundingClientRect().bottom));
+    if (top<0 || bottom>ui.win.innerHeight) {
+        ui.win.scrollTo({top:ui.win.scrollY+(top+bottom-ui.win.innerHeight)/2,behavior:'instant'});
+    }
+    await at(ui,'landing');
+    for (const [i,side] of sides.entries()) {
+        const row=current(ui,side).getBoundingClientRect();
+        ensure(row.top>=-1 && row.bottom<=ui.win.innerHeight+1 &&
+            Math.abs(panes[i].scrollTop-before[i])<=3,'alignment');
+    }
+}
+
 async function gap(ui,group) {
     const large={steps:stones(146)};
     const small=group==='multiline'?{steps:'easy'}:{};
@@ -214,7 +238,7 @@ async function gap(ui,group) {
         observer.observe(ui.c('DiffBar'),{attributes:true,attributeFilter:['hidden']});
         try {
             await submit(ui,sheet(large,39),sheet(small,48));
-            await at(ui,'landing');
+            await checkLanding(ui);
         } finally { observer.disconnect(); }
         return;
     }
@@ -223,11 +247,11 @@ async function gap(ui,group) {
     await waitFor(()=>visible(current(ui,side)) && visible(current(ui,other(side))),'layer');
     if (group!=='multiline') ensure(!!ui.c(other(side)+'Code').querySelector('.cm-cmp-current-gap'),'layer');
     click(ui,'Next');
-    await at(ui,'landing');
+    await checkLanding(ui);
     click(ui,'Prev');
     await focusPath(ui,'/trip/steps');
     click(ui,'Next');
-    await at(ui,'landing');
+    await checkLanding(ui);
 }
 async function adjacent(ui) {
     const origin='{"shore":true}';
