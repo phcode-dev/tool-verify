@@ -1,0 +1,1 @@
+const e=Object.freeze({fileBytes:52428800,batchBytes:209715200,maxFiles:100,pixels:24e6,totalPixels:48e6,side:16384,outputBytes:134217728,thumbnailSide:360,maxChunks:1e5});class s extends Error{constructor(e,s=null){super(e),this.name="PngPdfError",this.code=e,this.id=Number.isSafeInteger(s)&&s>=0?s:null}}export{e as P,s as a};

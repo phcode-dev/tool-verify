@@ -1,9 +1,9 @@
-import { choose, expect, tick, until, visible, visit } from './entry.js';
+import { choose, expect, releaseHold, tick, until, visible, visit, waitForHold } from './entry.js';
 import { pages } from './plan.js';
 
 const marker='Jupiter';
 const entry=(content='# '+marker, name='Study.v3.md')=>({content,name});
-const early=(slot,act)=>visit({slot,early:act});
+const early=(slot,act)=>visit({slot:slot+(Number.isInteger(pages[0].saveSlot)?1:0),early:act});
 const draft=(doc,text)=>{
     const area=doc.querySelector('#mdInput');
     area.value=text;
@@ -19,6 +19,32 @@ function pageVisible(get) {
 }
 
 export async function exercise(item) {
+    if(item.id==='new-document-save') {
+        const p=pages[0];
+        const job=await visit({page:p,slot:0,early:doc=>choose(doc,[entry('# Marsh','Tide.md')])});
+        await job.ready('Marsh');
+        job.option('pdfPaper','a4');
+        await job.ready('Marsh');
+        const first=job.download('Tide','Marsh');
+        // Keep both paths observed if an interrupted request fails first.
+        const blocked=waitForHold(p.saveSlot);
+        await Promise.race([blocked,first.then(()=>{throw Error('initial');})]);
+        try {
+            expect(job.output.disabled&&job.output.getAttribute('aria-busy')==='true','controls');
+            choose(job.doc,[entry('# Arctic','River.md')]);
+            await until(()=>job.rendered()?.querySelector('h1')?.textContent==='Arctic','preview');
+            job.option('pdfPaper','letter');
+            expect(job.output.disabled,'controls');
+        } finally {
+            await releaseHold(p.saveSlot);
+        }
+        const pdf=await first;
+        expect(pageSize(pdf,'a4')&&!pdf.text.includes('Arctic'),'preview');
+        await job.ready('Arctic');
+        const second=await job.download('River','Arctic');
+        expect(pageSize(second,'letter')&&!second.text.includes('Marsh'),'preview');
+        return;
+    }
     if (item.extension) {
         const w=await visit();
         const grid=item.view==='grid';
@@ -66,12 +92,12 @@ export async function exercise(item) {
         // Also edit the translated page before its localized labels arrive.
         const es=pages.find(p=>p.lang==='es'),waiting=pages[0].dictionarySlot;
         const later=await visit({page:es});
-        await until(async()=> (await fetch('/waiting/'+waiting)).ok,'startup-timeout');
+        await waitForHold(waiting);
         try{
             await later.edit('# Europa');
             await later.ready('Europa');
         }finally{
-            expect((await fetch('/resume/'+waiting)).ok,'load-timeout');
+            await releaseHold(waiting);
         }
         const lang=await (await fetch(pages[0].delays[waiting])).json();
         const label=lang.strings[later.pdf?'MD_PDF_RENDERED':'MD_VIEWER_RENDERED'];
@@ -80,14 +106,29 @@ export async function exercise(item) {
         expect(later.input.value==='# Europa'&&later.rendered().querySelector('h1').textContent==='Europa','sync');
         return;
     }
-    const page=item.locale?pages.find(p=>p.lang===item.locale):item.id==='renderer-offline'?pages.find(p=>p.lang==='de'):pages[0];
+    const page=item.locale?pages.find(p=>p.lang===item.locale):pages[0];
     expect(page,'page-language');
-    const w=await visit({page,width:item.width,options:item.options});
+    if(item.id==='letter-paper'||item.id==='a4-paper'){
+        const plain=await visit();
+        const letters='US CA MX PH CL CO VE PR GT CR PA DO SV NI HN'.split(' ');
+        // A missing or malformed browser language must start on A4.
+        const language=plain.win.navigator.language;
+        let territory;
+        if(language){
+            try { territory=new Intl.Locale(language).maximize().region; }
+            catch(error){ if(!(error instanceof RangeError)) throw error; }
+        }
+        expect(plain.get('pdfPaper').value===(letters.includes(territory)?'letter':'a4'),'initial');
+    }
+    const options=item.id==='letter-paper'?{paper:'letter'}:item.id==='a4-paper'?{paper:'a4'}:item.options;
+    const w=await visit({page,width:item.width,options});
     const {doc,input,get,output,rendered}=w;
     if (item.locale) {
         choose(doc,[entry('# Saturn','Notices.md')]);
         await w.ready('Saturn');
         await w.download('Notices','Saturn');
+        const text=w.get('mdStatus').textContent;
+        expect(text && !text.includes('MD_PDF_') && !text.includes('PDF downloaded.'),'translation');
         return;
     }
     if(item.width) {
@@ -154,28 +195,6 @@ export async function exercise(item) {
         await w.edit('# Morning');
         await w.ready('Morning');
         break;
-    case 'absent-illustration': {
-        await w.edit('# Sky');
-        await w.ready('Sky');
-        const frame=get('mdPreview');
-        expect(frame.hasAttribute('sandbox')&&!frame.sandbox.contains('allow-scripts'),'events');
-        const address=doc.querySelector('link[rel=icon]').href;
-        expect(new URL(address).origin===location.origin,'navigation');
-        frame.contentDocument.addEventListener('error',e=>{
-            if(e.target?.tagName==='IMG')e.stopImmediatePropagation();
-        },true);
-        await w.edit('# Constellations\n\n![Moon](/missing/mars.png)\n\n![](/missing/Star%20map.png?version=6)\n\n![Earth]('+address+')');
-        await w.ready('Constellations');
-        w.show(false);
-        await until(()=>rendered()?.querySelectorAll('.markdown-missing-image').length===2,'preview');
-        const names=Array.from(rendered().querySelectorAll('.markdown-missing-image'),el=>el.textContent);
-        expect(names[0]==='Moon'&&names[1]==='Star map.png','labels');
-        await until(()=>rendered()?.querySelector('img[alt=Earth]')?.naturalWidth>0,'preview');
-        expect(rendered().querySelectorAll('img').length===1,'preview');
-        const result=await w.download('markdown','Constellations');
-        expect(result.querySelectorAll('img').length===3,'events');
-        break;
-    }
     case 'unreadable-name':
         await w.edit('# Clouds\n\n![](/missing/not%valid.png)');
         await until(()=>rendered()?.querySelector('.markdown-missing-image')?.textContent.includes('not%valid.png'),'preview');
@@ -265,163 +284,310 @@ export async function exercise(item) {
         return runSpecific(w,item);
     }
 }
+async function rectangle(doc){
+    const canvas=doc.createElement('canvas');
+    canvas.width=120;
+    canvas.height=72;
+    const paint=canvas.getContext('2d');
+    paint.fillStyle='#ff0000';
+    paint.fillRect(0,0,120,72);
+    return {name:'field.png',type:'image/png',content:await new Promise(done=>canvas.toBlob(done))};
+}
 
-// The viewer can open a small document even if the background renderer
-// is unavailable. Only this frame opts into the scheduled outage.
-async function runSpecific(w,item) {
-    const {doc,win,get,input,edit,ready,output,rendered,download}=w;
-    const line='# Lakes';
-    switch(item.id) {
-    case 'read-a-file':
-        choose(doc,[entry(line)]);
-        await ready('Lakes');
-        expect(input.value===line && get('mdFile').value==='','selection');
-        expect(![...win.performance.getEntriesByType('resource')].some(r=>r.name.includes('Study.v3.md')),'events');
-        break;
-    case 'bad-encoding': {
-        choose(doc,[entry(line)]);
-        await ready('Lakes');
-        choose(doc,[entry(new Uint8Array([0xc3,0x28]),'invalid.txt')]);
-        await until(()=>get('mdError').offsetHeight>0,'recovery');
-        expect(input.value===line,'selection');
-        await ready('Lakes');
-        await download('Study.v3','Lakes');
-        break;
-    }
-    case 'drop-notes': {
-        const dt=new win.DataTransfer();
-        dt.items.add(new win.File([line],'Harbour.markdown',{type:'text/markdown'}));
-        const event=new win.Event('drop',{cancelable:true,bubbles:true});
-        Object.defineProperty(event,'dataTransfer',{value:dt});
-        expect(!get('mdWorkbench').dispatchEvent(event),'events');
-        await ready('Lakes');
-        await download('Harbour','Lakes');
-        break;
-    }
-    case 'unavailable-badge':
-        await edit(line+'\n\n![Labels](/missing/badge.png)');
-        await ready('Lakes');
-        await until(()=>rendered()?.querySelector('.markdown-missing-image')?.textContent==='Labels','preview');
-        break;
-    case 'task-table':
-        await edit(line+'\n\n- [x] **Canada**\n- [ ] Iceland\n\n| Shore |\n|---|\n| west |\n\n~~old~~');
-        await ready('Lakes');
-        expect(rendered().querySelectorAll('input:disabled').length===2&&
-            rendered().querySelector('input').checked && rendered().querySelector('del')?.textContent==='old'&&
-            rendered().querySelector('td')?.textContent==='west'&&rendered().querySelector('strong')?.textContent==='Canada','preview');
-        break;
-    case 'html-file':
-    case 'only-document-content': {
-        await edit(line+'\n\n**Alpine** and [Harbour](./index.md)\n\n<style>.colour{color:orange}</style>\n\n<form><input placeholder="First name"></form>');
-        await ready('Lakes');
-        const saved=await download('markdown','Alpine');
-        expect(saved.querySelector('a')?.getAttribute('href')==='./index.md'&&
-            saved.querySelector('strong')?.textContent==='Alpine'&&!saved.querySelector('form,body style,iframe'),'preview');
-        if (item.id==='only-document-content') expect(!saved.querySelector('body script,object,embed'),'preview');
-        break;
-    }
-    case 'read-only-html':
-    case 'noninteractive':
-        await edit(line+'\n\n<details><summary>Region</summary>North</details>\n\n<form><textarea>transit</textarea></form>');
-        await ready('Lakes');
-        expect(!rendered().querySelector('form,textarea,script,button,iframe'),'preview');
-        expect(!get('mdPreview').sandbox.contains('allow-scripts'),'preview');
-        if(item.id==='read-only-html')expect(rendered().querySelector('summary')?.textContent==='Region','preview');
-        break;
-    case 'remember-position': {
-        const source=Array.from({length:118},(_,i)=>'Reservoir '+i).join('\n\n');
-        await edit(line+'\n\n'+source);
+function pageSize(report,kind){
+    const [width,height]=kind==='letter'?[612,792]:[595,842];
+    return report.pages>0 && report.boxes.every(([x,y])=>Math.abs(width-x)<1&&Math.abs(height-y)<1);
+}
+
+async function runSpecific(w,item){
+    const {input,doc,win,output,get,editor,option,edit,ready,download,rendered}=w;
+    const paper=get('pdfPaper'), margins=get('pdfMargins'), numbers=get('pdfNumbers');
+    const prefix='# Lantern';
+    const read=async (text=prefix)=>{
+        await edit(text);
+        await ready('Lantern');
+    };
+    // The frame body can be absent during a document swap. Keep polling for the decoded image.
+    const source=()=>rendered()?.querySelector('img');
+    switch(item.id){
+    case 'late-illustration': {
+        // Keep the preview unfinished while a warm writer takes its copy.
+        await read();
+        await download('markdown','Lantern');
+        const uri='http://localhost:'+location.port+'/media/later.png';
+        await read(prefix+'\n\n![Crane]('+uri+')');
         w.show(false);
-        await ready('Lakes');
-        const y=()=>rendered().ownerDocument.scrollingElement.scrollTop;
-        rendered().ownerDocument.scrollingElement.scrollTop=240;
-        await until(()=>y()>200,'layout');
-        await edit('# Fjords\n\n'+source);
-        w.show(false);
-        await ready('Fjords');
-        expect(y()>160,'layout');
-        break;
-    }
-    case 'editor-history': {
-        const control=()=>w.editor();
-        await edit(line);
-        await ready('Lakes');
-        await tick(680);
-        await edit('# Ridge\n\n'+('Cloud '.repeat(9500)));
-        await ready('Ridge');
-        const apple=/Mac|iPhone|iPad/.test(win.navigator.platform);
-        control().dispatchEvent(new win.KeyboardEvent('keydown',{key:'z',bubbles:true,cancelable:true,
-            ...(apple?{metaKey:true}:{ctrlKey:true})}));
-        await ready('Lakes');
-        expect(input.value===line,'events');
-        break;
-    }
-    case 'render-source':
-        await edit('# Valley\n\n## Side trails');
-        await ready('Valley');
-        expect(w.editor().textContent.includes('Side trails')&&rendered().querySelector('h2')?.textContent==='Side trails','preview');
-        break;
-    case 'readme-preview':
-        await edit(line+'\n\n[Visit](./example)\n\n> One source\n\n\x60\x60\x60js\nlet count = 4;\n\x60\x60\x60');
-        await ready('Lakes');
-        expect(rendered().querySelector('blockquote')?.textContent.includes('One source')&&
-            rendered().querySelector('pre code')?.textContent.includes('let count = 4;'),'preview');
-        break;
-    case 'math-notes':
-        await edit('---\ntopic: Survey\n---\n\n'+line+'\n\n> [!TIP]\n> Bring :sunny:\n\nThe distance is $2x$.\n\n- [x] Read chapter\n\n## First stop');
-        await ready('Lakes');
-        // The public checks have no CDN. A formula must remain readable offline.
-        expect(rendered().querySelector('.math-inline')?.textContent.includes('2x')&&
-            rendered().querySelector('input:checked')&&rendered().querySelector('table')?.textContent.includes('Survey')&&
-            rendered().querySelector('.markdown-alert-tip')?.textContent.includes('☀')&&
-            rendered().querySelector('h2')?.id==='first-stop','preview');
-        break;
-    case 'render-large-table': {
-        const rows=Array.from({length:120},(_,i)=>'| Cove '+i+' |');
-        await edit(line+'\n\n| Region |\n|---|\n'+rows.join('\n'));
-        await ready('Lakes');
-        expect(rendered().querySelectorAll('tbody tr').length===120,'preview');
-        expect(win.performance.getEntriesByType('resource').some(r=>r.name.includes('markdown-render-worker')),'events');
-        break;
-    }
-    case 'wide-print':
-    case 'print-view': {
-        const columns=['Wind','---','North'].map(t=>'|'+(' '+t+' |').repeat(24)).join('\n');
-        await edit(line+'\n\n<details><summary>Stops</summary>Hill</details>\n\n'+columns);
-        await ready('Lakes');
-        const showPage=item.id==='print-view';
-        if (showPage) w.show(false);
-        expect(pageVisible(get)===showPage && visible(get('mdPrintBtn')),'layout');
-        const view=get('mdPreview').contentWindow;
-        const initial=view.print;
-        const title=doc.title;
-        let observed;
+        await until(async()=> (await fetch('/media/ready/later')).ok,'startup-timeout');
+        const preview=source();
+        expect(preview&&!preview.complete,'initial');
+        get('mdPreview').contentDocument.addEventListener('load',e=>{
+            if(e.target===preview)e.stopImmediatePropagation();
+        },true);
+        const saving=download('markdown','Lantern');
         try {
-            view.print=()=>{
-                const table=rendered().querySelector('table');
-                observed={details:rendered().querySelector('details')?.open,title:view.document.title,
-                    zoom:Number(table.style.getPropertyValue('--print-zoom')),
-                    styles:[...view.document.querySelectorAll('style')].map(n=>n.textContent).join(' '),
-                    width:table?.getBoundingClientRect().width};
-            };
-            get('mdPrintBtn').click();
-            await until(()=>observed,'events');
-        } finally {view.print=initial;}
-        expect(observed.details&&observed.title==='markdown'&&observed.width>0,'layout');
-        expect(observed.zoom>0 && observed.zoom<1,'layout');
-        if(showPage) expect(observed.styles.includes('@page')&&/(margin|padding):\s*16mm\s+15mm/.test(observed.styles),'layout');
-        await until(()=>rendered()?.querySelector('details')?.open===false&&doc.title===title,'reset');
-        expect(pageVisible(get)===showPage,'reset');
+            await until(()=>output.disabled&&output.getAttribute('aria-busy')==='true','controls');
+            await tick(500);
+            expect(!preview.complete,'initial');
+        } finally {
+            expect((await fetch('/media/serve/later')).ok,'load-timeout');
+        }
+        await until(()=>preview.naturalWidth===3,'preview');
+        // Detect a stall before pagination. The time to encode a page can vary.
+        const [report]=await Promise.all([saving,until(()=>!output.disabled||
+            get('pdfProgressMeter').hasAttribute('aria-valuenow'),'action-timeout',6500)]);
+        expect(report.text.includes('Crane')&&!get('pdfImageActions').hidden,'preview');
         break;
     }
-    case 'renderer-offline':
-        expect(doc.documentElement.lang==='de'&&pages.find(p=>p.lang==='de').workers.length===0,'initial');
-        await edit(line+'\n\n**Winter**');
-        await ready('Lakes');
-        expect(rendered().querySelector('strong')?.textContent==='Winter','recovery');
-        await download('markdown','Winter');
+    case 'a4-paper':
+    case 'letter-paper': {
+        const region=item.id.split('-')[0];
+        expect(!input.value && output.disabled && numbers.checked && margins.value==='normal'&&
+            paper.value===region,'initial');
+        await read();
+        expect(pageSize(await download('markdown','Lantern'),region),'layout');
         break;
-    default:
-        throw Error('initial');
+    }
+    case 'print-settings': {
+        await read();
+        option('pdfPaper','letter');
+        option('pdfMargins','wide');
+        numbers.click();
+        w.show(false);
+        const saved=JSON.parse(localStorage.getItem('phcode.markdownToPdf'));
+        expect(saved.paper==='letter'&&saved.margin==='wide'&&saved.numbers===false,'events');
+        expect(get('pdfCaption').textContent.includes('Letter')&&get('pdfCaption').textContent.includes('Wide'),'labels');
+        expect(rendered().ownerDocument.querySelector('style')&&input.value===prefix,'preview');
+        expect(pageSize(await download('markdown','Lantern'),'letter'),'layout');
+        break;
+    }
+    case 'visible-progress': {
+        await read(prefix+'\n\n<!-- pagebreak -->\n\n# Echo\n\n<!-- pagebreak -->\n\n# Farm');
+        const meter=get('pdfProgressMeter'), progress=get('pdfProgress');
+        const changes=[];
+        const observer=new win.MutationObserver(()=>{
+            if(!progress.hidden)changes.push([output.disabled,output.getAttribute('aria-busy'),meter.getAttribute('aria-valuenow')]);
+        });
+        observer.observe(progress,{attributes:true,subtree:true,childList:true});
+        let file;
+        try{file=await download('markdown','Farm');}finally{observer.disconnect();}
+        expect(changes.length>=2&&changes.some(([busy,flag,now])=>busy&&flag==='true'&&Number(now)>0)&&
+            progress.hidden&&!output.disabled&&file.pages===3,'events');
+        break;
+    }
+    case 'size-and-export': {
+        await read();
+        for (const size of ['letter','a4']) {
+            option('pdfPaper',size);
+            const saved=await download('markdown','Lantern');
+            expect(saved.pages===1 && pageSize(saved,size),'layout');
+        }
+        break;
+    }
+    case 'manual-break': {
+        await read(prefix+'\n\n<!-- pagebreak -->\n\n# Tide\n\n\\newpage\n\n# Marlin');
+        const report=await download('markdown','Tide');
+        expect(report.pages===3 && report.text.includes('Lantern') && report.text.includes('Marlin'),'preview');
+        break;
+    }
+    case 'translation-content': {
+        const languages=pages[0].dictionaries;
+        const dict=async path=>(await (await fetch(path)).json()).strings;
+        const english=await dict(languages.find(p=>p.endsWith('/en.json')));
+        const examples=Object.keys(english).filter(k=>k.startsWith('TOOL_')&&english[k].includes('<code>'));
+        const snippets=html=>[...new DOMParser().parseFromString(html,'text/html').querySelectorAll('code')].map(el=>el.textContent.trim());
+        expect(languages.length>=37&&examples.some(k=>snippets(english[k]).includes('[TOC]')),'labels');
+        for(let from=0;from<languages.length;from+=5){
+            const segment=await Promise.all(languages.slice(from,from+5).map(dict));
+            for(const strings of segment)for(const key of examples){
+                const reference=snippets(english[key]),observed=snippets(strings[key]);
+                expect(observed.length===reference.length && observed.every(Boolean),'translation');
+                if(reference.includes('[TOC]')) expect(observed.includes('[TOC]'),'translation');
+            }
+        }
+        for(const page of pages){
+            const raw=await (await fetch(page.path)).text();
+            const parsed=new DOMParser().parseFromString(raw,'text/html');
+            const save=parsed.querySelector('#pdfSaveBtn').textContent.trim();
+            const caption=parsed.querySelector('#pdfHelp').textContent.trim();
+            expect(save.includes('PDF')&&!/\bMD_/.test(save)&&caption.length>=18,'translation');
+            if(page.lang!=='en')expect(save!==output.textContent.trim()&&caption!==get('pdfHelp').textContent.trim(),'translation');
+        }
+        break;
+    }
+    case 'open-a-document':
+        choose(doc,[entry(prefix,'envelope.txt')]);
+        await ready('Lantern');
+        expect(input.value===prefix&&get('mdFile').value===''&&!output.disabled,'selection');
+        await download('envelope','Lantern');
+        break;
+    case 'noninteractive':
+        await read(prefix+'\n\n<form><input value="skies"></form>\n\n<iframe></iframe>');
+        expect(!rendered().querySelector('form,iframe,script,input')&&!get('mdPreview').sandbox.contains('allow-scripts'),'preview');
+        await download('markdown','Lantern');
+        break;
+    case 'queued-edit':
+    case 'busy-render': {
+        await read();
+        const target='# Orchid'+(item.id==='busy-render'?'\n\n'+('Sand dune\n\n'.repeat(400)):'');
+        const task=edit(target);
+        await until(()=>output.disabled,'controls');
+        await task;
+        await ready('Orchid');
+        expect(!rendered().textContent.includes('Lantern')&&input.value===target,'sync');
+        if(item.id==='queued-edit')await download('markdown','Orchid');
+        break;
+    }
+    case 'slow-file': {
+        await read();
+        let open;
+        const gate=new Promise(resolve=>{open=resolve;});
+        let reading=false;
+        choose(doc,[entry('# Grove')],files=>{
+            const f=files[0],read=f.arrayBuffer.bind(f);
+            f.arrayBuffer=async()=>{reading=true;await gate;return read();};
+        });
+        try{
+            await until(()=>reading,'events');
+            await edit('# Firefly');
+            await ready('Firefly');
+        }finally{open();}
+        await tick(310);
+        expect(input.value==='# Firefly'&&!rendered().textContent.includes('Grove'),'selection');
+        await download('markdown','Firefly');
+        break;
+    }
+    case 'packaged-picture':
+    case 'add-picture':
+    case 'picture-alone': {
+        const image=await rectangle(doc);
+        const body=prefix+'\n\n![Beacon](./icons/field.png)';
+        if(item.id==='packaged-picture')choose(doc,[entry(body),image]);
+        if(item.id==='add-picture'){
+            await read(body);
+            expect(rendered().querySelector('.markdown-missing-image')?.textContent==='Beacon','preview');
+            choose(doc,[image]);
+        }
+        if(item.id==='picture-alone') choose(doc,[image]);
+        await until(()=>source()?.naturalWidth===120&&!output.disabled,'preview');
+        const alone=item.id==='picture-alone';
+        const result=await download(item.id==='packaged-picture'?'Study.v3':'markdown',alone?null:'Lantern');
+        expect((await result.countRed())>300&&result.pages===1,'preview');
+        if(!alone) {
+            choose(doc,[entry('# Twilight\n\n![New image](field.png)','Fresh.mkd')]);
+            await ready('Twilight');
+            expect(!source()&&rendered().querySelector('.markdown-missing-image')?.textContent==='New image','reset');
+            const fresh=await download('Fresh','Twilight');
+            expect((await fresh.countRed())===0,'reset');
+        }
+        break;
+    }
+    case 'repeat-path': {
+        const file=await rectangle(doc);
+        const text=prefix+'\n\n![East](east/field.png)\n\n![West](west/field.png)';
+        choose(doc,[entry(text),file]);
+        await ready('Lantern');
+        const missing=rendered().querySelectorAll('.markdown-missing-image');
+        expect(!source()&&missing.length===2&&missing[0].textContent==='East'&&missing[1].textContent==='West','preview');
+        const result=await download('Study.v3','Lantern');
+        expect(!(await result.countRed())&&result.text.includes('West')&&result.text.includes('East'),'preview');
+        break;
+    }
+    case 'missing-picture': {
+        await read(prefix+'\n\n![Driftwood]('+location.origin+'/unavailable/wood.png)');
+        const result=await download('markdown','Lantern');
+        expect(result.text.includes('Driftwood')&&get('mdStatus').textContent.includes('Driftwood')&&get('pdfImageActions').hidden,'preview');
+        break;
+    }
+    case 'hidden-filename': {
+        const blob=await rectangle(doc);
+        const url=win.URL.createObjectURL(blob.content);
+        try{
+            await read(prefix+'\n\n![Beacon]('+url+')');
+            await until(()=>source()?.naturalWidth===120,'preview');
+            const stable=source();
+            win.URL.revokeObjectURL(url);
+            const result=await download('markdown','Lantern');
+            expect((await result.countRed())>300&&!result.text.includes('Beacon')&&source()===stable,'preview');
+        }finally{win.URL.revokeObjectURL(url);}
+        break;
+    }
+    case 'original-pixels': {
+        const uri=location.origin+'/media/current.svg';
+        await read(prefix+'\n\n![Beacon]('+uri+')');
+        // One of the size pairs can reflect CSS zoom. Require the full
+        // intrinsic size or full layout plus decoded dimensions at that scale.
+        const decoded=img=>{
+            if (!img?.complete)return false;
+            if (img.naturalWidth===120&&img.naturalHeight===72)return true;
+            const zoom=Number(img.ownerDocument.documentElement.style.zoom);
+            return zoom>0 && zoom<1 && img.width===120 && img.height===72 &&
+                Math.abs(img.naturalWidth-120*zoom)<1 && Math.abs(img.naturalHeight-72*zoom)<1;
+        };
+        await until(()=>decoded(source()),'preview');
+        const stable=source();
+        expect((await fetch('/media/replace')).ok,'events');
+        const replacement=await fetch(uri);
+        expect((await replacement.text()).includes('fill="blue"'),'initial');
+        const result=await download('markdown','Lantern');
+        expect((await result.countRed())>300&&stable===source()&&decoded(stable),'preview');
+        break;
+    }
+    case 'refused-picture':
+    case 'slow-picture':
+    case 'printing-again':
+    case 'new-document': {
+        const pending=item.id==='slow-picture'||item.id==='new-document';
+        const name={'slow-picture':'later','new-document':'another','printing-again':'receipt','refused-picture':'remote'}[item.id];
+        const uri='http://localhost:'+location.port+'/media/'+name+'.png';
+        await read(prefix+'\n\n![Ribbon]('+uri+')');
+        w.show(false);
+        if(pending) {
+            await until(async()=> (await fetch('/media/ready/'+name)).ok,'startup-timeout');
+            expect(source()&&!source().complete,'initial');
+        }else await until(()=>source()?.naturalWidth===3,'preview');
+        const action=download('markdown','Lantern');
+        if(pending) {
+            try{
+                expect(output.disabled&&output.getAttribute('aria-busy')==='true','controls');
+                if(item.id==='new-document'){
+                    await edit('# Birch');
+                    await until(()=>rendered()?.querySelector('h1')?.textContent==='Birch','preview');
+                }
+            }finally{expect((await fetch('/media/serve/'+name)).ok,'load-timeout');}
+        }
+        const file=await action;
+        if(item.id==='new-document'){
+            await ready('Birch');
+            expect(!file.text.includes('Birch')&&get('pdfImageActions').hidden,'reset');
+            const next=await download('markdown','Birch');
+            expect(!next.text.includes('Lantern'),'preview');
+            break;
+        }
+        expect(source()?.naturalWidth===3 && file.text.includes('Ribbon') && !get('pdfImageActions').hidden,'preview');
+        if(item.id==='printing-again'){
+            const printing=get('pdfPrintImages'),frame=get('mdPreview').contentWindow;
+            const print=frame.print;
+            let attempts=0;
+            try{
+                frame.print=()=>{attempts++;if(attempts===1)throw Error('dialog unavailable');};
+                printing.click();
+                await until(()=>attempts===1&&!printing.disabled&&get('mdError').offsetHeight>0,'recovery');
+                printing.click();
+                await until(()=>attempts===2&&!printing.disabled&&!get('mdError').offsetHeight,'recovery');
+            }finally{frame.print=print;}
+            await edit('# Cedar');
+            await ready('Cedar');
+            expect(get('pdfImageActions').hidden,'reset');
+        }
+        if(item.id==='refused-picture'){
+            const local=await rectangle(doc);
+            choose(doc,[{...local,name:'remote.png'}]);
+            await until(()=>source()?.naturalWidth===120&&!output.disabled,'recovery');
+            const retry=await download('markdown','Lantern');
+            expect((await retry.countRed())>300&&get('pdfImageActions').hidden,'preview');
+        }
+        break;
+    }
+    default: throw Error('initial');
     }
 }
