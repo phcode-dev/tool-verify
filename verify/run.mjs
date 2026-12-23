@@ -30,7 +30,7 @@ checkSnapshot(files);
 files.delete('/.nojekyll'); // Include the marker in the digest and keep it off the HTTP server.
 if (!pages.length || pages.some(page => !files.has(page.path))) throw Error('missing-page');
 const runtimePaths = new Set(files.keys());
-for (const name of ['entry.js', 'browser.js', 'plan.js', 'controls.js', 'journeys.js', 'locales.js']) files.set('/' + name, readFileSync(new URL(name, import.meta.url)));
+for (const name of ['entry.js', 'browser.js', 'plan.js', 'controls.js', 'journeys.js', 'locales.js', 'navigation.js']) files.set('/' + name, readFileSync(new URL(name, import.meta.url)));
 const driver = '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<style>body{margin:0}iframe{border:0;display:block}</style><iframe height="960"></iframe><script type="module" src="/browser.js"></script>';
 let origin, timer, browser;
@@ -64,7 +64,14 @@ for (const page of pages) {
 // the checked-in plan can make a pinned asset unavailable for that request.
 const [delays] = pages.map(page => startupPaths(runtimePaths, page));
 if (engine === '--check') {
-    console.log('Verified pinned site, page paths, workers and startup dependencies.');
+    // Exercise the same result validation as the hosted Linux job before
+    // spending browser time on a new snapshot.
+    try {
+        await exec(process.execPath, ['--test', fileURLToPath(new URL('./results.test.mjs', import.meta.url))]);
+    } catch {
+        throw Error('Result validation failed. Run node --test verify/results.test.mjs for details.');
+    }
+    console.log('Verified pinned site, page paths, workers, startup dependencies and result validation.');
     process.exit(0);
 }
 // Only synthetic responses can be used as linked pictures. Count visits to

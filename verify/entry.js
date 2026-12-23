@@ -1,4 +1,5 @@
 import { pages } from './plan.js';
+import { loadState } from './navigation.js';
 import { controls, expect, pause, until } from './controls.js';
 import { translated } from './locales.js';
 
@@ -51,6 +52,7 @@ export async function entry(frame, {action,slot}) {
     });
     await loaded;
     expect(frame.contentDocument === ui.doc, 'navigation');
+    expect(loadState(ui.doc, before, page.path, '#findBreak:enabled') === 'ready', 'controls');
     await translated(ui,page.lang);
     if (action === 'counts') {
         expect(ui.count.textContent === ui.words.FIND_COUNT.replace('{0}','2').replace('{1}','2'),'translation');

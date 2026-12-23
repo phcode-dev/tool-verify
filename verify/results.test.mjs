@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { evaluate, browserMatches, evidence, navigationSummary } from './results.mjs';
-import { loadState } from './entry.js';
+import { loadState } from './navigation.js';
 import { cases } from './plan.js';
 import { contentType } from './content-type.mjs';
 
