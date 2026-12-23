@@ -1,21 +1,61 @@
-const slug = 'find-and-replace';
-export const bundles = '/strings/translated/pages/tools/' + slug + '/';
-export const pages = ['en','es','pt-br','de','fr'].map(lang => ({
-    lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + slug + '.html'
-}));
-const entry = '/assets/builder-tool-find-and-replace-Dd1dj7VH.js';
-pages[0].delays = [entry, entry, bundles + 'fr.json'];
-export const cases = [];
-const add = (action, args = {}) => cases.push({ id:'r' + String(cases.length + 1).padStart(2, '0'), action, ...args });
-add('picker', { slot:0 });
-add('typing', { slot:1 });
-add('counts', { slot:2 });
-for (const via of ['paste','file','drop']) {
-    for (const exact of [true,false]) {
-        for (const once of [true,false]) {
-            for (const change of ['symbol','delete','split']) add('sample', { via, exact, once, change });
-        }
+export const pages = [
+    {
+        "lang": "en",
+        "path": "/tools/markdown-to-word.html",
+        "delays": [
+            "/assets/tool-docx-markdown-converter-YXPqOuXo.js",
+            "/assets/tool-docx-markdown-converter-YXPqOuXo.js",
+            "/assets/tool-docx-markdown-converter-YXPqOuXo.js"
+        ]
     }
-}
-for (const action of ['starter','punctuation','separators','erase','languages','race','invalid','size',
-    'answers','retry','capacity','drag','labels','bidi','snippet','local']) add(action);
+];
+export const cases = [
+    {
+        "id": "picker-at-load"
+    },
+    {
+        "id": "typing-order"
+    },
+    {
+        "id": "open-md",
+        "ext": "md"
+    },
+    {
+        "id": "open-markdown",
+        "ext": "markdown"
+    },
+    {
+        "id": "open-txt",
+        "ext": "txt"
+    },
+    {
+        "id": "protect-work"
+    },
+    {
+        "id": "replace-draft"
+    },
+    {
+        "id": "pictures"
+    },
+    {
+        "id": "symbols"
+    }
+];
+
+cases.push({ id: 'move-between-languages' });
+
+
+// Allow only reviewed workers from this page on the snapshot server.
+for (const route of pages) route.workers = ["/assets/worker-CuaYDNGh.js"];
+for (const route of pages) route.workers.push('/assets/image-converter-contract-CzL4jBrJ.js', '/assets/underline-DSTmuuQC.js');
+pages[0].documentSamples = true;
+pages[0].workerImports = {
+    '/assets/worker-CuaYDNGh.js': [
+        '/assets/image-converter-contract-CzL4jBrJ.js',
+        '/assets/underline-DSTmuuQC.js'
+    ]
+};
+
+// One additional visit before the original three held module requests.
+pages[0].delays.push(pages[0].delays[0], '/strings/translated/pages/tools/markdown-to-word/en.json');
+cases.unshift({ id:'draft-error', pause:4 });
