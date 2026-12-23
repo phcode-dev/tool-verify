@@ -1,37 +1,30 @@
 import { cases, pages } from './plan.js';
-import { welcome, basic, order, boot, messages } from './entry.js';
-import { convert } from './controls.js';
+import { entry } from './entry.js';
+import { sweep } from './controls.js';
 import { journeys } from './journeys.js';
 import { openPage, locale } from './locales.js';
 
 const frame = document.querySelector('iframe');
-const start = { 'first-selection':welcome, 'plain-fields':basic, supersede:order, unready:boot, 'slow-messages':messages };
-let sample, session;
-async function check(item) {
-    if (start[item.id]) return start[item.id](frame);
-    if (item.entry) {
-        sample ??= await openPage(frame);
-        return convert(sample, item);
+// Use the page's own Clear and Ignore case controls between data samples.
+// Each sample starts with an asserted blank document and the default options.
+// Startup, locales and individual interaction cases still get fresh documents.
+let samplePage;
+async function check(item, checkpoint) {
+    if (item.start) return entry(frame, item);
+    if (item.values) {
+        samplePage ??= await openPage(frame, pages[0]);
+        samplePage.empty();
+        samplePage.masks();
+        await sweep(samplePage, item.values);
+        samplePage.clear.click();
+        if (samplePage.option.checked) samplePage.toggle();
+        samplePage.empty();
+        return;
     }
-    sample = undefined;
-    // Keep the navigation and clipboard tests isolated. For edits and
-    // language changes exercise an existing session, including Clear.
-    if (['sample','navigate','copy-refused'].includes(item.id)) {
-        session = undefined;
-        return journeys[item.id](await openPage(frame));
-    }
-    if (!session) session = await openPage(frame);
-    else {
-        if (session.d.documentElement.lang !== 'en') await session.language('en');
-        session.click('ClearBtn');
-        session.indent(2);
-        frame.width = 390;
-        frame.height = 850;
-        if (session.val('Input') || session.val('Output') || !session.get('DownloadBtn').disabled ||
-            session.get('CodeTab').getAttribute('aria-selected') !== 'true') throw Error('reset');
-    }
-    if (item.code) return locale(session, item.code);
-    return journeys[item.id](session);
+    samplePage = undefined;
+    const ui = await openPage(frame, item.page || pages[0]);
+    if (item.page) return locale(ui, item.page, item.more);
+    return journeys[item.check](ui, checkpoint);
 }
 
 // Visit only the first part of the published form. No module has started yet.
@@ -82,27 +75,37 @@ async function immediateInput(page, filename, independent) {
     }
 }
 
-async function runVisit(item) {
-    if (item.id === 'supersede') {
-        for (const route of pages) await immediateInput(route, 'draft.xml', false);
+async function runVisit(item, checkpoint) {
+    if (item.id === 'Q26') {
+        for (const route of pages) await immediateInput(route, 'draft.txt', false);
     }
-    return check(item);
+    return check(item, checkpoint);
 }
 
 const results = [];
 for (const item of cases) {
-    let timer, status = 'pass';
-    try {
-        await Promise.race([runVisit(item), new Promise((_, reject) => {
+    // Each completed language must pass the whole layout sweep. A stalled
+    // group still fails at 30 seconds, and only the full visit earns a pass.
+    let timer, checkpoint, status = 'pass';
+    const timeout = new Promise((_, reject) => {
+        checkpoint = () => {
+            clearTimeout(timer);
             timer = setTimeout(() => reject(Error('timeout')), 30000);
-        })]);
+        };
+        checkpoint();
+    });
+    try {
+        await Promise.race([runVisit(item, () => checkpoint?.()), timeout]);
     } catch (error) {
         status = error?.message && error.message !== 'pass' ? error.message : 'browser';
     } finally {
+        checkpoint = undefined;
         clearTimeout(timer);
     }
     results.push({ id: item.id, status });
+    if (results.length % 8 === 0 || status !== 'pass' || results.length === cases.length) {
+        void fetch('/progress/' + results.length).catch(() => {});
+    }
     if (status === 'timeout') break;
-    if (results.length % 12 === 0) await fetch('/progress/' + results.length);
 }
 await fetch('/done', { method: 'POST', body: JSON.stringify(results) });
