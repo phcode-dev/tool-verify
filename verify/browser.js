@@ -1,37 +1,39 @@
-import { cases, pages } from './plan.js';
-import { start, example } from './locales.js';
-import { add, save, readPng, ensure } from './controls.js';
-import { picture, verifyPicture } from './entry.js';
-import { journeys } from './journeys.js';
+import {cases} from './plan.js';
+import {open, check} from './controls.js';
+import {start} from './entry.js';
+import {convert, adjust} from './journeys.js';
+import {translate} from './locales.js';
 
+const frame = document.querySelector('iframe');
+let table;
 async function exercise(item) {
-    const ui = await start(item.page || pages[0]);
-    if (item.page) await example(ui, item.page.lang);
-    else if (item.method) {
-        const name = 'summer.pier.' + item.ext;
-        const angle = item.method === 'browse' ? 8 : 6;
-        await add(ui, [await picture(ui, name, angle)], item.method);
-        await verifyPicture(await readPng(await save(ui, 'summer.pier.png')), angle);
-    } else {
-        await journeys[item.id](ui);
+    if (item.step !== undefined) return start(frame, item);
+    if (item.input) {
+        table ??= await open(frame);
+        const box = table.el('reset').getBoundingClientRect();
+        check(box.width >= 44 && box.height >= 44, 'bounds');
+        return convert(table, item);
     }
-    ensure(!ui.errors.length, 'browser');
+    const ui = await open(frame);
+    if (['fade-restore', 'compare-restore', 'replace-hue'].includes(item.id)) return adjust(ui, item.id);
+    await translate(ui, item.id);
 }
 
-const rows = [];
+const results = [];
 for (const item of cases) {
-    let timer, status = 'pass';
+    let timer;
+    let status = 'pass';
     try {
         await Promise.race([exercise(item), new Promise((_, reject) => {
-            timer = setTimeout(() => reject(Error('timeout')), 42000);
+            timer = setTimeout(() => reject(new Error('timeout')), 30000);
         })]);
     } catch (error) {
-        status = error?.message && error.message !== 'pass' ? error.message : 'browser';
+        status = /^[a-z-]{1,32}$/.test(error?.message) && error.message !== 'pass' ? error.message : 'browser';
     } finally {
         clearTimeout(timer);
     }
-    rows.push({ id: item.id, status });
+    results.push({id: item.id, status});
     if (status === 'timeout') break;
-    if (rows.length === 1 || rows.length % 5 === 0 || rows.length === cases.length) await fetch('/progress/' + rows.length);
+    if (results.length % 6 === 0) await fetch('/progress/' + results.length);
 }
-await fetch('/done', { method: 'POST', body: JSON.stringify(rows) });
+await fetch('/done', {method:'POST', body:JSON.stringify(results)});

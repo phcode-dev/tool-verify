@@ -1,20 +1,19 @@
-const worker = '/assets/image-converter-worker-DpWi-GIs.js';
-const imports = [
-    '/assets/image-converter-contract-CzL4jBrJ.js',
-    '/assets/canvas-png-pixels-DX2luBeY.js',
-    '/assets/__vite-browser-external-B9Vix4NB.js',
-    '/assets/pdf.image_decoders-DsBcdHEl.js',
-    '/assets/jpeg-icc-bZ1EYXfV.js'
-];
-export const pages = ['en', 'fr', 'de', 'pt-br', 'es'].map(lang => ({
-    lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + 'jpg-to-png.html',
-    workers: [worker, ...imports], workerImports: lang === 'en' ? { [worker]: imports } : undefined
+export const slug = 'hex-to-rgb';
+const app = '/assets/tool-hex-to-rgb-DY4aD5F6.js';
+const words = '/strings/translated/pages/tools/' + slug + '/en.json';
+export const pages = ['en', 'es', 'de', 'fr', 'pt-br'].map(lang => ({
+    path: '/tools/' + (lang === 'en' ? '' : lang + '/') + slug + '.html',
+    lang,
+    delays: [app, words, app, words, ...Array(8).fill(words)]
 }));
-export const cases = [
-    ...pages.map(page => ({ id: 'example-' + page.lang, page })),
-    ...['browse', 'drop'].flatMap(method => ['jpg','jpeg','jfif'].map(ext => ({
-        id: method + '-' + ext, method, ext
-    }))),
-    ...['translated-buttons','keep-draft','short-display','deduplicate','interrupt','quantity',
-        'camera','camera-inline','calibration','calibration-inline','local-data','backup-writer'].map(id => ({ id }))
-];
+
+const pending = ["paused-entry","before-slider","replace-code","two-digits","start-over","finish-rgb","finish-hsl","prefer-code","prefer-triplet","cursor-position"];
+export const cases = pending.map((id, step) => ({id, step}));
+for (const input of ['code', 'triplet', 'hue']) {
+    for (const opacity of ['full', 'zero']) {
+        for (const background of ['light', 'dark']) {
+            cases.push({id: [input, opacity, background].join('-'), input, opacity, background});
+        }
+    }
+}
+for (const id of ["route-unused","keep-working","help-recovery","paper-only","fade-restore","compare-restore","replace-hue"]) cases.push({id});
