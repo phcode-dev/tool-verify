@@ -21,7 +21,7 @@ export async function ready(frame, old, page, before) {
     await until(() => ui.doc.readyState === 'complete' &&
         !ui.get(checking ? 'hvExample' : 'loadSampleBtn').disabled, 'load-timeout');
     requireThat(ui.doc.documentElement.lang.toLowerCase() === page.lang &&
-        ui.doc.querySelector('[rel=canonical]').href === 'https://phcode.dev'+(page.canonical || page.path), 'page-language');
+        ui.doc.querySelector('[rel=canonical]').href === 'https://phcode.dev'+page.path, 'page-language');
     return ui;
 }
 export const waitSlot = i => until(async () => (await fetch('/waiting/'+i)).ok, 'startup-timeout');
@@ -42,9 +42,7 @@ export async function opening(frame, item) {
     const lastFile = order === 'file' || order === 'edit-file';
     const erased = order === 'file-erase';
     const data = lastFile ? picked : erased ? '' : typed;
-    const first = pages[0];
-    const page = checking && index === 0 ? { ...first, path: '/outage'+first.path, canonical: first.path } : first;
-    const ui = await visit(frame, page, async api => {
+    const ui = await visit(frame, pages[0], async api => {
         await waitSlot(index);
         try {
             // Firefox can finish parsing before the styles controlling the tap target arrive.
