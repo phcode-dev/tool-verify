@@ -1,291 +1,223 @@
-import { expect, matchesBytes, pause, publicSample, until } from './controls.js';
-import { changeLanguage, geometry, help, openPage, refused, untouched, widths } from './locales.js';
 import { pages } from './plan.js';
+import { changeLanguage, openPage } from './locales.js';
+import { expect, pause, until } from './controls.js';
 
-async function sample(ui) {
-    ui.sample.click();
-    ui.result(publicSample.input, publicSample.up);
-    ui.toggle();
-    ui.result(publicSample.input, publicSample.down, 'desc');
-    ui.clear.click();
-    ui.empty('desc');
-    expect(ui.doc.activeElement === ui.input, 'selection');
-    ui.sample.click();
-    await ui.both(publicSample.down);
+const result = (ui, text) => expect(ui.output.value === text, 'preview');
+function use(ui, entry, from, to, after) {
+    ui.edit(ui.source, entry);
+    ui.terms(from, to);
+    result(ui, after);
 }
+const starter = 'Studio A\nStudio B\nStudio C\nGallery\nWorkshop';
 
-async function instructions(ui) {
-    help(ui);
-    for (const lines of [
-        ['Apple', 'Peach', 'Pear'],
-        ['File 1', 'File 2', 'File 10'],
-        ['1', '2', '10'],
-        ['Hopper, Grace', 'Lovelace, Ada']
-    ]) {
-        const raw = [...lines].reverse().join('\n');
-        ui.edit(raw);
-        ui.result(raw, lines.join('\n'));
-        ui.toggle();
-        ui.result(raw, raw, 'desc');
-        ui.toggle();
-    }
-}
-
-async function translations(ui) {
-    const frame = ui.win.frameElement;
-    const seen = new Set();
-    for (const page of pages) {
-        const current = page.lang === 'en' ? ui : await openPage(frame, page);
-        current.sample.click();
-        current.result(publicSample.input, publicSample.up);
-        await current.both(publicSample.up);
-        seen.add(page.lang);
-    }
-    const current = await openPage(frame, pages[0]);
-    const codes = [...current.doc.querySelectorAll('button.language-option[data-lang]')]
-        .map(button => button.dataset.lang);
-    expect(new Set(codes).size === 37, 'language-menu');
-    current.edit('10\n2');
-    for (const code of new Set(codes)) {
-        if (seen.has(code)) continue;
-        await changeLanguage(current, code);
-        current.result('10\n2', '2\n10');
-        seen.add(code);
-    }
-    expect(seen.size === 37, 'translation');
-}
-
-function spelling(ui) {
-    const text = 'Zebra\nÉlan\nElan\nE\u0301lan\nAnt\nÉlan\nElan';
-    ui.edit(text);
-    ui.result(text, 'Ant\nElan\nElan\nÉlan\nE\u0301lan\nÉlan\nZebra');
-    ui.toggle();
-    ui.result(text, 'Zebra\nÉlan\nE\u0301lan\nÉlan\nElan\nElan\nAnt', 'desc');
-}
-
-function equalKeys(ui) {
-    const keys = ['unit 02', 'Unit 2', 'UNIT 002'];
-    for (const first of keys) {
-        const [a, b] = keys.filter(k => k !== first);
-        for (const order of [[a, b], [b, a]]) {
-            const cluster = [first, ...order].join('\n');
-            const input = cluster + '\nA\nZ';
-            ui.edit(input);
-            ui.result(input, 'A\n' + cluster + '\nZ');
-            ui.toggle();
-            ui.result(input, 'Z\n' + cluster + '\nA', 'desc');
-            ui.toggle();
+export const journeys = {
+    async starter(ui) {
+        ui.get('replaceExample').click();
+        result(ui,starter);
+        ui.once.click();
+        expect(ui.source.value === starter.replaceAll('\n',',') && ui.find.value === ',' &&
+            ui.value.value === '\n' && !ui.exact.checked, 'sync');
+        result(ui,'Studio A\nStudio B,Studio C,Gallery,Workshop');
+        ui.clear.click();
+        ui.empty();
+        expect(ui.doc.activeElement === ui.source, 'controls');
+    },
+    async punctuation(ui) {
+        for (const test of [['bbbbb','bb','!','!!b'], ['[x].[x]','[x]','$&','$&.$&'],
+            ['🚤Łódź, łódź','łódź','Port','🚤Port, Port'], ['\\n\n','\\n','!','!\n'],
+            ['a\tb\nX','\tb\n',':','a:X']]) use(ui,...test);
+        await ui.both('a:X');
+    },
+    async separators(ui) {
+        ui.pick('blue\r\nlight wind\r\nbay');
+        await until(() => ui.source.value === 'blue\nlight wind\nbay','selection');
+        ui.get('findBreak').click();
+        expect(!ui.get('findTextHint').hidden && ui.find.value === '\n','controls');
+        ui.edit(ui.value, ', ');
+        result(ui,'blue, light wind, bay');
+        ui.terms('light wind','new day');
+        ui.value.setSelectionRange(3,4);
+        ui.get('replaceBreak').click();
+        result(ui,'blue\nnew\nday\nbay');
+        await ui.saved('blue\r\nnew\r\nday\r\nbay','tide.log_replaced.txt');
+    },
+    async erase(ui) {
+        use(ui,'bbb','b','','');
+        expect(ui.copy.disabled && !ui.download.disabled,'controls');
+        await ui.saved('');
+        ui.terms('a','c');
+        expect(ui.status().includes('No matches') && ui.download.disabled,'labels');
+        ui.terms('b','b');
+        expect(ui.status().includes('unchanged') && ui.download.disabled,'labels');
+        ui.terms('', 'a');
+        result(ui,'');
+    },
+    async languages(ui) {
+        ui.pick('Port port port');
+        await until(() => ui.source.value === 'Port port port','selection');
+        ui.terms('port','pier');
+        ui.exact.click();
+        ui.once.click();
+        for (const lang of ['hi','es']) {
+            await changeLanguage(ui,lang);
+            expect(ui.source.value === 'Port port port' && ui.find.value === 'port' && ui.value.value === 'pier' &&
+                ui.exact.checked && ui.once.checked,'sync');
+            result(ui,'Port pier port');
+            await ui.both('Port pier port','tide.log_replaced.txt');
         }
-    }
-}
-
-async function bytes(ui) {
-    ui.edit('Box 8 🍐\nBox 1 café\n\n');
-    await ui.both('Box 1 café\nBox 8 🍐');
-    ui.toggle();
-    await ui.both('Box 8 🍐\nBox 1 café');
-    ui.edit('\t\n \n');
-    ui.result('\t\n \n', '', 'desc');
-}
-
-async function events(ui) {
-    const capture = () => Array.from(ui.win.dataLayer || []).filter(
-        row => row[0] === 'event' && ['tool_engaged', 'tool_success'].includes(row[1]));
-    ui.sample.click();
-    await ui.both(publicSample.up);
-    expect(!capture().length, 'events');
-    await ui.read('Reef73.txt', 'Island624', 'Island624');
-    ui.edit('Island624\nBay');
-    for (let i = 0; i < 2; i++) await ui.both('Bay\nIsland624', 'Reef73_sorted.txt');
-    const rows = capture();
-    expect(rows.length === 3 && rows[0][1] === 'tool_engaged' && rows[0][2].input_mode === 'file', 'events');
-    expect(['copy', 'download'].every((action, i) => rows[i + 1][1] === 'tool_success' &&
-        rows[i + 1][2].action === action && rows[i + 1][2].input_mode === 'text'), 'events');
-    expect(!/Island624|Reef73/.test(JSON.stringify(ui.win.dataLayer)), 'events');
-}
-
-async function select(ui) {
-    ui.pick();
-    ui.empty();
-    await ui.read('north.txt', '\ufeffMétéo\r\nFjord\r\n', 'Météo\nFjord\n');
-    ui.result('Météo\nFjord\n', 'Fjord\nMétéo');
-    ui.pick();
-    await ui.both('Fjord\nMétéo', 'north_sorted.txt');
-    await ui.read('north.txt', 'C\nA', 'C\nA');
-    ui.result('C\nA', 'A\nC');
-}
-
-async function limits(ui) {
-    const block = 'Δ'.repeat(1023) + 'a\n';
-    const max = block.repeat(512);
-    expect(new TextEncoder().encode(max).length === 1048576, 'bounds');
-    const output = max.slice(0, -1);
-    await ui.read('Short.txt', output, output);
-    ui.result(output, output);
-    await ui.read('Edge.txt', max, max);
-    ui.result(max, output);
-    await ui.saved(output, 'Edge_sorted.txt');
-    for (const [bad, message] of [
-        [max + '0', ui.words.ALPHA_FILE_SIZE],
-        ['North\0Bay', ui.words.ALPHA_FILE_ERROR],
-        [new Uint8Array([0xf0, 0x80, 0x20]), ui.words.ALPHA_FILE_ERROR]
-    ]) {
-        await ui.read('other.txt', bad, max, message);
-        ui.result(max, output);
-    }
-    await ui.saved(output, 'Edge_sorted.txt');
-    await ui.read('Try.txt', 'C\nA', 'C\nA');
-    await ui.both('A\nC', 'Try_sorted.txt');
-}
-function delayRead(ui) {
-    const proto = ui.win.File.prototype;
-    const original = proto.arrayBuffer;
-    let release;
-    let attempts = 0;
-    proto.arrayBuffer = function () {
-        if (this.name !== 'late.txt') return original.call(this);
-        attempts++;
-        return new Promise((resolve, reject) => {
-            release = async fail => fail ? reject(Error('read')) : resolve(await original.call(this));
-        });
-    };
-    ui.pick('late.txt', 'Sleet\nSleet');
-    expect(attempts === 1 && ui.copy.disabled && ui.download.disabled, 'initial');
-    return async fail => {
-        proto.arrayBuffer = original;
-        await release(fail);
-        await pause(0);
-        expect(attempts === 1, 'recovery');
-    };
-}
-
-async function delay(ui) {
-    for (const action of ['edit', 'clear', 'sample', 'replace', 'cancel']) {
-        ui.edit('Q');
-        const finish = delayRead(ui);
-        let input, result;
-        switch (action) {
-        case 'edit': ui.edit('D\nA'); input = 'D\nA'; result = 'A\nD'; break;
-        case 'clear': ui.clear.click(); input = result = ''; break;
-        case 'sample': ui.sample.click(); input = publicSample.input; result = publicSample.up; break;
-        case 'replace': await ui.read('Early.txt', 'B\nA', 'B\nA'); input = 'B\nA'; result = 'A\nB'; break;
-        case 'cancel': ui.pick(); input = result = 'Q'; break;
+        ui.clear.click();
+        ui.empty();
+    },
+    async race(ui) {
+        const base = ui.win.File.prototype.arrayBuffer;
+        let resume;
+        ui.win.File.prototype.arrayBuffer = async function () {
+            if (this.name === 'later.txt') await new Promise(resolve => { resume = resolve; });
+            return base.call(this);
+        };
+        for (const choice of ['edit','file','clear']) {
+            use(ui,'bay','bay','town','town');
+            resume = null;
+            ui.pick('bay bay','later.txt');
+            await until(() => resume,'selection');
+            expect(ui.download.disabled && ui.copy.disabled,'controls');
+            if (choice === 'clear') ui.clear.click();
+            else if (choice === 'file') ui.pick('new bay','new.txt');
+            else ui.edit(ui.source,'new bay');
+            resume();
+            await until(() => choice === 'clear' || ui.output.value === 'new town','sync');
+            await pause(50);
+            if (choice === 'clear') ui.empty();
+            else {
+                expect(ui.source.value === 'new bay','sync');
+                await ui.saved('new town',choice === 'file' ? 'new_replaced.txt' : undefined);
+                ui.clear.click();
+            }
         }
-        await finish(action === 'clear');
-        ui.result(input, result);
-        expect(!ui.status(), 'recovery');
+    },
+    async invalid(ui) {
+        ui.pick('dock:bay');
+        await until(() => ui.source.value === 'dock:bay','selection');
+        ui.terms(':','/');
+        for (const sample of ['', 'A\0B', new Uint8Array([194])]) {
+            ui.pick(sample, 'failed.txt');
+            await until(() => ui.status().includes(sample === '' ? 'empty' : 'UTF-8'),'recovery');
+            result(ui,'dock/bay');
+            expect(ui.source.value === 'dock:bay', 'sync');
+            await ui.saved('dock/bay','tide.log_replaced.txt');
+        }
+    },
+    async size(ui) {
+        const full = 'ø'.repeat(524288);
+        ui.pick(full);
+        await until(() => ui.source.value === full,'selection');
+        ui.pick(full + 'a');
+        expect(ui.status().includes('1 MiB') && ui.source.value === full,'recovery');
+    },
+    async answers(ui) {
+        use(ui,'Red bus, red bike','red','blue','blue bus, blue bike');
+        ui.once.click();
+        result(ui,'blue bus, red bike');
+        use(ui,'AB-12','-','','AB12');
+        for (const code of ['en','ml']) {
+            if (code === 'ml') await changeLanguage(ui,code);
+            const entries = section => [...ui.doc.querySelectorAll('.tool-' + section + ' details')];
+            const toggle = section => ui.doc.querySelector('.tool-' + section + ' .tool-accordion-toggle').click();
+            const questions = entries('faq');
+            expect(questions.length === 6 && questions.every(q => q.querySelector('summary').textContent.trim() &&
+                q.querySelector('p').textContent.trim()),'labels');
+            questions[0].querySelector('summary').click();
+            toggle('guide');
+            expect(questions.filter(q => q.open).length === 1 && entries('guide').filter(q => q.open).length === 4,'events');
+            toggle('guide');
+            toggle('faq');
+            expect(questions.every(q => q.open),'events');
+            toggle('faq');
+            expect(questions.every(q => !q.open) && entries('guide').every(q => !q.open),'events');
+        }
+    },
+    async retry(ui) {
+        use(ui,'April','April','May','May');
+        ui.clipboard(async () => { throw Error('denied'); });
+        ui.doc.execCommand = () => false;
+        ui.copy.click();
+        await until(() => ui.status().includes('blocked'), 'copy');
+        result(ui,'May');
+        const create = ui.win.URL.createObjectURL;
+        ui.win.URL.createObjectURL = () => { throw Error('blocked'); };
+        try { ui.download.click(); }
+        finally { ui.win.URL.createObjectURL = create; }
+        expect(ui.status().includes('could not start'),'recovery');
+        result(ui,'May');
+        ui.clipboard();
+        await ui.both('May');
+    },
+    async capacity(ui) {
+        ui.enter('a'.repeat(5000));
+        ui.terms('a', 'z'.repeat(900));
+        expect(ui.status().includes('too large') && ui.download.disabled && ui.copy.disabled,'recovery');
+        ui.once.click();
+        result(ui,'z'.repeat(900) + 'a'.repeat(4999));
+        const word = '🚲'.repeat(4096);
+        ui.edit(ui.source,word);
+        ui.terms(word + 'a','ok');
+        expect(ui.status().includes('shorter') && ui.download.disabled,'recovery');
+        ui.terms(word, 'ok');
+        result(ui,'ok');
+        await ui.saved('ok');
+    },
+    async drag(ui) {
+        use(ui,'Oak street','Oak','Main','Main street');
+        expect(!ui.drop(['a'],ui.doc.querySelector('h1')) && ui.drop([]),'events');
+        expect(!ui.drop(['a','b'],ui.find) && ui.status().includes('one file'),'recovery');
+        result(ui,'Main street');
+        expect(ui.source.value === 'Oak street','sync');
+    },
+    async labels(ui,checkpoint) {
+        for (const page of pages) {
+            if (page.lang !== 'en') ui = await openPage(ui.frame,page);
+            ui.get('replaceExample').click();
+            await ui.doc.fonts.ready;
+            result(ui,starter);
+            for (const size of [320,720,721,844,1280]) {
+                ui.frame.width = size;
+                ui.frame.height = size === 844 ? 390 : 800;
+                await pause(45);
+                const width = ui.doc.documentElement.clientWidth;
+                expect(width > 290 && ui.doc.documentElement.scrollWidth <= width+1,'layout');
+                for (const target of ui.doc.querySelectorAll('.replace-panel :is(button,.tool-checkbox-label,.tool-file-action)')) {
+                    if (!target.hidden) expect(Math.min(target.offsetHeight,target.offsetWidth) >= 44,'controls');
+                }
+                for (const [a,b] of [[ui.source,ui.output],[ui.find,ui.value]]) {
+                    const gap = b.getBoundingClientRect().top - a.getBoundingClientRect().top;
+                    expect(ui.win.matchMedia('(min-width: 721px)').matches ? Math.abs(gap)<1.1 : gap>30,'alignment');
+                }
+            }
+            checkpoint();
+        }
+    },
+    async bidi(ui) {
+        use(ui,'ليل نهار ليل','ليل','صباح','صباح نهار صباح');
+        await changeLanguage(ui,'ar');
+        expect(ui.doc.documentElement.dir === 'rtl', 'language');
+        await ui.both('صباح نهار صباح');
+    },
+    async snippet(ui) {
+        use(ui,'<b>A,B</b>,"C,D"',',','|','<b>A|B</b>|"C|D"');
+        expect(!ui.doc.querySelector('.replace-panel b'),'preview');
+        await ui.saved('<b>A|B</b>|"C|D"');
+    },
+    async local(ui) {
+        const before = ui.win.performance.getEntriesByType('resource').length;
+        const deny = () => { throw Error('offline'); };
+        ui.win.fetch = deny;
+        ui.win.XMLHttpRequest.prototype.send = deny;
+        ui.pick('low high');
+        await until(() => ui.source.value === 'low high','selection');
+        ui.terms('high','low');
+        result(ui,'low low');
+        await ui.both('low low','tide.log_replaced.txt');
+        expect(ui.win.performance.getEntriesByType('resource').slice(before).every(r =>
+            !['fetch','xmlhttprequest','beacon'].includes(r.initiatorType)),'events');
     }
-}
-
-async function names(ui) {
-    await ui.read('Ports.v4.TXT', 'Z\nG', 'Z\nG');
-    ui.edit('T\nA');
-    await ui.saved('A\nT', 'Ports.v4_sorted.txt');
-    ui.toggle();
-    await ui.saved('T\nA', 'Ports.v4_sorted.txt');
-    await ui.read('Bays', 'A\nC', 'A\nC');
-    await ui.saved('C\nA', 'Bays_sorted.txt');
-    ui.clear.click();
-    ui.edit('New');
-    await ui.saved('New');
-}
-
-async function languages(ui) {
-    const source = 'Åke\nZelda';
-    await ui.read('North.txt', source, source);
-    ui.result(source, source);
-    await changeLanguage(ui, 'sv');
-    ui.result(source, 'Zelda\nÅke');
-    await ui.both('Zelda\nÅke', 'North_sorted.txt');
-    await changeLanguage(ui, 'en');
-    ui.result(source, source);
-    expect(!ui.status(), 'reset');
-    ui.clear.click();
-    await untouched(ui);
-}
-
-async function direction(ui) {
-    ui.toggle();
-    await changeLanguage(ui, 'es');
-    ui.empty('desc');
-    await changeLanguage(ui, 'ml');
-    ui.empty('desc');
-    ui.edit('2\n8');
-    ui.result('2\n8', '8\n2', 'desc');
-}
-
-async function targets(ui) {
-    ui.win.frameElement.width = 320;
-    await until(() => ui.win.innerWidth === 320, 'layout');
-    await ui.doc.fonts.ready;
-    geometry(ui);
-    ui.sample.click();
-    geometry(ui);
-    ui.toggle();
-    await ui.both(publicSample.down);
-    ui.clear.click();
-    ui.empty('desc');
-}
-
-function lengths(ui) {
-    for (const n of [1, 251, 252, 253, 254, 255, 256, 257, 508, 512, 1024, 4096]) {
-        const lower = '9'.repeat(n), upper = '1' + '0'.repeat(n);
-        const group = ['L' + lower + 'X2', 'L' + '٩'.repeat(n) + 'X02', 'L' + lower + 'X20'];
-        const first = 'L' + upper + 'X1';
-        const input = [first, group[2], group[0], group[1]].join('\n');
-        ui.edit(input);
-        ui.result(input, [...group, first].join('\n'));
-        ui.toggle();
-        ui.result(input, [first, group[2], group[0], group[1]].join('\n'), 'desc');
-        ui.toggle();
-    }
-}
-
-async function replace(ui) {
-    await ui.read('Old.txt', 'P', 'P');
-    ui.edit('');
-    ui.edit('Q');
-    await ui.saved('Q');
-    await ui.read('New.txt', 'S', 'S');
-    await ui.read('Blank.txt', '', '');
-    ui.empty();
-    ui.edit('T');
-    await ui.saved('T');
-}
-
-async function recovery(ui) {
-    await ui.read('Ferry.txt', 'B\nA', 'B\nA');
-    await refused(ui, 'A\nB');
-    ui.result('B\nA', 'A\nB');
-}
-async function local(ui) {
-    const { win } = ui;
-    const content = 'SeaGlass472', title = 'Wharf582';
-    const contains = value => value.includes(content) || value.includes(title);
-    const resources = () => win.performance.getEntriesByType('resource').map(item => item.name);
-    const response = await win.fetch('/strings/translated/languages.json?check=SeaGlass472');
-    await response.arrayBuffer();
-    await pause(0);
-    expect(response.ok, 'events');
-    await until(() => resources().some(contains), 'events');
-    // An earlier request can finish after this control and sort ahead of it.
-    // Remove the known probe, then inspect the entire recording, even its first entry.
-    win.performance.clearResourceTimings();
-    expect(!resources().some(contains), 'events');
-    const violations = [];
-    win.addEventListener('securitypolicyviolation', e => violations.push(e.blockedURI));
-    ui.masks();
-    const text = content + '\nDock\n' + content;
-    await ui.read(title + '.txt', text, text);
-    ui.result(text, 'Dock\n' + content + '\n' + content);
-    await ui.both('Dock\n' + content + '\n' + content, title + '_sorted.txt');
-    ui.masks();
-    ui.edit(content + '\n' + content);
-    await ui.both(content + '\n' + content, title + '_sorted.txt');
-    expect(!resources().some(contains) && !violations.length, 'events');
-    expect(!contains(JSON.stringify([win.dataLayer, win.localStorage, win.sessionStorage])), 'events');
-    expect(!matchesBytes(new TextEncoder().encode('Dock\n' + content), content + '\nDock'), 'sync');
-}
-
-export const journeys = { sample, instructions, translations, spelling, equalKeys, bytes, events, local,
-    select, limits, delay, names, widths, languages, direction, targets, lengths, replace, recovery };
+};
