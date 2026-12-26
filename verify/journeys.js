@@ -140,8 +140,12 @@ async function markers(ui) {
     const heading='0 added, 0 removed, 3 changed';
     checkReport(ui,await copy(ui),heading,changes);
     const left=scroller(ui,'Original'),right=scroller(ui,'Changed');
+    // Let the pending difference navigation position the editors before
+    // simulating a separate scroll. A timer can expire before the first paint.
+    await new Promise(done=>ui.win.requestAnimationFrame(()=>ui.win.requestAnimationFrame(()=>done())));
+    ensure(selected(ui)==='/peak' && aligned(ui,'peak'),'alignment');
     left.scrollTop=100;
-    await waitFor(()=>Math.abs(right.scrollTop-100)<3,'sync');
+    await waitFor(()=>Math.abs(left.scrollTop-100)<3 && Math.abs(right.scrollTop-100)<3,'sync');
     await toggle(ui,false);
     await pause(90);
     const fixed=right.scrollTop;
