@@ -1,11 +1,19 @@
-export const slug = 'color-palette-generator';
-const pack = code => '/strings/translated/pages/tools/' + slug + '/' + code + '.json';
-export const pages = ['en','es','fr','de','pt-br'].map(lang => ({
-    path:'/tools/' + (lang === 'en' ? '' : lang + '/') + slug + '.html',
-    lang, delays:[pack('es'),pack('fr')]
+export const slug = 'color-picker';
+const app = '/assets/tool-color-picker-CTtJvozF.js';
+const words = '/strings/translated/pages/tools/' + slug + '/en.json';
+export const pages = ['en', 'es', 'de', 'fr', 'pt-br'].map(lang => ({
+    path: '/tools/' + (lang === 'en' ? '' : lang + '/') + slug + '.html',
+    lang,
+    delays: [app, words, app, words, ...Array(8).fill(words)]
 }));
-export const cases = [{id:'copy-while-loading'}, {id:'choose-while-loading'}];
-for (const count of [3,5,6,10,12]) for (const kind of ['css','tokens','tailwind']) {
-    cases.push({id:kind+'-'+count, count, kind});
+
+const pending = ["paused-entry","before-slider","replace-code","two-digits","start-over","finish-rgb","finish-hsl","prefer-code","prefer-triplet","cursor-position"];
+export const cases = pending.map((id, step) => ({id, step}));
+for (const input of ['code', 'triplet', 'hue']) {
+    for (const opacity of ['full', 'zero']) {
+        for (const background of ['light', 'dark']) {
+            cases.push({id: [input, opacity, background].join('-'), input, opacity, background});
+        }
+    }
 }
-for (const id of ['change-language','finish-typing','change-export','default-route','photo-link','grow-shrink']) cases.push({id});
+for (const id of ["route-unused","keep-working","help-recovery","paper-only","fade-restore","compare-restore","replace-hue"]) cases.push({id});

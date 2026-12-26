@@ -1,51 +1,91 @@
-import { check, wait } from './controls.js';
+import {check, open, waiting, release} from './controls.js';
 
-export function verifyExport(ui, count, kind) {
-    const palette=ui.read(), tiles=ui.items();
-    check(tiles.length===count && palette.kind===kind && palette.count===String(count));
-    const source=palette.data;
-    const json=kind==='css' ? null : JSON.parse(source);
-    if (kind==='tokens') check(json.palette.$type==='color');
-    const exported=kind==='css' ? new Map([...source.matchAll(/--palette-([a-z0-9-]+):\s*(#[0-9A-F]{6});/gi)].map(m=>[m[1],m[2]])) : json.palette;
-    check((kind==='css' ? exported.size : Object.keys(exported).length)===count*2+Number(kind==='tokens'));
-    tiles.forEach((item,i)=>{
-        const n=i+1;
-        for (const foreground of [true,false]) {
-            const tag=foreground ? 'on-' : '';
-            const key=tag+'color-'+n;
-            const value=item.dataset[foreground?'foreground':'color'];
-            check(/^#[0-9A-F]{6}$/i.test(value));
-            if (kind==='css') check(exported.get(key)===value,'css');
-            if (kind==='tailwind') check(exported[tag+n]===value);
-            if (kind==='tokens') {
-                const token=exported[key].$value;
-                check(token.hex===value && token.colorSpace==='srgb' && token.alpha===1);
-                check(token.components.length===3 && token.components.every((v,j)=> Math.round(v*255)===parseInt(value.slice(1+2*j,3+2*j),16)));
-            }
-        }
-    });
-}
+const fragments = {
+    'two-digits': ['code', '#12', '3456', '#123456'],
+    'start-over': ['code', '', '#FF00FF', '#FF00FF'],
+    'finish-rgb': ['triplet', 'rgb(33, ', '66, 99)', '#214263'],
+    'finish-hsl': ['hue', 'hsl(180, ', '100%, 50%)', '#00FFFF']
+};
 
-export async function fileFor(ui,kind) {
-    const win=ui.doc.defaultView;
-    const objects=new Map();
-    const create=win.URL.createObjectURL, link=win.HTMLAnchorElement.prototype, send=link.click;
-    let download;
+export async function start(frame, {id, step}) {
+    const moduleStage = step < 2;
+    const slot = moduleStage ? step * 2 : step + 2;
+    const ui = await open(frame, slot);
+    const {el, read, change, field, append, ready} = ui;
+    let verify;
     try {
-        win.URL.createObjectURL=function(data) {
-            const url=create.call(this,data);
-            objects.set(url,data);
-            return url;
-        };
-        link.click=function() {
-            download={file:this.download, body:objects.get(this.href)};
-        };
-        ui.by('DownloadBtn').click();
-        await wait(()=>download,'events');
-        check(download.file===(kind==='css'?'palette.css':'palette.'+kind+'.json'),'selection');
-        check((await download.body.text()).trim()===ui.read().data,'preview');
+        check(el('reset').disabled, 'controls');
+        if (moduleStage) {
+            change('code', '#CC3300');
+            if (step === 0) {
+                change('triplet', 'rgb(8, 16, 24)');
+                change('code', '#804000');
+            } else {
+                change('alpha', 0);
+            }
+            el('reset').click();
+            verify = () => {
+                check(read('code').toUpperCase() === (step === 0 ? '#804000' : '#CC330000'));
+                check(read('triplet') === (step === 0 ? 'rgb(128, 64, 0)' : 'rgba(204, 51, 0, 0)'));
+                check(Number(read('alpha')) === (step === 0 ? 100 : 0));
+            };
+        } else if (id === 'replace-code') {
+            const target = field('code');
+            const value = read('code');
+            target.select();
+            check(target.selectionEnd === value.length && target.selectionStart === 0, 'selection');
+            verify = () => {
+                check(read('code') === value && target.selectionStart === 0 && target.selectionEnd === value.length, 'selection');
+                append('code', '#00FF0000');
+                check(read('code') === '#00FF0000' && ui.ratio() === '1.00:1');
+                check(read('triplet') === 'rgba(0, 255, 0, 0)');
+            };
+        } else if (fragments[id]) {
+            const [name, first, rest, expected] = fragments[id];
+            change(name, first);
+            el(name).setSelectionRange(first.length, first.length);
+            verify = () => {
+                check(read(name) === first && el(name).selectionStart === first.length, 'selection');
+                check(el(name).getAttribute('aria-invalid') === 'true', 'initial');
+                append(name, rest);
+                check(read(name) === first + rest && read('code').toUpperCase() === expected);
+                check(!el(name).hasAttribute('aria-invalid'), 'recovery');
+                check(read('well').toUpperCase() === expected);
+            };
+        } else if (id === 'cursor-position') {
+            change('paper', '#bb');
+            change('code', '#00ccEE');
+            el('code').setSelectionRange(3, 5);
+            verify = () => {
+                check(read('code') === '#00ccEE' && el('code').selectionStart === 3 && el('code').selectionEnd === 5, 'selection');
+                check(read('paper') === '#bb' && el('paper').getAttribute('aria-invalid') === 'true');
+                append('code', '11');
+                check(read('triplet') === 'rgb(0, 17, 238)');
+                change('paper', '#FFFFFF');
+                check(!el('paper').hasAttribute('aria-invalid'), 'recovery');
+            };
+        } else {
+            const win = id === 'prefer-code' ? 'code' : 'triplet';
+            check(win === 'code' || id === 'prefer-triplet', 'initial');
+            const inputs = {code:'#FF0000', triplet:'rgb(0, 255, 0)'};
+            const lose = win === 'code' ? 'triplet' : 'code';
+            change(win, inputs[win]);
+            change(lose, inputs[lose]);
+            change('paper', '#000000');
+            change(win, inputs[win]);
+            verify = () => {
+                check(read('code') === (win === 'code' ? '#FF0000' : '#00FF00'));
+                check(read('triplet') === (win === 'code' ? 'rgb(255, 0, 0)' : inputs[win]));
+                check(read('paper') === '#000000' && ui.ratio() === (win === 'code' ? '5.25:1' : '15.30:1'));
+            };
+        }
     } finally {
-        win.URL.createObjectURL=create;
-        link.click=send;
+        await release(slot);
+        if (moduleStage) {
+            await waiting(slot + 1);
+            await release(slot + 1);
+        }
     }
+    await ready();
+    verify();
 }
