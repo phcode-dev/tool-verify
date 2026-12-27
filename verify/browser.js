@@ -1,31 +1,37 @@
-import { reviseAtLoad } from './entry.js';
-import { firstPick, earlyEdit } from './entry.js';
 import { cases, pages } from './plan.js';
-import { openPage, checkLabels } from './locales.js';
-import { checkStencil, journeys } from './journeys.js';
+import { welcome, basic, order, boot, messages } from './entry.js';
+import { convert } from './controls.js';
+import { journeys } from './journeys.js';
+import { openPage, locale } from './locales.js';
 
 const frame = document.querySelector('iframe');
-let lastStencil;
+const start = { 'first-selection':welcome, 'plain-fields':basic, supersede:order, unready:boot, 'slow-messages':messages };
+let sample, session;
 async function check(item) {
-    if (item.id === 'revise-at-load') return reviseAtLoad(document.querySelector('iframe'));
-    if (item.id === 'pending-picker') return firstPick(document.querySelector('iframe'));
-    if (item.id === 'paste-at-start') return earlyEdit(frame, true);
-    if (item.id === 'ready-actions') return earlyEdit(frame, false);
-    // Exercise repeated imports in one tab. Each input starts with a verified empty workspace.
-    const ui = item.path && lastStencil ? lastStencil : await openPage(frame, pages[0]);
-    if (item.path) {
-        ui.empty();
-        await checkStencil(ui, item);
-        await ui.update(() => ui.el('clearSvg').click());
-        ui.empty();
-        lastStencil = ui;
-    } else {
-        lastStencil = undefined;
-        await journeys[item.id](ui);
+    if (start[item.id]) return start[item.id](frame);
+    if (item.entry) {
+        sample ??= await openPage(frame);
+        return convert(sample, item);
     }
-    ui.checkResources();
-
-    if (item.id === 'sample-art') await checkLabels(ui, pages[0]);
+    sample = undefined;
+    // Keep the navigation and clipboard tests isolated. For edits and
+    // language changes exercise an existing session, including Clear.
+    if (['sample','navigate','copy-refused'].includes(item.id)) {
+        session = undefined;
+        return journeys[item.id](await openPage(frame));
+    }
+    if (!session) session = await openPage(frame);
+    else {
+        if (session.d.documentElement.lang !== 'en') await session.language('en');
+        session.click('ClearBtn');
+        session.indent(2);
+        frame.width = 390;
+        frame.height = 850;
+        if (session.val('Input') || session.val('Output') || !session.get('DownloadBtn').disabled ||
+            session.get('CodeTab').getAttribute('aria-selected') !== 'true') throw Error('reset');
+    }
+    if (item.code) return locale(session, item.code);
+    return journeys[item.id](session);
 }
 
 // Visit only the first part of the published form. No module has started yet.
@@ -77,8 +83,8 @@ async function immediateInput(page, filename, independent) {
 }
 
 async function runVisit(item) {
-    if (item.id === 'revise-at-load') {
-        for (const route of pages) await immediateInput(route, 'draft.svg', false);
+    if (item.id === 'supersede') {
+        for (const route of pages) await immediateInput(route, 'draft.xml', false);
     }
     return check(item);
 }
@@ -98,6 +104,6 @@ for (const item of cases) {
     results.push({ id: item.id, status });
     // A failed case can leave a resource held. Report that failure before later checks wait on it.
     if (status !== 'pass') break;
-    if (results.length === 1 || !(results.length % 8) || results.length === cases.length) await fetch('/progress/' + results.length);
+    if (results.length % 12 === 0) await fetch('/progress/' + results.length);
 }
 await fetch('/done', { method: 'POST', body: JSON.stringify(results) });

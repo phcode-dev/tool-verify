@@ -1,277 +1,165 @@
-import { expect, until } from './controls.js';
+import { ensure, waitFor, pause, sample, spaced } from './controls.js';
+import { pages } from './plan.js';
+import { openPage } from './locales.js';
 
-const amber = [216, 113, 9, 255], mint = [12, 152, 124, 255];
-const white = [255, 255, 255, 255], clear = [0, 0, 0, 0], blue = [29, 78, 216, 255];
-const svg = (w, h, body) => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + h + '">' + body + '</svg>';
-const colorField = '<rect width="100%" height="100%" fill="#0c987c"/>';
-const stencil = svg(64, 64, '<path d="M0 0h16v64H0z" fill="#d87109"/><path d="M32 0h32v32H32z" fill="#0c987c"/>');
-const stencilPixel = (side, paper = false) => (x, y) => {
-    if (x < side / 4) return amber;
-    if (x >= side / 2 && y < side / 2) return mint;
-    return paper ? white : clear;
-};
-
-export async function checkStencil(ui, { path, width, paper }) {
-    const name = path === 'clipboard' ? 'icon.png' : 'print.card.png';
-    if (path === 'clipboard') await ui.paste(stencil);
-    else {
-        const file = ui.transfer('print.card.SVG', stencil);
-        if (path === 'drag') await ui.drop(file);
-        else if (path === 'picker') await ui.open(file);
-        else throw Error('selection');
-    }
-    expect(ui.source.value === stencil && ui.width.value === '64' &&
-        ui.el('pngSize').textContent === '64 × 64', 'initial');
-    if (paper) await ui.update(() => ui.paper.click());
-    expect(ui.paper.checked === paper, 'controls');
-    await ui.setWidth(width === 64 ? '' : width);
-    await ui.picture(name, width, width, stencilPixel(width, paper));
+async function prepared(ui) {
+    ui.choose();
+    await ui.done();
+    ensure(ui.val('Input') === sample, 'selection');
 }
-
-async function sample(ui, side = 64, paper = false) {
-    expect(ui.paper.checked === paper && !ui.el('clearSvg').hidden && ui.el('exampleSvg').hidden, 'selection');
-    await ui.picture('icon.png', side, side, (x, y) => {
-        if (x === 0 && y === 0) return paper ? white : clear;
-        if (y === side / 2 && x === side / 2) return white;
-        if (y === side / 2 && x === side / 8) return blue;
-    });
+function collapse(ui) {
+    ui.click('TreeTab');
+    const branch = ui.get('Tree').querySelector('details');
+    ensure(branch && branch.open, 'preview');
+    branch.querySelector('summary').click();
+    ensure(!branch.open && ui.get('Tree').textContent.includes('Ink & paper'), 'preview');
+    return branch;
 }
-
-async function loadSample(ui) {
-    await ui.update(() => ui.el('exampleSvg').click());
-    expect(ui.doc.activeElement === ui.el('clearSvg'), 'controls');
-    const drawing = new DOMParser().parseFromString(ui.source.value, 'image/svg+xml');
-    expect(drawing.documentElement.getAttribute('viewBox') === '0 0 64 64' &&
-        drawing.querySelector('rect')?.getAttribute('fill') === '#1d4ed8' &&
-        drawing.querySelector('circle')?.getAttribute('r') === '14', 'initial');
-    await sample(ui);
-}
-
-function tinyPng() {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 1;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#d87109';
-    ctx.fillRect(0, 0, 1, 1);
-    return canvas;
-}
-
-async function invalidWidth(ui, value, w, h) {
-    await ui.setWidth(value, true);
-    expect(ui.status.textContent.includes('4096') && ui.canvas.width === w && ui.canvas.height === h &&
-        ui.el('pngSize').textContent === w + ' × ' + h && ui.save.disabled, 'bounds');
+function retained(ui, branch) {
+    ensure(!ui.get('Tree').hidden && ui.get('Tree').contains(branch) && !branch.open, 'reset');
+    ensure(ui.val('Input') === sample && ui.val('Indent') === '4' && ui.val('Output') === spaced(4), 'active-language');
 }
 
 export const journeys = {
-    async 'error-language'(ui) {
-        const words = async language => {
-            const response = await fetch('/strings/translated/pages/tools/svg-to-png/' + language + '.json');
-            expect(response.ok, 'translation');
-            const { strings } = await response.json();
-            expect(strings.SVG_STATUS_SIZE && strings.SVG_STATUS_OPENING, 'translation');
-            return strings.SVG_STATUS_SIZE;
-        };
-        const large = ui.transfer('above-limit.svg', ' '.repeat(1048577));
-        await ui.open(large, true);
-        expect(ui.status.textContent === await words('en'), 'labels');
-        const toggle = [...ui.doc.querySelectorAll('.language-selector-btn')].find(el => el.getClientRects().length);
-        expect(toggle, 'language-menu');
-        toggle.click();
-        const choice = ui.doc.querySelector('.language-selector.open [data-lang="de"]');
-        expect(choice, 'language-menu');
-        choice.click();
-        await until(() => ui.doc.documentElement.lang === 'de', 'language');
-        expect(ui.status.textContent === await words('de') && ui.save.disabled, 'labels');
-        expect(!ui.win.performance.getEntriesByType('resource').some(entry =>
-            /^\/strings\/translated\/(?:en|de)\.json$/.test(new URL(entry.name).pathname)), 'events');
-    },
-
-    'sample-art': loadSample,
-
-    async 'switch-paper'(ui) {
-        await loadSample(ui);
-        const original = ui.source.value;
-        expect(original.trim().length > 0, 'selection');
-        for (const checked of [true, false]) {
-            await ui.update(() => ui.paper.click());
-            await sample(ui, 64, checked);
-            expect(ui.source.value === original, 'recovery');
+    async sample(ui) {
+        ui.click('ExampleBtn');
+        await waitFor(() => !ui.get('DownloadBtn').disabled);
+        ensure(ui.val('Output').includes('<title>Phoenix Notes</title>'), 'preview');
+        await ui.save('formatted.xml', ui.val('Output'));
+        for (const page of pages) {
+            const current = await openPage(ui.frame,page);
+            const questions = [...current.d.querySelectorAll('.tool-faq-item')];
+            ensure(questions.length === 8, 'labels');
+            for (const question of questions) {
+                if (!question.open) question.querySelector('summary').click();
+                ensure(question.open && question.querySelector('p')?.textContent.trim(), 'labels');
+            }
+            current.click('ExampleBtn');
+            await waitFor(() => current.val('Output').includes('Phoenix Notes'));
         }
-        await ui.setWidth(128);
-        await sample(ui, 128);
-        expect(ui.source.value === original, 'recovery');
-        await ui.setWidth('');
-        await sample(ui);
-        expect(ui.source.value === original, 'recovery');
     },
-
-    async 'change-drawing'(ui) {
-        await loadSample(ui);
-        await ui.paste(svg(64, 64, colorField));
-        await ui.picture('icon.png', 64, 64, () => mint);
-        await ui.open(ui.transfer('draft.svg', stencil));
-        expect(ui.source.value === stencil, 'sync');
-        await ui.picture('draft.png', 64, 64, stencilPixel(64));
-        const banner = svg(48, 32, '<rect width="24" height="16" fill="#d87109"/>' +
-            '<rect x="24" y="16" width="24" height="16" fill="#0c987c"/>');
-        await ui.open(ui.transfer('banner.rev3.SVG', banner));
-        expect(ui.source.value === banner, 'sync');
-        await ui.setWidth(96);
-        await ui.picture('banner.rev3.png', 96, 64, (x, y) => {
-            if (x < 48 && y < 32) return amber;
-            if (x >= 48 && y >= 32) return mint;
-            return clear;
-        });
+    async spacing(ui) {
+        await prepared(ui);
+        const branch = collapse(ui);
+        ui.indent(4);
+        retained(ui,branch);
+        ui.click('CodeTab');
+        await ui.save('shelf.pack_formatted.xml',spaced(4));
     },
-
-    async 'keep-last-picture'(ui) {
-        await loadSample(ui);
-        const before = ui.source.value;
-        let paper = false;
-        const swatch = await new Promise(resolve => tinyPng().toBlob(resolve, 'image/png'));
-        for (const bad of [
-            stencil.padEnd(1048577), stencil.replace('<path', '\0<path'),
-            new Uint8Array([0xc3, 0x28]), '<label>caption</label>',
-            swatch.slice(0, 24),
-            '<!DOCTYPE svg [<!ENTITY one "ink"><!ENTITY two "&one;">]>' + stencil
+    async translate(ui) {
+        await prepared(ui);
+        ui.indent(4);
+        const branch = collapse(ui);
+        await ui.language('es');
+        const bundle = await (await fetch(pages[0].delays[5])).json();
+        await waitFor(() => ui.get('Status').textContent === bundle.strings.TOOL_XML_READY, 'translation');
+        retained(ui,branch);
+        ui.click('CodeTab');
+        await ui.save('shelf.pack_formatted.xml',spaced(4));
+    },
+    async navigate(ui) {
+        ui.d.querySelector('button.language-option[data-lang=es]').click();
+        await waitFor(() => {
+            const next = ui.frame.contentDocument;
+            return next && next !== ui.d && next.readyState === 'complete' &&
+                next.location.pathname === pages[1].path && next.documentElement.lang === 'es';
+        }, 'navigation');
+    },
+    async 'keep-good-file'(ui) {
+        await prepared(ui);
+        const broken = new Uint8Array([60,110,62,0xf5,60,47,110,62]);
+        for (const [content,name] of [
+            ['<z/>','book.txt'], ['f'.repeat(2097153)], [broken], ['<z></t>'], ['<!DOCTYPE box><box/>'], ['\n  ']
         ]) {
-            const attempt = bad instanceof Blob ? ui.transfer('partial.png', bad, 'image/png') :
-                ui.transfer('unusable.svg', bad);
-            await ui.open(attempt, true);
-            expect(ui.source.value === before, 'recovery');
-            await sample(ui, 64, paper);
-            // Redrawing must keep the active name even after a failed import.
-            await ui.update(() => ui.paper.click());
-            paper = !paper;
-            await sample(ui, 64, paper);
+            ui.choose(content,'choose',name);
+            await waitFor(() => ui.get('Error').getClientRects().length && !ui.get('DownloadBtn').disabled, 'recovery');
+            ensure(ui.val('Input') === sample, 'selection');
+            await ui.save('shelf.pack_formatted.xml',spaced());
         }
-        // A browser can draw its broken-image icon for a missing reference.
-        // Check our own ink and the untouched margin alongside the reference.
-        await ui.paste(svg(40, 20, '<image width="20" height="20" href="https://picture.invalid/sky.png"/>' +
-            '<rect x="24" width="16" height="20" fill="#0c987c"/>'));
-        await ui.picture('icon.png', 40, 20, x => x >= 24 ? mint : x >= 20 ? clear : null);
-        await ui.paste(svg(9, 27, colorField));
-        await ui.picture('icon.png', 9, 27, () => mint);
-        await invalidWidth(ui, 4096, 9, 27);
-        await ui.paste('');
-        expect(ui.save.disabled && ui.canvas.hidden && !ui.el('exampleSvg').hidden, 'reset');
+        ui.choose('<done/>');
+        await ui.done('<done/>\n');
     },
-
-    async 'mixed-markup'(ui) {
-        for (const [example, extra] of [
-            ['script', '<script>window.sampleScriptRan = true</script>'],
-            ['link', '<link xmlns="http://www.w3.org/1999/xhtml" rel="help" href="https://picture.invalid/help"/>'],
-            ['comment', '<!-- notes on <!ENTITY and <script> -->'],
-            ['foreign', '<foreignObject width="18" height="12"><p xmlns="http://www.w3.org/1999/xhtml">Sample</p></foreignObject>']
-        ]) {
-            await ui.paste(svg(18, 12, colorField + extra));
-            await ui.picture('icon.png', 18, 12, () => mint, example);
+    async 'copy-refused'(ui) {
+        await prepared(ui);
+        let denied = false, second = false;
+        Object.defineProperty(ui.w.navigator,'clipboard',{value:{
+            async writeText() { denied = true; throw Error('declined'); }
+        }});
+        ui.d.execCommand = action => { second = action === 'copy'; return false; };
+        ui.click('CopyBtn');
+        await waitFor(() => ui.d.querySelector('.visible[data-i18n=JSON_TREE_COPY_ERROR]'), 'copy');
+        ensure(denied && second && ui.get('OutputCode').getClientRects().length, 'copy');
+        await ui.save('shelf.pack_formatted.xml',spaced());
+        ui.click('ClearBtn');
+        ensure(!ui.d.querySelector('.visible[data-i18n=JSON_TREE_COPY_ERROR]'), 'reset');
+    },
+    async overtake(ui) {
+        for (const task of ['erase','type','file']) {
+            ui.click('ClearBtn');
+            await prepared(ui);
+            let release;
+            const slow = new ui.w.File(['<delayed/>'],'pending.xml');
+            const original = slow.arrayBuffer.bind(slow);
+            slow.arrayBuffer = () => new Promise(resolve => { release = () => resolve(original()); });
+            ui.choose(slow);
+            await waitFor(() => release && ui.get('DownloadBtn').disabled, 'initial');
+            if (task === 'erase') ui.click('ClearBtn');
+            else if (task === 'type') ui.write('<edited/>');
+            else ui.choose('<current/>');
+            release();
+            if (task === 'file') await ui.done('<current/>\n');
+            await pause(275);
+            ensure(ui.val('Input') === ({erase:'',type:'<edited/>',file:'<current/>'})[task], 'recovery');
+            if (task === 'erase') ensure(ui.get('DownloadBtn').disabled && !ui.val('Output'), 'reset');
+            // Shortening the input schedules a fresh automatic format.
+            if (task === 'type') {
+                await ui.done('<edited/>\n');
+                await ui.save('shelf.pack_formatted.xml', '<edited/>\n');
+            }
         }
-        await ui.paste('<!DOCTYPE svg [<!ENTITY ink "ochre">]>' + svg(23, 16, colorField));
-        await ui.picture('icon.png', 23, 16, () => mint, 'entity');
-        await ui.paste('<svg xmlns="http://www.w3.org/2000/svg">' + colorField + '</svg>');
-        await ui.picture('icon.png', 300, 150, () => mint, 'unsized');
-        await ui.paste(svg(1, 1, '<image width="1" height="1" href="' + tinyPng().toDataURL() + '"/>'));
-        await ui.picture('icon.png', 1, 1, () => amber, 'inline-png');
-        const inline = '<image width="1" height="1" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="' +
-            tinyPng().toDataURL() + '"/>';
-        await ui.paste(svg(2, 1, colorField + inline));
-        await ui.picture('icon.png', 2, 1, x => x === 0 ? amber : mint, 'inline-png');
     },
-
-    async 'legacy-drawing'(ui) {
-        const legacy = '<?xml version="1.0" encoding="UTF-8"?>\n' +
-            '<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">\n' +
-            svg(36, 18, colorField);
-        await ui.open(ui.transfer('old-artwork.svg', legacy));
-        expect(ui.source.value === legacy, 'sync');
-        await ui.picture('old-artwork.png', 36, 18, () => mint);
-
-        // Lose access to the native image URL and exercise the local fallback.
-        // A different size and color make a stale preview observable.
-        const api = ui.win.URL, original = api.createObjectURL;
-        let revoked = false;
-        try {
-            api.createObjectURL = function (blob) {
-                const url = original.call(this, blob);
-                if (!revoked && blob.type.startsWith('image/svg+xml')) {
-                    api.revokeObjectURL(url);
-                    revoked = true;
-                }
-                return url;
-            };
-            await ui.open(ui.transfer('new-card.svg', svg(12, 8, '<rect width="12" height="8" fill="#d87109"/>')));
-        } finally {
-            api.createObjectURL = original;
+    async roundtrip(ui) {
+        const value = 'em dash — '.repeat(34);
+        const raw = '<?xml version="1.0" encoding="UTF-8"?><?layout print?><s label="one&#10;two"><item>' +
+            value + '</item><text>North <b>and</b> South</text><blank> </blank><note><![CDATA[a<b]]></note></s>';
+        ui.choose(raw);
+        await waitFor(() => !ui.get('DownloadBtn').disabled);
+        for (const version of ['formatted','minified']) {
+            if (version === 'minified') ui.click('MinifyBtn');
+            const xml = await ui.save('shelf.pack_' + version + '.xml',ui.val('Output'));
+            ensure(xml.split('<?layout print?>').length === 2, 'sync');
+            const tree = new DOMParser().parseFromString(xml,'application/xml');
+            ensure(tree.documentElement.getAttribute('label') === 'one\ntwo', 'preview');
+            for (const [tag,expected] of Object.entries({item:value,text:'North and South',blank:' ',note:'a<b'})) {
+                ensure(tree.querySelector(tag)?.textContent === expected, 'preview');
+            }
         }
-        expect(revoked, 'events');
-        await ui.picture('new-card.png', 12, 8, () => amber);
     },
-
-    async 'drop-zone'(ui) {
-        const location = ui.doc.location.href;
-        await ui.drop(ui.transfer('canvas.svg', stencil));
-        await ui.picture('canvas.png', 64, 64, stencilPixel(64));
-        expect(ui.drag(ui.doc.querySelector('h1'), 'drop', ui.transfer('other.svg', svg(8, 4, colorField))), 'events');
-        const note = new ui.win.DataTransfer();
-        note.setData('text/plain', 'A text selection');
-        expect(!ui.drag(ui.area, 'dragover', note) && !ui.area.classList.contains('is-drop-target'), 'events');
-        await ui.picture('canvas.png', 64, 64, stencilPixel(64));
-        expect(ui.source.value === stencil && ui.doc.location.href === location, 'navigation');
+    async repair(ui) {
+        ui.choose('<incomplete>');
+        await waitFor(() => ui.get('Error').getClientRects().length, 'controls');
+        ensure(ui.val('Input') === '<incomplete>' && ui.get('DownloadBtn').disabled, 'reset');
+        ui.write('<good/>');
+        ui.click('FormatBtn');
+        await ui.done('<good/>\n');
+        ui.write('<good>');
+        ensure(ui.get('CopyBtn').disabled && ui.get('DownloadBtn').disabled, 'reset');
+        ui.click('ClearBtn');
+        await prepared(ui);
     },
-
-    async 'raster-input'(ui) {
-        const png = await new Promise(resolve => tinyPng().toBlob(resolve, 'image/png'));
-        await ui.open(ui.transfer('swatch.png', png, 'image/png'));
-        expect(!ui.source.value, 'sync');
-        await ui.picture('swatch.png', 1, 1, () => amber);
-    },
-
-    async 'empty-workspace'(ui) {
-        await ui.paste(stencil);
-        expect(ui.el('exampleSvg').hidden && ui.source.value === stencil, 'selection');
-        await ui.setWidth(128);
-        await ui.update(() => ui.paper.click());
-        await ui.picture('icon.png', 128, 128, stencilPixel(128, true));
-        await ui.open(ui.transfer('named.svg', stencil));
-        await ui.picture('named.png', 128, 128, stencilPixel(128, true));
-        await ui.update(() => ui.el('clearSvg').click());
-        ui.empty();
-        expect(ui.doc.activeElement === ui.el('exampleSvg'), 'controls');
-        await ui.paste(stencil);
-        await ui.picture('icon.png', 64, 64, stencilPixel(64));
-    },
-
-    async 'pixel-limits'(ui) {
-        await loadSample(ui);
-        await ui.setWidth(128);
-        await sample(ui, 128);
-        await ui.open(ui.transfer('wash.svg', svg(28, 28, colorField)));
-        await ui.picture('wash.png', 128, 128, () => mint);
-        await ui.setWidth(1);
-        await ui.picture('wash.png', 1, 1, () => mint);
-        for (const width of [4097, 0, 1.5]) await invalidWidth(ui, width, 1, 1);
-        await ui.setWidth('');
-        await ui.picture('wash.png', 28, 28, () => mint);
-        await ui.open(ui.transfer('line.svg', svg(256, 1, colorField)));
-        await ui.setWidth(4096);
-        await ui.picture('line.png', 4096, 16, () => mint);
-    },
-
-    async 'focus-cycle'(ui) {
-        // An untrusted keydown has no default action. Dispatch the native
-        // button's keyboard-style click only after an uncancelled Enter.
-        const button = ui.el('exampleSvg');
-        button.focus();
-        expect(ui.doc.activeElement === button && button.matches('button:enabled') && button.tabIndex >= 0, 'controls');
-        const enter = type => new ui.win.KeyboardEvent(type, { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true });
-        expect(button.dispatchEvent(enter('keydown')), 'events');
-        await ui.update(() => button.click());
-        ui.doc.activeElement.dispatchEvent(enter('keyup'));
-        expect(ui.doc.activeElement === ui.el('clearSvg'), 'selection');
-        await sample(ui);
-        await ui.update(() => ui.el('clearSvg').click());
-        expect(ui.doc.activeElement === button, 'selection');
-        ui.empty();
+    async landscape(ui) {
+        const raw = '<s>' + '<item>Sample</item>'.repeat(90) + '</s>';
+        ui.choose(raw);
+        await waitFor(() => !ui.get('DownloadBtn').disabled);
+        ui.click('TreeTab');
+        const tree = ui.get('Tree');
+        for (const [width,height] of [[844,390],[375,770]]) {
+            ui.frame.width = width;
+            ui.frame.height = height;
+            await waitFor(() => ui.w.innerWidth === width, 'layout');
+            ensure(ui.d.documentElement.scrollWidth <= width + 1 && !tree.hidden, 'layout');
+            tree.scrollTop = tree.scrollHeight;
+            ensure(tree.scrollTop > 0 && ui.get('CodeTab').getClientRects().length, 'overflow');
+        }
     }
 };
