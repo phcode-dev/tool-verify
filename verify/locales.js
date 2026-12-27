@@ -1,10 +1,10 @@
-import { capture, ensure, pauseLayout, save, readPng, shown, waitFor } from './controls.js';
+import { capture, ensure, pauseLayout, shown, waitFor } from './controls.js';
 
-export async function start({ lang, path }) {
+export async function start({ lang, path }, width=1120, height=870) {
     localStorage.removeItem('phcode-language');
     const frame = document.querySelector('iframe');
-    frame.width = 1120;
-    frame.height = 870;
+    frame.width = width;
+    frame.height = height;
     const arrived = new Promise(done => frame.addEventListener('load', done, { once: true }));
     frame.src = path;
     await arrived;
@@ -41,23 +41,14 @@ export async function start({ lang, path }) {
     return { doc, win, el, rows, button, change, resize, saved: capture(win), errors };
 }
 
-export async function labels(ui, lang) {
-    const response = await fetch('/strings/translated/pages/tools/jpg-to-png/' + lang + '.json');
-    ensure(response.ok, 'translation');
-    const { strings } = await response.json();
-    const compare = (item, key) => ensure(strings[key] && item?.textContent.trim() === strings[key], 'labels');
-    compare(ui.doc.querySelector('h1'), 'TOOL_JPG_TO_PNG');
-    compare(ui.el('imageChoose'), 'WEBP_CHOOSE');
-    compare(ui.el('imageSample'), 'WEBP_SAMPLE');
-    compare(ui.button('download'), 'WEBP_DOWNLOAD');
-}
 
-export async function example(ui, lang) {
-    ui.el('imageSample').click();
-    await waitFor(() => ui.rows('ready').length === 1, 'selection');
-    await labels(ui, lang);
-    ensure(!shown(ui.el('imageHandoff')), 'events');
-    const result = await readPng(await save(ui, 'example.png'));
-    ensure(result.width === 480 && result.height === 320, 'bounds');
-    ensure(result.color(.2, .2).join() !== result.color(.5, .5).join(), 'preview');
+export async function labels(ui, lang) {
+    const name=ui.win.location.pathname.split('/').pop().slice(0,-5);
+    const response=await fetch('/strings/translated/pages/tools/'+name+'/'+lang+'.json');
+    ensure(response.ok, 'translation');
+    const {strings}=await response.json();
+    for(const node of [ui.doc.querySelector('h1'), ui.el('imageChoose'), ui.el('imageSample'), ui.button('download')]) {
+        const key=node?.dataset.i18n || node?.querySelector('[data-i18n]')?.dataset.i18n;
+        ensure(strings[key] && node.textContent.trim()===strings[key], 'labels');
+    }
 }

@@ -3,7 +3,8 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { contentType } from './content-type.mjs';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +14,7 @@ import { launchAndroid } from './android.mjs';
 import { checkSnapshot } from './snapshot.mjs';
 import { sampleWord } from './sample.mjs';
 import { cases, pages } from './plan.js';
+import { rasterProbe } from './raster-probe.mjs';
 
 const exec = promisify(execFile);
 const engine = process.argv[2];
@@ -33,7 +35,7 @@ const runtimePaths = new Set(files.keys());
 for (const name of ['entry.js', 'browser.js', 'plan.js', 'controls.js', 'journeys.js', 'locales.js', 'navigation.js']) files.set('/' + name, readFileSync(new URL(name, import.meta.url)));
 const driver = '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<style>body{margin:0}iframe{border:0;display:block}</style><iframe height="960"></iframe><script type="module" src="/browser.js"></script>';
-let origin, timer, browser;
+let origin, timer, browser, profile;
 let complete;
 let testing = false;
 let checkVisits = 0;
@@ -126,9 +128,14 @@ function fixture(req,res) {
     res.writeHead(items?204:409,{'Cache-Control':'no-store'}).end();
     return true;
 }
+const nativeFailure = rasterProbe(workers, pages[0].rasterWorker);
 const server = createServer(async (req, res) => {
     if(fixture(req,res))return;
     if (req.headers.host !== new URL(origin).host) return res.writeHead(403).end();
+    if (req.url === '/next-raster-failure' && req.method === 'POST' && testing &&
+        engine !== 'serve' && req.headers.origin === origin) {
+        return res.writeHead(nativeFailure.arm() ? 204 : 409).end();
+    }
     const route = routePath(new URL(req.url, origin).pathname, runtimePaths);
     if (!route) return res.writeHead(404).end();
     const { path, prefix } = route;
@@ -203,6 +210,14 @@ const server = createServer(async (req, res) => {
         }
     }
     if (!files.has(path)) return res.writeHead(404).end();
+    // A single opted-in failure check can intercept native writes in its
+    // own worker. Normal requests always get the pinned bytes unchanged.
+    if (testing && engine !== 'serve' && req.method === 'GET' && !prefix &&
+        nativeFailure.take(req.url)) {
+        res.writeHead(200, { 'content-type': contentType(path) });
+        res.write(readFileSync(new URL('./reject.js', import.meta.url)));
+        return res.end(files.get(path));
+    }
     res.writeHead(200, { 'content-type': contentType(path) }).end(files.get(path));
 });
 
@@ -237,11 +252,20 @@ if (engine === 'serve') {
             await launchAndroid(exec, port, () => testing);
         } else {
             const playwright = await import('playwright');
-            browser = engine === 'edge' ? await playwright.chromium.launch({ channel: 'msedge' })
-                : await playwright[engine].launch();
+            let context;
+            // WebKit's ephemeral sessions cannot open the origin file system.
+            // Never use an existing profile or reuse storage between runs.
+            if (engine === 'webkit' && pages[0].fileStorage === true) {
+                profile = mkdtempSync(resolve(tmpdir(), 'raster-qa-'));
+                context = await playwright.webkit.launchPersistentContext(profile, { headless: true });
+                browser = context;
+            } else {
+                browser = engine === 'edge' ? await playwright.chromium.launch({ channel: 'msedge' })
+                    : await playwright[engine].launch();
+                context = await browser.newContext();
+            }
             // Leave the sandboxed document untouched. Only explicitly listed
             // same-origin worker assets can load on the selected page.
-            const context = await browser.newContext();
             await context.route('**/*', route => (new URL(route.request().url()).origin === origin || (route.request().resourceType()==='image' && isPicture(new URL(route.request().url())))) ? route.continue() : route.abort());
             await (await context.newPage()).goto(url, { waitUntil: 'domcontentloaded' });
         }
@@ -276,6 +300,7 @@ if (engine === 'serve') {
         clearTimeout(timer);
         server.close();
         server.closeAllConnections();
-        await browser?.close();
+        try { await browser?.close(); }
+        finally { if (profile) rmSync(profile, { recursive: true }); }
     }
 }

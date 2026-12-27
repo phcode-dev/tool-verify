@@ -6,6 +6,36 @@ import { evaluate, browserMatches, evidence, navigationSummary } from './results
 import { loadState, waitForHold } from './navigation.js';
 import { cases } from './plan.js';
 import { contentType } from './content-type.mjs';
+import { rasterProbe } from './raster-probe.mjs';
+
+test('pinned high-efficiency samples require fingerprinted asset paths', () => {
+    for (const ext of ['heic', 'avif']) {
+        assert.equal(contentType('/assets/cloud-AB-0_cD1.' + ext), 'image/' + ext);
+        for (const stem of ['/cloud-12345678.', '/assets/cloud.', '/assets/sub/cloud-12345678.',
+            '/assets/../cloud-12345678.', '/assets/cloud-1234567.']) {
+            assert.equal(contentType(stem + ext), undefined);
+        }
+    }
+});
+
+test('only one request for the pinned URL can consume a native write fault', () => {
+    const path = '/assets/image-converter-worker-aBC3_deF.js';
+    const approved = new Map([[path, ['/assets/encoder.js']]]);
+    const probe = rasterProbe(approved, path);
+    assert.equal(probe.take(path), false);
+    assert.equal(probe.arm(), true);
+    assert.equal(probe.arm(), false);
+    for (const other of [path + '?fault', '/outage' + path, '/assets/encoder.js']) {
+        assert.equal(probe.take(other), false);
+    }
+    assert.equal(probe.take(path), true);
+    assert.equal(probe.take(path), false);
+    assert.equal(rasterProbe(new Map(), path).arm(), false);
+    assert.equal(rasterProbe(approved).arm(), false);
+    const other = '/assets/analytics-aBC3_deF.js';
+    approved.set(other, []);
+    assert.equal(rasterProbe(approved, other).arm(), false);
+});
 
 test('a fresh navigation still needs the correct, complete page and enabled control', () => {
     const page={location:{pathname:'/check'},readyState:'complete',querySelector:selector=>selector==='#start:enabled'};
