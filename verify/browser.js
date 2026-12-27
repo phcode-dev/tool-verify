@@ -1,34 +1,38 @@
 import {cases} from './plan.js';
 import {open} from './entry.js';
-import {exercise,readyPicture} from './journeys.js';
-import {translated} from './locales.js';
+import {exercise} from './journeys.js';
+import {selectedResult,translated} from './locales.js';
+import {CheckFailure} from './controls.js';
+
 const frame=document.querySelector('iframe');
-let visit, cached;
-async function check(item, timing) {
-    if(item.locale) {
-        if(!visit) {
-            visit=await open(frame,undefined,340,timing);
-            cached=await readyPicture(visit);
+let visit,drafts;
+async function check(item,timing) {
+    if (item.locale) {
+        if (!visit) {
+            visit=await open(frame,item,timing);
+            drafts=await selectedResult(visit);
         }
-        await translated(visit,item.locale,cached);
+        await translated(visit,item.locale,drafts);
     } else {
-        const ui=await open(frame,item.page,item.id==='compact'?320:390,timing);
-        await exercise(ui,item);
+        await exercise(await open(frame,item,timing),item);
     }
 }
+
 const results=[];
-for(const item of cases) {
-    let timer, status='pass';
+for (const item of cases) {
+    let timer,status='pass';
     const timing={};
     try {
         await Promise.race([check(item,timing),new Promise((_,reject)=>{
-            timer=setTimeout(()=>reject(Error('timeout')),30000);
+            timer=setTimeout(()=>reject(new CheckFailure('timeout')),30000);
         })]);
-    } catch(error) {
-        status=error?.message && error.message!=='pass'?error.message:'browser';
+    } catch (error) {
+        status=error instanceof CheckFailure ? error.message : 'browser';
     } finally { clearTimeout(timer); }
     results.push({id:item.id,status,...(timing.state?{timing}:{})});
-    if(status==='timeout') break;
-    if(results.length===1 || results.length%8===0 || results.length===cases.length) await fetch('/progress/'+results.length);
+    if (status==='timeout') break;
+    if (results.length===1 || results.length%8===0 || results.length===cases.length) {
+        await fetch('/progress/'+results.length);
+    }
 }
 await fetch('/done',{method:'POST',body:JSON.stringify(results)});

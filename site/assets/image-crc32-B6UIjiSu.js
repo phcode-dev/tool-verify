@@ -1,1 +1,0 @@
-const r=Uint32Array.from({length:256},(r,t)=>{for(let o=0;o<8;o++)t=1&t?3988292384^t>>>1:t>>>1;return t>>>0}),t=(t,o)=>{for(const n of o)t=r[255&(t^n)]^t>>>8;return t},o=r=>(4294967295^t(4294967295,r))>>>0;export{o as c,t as u};
