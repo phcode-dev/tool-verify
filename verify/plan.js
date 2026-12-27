@@ -77,3 +77,9 @@ for(const item of cases) if(item.id==='prerender') item.lang='de';
 pages[0].fileStorage=true;
 
 pages[0].rasterWorker=files[0];
+
+// Load the entire graph for a forced failure under its own path. A
+// previously loaded worker can otherwise be reused without a request.
+for (const item of cases) {
+    if (['writer-recovery'].includes(item.id)) item.probe = '/probe-' + item.id;
+}

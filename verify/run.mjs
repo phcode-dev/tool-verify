@@ -8,8 +8,8 @@ import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { contentType } from './content-type.mjs';
 import { fileURLToPath } from 'node:url';
-import { browserMatches, evidence, navigationSummary } from './results.mjs';
-import { launchIOS, openFailure, safariDeadline } from './ios.mjs';
+import { evaluate, browserMatches, evidence, navigationSummary } from './results.mjs';
+import { simulatorVisits, launchIOS, openFailure, safariDeadline } from './ios.mjs';
 import { launchAndroid } from './android.mjs';
 import { checkSnapshot } from './snapshot.mjs';
 import { sampleWord } from './sample.mjs';
@@ -33,7 +33,7 @@ files.delete('/.nojekyll'); // Include the marker in the digest and keep it off 
 if (!pages.length || pages.some(page => !files.has(page.path))) throw Error('missing-page');
 const runtimePaths = new Set(files.keys());
 for (const name of ['entry.js', 'browser.js', 'plan.js', 'controls.js', 'journeys.js', 'locales.js', 'navigation.js']) files.set('/' + name, readFileSync(new URL(name, import.meta.url)));
-const driver = '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">' +
+const driver = (start, end) => '<!doctype html><html data-start="' + start + '" data-end="' + end + '"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<style>body{margin:0}iframe{border:0;display:block}</style><iframe height="960"></iframe><script type="module" src="/browser.js"></script>';
 let origin, timer, browser, profile;
 let complete;
@@ -41,7 +41,7 @@ let testing = false;
 let checkVisits = 0;
 let reported = 0;
 let lastProgress = 0;
-const report = new Promise(resolve => { complete = resolve; });
+let checkURL = '/check', first = 0, limit = cases.length;
 // Worker permissions belong to the page that needs them. Accept only complete
 // script names from the already pinned site, never origins, blobs or patterns.
 const workers = new Map();
@@ -128,7 +128,7 @@ function fixture(req,res) {
     res.writeHead(items?204:409,{'Cache-Control':'no-store'}).end();
     return true;
 }
-const nativeFailure = rasterProbe(workers, pages[0].rasterWorker);
+const nativeFailure = rasterProbe(workers, pages[0].rasterWorker, cases);
 const server = createServer(async (req, res) => {
     if(fixture(req,res))return;
     if (req.headers.host !== new URL(origin).host) return res.writeHead(403).end();
@@ -136,7 +136,8 @@ const server = createServer(async (req, res) => {
         engine !== 'serve' && req.headers.origin === origin) {
         return res.writeHead(nativeFailure.arm() ? 204 : 409).end();
     }
-    const route = routePath(new URL(req.url, origin).pathname, runtimePaths);
+    const pathname = new URL(req.url, origin).pathname;
+    const route = testing && engine !== 'serve' ? nativeFailure.route(pathname, runtimePaths) : routePath(pathname, runtimePaths);
     if (!route) return res.writeHead(404).end();
     const { path, prefix } = route;
     res.setHeader('Cache-Control', 'no-store');
@@ -166,7 +167,9 @@ const server = createServer(async (req, res) => {
             .end('<meta charset="utf-8"><script>location.replace("/check")</script>');
     }
     if (path === '/check') {
-        const page = checkPage(engine, ++checkVisits, driver);
+        // A late open from a completed visit must not start the next group.
+        if (req.url !== checkURL) return res.writeHead(204).end();
+        const page = checkPage(engine, ++checkVisits, driver(first, limit));
         if (page.status === 409) complete({ repeatedNavigation: true });
         if (page.status === 204) console.log('Ignored a late simulator visit.');
         testing = true;
@@ -175,11 +178,11 @@ const server = createServer(async (req, res) => {
     if (testing && engine !== 'serve') {
         // Accept bounded case counts, never log browser text or payloads.
         const count = Number(/^\/progress\/(\d{1,6})$/.exec(path)?.[1]);
-        if (Number.isInteger(count) && count > 0 && count <= cases.length) {
+        if (Number.isInteger(count) && count > 0 && count <= limit - first) {
             if (count > reported && (engine === 'android' || engine === 'ios')) {
                 reported = count;
                 lastProgress = performance.now();
-                console.log('Completed checks ' + count + '/' + cases.length);
+                console.log('Completed checks ' + (first + count) + '/' + cases.length);
             }
             return res.writeHead(204).end();
         }
@@ -212,7 +215,7 @@ const server = createServer(async (req, res) => {
     if (!files.has(path)) return res.writeHead(404).end();
     // A single opted-in failure check can intercept native writes in its
     // own worker. Normal requests always get the pinned bytes unchanged.
-    if (testing && engine !== 'serve' && req.method === 'GET' && !prefix &&
+    if (testing && engine !== 'serve' && req.method === 'GET' && prefix &&
         nativeFailure.take(req.url)) {
         res.writeHead(200, { 'content-type': contentType(path) });
         res.write(readFileSync(new URL('./reject.js', import.meta.url)));
@@ -225,12 +228,18 @@ server.listen(0, '127.0.0.1');
 await once(server, 'listening');
 const port = server.address().port;
 origin = 'http://127.0.0.1:' + port;
-const url = origin + '/check';
 if (engine === 'serve') {
     console.log(origin);
 } else {
     let category = 'launch';
-    try {
+    async function visit(range) {
+        first = range.start;
+        limit = range.end;
+        checkURL = first ? '/check?start=' + first : '/check';
+        const url = origin + checkURL;
+        const report = new Promise(resolve => { complete = resolve; });
+        checkVisits = reported = lastProgress = 0;
+        testing = false;
         if (engine === 'ios') {
             category = 'startup';
             const start = Date.now();
@@ -291,7 +300,17 @@ if (engine === 'serve') {
         if (!browserMatches(engine, result.agent)) throw Error();
         const summary=navigationSummary(result.rows);
         if (summary) console.log(summary);
-        try { console.log(evidence(engine, cases, result.rows)); }
+        clearTimeout(timer);
+        try { evaluate(cases.slice(first, limit), result.rows); }
+        catch (err) { category = err.message; throw err; }
+        return result.rows;
+    }
+    try {
+        const visits = engine === 'ios' ? simulatorVisits(cases.length) : [{ start: 0, end: cases.length }];
+        const rows = [];
+        for (const range of visits) rows.push(...await visit(range));
+        // Recheck uniqueness, completeness and the original fingerprint as one run.
+        try { console.log(evidence(engine, cases, rows)); }
         catch (err) { category = err.message; throw err; }
     } catch {
         console.error('verification failed ' + engine + ' ' + category);
