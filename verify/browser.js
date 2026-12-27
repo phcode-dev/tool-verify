@@ -11,25 +11,19 @@ async function check(item) {
         current = await openEarly(frame, item);
         return;
     }
-    if (item.id === 'parser-retry') {
-        current.click('hcRetry');
-        await state(current,'Changed');
-        requireThat(current.get('hcResult').value === '<section>Aster</section>');
-        return;
-    }
     if (item.id === 'no-highlighter') {
-        current.type('<p style="padding:0">Fig</p>');
+        current.type('<p>Fig &euro;</p>');
         await state(current,'Changed');
-        current.click('hcShowResult');
-        requireThat(!current.get('hcResult').hidden && current.get('hcResult').readOnly);
-        return current.download('hcDownload','Aster_cleaned.html','<p>Fig</p>');
+        current.click('hdShowResult');
+        requireThat(!current.get('hdResult').hidden && current.get('hdResult').readOnly);
+        return current.download('hdDownload','Aster_decoded.txt','<p>Fig €</p>');
     }
     if (item.locale) {
         if (!current) {
             current = await visit(frame);
             current.load('<dl><dt>Sun</dt><dd>High</dd></dl>', 'orchard.htm');
             await state(current, 'Unchanged');
-            await until(() => current.doc.querySelector('#hcSourceEditor .cm-content'));
+            await until(() => current.doc.querySelector('#hdSourceEditor .cm-content'));
         }
         return inspect(current,item.locale);
     }
@@ -37,13 +31,13 @@ async function check(item) {
     if (item.id === 'tour') {
         for (const target of pages) {
             const translated = await visit(frame,target);
-            await until(() => translated.doc.querySelector('#hcSourceEditor .cm-content'));
+            await until(() => translated.doc.querySelector('#hdSourceEditor .cm-content'));
             await task(translated,item);
         }
         return;
     }
     const app = await visit(frame);
-    await until(() => app.doc.querySelector('#hcSourceEditor .cm-content'));
+    await until(() => app.doc.querySelector('#hdSourceEditor .cm-content'));
     return task(app, item);
 }
 
