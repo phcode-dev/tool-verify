@@ -332,3 +332,39 @@ test('a timeout after refusal spends only the remaining visit budget', async () 
     assert.equal(time, 190000);
     assert.equal(calls, 2);
 });
+
+test('a slow cold open can deliver the first visit without a second navigation', async () => {
+    let time = 0, visits = 0, calls = 0;
+    await launchIOS(async (attempt, timeout = 40000) => {
+        calls++;
+        time += Math.min(timeout, 75000);
+        if (time < 75000) throw Object.assign(Error('timeout'), { killed: true });
+        visits++;
+    }, () => visits === 1, async ms => { time += ms; }, () => time);
+    assert.equal(calls, 1);
+    assert.equal(time, 75000);
+    assert.equal(visits, 1);
+});
+
+test('a stalled cold open uses the existing startup budget and cannot count as a visit', async () => {
+    let time = 0, calls = 0;
+    await assert.rejects(launchIOS(async (attempt, timeout = 40000) => {
+        calls++;
+        time += timeout;
+        throw Object.assign(Error('timeout'), { killed: true });
+    }, () => false, async ms => { time += ms; }, () => time), /startup/);
+    assert.equal(calls, 1);
+    assert.equal(time, 230000);
+});
+
+test('later open attempts retain their deadlines after a slow rejection', async () => {
+    let time = 0;
+    const limits = [];
+    await assert.rejects(launchIOS(async (attempt, timeout = 40000) => {
+        limits.push(timeout);
+        time += timeout;
+        throw Error('rejected');
+    }, () => false, async ms => { time += ms; }, () => time), /startup/);
+    assert.deepEqual(limits, [120000, 40000, 40000]);
+    assert.equal(time, 310000);
+});

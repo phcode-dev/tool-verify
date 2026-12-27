@@ -219,10 +219,10 @@ if (engine === 'serve') {
         if (engine === 'ios') {
             category = 'startup';
             const start = Date.now();
-            await launchIOS(async attempt => {
+            await launchIOS(async (attempt, timeout) => {
                 let outcome = 'accepted';
                 try {
-                    await exec('xcrun', ['simctl','openurl',process.env.SIMULATOR_ID,url], { timeout: 40000 });
+                    await exec('xcrun', ['simctl','openurl',process.env.SIMULATOR_ID,url], { timeout });
                 } catch (error) {
                     outcome = openFailure(error);
                     throw error;
