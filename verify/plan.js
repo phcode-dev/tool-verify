@@ -1,31 +1,24 @@
+const worker = '/assets/image-converter-worker-Du7A74x2.js';
+const imports = [
+    '/assets/image-converter-contract-CzL4jBrJ.js',
+    '/assets/canvas-png-pixels-DfUppviy.js',
+    '/assets/__vite-browser-external-B9Vix4NB.js',
+    '/assets/pdf.image_decoders-DsBcdHEl.js',
+    '/assets/jpeg-icc-bZ1EYXfV.js'
+];
 export const pages = ['en', 'fr', 'de', 'pt-br', 'es'].map(lang => ({
-    delays: Array(4).fill('/assets/builder-tool-html-to-markdown-B52xhEU7.js'), lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + 'html-to-markdown.html'
+    lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + 'jpg-to-png.html',
+    workers: [worker, ...imports], workerImports: lang === 'en' ? { [worker]: imports } : undefined
 }));
-
-const actions = [
-    'recipe', 'article', 'multilingual', 'shortcut', 'switch-export', 'inert-media', 'invalid-input',
-    'guide', 'tabs', 'native-fields', 'captions', 'table-size', 'cancel', 'guide-grid',
-    'long-page', 'compact', 'preview', 'spacers', 'badge', 'catalog', 'spans',
-    'candidate', 'jump', 'fence', 'numbering', 'nine-digits', 'literals', 'checklist',
-    'line-break', 'tooltips', 'keep-edits', 'deferred-file', 'image-addresses',
-    'resolve', 'symbols', 'live-switch', 'retry', 'newer-file', 'restore',
-    'translated-pages', 'change-language', 'pause-first'
-];
 export const cases = [
-    ...['compose', 'html', 'htm'].flatMap(via => ['title', 'path'].map(kind => ({
-        id: via + '-' + kind, via, kind
+    ...pages.map(page => ({ id: 'example-' + page.lang, page })),
+    ...['browse', 'drop'].flatMap(method => ['jpg','jpeg','jfif'].map(ext => ({
+        id: method + '-' + ext, method, ext
     }))),
-    ...actions.map(id => ({ id }))
+    ...['translated-buttons','keep-draft','short-display','deduplicate','interrupt','quantity',
+        'camera','camera-inline','calibration','calibration-inline','local-data','backup-writer','cover-color'].map(id => ({ id }))
 ];
 
-// Check the first interaction on a fresh document before any other case.
-cases.unshift({ id:'pending-picker' });
-
-cases.splice(1, 0, { id: 'revise-at-load' });
-
-
-// Allow only reviewed workers from this page on the snapshot server.
-for (const route of pages) route.workers = ["/assets/html-to-markdown-worker-B-LCVmwM.js","/assets/markdown-render-worker-sL3XxES5.js"];
-
-pages[0].delays.push({ missing: '/assets/markdown-code-editor-D_6W7oxj.js' });
-cases.unshift(cases.splice(cases.findIndex(row => row.id === 'native-fields'), 1)[0]);
+// The runner reads its ordered request holds from the first page.
+pages[0].delays = ['/strings/translated/pages/tools/jpg-to-png/es.json'];
+cases.unshift({ id: 'early-image' });
