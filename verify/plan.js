@@ -1,23 +1,31 @@
-export const slug = 'html-table-generator';
-export const pages = ['en','es','fr','de','pt-br'].map(lang => ({
-    lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + slug + '.html',
-    delays: Array(2).fill('/assets/builder-tool-html-table-generator-DGz6o6Ru.js')
+export const pages = ['en', 'fr', 'de', 'pt-br', 'es'].map(lang => ({
+    delays: Array(4).fill('/assets/builder-tool-html-to-markdown-CMUnze4E.js'), lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + 'html-to-markdown.html'
 }));
-export const cases = [
-    { id:'start-upload', pause:0 }, { id:'start-grid', pause:1 }
+
+const actions = [
+    'recipe', 'article', 'multilingual', 'shortcut', 'switch-export', 'inert-media', 'invalid-input',
+    'guide', 'tabs', 'native-fields', 'captions', 'table-size', 'cancel', 'guide-grid',
+    'long-page', 'compact', 'preview', 'spacers', 'badge', 'catalog', 'spans',
+    'candidate', 'jump', 'fence', 'numbering', 'nine-digits', 'literals', 'checklist',
+    'line-break', 'tooltips', 'keep-edits', 'deferred-file', 'image-addresses',
+    'resolve', 'symbols', 'live-switch', 'retry', 'newer-file', 'restore',
+    'translated-pages', 'change-language'
 ];
-for (let n = 0; n < 64; n++) {
-    const mode = ['file','tabs','titles','side','colors','legend'].filter((_,bit) => n & (1 << bit));
-    cases.push({ id:'sheet-' + (mode.join('-') || 'plain'), mode });
-}
-for (const key of [
-    'tour', 'angle-brackets', 'scripts-and-symbols', 'two-lines', 'prices', 'sparse',
-    'windows', 'jagged', 'unfinished', 'tall', 'oversize', 'long',
-    'many', 'discard', 'late-write', 'no-permission', 'big-snippet', 'small-window',
-    'side-headings', 'switch', 'rotation', 'recover', 'alter', 'multi-dot',
-    'replace', 'focus', 'open-saved', 'unclear', 'by-extension', 'drop-here',
-    'drop-away', 'drop-write', 'after-discard', 'erase-paste', 'drop-rows', 'drop-title',
-    'drop-tab', 'drop-discard', 'message-order',
-]) cases.push({ id:key });
-const choices = 'ar bg cs da de el en-gb es fa-ir fi fr gl hi hr hu id it ja ko lv ml nb nl pl pt-br pt-pt ro ru sk sr sv tr uk ur zh-cn zh-tw';
-for (const lang of choices.split(' ')) cases.push({ id:'in-'+lang, lang });
+export const cases = [
+    ...['compose', 'html', 'htm'].flatMap(via => ['title', 'path'].map(kind => ({
+        id: via + '-' + kind, via, kind
+    }))),
+    ...actions.map(id => ({ id }))
+];
+
+// Check the first interaction on a fresh document before any other case.
+cases.unshift({ id:'pending-picker' });
+
+cases.splice(1, 0, { id: 'revise-at-load' });
+
+
+// Allow only reviewed workers from this page on the snapshot server.
+for (const route of pages) route.workers = ["/assets/html-to-markdown-worker-B-LCVmwM.js","/assets/markdown-render-worker-sL3XxES5.js"];
+
+pages[0].delays.push({ missing: '/assets/markdown-code-editor-D_6W7oxj.js' });
+cases.unshift(cases.splice(cases.findIndex(row => row.id === 'native-fields'), 1)[0]);

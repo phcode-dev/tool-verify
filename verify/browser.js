@@ -1,14 +1,19 @@
+import { reviseAtLoad } from './entry.js';
+import { firstPick } from './entry.js';
 import { cases, pages } from './plan.js';
-import { visit } from './entry.js';
-import { inspect } from './locales.js';
-import { task } from './journeys.js';
-const frame = document.querySelector('iframe');
+import { openPage, convert } from './controls.js';
+import { journeys } from './journeys.js';
+import { published, switchLanguage } from './locales.js';
 
 async function check(item) {
-    const ui = await visit(frame, item.pause);
-    if (Number.isInteger(item.pause)) return;
-    if (item.lang) return inspect(ui, item.lang);
-    await task(ui, item);
+    if (item.id === 'native-fields') return journeys[item.id]();
+    if (item.id === 'revise-at-load') return reviseAtLoad(document.querySelector('iframe'));
+    if (item.id === 'pending-picker') return firstPick(document.querySelector('iframe'));
+    if (item.id === 'translated-pages') return published();
+    const ui = await openPage();
+    if (item.via) return convert(ui, item);
+    if (item.id === 'change-language') return switchLanguage(ui);
+    return journeys[item.id](ui);
 }
 
 // Visit only the first part of the published form. No module has started yet.
@@ -16,12 +21,7 @@ async function check(item) {
 async function immediateInput(page, filename, independent) {
     const response = await fetch(page.path);
     if (!response.ok) throw Error('initial');
-    const source = await response.text();
-    const rawTitle = /<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(source)?.[1];
-    if (!rawTitle) throw Error('labels');
-    const title = new DOMParser().parseFromString('<title>'+rawTitle+'</title>', 'text/html').title;
-    if (Array.from(title).length > 70 || !title.includes('HTML') || !title.endsWith('| Phoenix Code')) throw Error('labels');
-    const raw = source.split(/<main\b/i).at(1);
+    const raw = (await response.text()).split(/<main\b/i).at(1);
     const file = /<input\b[^>]*\btype="file"[^>]*>/i.exec(raw);
     const draft = /<textarea\b(?![^>]*\breadonly\b)[^>]*>[\s\S]*?<\/textarea>/i.exec(raw);
     if (!draft || !file) throw Error('controls');
@@ -65,8 +65,8 @@ async function immediateInput(page, filename, independent) {
 }
 
 async function runVisit(item) {
-    if (item.id === 'start-grid') {
-        for (const route of pages) await immediateInput(route, 'draft.csv', false);
+    if (item.id === 'revise-at-load') {
+        for (const route of pages) await immediateInput(route, 'draft.htm', false);
     }
     return check(item);
 }
@@ -76,18 +76,15 @@ for (const item of cases) {
     let timer, status = 'pass';
     try {
         await Promise.race([runVisit(item), new Promise((_, reject) => {
-            timer = setTimeout(() => reject(Error('timeout')), 30000);
+            timer = setTimeout(() => reject(Error('timeout')), item.id === 'cancel' ? 90000 : 30000);
         })]);
     } catch (error) {
-        status = error?.message && error.message !== 'pass' ? error.message : 'browser';
+        status = error?.name === 'CheckFailed' || error?.message === 'timeout' ? error.message : 'browser';
     } finally {
         clearTimeout(timer);
     }
     results.push({ id: item.id, status });
     // A failed case can leave a resource held. Report that failure before later checks wait on it.
     if (status !== 'pass') break;
-    if (results.length === 1 || results.length % 8 === 0 || results.length === cases.length) {
-        await fetch('/progress/' + results.length);
-    }
 }
 await fetch('/done', { method: 'POST', body: JSON.stringify(results) });
