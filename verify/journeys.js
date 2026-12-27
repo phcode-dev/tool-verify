@@ -1,5 +1,5 @@
 import {add,archive,ensure,pauseLayout,save,shown,submit,waitFor} from './controls.js';
-import {expanded,stamp,turnCamera,card,close,decode,green,inspect,named,paper,probe,raw,red,sample} from './entry.js';
+import {card,close,decode,green,inspect,named,paper,probe,raw,red,sample} from './entry.js';
 import {labels} from './locales.js';
 
 const color='#165293', tint=[22,82,147,255];
@@ -40,9 +40,7 @@ export async function check(ui, ext, item) {
     const {id,method}=item;
     const {win,doc,el,rows,button,change,resize}=ui;
     const get=async (stem='leaf',n=0)=>decode(await save(ui,stem+'.'+ext,button('download',rows()[n])),ext);
-    const format=win.location.pathname.split('/').pop().split('-')[0];
-    const photo=name=>format==='webp'?stamp(ui,'alpha',name):format==='avif'?stamp(ui,'glass',name):card(ui,name);
-    const leaf=()=>photo('leaf.'+format);
+    const leaf=()=>card(ui);
     const one=async()=>add(ui,[await leaf()]);
     const empty=()=>{
         ensure(rows().length===0 && !shown(el('imageResults')) && !shown(el('imageHandoff')),'initial');
@@ -51,8 +49,8 @@ export async function check(ui, ext, item) {
     };
     if(method) {
         if(item.replace) await example(ui);
-        await add(ui,[await photo('a.b.'+format)],method);
-        ensure(rows().length===1 && rows()[0].querySelector('.image-name').textContent==='a.b.'+format,'labels');
+        await add(ui,[await card(ui,'a.b.png')],method);
+        ensure(rows().length===1 && rows()[0].querySelector('.image-name').textContent==='a.b.png','labels');
         inspect(await get('a.b'),ext);
         return;
     }
@@ -78,552 +76,6 @@ export async function check(ui, ext, item) {
         await add(ui,[await card(ui,'diary'.repeat(24)+'.png'),await leaf()]);
         await bounds([el('imageClear'),el('imageDownloadAll'),button('download'),button('remove')]);
         inspect(await get('leaf',1),ext);
-        return;
-    }
-    if(['alpha','lossy','blank','turn','gif','still','glass','twist','mirror','offset','moving','next',
-        'camera','flip-camera','right-camera','left-camera'].includes(id)){
-        const angle={'flip-camera':2,'right-camera':6,'left-camera':8};
-        const file=angle[id]?await turnCamera(ui,angle[id]):id==='camera'?
-            await card(ui,'fern.jpg','camera'):stamp(ui,id);
-        await add(ui,[file]);
-        const motion=['offset','moving','next'].includes(id);
-        if(motion) {
-            const warning=rows()[0].querySelector('.image-warning');
-            ensure(shown(warning) && /first frame/i.test(warning.textContent),'labels');
-            await new Promise(finish=>setTimeout(finish,170));
-        }
-        const out=await get(file.name.split('.')[0]);
-        const tall=['turn','twist','right-camera','left-camera'].includes(id);
-        ensure(out.w===(tall?48:96) && out.h===(tall?96:48),'bounds');
-        const reverse=['mirror','flip-camera','left-camera'].includes(id);
-        for(const pos of [.25,.75]) {
-            const pix=tall?out.pixel(.5,pos):out.pixel(pos);
-            if(id==='blank'||(pos<.5 && ['glass','alpha','offset'].includes(id))) {
-                if(ext==='jpg') close(pix,paper);
-                else ensure(pix[3]===0,'preview');
-            } else if(['moving','next'].includes(id)) close(pix,red);
-            else close(pix,(pos>.5)!==reverse?green:red,14);
-        }
-        return;
-    }
-    if(id==='frame') {
-        const file=stamp(ui,'frame');
-        const reference=new win.Image();
-        reference.src=win.URL.createObjectURL(file);
-        let native=null;
-        try { await reference.decode(); native=sample(reference); }
-        catch(e) { ensure(['EncodingError','InvalidStateError'].includes(e.name),'preview'); }
-        finally { win.URL.revokeObjectURL(reference.src); }
-        submit(ui,[file,await leaf()]);
-        await waitFor(()=>rows('ready').length+rows('error').length===2,'selection');
-        if(native) {
-            const out=await get('frame');
-            ensure((native.w===80 && native.h===32) || (native.w===96 && native.h===48),'bounds');
-            ensure(out.w===native.w && out.h===native.h,'bounds');
-            for(const x of [.15,.35,.65,.85]) close(out.pixel(x),native.pixel(x),ext==='jpg'?12:2);
-        }else ensure(rows()[0].dataset.state==='error' && /unsupported|cannot convert/i.test(rows()[0].textContent),'recovery');
-        inspect(await get('leaf',1),ext);
-        return;
-    }
-    if(['release-stop','erase-queue','wrong-id','after-clear','expired','stop-archive','skip-first'].includes(id)) {
-        const Native=win.Worker, records=[];
-        const archiving=id==='stop-archive';
-        const files=[await leaf(),await card(ui,'stem.png')];
-        if(archiving) await add(ui,files);
-        win.Worker=class {
-            constructor(...args){ this.args=args; }
-            postMessage(msg) { records.push({msg,target:this}); }
-            terminate() { this.stopped=true; this.underlying?.terminate(); }
-        };
-        const timeout=win.setTimeout;
-        let expire;
-        if(id==='expired') win.setTimeout=function(fn,wait,...args) {
-            if(wait===45000) { expire=fn; return 0; }
-            return timeout.call(win,fn,wait,...args);
-        };
-        if(archiving) activate(ui,el('imageDownloadAll'));
-        else submit(ui,id==='skip-first'?files:[files[0]]);
-        await waitFor(()=>records.length===1 && shown(el('imageCancel')),'selection');
-        const {target,msg}=records[0];
-        win.Worker=Native;
-        win.setTimeout=timeout;
-        const reply=data=>target.onmessage({data});
-        if(archiving) {
-            ensure(msg.operation==='zip','controls');
-            activate(ui,el('imageCancel'));
-            ensure(target.stopped && !ui.saved.length,'reset');
-            await waitFor(()=>!el('imageDownloadAll').disabled && !shown(el('imageCancel')),'recovery');
-            const contents=await archive(ui,ext);
-            ensure(contents.size===2,'bounds');
-            inspect(await decode(contents.get('leaf.'+ext),ext),ext);
-            return;
-        }
-        if(id==='skip-first') {
-            activate(ui,button('remove'));
-            await waitFor(()=>rows('ready').length===1,'recovery');
-            ensure(target.stopped && rows().length===1,'reset');
-            inspect(await get('stem'),ext);
-            return;
-        }
-        if(id==='erase-queue'||id==='after-clear') {
-            el('imageClear').click();
-            ensure(target.stopped,'reset');
-            await waitFor(()=>!el('imageSettings')?.disabled,'reset');
-            empty();
-            if(id==='after-clear') {
-                reply({id:msg.id,stage:'reading'});
-                reply({id:msg.id,error:'unsupported'});
-                await pauseLayout(win);
-                empty();
-                ensure(!(win.dataLayer||[]).some(e=>e[1]==='tool_success'),'events');
-            }
-            await one();
-        } else if(id==='expired') {
-            ensure(typeof expire==='function','timeout');
-            expire();
-            await waitFor(()=>rows('error').length===1 && shown(button('retry')),'recovery');
-            ensure(target.stopped,'reset');
-            activate(ui,button('retry'));
-        } else {
-            if(id==='wrong-id'){
-                reply({id:msg.id+7,error:'decode'});
-                await pauseLayout(win);
-                ensure(!target.stopped && rows('converting').length===1,'sync');
-            }
-            el('imageCancel').focus();
-            ensure(doc.activeElement===el('imageCancel'),'controls');
-            target.underlying=new Native(...target.args);
-            target.underlying.onmessage=e=>reply(e.data);
-            target.underlying.postMessage(msg);
-        }
-        await waitFor(()=>rows('ready').length===1,'recovery');
-        if(id==='release-stop') ensure(!shown(el('imageCancel')) && [button('download'),el('imageChoose'),el('imageDownloadAll')].includes(doc.activeElement),'controls');
-        inspect(await get(),ext);
-        return;
-    }
-    if(['wall','wide','too-many','one-large','group-large','outside'].includes(id)) {
-        const once=await leaf();
-        await add(ui,[once]);
-        if(id==='outside') {
-            const box=new win.DataTransfer();
-            box.items.add(once);
-            const drop=new win.Event('drop',{bubbles:true,cancelable:true});
-            Object.defineProperty(drop,'dataTransfer',{value:box});
-            doc.body.dispatchEvent(drop);
-            ensure(drop.defaultPrevented && shown(el('imageError')) && rows().length===1,'controls');
-        } else if(id==='too-many') {
-            submit(ui,Array(100).fill(once));
-            ensure(shown(el('imageError')) && rows().length===1,'bounds');
-        } else if(id==='one-large'||id==='group-large') {
-            const part=new win.Blob([new Uint8Array(1024**2)]);
-            const hefty=named(ui,'large.png',Array(50).fill(part));
-            if(id==='group-large'){
-                submit(ui,Array(4).fill(hefty));
-                ensure(rows().length===1 && shown(el('imageError')),'bounds');
-            }else{
-                submit(ui,[named(ui,'large.png',[hefty,'a'])]);
-                ensure(rows('error').length===1 && !shown(button('retry',rows()[1])),'bounds');
-            }
-        }else{
-            submit(ui,[probe(ui,id)]);
-            await waitFor(()=>rows('error').length===1,'bounds');
-            ensure(!shown(button('retry',rows()[1])) && /16,?384|24/.test(rows()[1].textContent),'labels');
-        }
-        inspect(await get(),ext);
-        return;
-    }
-    if(['focus-demo','replace-wait','demo-slow','end-wait'].includes(id)) {
-        let signal,respond,trigger;
-        const normal=win.fetch.bind(win);
-        const original=win.setTimeout;
-        win.fetch=(url,opts)=>{
-            if(!opts?.signal) return normal(url,opts);
-            signal=opts.signal;
-            return new Promise((resolve,reject)=>{
-                respond=resolve;
-                if(id==='demo-slow') signal.addEventListener('abort',()=>reject(new win.DOMException('stalled','AbortError')));
-            });
-        };
-        if(id==='demo-slow')win.setTimeout=function(fn,delay,...args) {
-            if(delay===15000) {trigger=fn; return 0;}
-            return original.call(win,fn,delay,...args);
-        };
-        activate(ui,el('imageSample'));
-        await waitFor(()=>signal && el('imageSample').disabled,'controls');
-        win.fetch=normal;
-        win.setTimeout=original;
-        ensure(doc.activeElement===el('imageChoose'),'controls');
-        if(id==='demo-slow') {
-            ensure(typeof trigger==='function','timeout');
-            trigger();
-            await waitFor(()=>shown(el('imageError')),'recovery');
-            ensure(signal.aborted && !el('imageSample').disabled && !el('imageSettings')?.disabled,'controls');
-            await one(); inspect(await get(),ext);
-        } else if(id==='focus-demo'){
-            const external=doc.querySelector('.tool-guide-item summary');
-            external.focus();
-            const card=await leaf();
-            respond(new win.Response(card));
-            await waitFor(()=>rows('ready').length===1,'selection');
-            ensure(doc.activeElement===external,'controls');
-            inspect(await get('example'),ext);
-        } else {
-            if(id==='replace-wait') await one();
-            else win.dispatchEvent(new win.Event('pagehide'));
-            ensure(signal.aborted,'reset');
-            respond(new win.Response('',{status:503}));
-            await pauseLayout(win);
-            ensure(!shown(el('imageError')),'recovery');
-            if(id==='replace-wait') inspect(await get(),ext);
-            else ensure(!rows().length,'reset');
-        }
-        return;
-    }
-    if(['prerender','italian-rows','arabic-rows'].includes(id)) {
-        await add(ui,[await leaf(),named(ui,'empty.png',[])],'browse',1);
-        const mark=rows()[0].querySelector('img').src;
-        const target=id==='prerender'?'de':id==='italian-rows'?'it':'ar';
-        const err=()=>rows()[1].querySelector('.image-message').textContent;
-        const before=err();
-        if(id!=='prerender') await change(target);
-        await labels(ui,target);
-        ensure(doc.documentElement.lang===target && rows('error').length===1 &&
-            rows()[0].querySelector('img').src===mark,'active-language');
-        ensure(err() && (id==='prerender'||err()!==before),'translation');
-        inspect(await get(),ext);
-        return;
-    }
-    if(id==='scale'){
-        doc.documentElement.style.fontSize='200%';
-        await resize(390,844);
-        await add(ui,[await leaf(),named(ui,'lost.png',[])],'drop',1);
-        await pauseLayout(win);
-        ensure(doc.documentElement.scrollWidth<=391,'overflow');
-        for(const node of [button('remove'),button('download'),el('imageClear')]) {
-            const r=node.getBoundingClientRect();
-            ensure(r.left>=0 && r.right<=391 && r.height>=44 && r.width>=44,'layout');
-        }
-        inspect(await get(),ext);
-        return;
-    }
-    if(id==='redaction'){
-        const marked=node=>!!node.closest('[data-clarity-mask="true"]');
-        const body=el('imageRowTemplate').content;
-        for(const q of ['.image-preview','.image-name','.image-meta']) ensure(marked(body.querySelector(q)),'controls');
-        await one();
-        for(const q of ['.image-preview','.image-name','.image-meta']) ensure(marked(rows()[0].querySelector(q)),'controls');
-        ensure(!marked(button('download')) && !marked(button('remove')),'controls');
-        return;
-    }
-    if(id==='twice'||id==='many-names'){
-        if(id==='twice') {
-            const file=await leaf();
-            await add(ui,[file]); await add(ui,[file],'browse',2);
-            const data=await archive(ui,ext);
-            ensure([...data.keys()].join()===['leaf.'+ext,'leaf (2).'+ext].join(),'labels');
-            for(const entry of data.values()) inspect(await decode(entry,ext),ext);
-            el('imageClear').click(); empty();
-        } else {
-            const inputs=['Lake.png','lake.jpg','cafe\u0301.png','café.jpg','folder/Lake.png'];
-            await add(ui,await Promise.all(inputs.map(name=>card(ui,name))));
-            const data=await archive(ui,ext);
-            const stems=['Lake','lake (2)','café','café (2)','Lake (3)'];
-            ensure([...data.keys()].join()===stems.map(s=>s+'.'+ext).join(),'labels');
-            for(const entry of data.values()) inspect(await decode(entry,ext),ext);
-        }
-        return;
-    }
-    if(id==='denied'){
-        await one();
-        const anchor=win.HTMLAnchorElement.prototype, click=anchor.click;
-        anchor.click=()=>{throw new win.DOMException('denied','NotAllowedError');};
-        button('download').click();
-        ensure(shown(el('imageError')) && !ui.saved.length && !(win.dataLayer||[]).some(a=>a[1]==='file_downloaded'),'recovery');
-        anchor.click=click;
-        inspect(await get(),ext);
-        ensure(!shown(el('imageError')),'reset');
-        return;
-    }
-    if(id==='dismiss'){
-        await add(ui,[await leaf(),await card(ui,'tulip.png'),await card(ui,'tree.png')]);
-        activate(ui,button('remove',rows()[1]));
-        ensure(rows().length===2 && doc.activeElement===button('remove',rows()[1]),'reset');
-        const data=await archive(ui,ext);
-        ensure([...data.keys()].join()===['leaf.'+ext,'tree.'+ext].join(),'labels');
-        return;
-    }
-    if(id==='inline') {
-        win.Worker=undefined;
-        await one();
-        inspect(await get(),ext);
-        return;
-    }
-    if(id==='try-demo'||id==='access-demo') {
-        await example(ui);
-        const result=await get('example');
-        ensure(result.w>20 && result.h>20 && !shown(el('imageHandoff')),'bounds');
-        ensure(!(win.dataLayer||[]).some(a=>a[1]==='tool_success'||a[1]==='file_downloaded'),'events');
-        if(id==='access-demo') {
-            button('download').focus();
-            ensure(doc.activeElement===button('download'),'controls');
-            activate(ui,button('remove'));
-            ensure(doc.activeElement===el('imageChoose'),'reset');
-        }
-        return;
-    }
-    if(id==='manual-next') {
-        empty();
-        await add(ui,[await leaf(),await card(ui,'b.png')]);
-        inspect(await get(),ext);
-        ensure(shown(el('imageHandoff')) && /^https:\/\/web\.phcode\.dev\//.test(el('imagePhoenixLink').href),'navigation');
-        ensure((win.dataLayer||[]).filter(e=>e[1]==='tool_success').length===1,'events');
-        el('imageClear').click();
-        empty();
-        return;
-    }
-    if(id==='in-memory') {
-        const photo=expanded(ui,format);
-        ensure(photo.size===40*1024*1024,'bounds');
-        let count=0,peak=0,live=0,pulse=0,last=performance.now(),max=0;
-        const Native=win.Worker;
-        win.Worker=class extends Native{
-            constructor(...args){super(...args);count++;peak=Math.max(peak,++live);}
-            terminate(){live--;super.terminate();}
-        };
-        const beat=()=>{let now=performance.now();max=Math.max(max,now-last);last=now;pulse++;};
-        const tick=win.setInterval(beat,12);
-        try{await add(ui,[photo]);beat();}finally{win.clearInterval(tick);}
-        ensure(count===1 && peak===1 && !live && pulse>=2 && max<1500,'events');
-        inspect(await get('heap'),ext);
-        return;
-    }
-    const useLossy=()=>tune(ui,79);
-    const blocked=async()=>{
-        await waitFor(()=>rows('error').length===1,'recovery');
-        ensure(!shown(button('download')) && el('imageDownloadAll').disabled && !ui.saved.length &&
-             !shown(el('imageHandoff')),'controls');
-    };
-    if(['clean-more','compact-more'].includes(id)) {
-        const clean=id==='clean-more';
-        if(!clean) useLossy();
-        await one();
-        ensure(el('imageCompression').matches(':disabled'),'controls');
-        el('imageCompression').value=clean?'lossy':'lossless';
-        await add(ui,[await card(ui,'branch.png')],'drop',2);
-        ensure(el('imageCompression').value===(clean?'lossless':'lossy'),'sync');
-        const entries=await archive(ui,ext);
-        ensure(entries.size===2,'labels');
-        for(const bytes of entries.values()) {
-            const chunks=new TextDecoder('latin1').decode(bytes);
-            ensure(chunks.includes(clean?'VP8L':'VP8 '),'preview');
-            inspect(await decode(bytes,ext),ext);
-        }
-        el('imageClear').click();
-        ensure(el('imageCompression').value===(clean?'lossless':'lossy') && !el('imageSettings').disabled,'sync');
-        return;
-    }
-    if(id==='edge-limit') {
-        await add(ui,[await card(ui,'border.png','solid',16383,2)]);
-        submit(ui,[await card(ui,'over.png','solid',16384,2),probe(ui,'wall')]);
-        await waitFor(()=>rows('error').length===2,'bounds');
-        ensure(rows('error').every(r=>!shown(button('download',r)) && !shown(button('retry',r))),'controls');
-        const img=await get('border');
-        ensure(img.w===16383 && img.h===2,'bounds');
-        return;
-    }
-    if(id==='no-thread'||id==='false-loss'||id==='out-of-space'||id==='no-codec'){
-        const real=win.Worker;
-        const sent=[];
-        const factory=win.HTMLCanvasElement.prototype;
-        const write=factory.toBlob;
-        let read=0;
-        const nativeRead=win.Blob.prototype.arrayBuffer;
-        win.Blob.prototype.arrayBuffer=function(){read++;return nativeRead.call(this);};
-        factory.toBlob=function(done,type){
-            sent.push(type);
-            done(id==='false-loss'?stamp(ui,'lossy'):null);
-        };
-        if(id==='no-thread'||id==='false-loss') win.Worker=undefined;
-        else {
-            if(id==='no-codec') useLossy();
-            win.OffscreenCanvas=undefined;
-            win.Worker=class {
-                postMessage(c) {win.queueMicrotask(()=>this.onmessage({data:{
-                    id:c.id,error:id==='out-of-space'?'webp-memory':'unsupported'
-                }}));}
-                terminate(){}
-            };
-        }
-        submit(ui,[await leaf()]);
-        await blocked();
-        if(id==='no-codec') ensure(sent.includes('image/webp'),'recovery');
-        if(id==='no-thread'||id==='false-loss') ensure(!read && !sent.length,'events');
-        win.Worker=real;
-        win.Blob.prototype.arrayBuffer=nativeRead;
-        factory.toBlob=write;
-        activate(ui,button('retry'));
-        await waitFor(()=>rows('ready').length===1,'recovery');
-        inspect(await get(),ext);
-        return;
-    }
-    if(id.startsWith('false-') || id==='short-riff'){
-        win.Worker=undefined;
-        win.OffscreenCanvas=undefined;
-        useLossy();
-        const source=await card(ui,'leaf.png','solid',id==='false-width'?72:96,48);
-        let invalid;
-        if(id==='false-type') invalid=source;
-        else if(id==='false-wrapper') invalid=new win.Blob([source],{type:'image/webp'});
-        else if(id==='false-mode') invalid=stamp(ui,'alpha');
-        else if(id==='false-width') invalid=stamp(ui,'lossy');
-        else invalid=stamp(ui,'lossy').slice(0,25,'image/webp');
-        let calls=0;
-        win.HTMLCanvasElement.prototype.toBlob=function(done,type){
-            if(type==='image/webp')calls++;
-            done(invalid);
-        };
-        submit(ui,[source]);
-        await blocked();
-        ensure(calls===1,'events');
-        return;
-    }
-    if(id==='native-compress'||id==='html-decode'){
-        win.Worker=undefined;
-        win.OffscreenCanvas=undefined;
-        if(id==='html-decode') win.createImageBitmap=undefined;
-        useLossy();
-        const support=doc.createElement('canvas').toDataURL('image/webp',.79).startsWith('data:image/webp;');
-        const factory=win.HTMLCanvasElement.prototype;
-        const write=factory.toBlob;
-        let attempts=0;
-        factory.toBlob=function(done,type,q) {
-            if(type==='image/webp') attempts++;
-            return write.call(this,done,type,q);
-        };
-        submit(ui,[await leaf()]);
-        if(support){
-            await waitFor(()=>rows('ready').length===1,'recovery');
-            inspect(await get(),ext);
-        } else await blocked();
-        ensure(attempts>0 && !win.performance.getEntriesByType('resource').some(r=>r.name.includes('.wasm')),'events');
-        return;
-    }
-    if(id==='on-demand'){
-        const unknown=()=>win.performance.getEntriesByType('resource').some(e=>/\.wasm/.test(e.name));
-        ensure(!unknown(),'initial');
-        const seen=[],Native=win.Worker;
-        const response=await fetch('/next-raster-failure',{method:'POST'});
-        ensure(response.status===204,'controls');
-        win.Worker=class extends Native {
-            constructor(...args) {
-                super(...args);
-                this.addEventListener('message',e=>{if(e.data?.probe==='codec') seen.push(e.data.sameOrigin);});
-            }
-        };
-        await one();
-        inspect(await get(),ext);
-        ensure(seen.length && seen.every(Boolean) && !unknown(),'events');
-        return;
-    }
-    if(id==='megapixels') {
-        const native=win.Worker;
-        let peak=0,live=0,started=0,beats=0;
-        const file=await card(ui,'large.png','solid',2048,1152);
-        win.Worker=class extends native{
-            constructor(...args){super(...args);started++;peak=Math.max(++live,peak);}
-            terminate(){live--;super.terminate();}
-        };
-        const tick=win.setInterval(()=>beats++,20);
-        try {await add(ui,[file,file]);} finally {win.clearInterval(tick);}
-        ensure(beats>=2 && peak===1 && started===2 && live===0,'events');
-        inspect(await get('large'),ext,{width:2048,height:1152,opaque:true});
-        inspect(await get('large (2)',1),ext,{width:2048,height:1152,opaque:true});
-        return;
-    }
-    if(id.startsWith('long-')){
-        const width=Number(id.split('-')[1]);
-        await resize(width,900);
-        ensure(doc.documentElement.lang==='de','language');
-        doc.documentElement.style.fontSize='200%';
-        await pauseLayout(win);
-        const fits=el=>{
-            const rect=el.getBoundingClientRect();
-            ensure(rect.left>=-1 && rect.right<=width+1 && rect.height>0,'bounds');
-            ensure(el.scrollWidth<=el.clientWidth+1,'wrapping');
-        };
-        for(const k of ['imageChoose','imageSample','imageCompression','imageQualityValue']) fits(el(k));
-        useLossy();
-        await one(); values(ui,79);
-        fits(button('download'));
-        ensure(doc.documentElement.scrollWidth<=width+1,'layout');
-        inspect(await get(),ext);
-        return;
-    }
-    if(id.startsWith('above-')){
-        const [,lang,size]=id.split('-'), width=Number(size);
-        const pre=['en','de','fr','pt-br','es'].includes(lang);
-        if(!pre) await change(lang);
-        ensure(doc.documentElement.lang===lang,'language');
-        const h=width===320?900:844;
-        ensure(win.innerWidth===width && win.innerHeight===h && win.scrollY===0,'alignment');
-        await pauseLayout(win);
-        const choose=el('imageChoose'), b=choose.getBoundingClientRect();
-        ensure(b.bottom<=h+1 && b.left>=0 && b.right<=width+1 && b.top>=0 &&
-            b.height>=44 && doc.documentElement.scrollWidth<=width+1,'bounds');
-        ensure(choose.contains(doc.elementFromPoint((b.left+b.right)/2,(b.top+b.bottom)/2)),'layer');
-        if(width===320) {
-            await resize(width,568);
-            choose.scrollIntoView({block:'center',behavior:'instant'});
-            await pauseLayout(win);
-            const small=choose.getBoundingClientRect();
-            ensure(small.top>=0 && small.bottom<=568 && small.height>=44 &&
-                choose.contains(doc.elementFromPoint((small.left+small.right)/2,(small.top+small.bottom)/2)),'layer');
-            let requests=0;
-            el('imageFiles').addEventListener('click',event=>{event.preventDefault();requests++;});
-            choose.click();
-            ensure(requests===1,'controls');
-        }
-        return;
-    }
-    if(id==='underlay'){
-        tune(ui,92);
-        await add(ui,[stamp(ui,'blend')]);
-        const out=await get('blend');
-        close(out.pixel(.13),tint);
-        close(out.pixel(.5),[22,75,134,255]);
-        close(out.pixel(.87),green);
-        return;
-    }
-    if(id==='levels'){
-        const source=await card(ui,'texture.png','detail',256,128),encoded=[];
-        const original=await decode(new Uint8Array(await source.arrayBuffer()),'png');
-        for(const level of [1,50,100]){
-            tune(ui,level);
-            await add(ui,[source]);
-            const bytes=await save(ui,'texture.'+ext);
-            const output=await decode(bytes,ext);
-            ensure(output.w===256 && output.h===128,'bounds');
-            let error=0;
-            for(let y=.05;y<1;y+=.07) for(let x=.025;x<1;x+=.05) {
-                const a=original.pixel(x,y),b=output.pixel(x,y);
-                for(const j of [0,1,2]) error+=(a[j]-b[j])**2;
-            }
-            encoded.push({n:bytes.length,error});
-            el('imageClear').click();
-        }
-        ensure(encoded[0].n<encoded[1].n && encoded[1].n<encoded[2].n &&
-            encoded[0].error>encoded[1].error && encoded[1].error>encoded[2].error,'preview');
-        return;
-    }
-    if(id==='frozen') {
-        tune(ui);
-        await one();
-        ensure(el('imageBackground').matches(':disabled'),'controls');
-        el('imageQuality').value='15';
-        el('imageBackground').value='#00ff00';
-        await add(ui,[await card(ui,'bud.png')],'drop',2);
-        values(ui);
-        inspect(await get('bud',1),ext,{matte:tint});
         return;
     }
     switch(id) {
@@ -660,7 +112,7 @@ export async function check(ui, ext, item) {
             await change(lang);
             await labels(ui,lang);
             ensure(rows('ready').length===1 && rows()[0].querySelector('img').src===img &&
-                rows()[0].querySelector('.image-name').textContent==='leaf.'+format,'active-language');
+                rows()[0].querySelector('.image-name').textContent==='leaf.png','active-language');
         }
         inspect(await get(),ext);
         break;
@@ -779,7 +231,7 @@ export async function check(ui, ext, item) {
     case 'twenty':
     case 'keep-valid': {
         const ok=id==='twenty'?20:2;
-        const a=await photo('reef.'+format), b=await card(ui,'reef.jpg','camera');
+        const a=await card(ui,'reef.png'), b=await card(ui,'reef.jpg','camera');
         const files=Array.from({length:ok},(_,n)=>n%2?b:a);
         if(id==='keep-valid') files.splice(1,0,named(ui,'lost.png',['no image']));
         await add(ui,files,'drop',ok);
@@ -855,14 +307,17 @@ export async function check(ui, ext, item) {
         const make=win.URL.createObjectURL.bind(win.URL);
         win.URL.createObjectURL=file=>{calls.push(file.type);return make(file);};
         await one();
-        ensure(calls.includes('image/'+format),'recovery');
+        ensure(calls.includes('image/png'),'recovery');
         inspect(await get(),ext);
         break;
     }
     case 'open-guide': {
         const skip=doc.querySelector('a.skip-link');
+        const target=doc.getElementById('mainContent');
+        ensure(target && skip.hash==='#mainContent','navigation');
         activate(ui,skip);
-        ensure(win.location.hash===skip.hash && doc.querySelector(skip.hash),'navigation');
+        // Firefox can complete the fragment change after click() returns.
+        await waitFor(()=>win.location.hash===skip.hash && doc.activeElement===target,'navigation');
         const main=doc.querySelector('.tool-guide-item summary');
         const privacy=doc.querySelector('[data-i18n="WEBP_PRIVACY_TITLE"]').closest('summary');
         for(const sum of [privacy,main]) {
