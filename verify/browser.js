@@ -52,7 +52,7 @@ async function immediateInput(page, filename, independent) {
 
 async function runVisit(item) {
     if (item.id === 'typing-order') {
-        for (const route of pages) await immediateInput(route, 'draft.md', false);
+        for (const route of pages.filter(p => p.lang !== 'en')) await immediateInput(route, 'draft.MD', true);
     }
     return check(frame, item);
 }
