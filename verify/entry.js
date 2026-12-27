@@ -1,91 +1,83 @@
-import {check, open, waiting, release} from './controls.js';
+import { pages } from './plan.js';
+import { uiFor, requireThat, until } from './controls.js';
 
-const fragments = {
-    'two-digits': ['code', '#12', '3456', '#123456'],
-    'start-over': ['code', '', '#FF00FF', '#FF00FF'],
-    'finish-rgb': ['triplet', 'rgb(33, ', '66, 99)', '#214263'],
-    'finish-hsl': ['hue', 'hsl(180, ', '100%, 50%)', '#00FFFF']
-};
+export async function visit(frame, page = pages[0], before) {
+    localStorage.removeItem('phcode-language');
+    const old = frame.contentDocument;
+    frame.width = 390;
+    frame.height = 840;
+    frame.src = page.path;
+    return ready(frame, old, page, before);
+}
+export async function ready(frame, old, page, before) {
+    await until(() => {
+        const doc = frame.contentDocument;
+        return doc && doc !== old && doc.location.pathname === page.path &&
+            doc.querySelector('footer') && doc.getElementById('hcClear');
+    }, 'navigation');
+    const ui = uiFor(frame);
+    if (before) await before(ui);
+    await until(() => ui.doc.readyState === 'complete' &&
+        !ui.get('hcExample').disabled, 'load-timeout');
+    requireThat(ui.doc.documentElement.lang.toLowerCase() === page.lang &&
+        ui.doc.querySelector('[rel=canonical]').href === 'https://phcode.dev'+(page.canonical || page.path), 'page-language');
+    return ui;
+}
+export const waitSlot = i => until(async () => (await fetch('/waiting/'+i)).ok, 'startup-timeout');
+export async function release(i) {
+    requireThat((await fetch('/resume/'+i)).ok, 'events');
+}
+export function state(ui, name) {
+    return until(() => ui.get('hcPanel').dataset.state === name, 'preview');
+}
 
-export async function start(frame, {id, step}) {
-    const moduleStage = step < 2;
-    const slot = moduleStage ? step * 2 : step + 2;
-    const ui = await open(frame, slot);
-    const {el, read, change, field, append, ready} = ui;
-    let verify;
-    try {
-        check(el('reset').disabled, 'controls');
-        if (moduleStage) {
-            change('code', '#CC3300');
-            if (step === 0) {
-                change('triplet', 'rgb(8, 16, 24)');
-                change('code', '#804000');
-            } else {
-                change('alpha', 0);
+export async function openEarly(frame, test) {
+    const red = '<section style="color:maroon">Aster</section>';
+    const blue = '<em style="color:navy">Heather</em>';
+    const { slot, order } = test;
+    const first = pages[0];
+    const route = slot === 0 ? { ...first, canonical:first.path, path:'/outage'+first.path } : first;
+    const ui = await visit(frame, route, async api => {
+        await waitSlot(slot);
+        try {
+            await until(() => Array.from(api.doc.querySelectorAll('link[rel=stylesheet]')).every(link => link.sheet));
+            requireThat(api.picker.labels[0].getBoundingClientRect().height >= 44, 'bounds');
+            requireThat(api.get('hcExample').disabled, 'controls');
+            for (const input of order) {
+                if (input === 'o') api.load(red, 'Aster.HTM');
+                else api.type(input === 't' ? blue : '');
             }
-            el('reset').click();
-            verify = () => {
-                check(read('code').toUpperCase() === (step === 0 ? '#804000' : '#CC330000'));
-                check(read('triplet') === (step === 0 ? 'rgb(128, 64, 0)' : 'rgba(204, 51, 0, 0)'));
-                check(Number(read('alpha')) === (step === 0 ? 100 : 0));
-            };
-        } else if (id === 'replace-code') {
-            const target = field('code');
-            const value = read('code');
-            target.select();
-            check(target.selectionEnd === value.length && target.selectionStart === 0, 'selection');
-            verify = () => {
-                check(read('code') === value && target.selectionStart === 0 && target.selectionEnd === value.length, 'selection');
-                append('code', '#00FF0000');
-                check(read('code') === '#00FF0000' && ui.ratio() === '1.00:1');
-                check(read('triplet') === 'rgba(0, 255, 0, 0)');
-            };
-        } else if (fragments[id]) {
-            const [name, first, rest, expected] = fragments[id];
-            change(name, first);
-            el(name).setSelectionRange(first.length, first.length);
-            verify = () => {
-                check(read(name) === first && el(name).selectionStart === first.length, 'selection');
-                check(el(name).getAttribute('aria-invalid') === 'true', 'initial');
-                append(name, rest);
-                check(read(name) === first + rest && read('code').toUpperCase() === expected);
-                check(!el(name).hasAttribute('aria-invalid'), 'recovery');
-                check(read('well').toUpperCase() === expected);
-            };
-        } else if (id === 'cursor-position') {
-            change('paper', '#bb');
-            change('code', '#00ccEE');
-            el('code').setSelectionRange(3, 5);
-            verify = () => {
-                check(read('code') === '#00ccEE' && el('code').selectionStart === 3 && el('code').selectionEnd === 5, 'selection');
-                check(read('paper') === '#bb' && el('paper').getAttribute('aria-invalid') === 'true');
-                append('code', '11');
-                check(read('triplet') === 'rgb(0, 17, 238)');
-                change('paper', '#FFFFFF');
-                check(!el('paper').hasAttribute('aria-invalid'), 'recovery');
-            };
-        } else {
-            const win = id === 'prefer-code' ? 'code' : 'triplet';
-            check(win === 'code' || id === 'prefer-triplet', 'initial');
-            const inputs = {code:'#FF0000', triplet:'rgb(0, 255, 0)'};
-            const lose = win === 'code' ? 'triplet' : 'code';
-            change(win, inputs[win]);
-            change(lose, inputs[lose]);
-            change('paper', '#000000');
-            change(win, inputs[win]);
-            verify = () => {
-                check(read('code') === (win === 'code' ? '#FF0000' : '#00FF00'));
-                check(read('triplet') === (win === 'code' ? 'rgb(255, 0, 0)' : inputs[win]));
-                check(read('paper') === '#000000' && ui.ratio() === (win === 'code' ? '5.25:1' : '15.30:1'));
-            };
+            requireThat(api.picker.files.length === Number(order.endsWith('o')), 'selection');
+        } finally { await release(slot); }
+        if (!slot) {
+            // The first visit also exercises losing both optional highlighting and
+            // the parser. Let either request arrive first.
+            await Promise.all([6,7].map(async id => { await waitSlot(id); await release(id); }));
+        } else if (test.id === 'entry-position') {
+            await waitSlot(9);
+            try {
+                await state(api, 'Changed');
+                requireThat(!api.input.hidden && api.input.value === red, 'initial');
+                requireThat(api.input.selectionStart === 0 && api.input.selectionEnd === 0, 'selection');
+            } finally { await release(9); }
         }
-    } finally {
-        await release(slot);
-        if (moduleStage) {
-            await waiting(slot + 1);
-            await release(slot + 1);
-        }
+    });
+    const opened = order.endsWith('o'), blank = order.endsWith('x');
+    await state(ui, slot === 0 ? 'Failed' : blank ? 'Ready' : 'Changed');
+    requireThat(ui.input.value === (opened ? red : blank ? '' : blue));
+    requireThat(ui.name.textContent === (opened ? 'Aster.HTM' : 'index.html'),'labels');
+    if (!slot || blank) {
+        requireThat(ui.get('hcCopy').disabled && ui.get('hcDownload').disabled, 'controls');
+    } else {
+        requireThat(ui.get('hcResult').value === (opened ? '<section>Aster</section>' : '<em>Heather</em>'));
     }
-    await ready();
-    verify();
+    if (test.id === 'entry-position') {
+        await until(() => ui.doc.querySelector('#hcSourceEditor .cm-content'));
+        ui.paste('Note ');
+        await until(() => ui.input.value !== red);
+        requireThat(ui.input.value === 'Note '+red, 'selection');
+        await state(ui, 'Changed');
+        requireThat(ui.get('hcResult').value === 'Note <section>Aster</section>', 'preview');
+    }
+    return ui;
 }
