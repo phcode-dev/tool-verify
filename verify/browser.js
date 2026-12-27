@@ -108,7 +108,8 @@ for (const item of cases) {
         clearTimeout(timer);
     }
     results.push({ id: item.id, status });
-    if (status === 'timeout') break;
+    // A failed case can leave a resource held. Report that failure before later checks wait on it.
+    if (status !== 'pass') break;
     if (results.length === 1 || results.length % 8 === 0 || results.length === cases.length) {
         await fetch('/progress/' + results.length);
     }
