@@ -1,165 +1,167 @@
-import { ensure, waitFor, pause, sample, spaced } from './controls.js';
+import { requireThat as ok, until } from './controls.js';
+import { visit, ready, rendered } from './entry.js';
+import { change } from './locales.js';
 import { pages } from './plan.js';
-import { openPage } from './locales.js';
 
-async function prepared(ui) {
-    ui.choose();
-    await ui.done();
-    ensure(ui.val('Input') === sample, 'selection');
-}
-function collapse(ui) {
-    ui.click('TreeTab');
-    const branch = ui.get('Tree').querySelector('details');
-    ensure(branch && branch.open, 'preview');
-    branch.querySelector('summary').click();
-    ensure(!branch.open && ui.get('Tree').textContent.includes('Ink & paper'), 'preview');
-    return branch;
-}
-function retained(ui, branch) {
-    ensure(!ui.get('Tree').hidden && ui.get('Tree').contains(branch) && !branch.open, 'reset');
-    ensure(ui.val('Input') === sample && ui.val('Indent') === '4' && ui.val('Output') === spaced(4), 'active-language');
-}
-
-export const journeys = {
-    async sample(ui) {
-        ui.click('ExampleBtn');
-        await waitFor(() => !ui.get('DownloadBtn').disabled);
-        ensure(ui.val('Output').includes('<title>Phoenix Notes</title>'), 'preview');
-        await ui.save('formatted.xml', ui.val('Output'));
-        for (const page of pages) {
-            const current = await openPage(ui.frame,page);
-            const questions = [...current.d.querySelectorAll('.tool-faq-item')];
-            ensure(questions.length === 8, 'labels');
-            for (const question of questions) {
-                if (!question.open) question.querySelector('summary').click();
-                ensure(question.open && question.querySelector('p')?.textContent.trim(), 'labels');
-            }
-            current.click('ExampleBtn');
-            await waitFor(() => current.val('Output').includes('Phoenix Notes'));
-        }
-    },
-    async spacing(ui) {
-        await prepared(ui);
-        const branch = collapse(ui);
-        ui.indent(4);
-        retained(ui,branch);
-        ui.click('CodeTab');
-        await ui.save('shelf.pack_formatted.xml',spaced(4));
-    },
-    async translate(ui) {
-        await prepared(ui);
-        ui.indent(4);
-        const branch = collapse(ui);
-        await ui.language('es');
-        const bundle = await (await fetch(pages[0].delays[5])).json();
-        await waitFor(() => ui.get('Status').textContent === bundle.strings.TOOL_XML_READY, 'translation');
-        retained(ui,branch);
-        ui.click('CodeTab');
-        await ui.save('shelf.pack_formatted.xml',spaced(4));
-    },
-    async navigate(ui) {
-        ui.d.querySelector('button.language-option[data-lang=es]').click();
-        await waitFor(() => {
-            const next = ui.frame.contentDocument;
-            return next && next !== ui.d && next.readyState === 'complete' &&
-                next.location.pathname === pages[1].path && next.documentElement.lang === 'es';
-        }, 'navigation');
-    },
-    async 'keep-good-file'(ui) {
-        await prepared(ui);
-        const broken = new Uint8Array([60,110,62,0xf5,60,47,110,62]);
-        for (const [content,name] of [
-            ['<z/>','book.txt'], ['f'.repeat(2097153)], [broken], ['<z></t>'], ['<!DOCTYPE box><box/>'], ['\n  ']
-        ]) {
-            ui.choose(content,'choose',name);
-            await waitFor(() => ui.get('Error').getClientRects().length && !ui.get('DownloadBtn').disabled, 'recovery');
-            ensure(ui.val('Input') === sample, 'selection');
-            await ui.save('shelf.pack_formatted.xml',spaced());
-        }
-        ui.choose('<done/>');
-        await ui.done('<done/>\n');
-    },
-    async 'copy-refused'(ui) {
-        await prepared(ui);
-        let denied = false, second = false;
-        Object.defineProperty(ui.w.navigator,'clipboard',{value:{
-            async writeText() { denied = true; throw Error('declined'); }
-        }});
-        ui.d.execCommand = action => { second = action === 'copy'; return false; };
-        ui.click('CopyBtn');
-        await waitFor(() => ui.d.querySelector('.visible[data-i18n=JSON_TREE_COPY_ERROR]'), 'copy');
-        ensure(denied && second && ui.get('OutputCode').getClientRects().length, 'copy');
-        await ui.save('shelf.pack_formatted.xml',spaced());
-        ui.click('ClearBtn');
-        ensure(!ui.d.querySelector('.visible[data-i18n=JSON_TREE_COPY_ERROR]'), 'reset');
-    },
-    async overtake(ui) {
-        for (const task of ['erase','type','file']) {
-            ui.click('ClearBtn');
-            await prepared(ui);
-            let release;
-            const slow = new ui.w.File(['<delayed/>'],'pending.xml');
-            const original = slow.arrayBuffer.bind(slow);
-            slow.arrayBuffer = () => new Promise(resolve => { release = () => resolve(original()); });
-            ui.choose(slow);
-            await waitFor(() => release && ui.get('DownloadBtn').disabled, 'initial');
-            if (task === 'erase') ui.click('ClearBtn');
-            else if (task === 'type') ui.write('<edited/>');
-            else ui.choose('<current/>');
-            release();
-            if (task === 'file') await ui.done('<current/>\n');
-            await pause(275);
-            ensure(ui.val('Input') === ({erase:'',type:'<edited/>',file:'<current/>'})[task], 'recovery');
-            if (task === 'erase') ensure(ui.get('DownloadBtn').disabled && !ui.val('Output'), 'reset');
-            // Shortening the input schedules a fresh automatic format.
-            if (task === 'type') {
-                await ui.done('<edited/>\n');
-                await ui.save('shelf.pack_formatted.xml', '<edited/>\n');
-            }
-        }
-    },
-    async roundtrip(ui) {
-        const value = 'em dash — '.repeat(34);
-        const raw = '<?xml version="1.0" encoding="UTF-8"?><?layout print?><s label="one&#10;two"><item>' +
-            value + '</item><text>North <b>and</b> South</text><blank> </blank><note><![CDATA[a<b]]></note></s>';
-        ui.choose(raw);
-        await waitFor(() => !ui.get('DownloadBtn').disabled);
-        for (const version of ['formatted','minified']) {
-            if (version === 'minified') ui.click('MinifyBtn');
-            const xml = await ui.save('shelf.pack_' + version + '.xml',ui.val('Output'));
-            ensure(xml.split('<?layout print?>').length === 2, 'sync');
-            const tree = new DOMParser().parseFromString(xml,'application/xml');
-            ensure(tree.documentElement.getAttribute('label') === 'one\ntwo', 'preview');
-            for (const [tag,expected] of Object.entries({item:value,text:'North and South',blank:' ',note:'a<b'})) {
-                ensure(tree.querySelector(tag)?.textContent === expected, 'preview');
-            }
-        }
-    },
-    async repair(ui) {
-        ui.choose('<incomplete>');
-        await waitFor(() => ui.get('Error').getClientRects().length, 'controls');
-        ensure(ui.val('Input') === '<incomplete>' && ui.get('DownloadBtn').disabled, 'reset');
-        ui.write('<good/>');
-        ui.click('FormatBtn');
-        await ui.done('<good/>\n');
-        ui.write('<good>');
-        ensure(ui.get('CopyBtn').disabled && ui.get('DownloadBtn').disabled, 'reset');
-        ui.click('ClearBtn');
-        await prepared(ui);
-    },
-    async landscape(ui) {
-        const raw = '<s>' + '<item>Sample</item>'.repeat(90) + '</s>';
-        ui.choose(raw);
-        await waitFor(() => !ui.get('DownloadBtn').disabled);
-        ui.click('TreeTab');
-        const tree = ui.get('Tree');
-        for (const [width,height] of [[844,390],[375,770]]) {
-            ui.frame.width = width;
-            ui.frame.height = height;
-            await waitFor(() => ui.w.innerWidth === width, 'layout');
-            ensure(ui.d.documentElement.scrollWidth <= width + 1 && !tree.hidden, 'layout');
-            tree.scrollTop = tree.scrollHeight;
-            ensure(tree.scrollTop > 0 && ui.get('CodeTab').getClientRects().length, 'overflow');
-        }
-    }
+const green = '<h1>Flora</h1>';
+const second = '<h1>Spring</h1>';
+const draw = async (ui,text) => {
+    await rendered(ui,text);
+    ok(ui.get('htmlPreview').getAttribute('sandbox') === '', 'preview');
 };
+function view(ui) {
+    const stub = ui.doc.createElement('template');
+    stub.innerHTML = ui.get('htmlPreview').srcdoc;
+    return stub.content;
+}
+function adjust(ui, value) {
+    const node = ui.get('previewWidthSelect');
+    node.value = value;
+    node.dispatchEvent(new ui.win.Event('change',{ bubbles:true }));
+}
+export async function task(ui,item) {
+    const { doc, win, frame, input, type, get, click, load, name } = ui;
+    const pane = get('htmlPreview');
+    const id = item.id;
+    if (id === 'pause-first') {
+        const toggle = get('livePreviewToggle');
+        ok(toggle.checked && !input.value, 'initial');
+        click('livePreviewToggle');
+        await change(ui, 'fr');
+        ok(!toggle.checked && !input.value, 'navigation');
+        const draft = '<p>Sea glass</p>';
+        type(draft);
+        await new Promise(resolve => setTimeout(resolve, 700));
+        ok(input.value === draft && !pane.srcdoc.includes('Sea glass'), 'preview');
+        click('previewTab');
+        click('refreshPreviewBtn');
+        await draw(ui, 'Sea glass');
+        ok(!toggle.checked && view(ui).querySelector('p')?.textContent === 'Sea glass', 'preview');
+        return ui.download('downloadHtmlBtn', 'phoenix-html-preview.html', draft);
+    }
+    if (item.kind) {
+        const part = '<p style="font-size:19px">Warm day</p>';
+        const text = item.wrap === 'page' ? '<!doctype html><html><head><title>Forest</title></head><body>'+part+'</body></html>' : part;
+        if (item.kind === 'step') click('livePreviewToggle');
+        if (item.method === 'open') load(text);
+        else type(text);
+        await until(() => input.value === text);
+        ok(name.textContent === (item.method === 'open' ? 'blue.html' : 'phoenix-html-preview.html'));
+        if (item.kind === 'step') {
+            ok(!pane.srcdoc.includes('Warm day') && !get('livePreviewToggle').checked);
+            click('previewTab');
+            click('refreshPreviewBtn');
+        }
+        await draw(ui,'Warm day');
+        const node = view(ui).querySelector('p');
+        ok(node?.textContent === 'Warm day' && node.style.fontSize === '19px','css');
+        return;
+    }
+    if (id === 'untouched') {
+        const page = pages.find(p => p.lang === 'fr');
+        await until(() => doc.querySelector('.language-option[data-lang=fr]'));
+        doc.querySelector('.language-option[data-lang=fr]').click();
+        const fresh = await ready(frame,doc,page);
+        ok(!fresh.input.value);
+        fresh.type(green);
+        return draw(fresh,'Flora');
+    }
+    if (id === 'wide-line') {
+        click('livePreviewToggle');
+        const big = '<b>'+'a'.repeat(1999993)+'</b>';
+        const style = () => win.getComputedStyle(input).whiteSpace;
+        load(big,'large.html');
+        await until(() => input.value.length === big.length);
+        ok(input.value === big && style() === 'pre' && name.textContent === 'large.html');
+        ok(input.selectionStart === 0 && input.selectionEnd === 0 && input.scrollLeft === 0 && input.scrollTop === 0);
+        load(green);
+        await until(() => input.value === green);
+        return ok(style() === 'pre-wrap' && name.textContent === 'blue.html','wrapping');
+    }
+    if (id === 'late-file') {
+        for (const edit of [second,'']) {
+            type(green);
+            const file = ui.data('<h1>Past</h1>');
+            const drop = new win.DragEvent('drop',{ bubbles:true, cancelable:true, dataTransfer:file });
+            ok(!doc.querySelector('.html-viewer-panel').dispatchEvent(drop),'events');
+            if (edit) type(edit);
+            else click('clearBtn');
+            await file.files[0].arrayBuffer();
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            ok(input.value === edit && name.textContent !== 'blue.html');
+        }
+        return;
+    }
+    if (id === 'anchors') {
+        type('<a href="https://example.test/path">Path</a><a href="#map">Map</a><p id="map">Hill</p>');
+        await draw(ui,'Hill');
+        for (const allow of [false,true]) {
+            if (allow) {
+                click('allowExternalToggle');
+                await until(() => pane.srcdoc.includes('frame-src https:'));
+            }
+            const [external,local] = view(ui).querySelectorAll('a');
+            ok(!external.hasAttribute('href') && external.getAttribute('aria-disabled') === 'true');
+            ok(local.getAttribute('href') === '#map');
+        }
+        return;
+    }
+    if (id === 'scripts') {
+        let events = 0;
+        win.addEventListener('message', e => {
+            if (e.source === pane.contentWindow && e.data === 'leaf-demo') events++;
+        });
+        type('<p>Leaves</p><script>parent.postMessage("leaf-demo","*")</script>');
+        await draw(ui,'Leaves');
+        ok(get('allowScriptsToggle').disabled && !events);
+        click('allowExternalToggle');
+        ok(!get('allowScriptsToggle').disabled && !events);
+        click('allowScriptsToggle');
+        await until(() => events > 0,'events');
+        ok(pane.getAttribute('sandbox') === 'allow-scripts');
+        const text = input.value;
+        click('allowExternalToggle');
+        await until(() => pane.getAttribute('sandbox') === '');
+        ok(!get('allowScriptsToggle').checked && get('allowScriptsToggle').disabled && input.value === text);
+        return;
+    }
+    load(green);
+    await draw(ui,'Flora');
+    if (id === 'translate') {
+        type(second);
+        await draw(ui,'Spring');
+        for (const lang of ['ar','es']) {
+            await change(ui,lang);
+            ok(input.value === second && name.textContent === 'blue.html');
+            await draw(ui,'Spring');
+        }
+        return ui.download('downloadHtmlBtn','blue.html',second);
+    }
+    if (id === 'undo') {
+        click('clearBtn');
+        ok(!input.value);
+        await change(ui,'es');
+        click('undoClearBtn');
+        ok(input.value === green && name.textContent === 'blue.html');
+        return draw(ui,'Flora');
+    }
+    if (id === 'encoding') {
+        for (const bytes of [[128,255,60],[0,60,0,62]]) {
+            load(new Uint8Array(bytes),'bad.html');
+            await until(() => get('fileError').textContent.includes('UTF-8'));
+            ok(input.value === green && name.textContent === 'blue.html');
+            await draw(ui,'Flora');
+            load(green);
+            await until(() => !get('fileError').classList.contains('visible'));
+        }
+        return;
+    }
+    ok(id === 'viewport');
+    click('previewTab');
+    for (const width of ['768','390']) {
+        adjust(ui,width);
+        await until(() => pane.style.width === width+'px', 'layout');
+        ok(input.value === green && name.textContent === 'blue.html');
+        await draw(ui,'Flora');
+    }
+}

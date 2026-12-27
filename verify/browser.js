@@ -1,37 +1,33 @@
-import { cases, pages } from './plan.js';
-import { welcome, basic, order, boot, messages } from './entry.js';
-import { convert } from './controls.js';
-import { journeys } from './journeys.js';
-import { openPage, locale } from './locales.js';
-
+import { cases, pages, checking } from './plan.js';
+import { until, requireThat } from './controls.js';
+import { opening, visit, state, rendered } from './entry.js';
+import { inspect } from './locales.js';
+import { task } from './journeys.js';
 const frame = document.querySelector('iframe');
-const start = { 'first-selection':welcome, 'plain-fields':basic, supersede:order, unready:boot, 'slow-messages':messages };
-let sample, session;
+let ui;
 async function check(item) {
-    if (start[item.id]) return start[item.id](frame);
-    if (item.entry) {
-        sample ??= await openPage(frame);
-        return convert(sample, item);
+    if (item.order) {
+        ui = await opening(frame, item);
+        return;
     }
-    sample = undefined;
-    // Keep the navigation and clipboard tests isolated. For edits and
-    // language changes exercise an existing session, including Clear.
-    if (['sample','navigate','copy-refused'].includes(item.id)) {
-        session = undefined;
-        return journeys[item.id](await openPage(frame));
+    if (item.locale) {
+        if (!ui) {
+            ui = await visit(frame);
+            ui.load(checking ? '<b id="x">Vine</b><i id="x">Rose</i>' : '<p>Flora</p>');
+            if (checking) await state(ui, 'Findings');
+            else await rendered(ui,'Flora');
+        }
+        return inspect(ui, item.locale);
     }
-    if (!session) session = await openPage(frame);
-    else {
-        if (session.d.documentElement.lang !== 'en') await session.language('en');
-        session.click('ClearBtn');
-        session.indent(2);
-        frame.width = 390;
-        frame.height = 850;
-        if (session.val('Input') || session.val('Output') || !session.get('DownloadBtn').disabled ||
-            session.get('CodeTab').getAttribute('aria-selected') !== 'true') throw Error('reset');
+    if (item.id === 'retry-check' || item.id === 'text-only') {
+        requireThat(ui,'initial');
+        return task(ui,item);
     }
-    if (item.code) return locale(session, item.code);
-    return journeys[item.id](session);
+    ui = null;
+    if (item.id === 'early-notice') return task({frame},item);
+    const current = await visit(frame,item.target);
+    if (checking) await until(() => current.doc.querySelector('.cm-content'),'initial');
+    return task(current,item);
 }
 
 // Visit only the first part of the published form. No module has started yet.
@@ -83,8 +79,8 @@ async function immediateInput(page, filename, independent) {
 }
 
 async function runVisit(item) {
-    if (item.id === 'supersede') {
-        for (const route of pages) await immediateInput(route, 'draft.xml', false);
+    if (item.id === 'before-file-edit') {
+        for (const route of pages) await immediateInput(route, 'draft.htm', false);
     }
     return check(item);
 }
@@ -104,6 +100,8 @@ for (const item of cases) {
     results.push({ id: item.id, status });
     // A failed case can leave a resource held. Report that failure before later checks wait on it.
     if (status !== 'pass') break;
-    if (results.length % 12 === 0) await fetch('/progress/' + results.length);
+    if (results.length === 1 || results.length % 8 === 0 || results.length === cases.length) {
+        await fetch('/progress/' + results.length);
+    }
 }
 await fetch('/done', { method: 'POST', body: JSON.stringify(results) });
