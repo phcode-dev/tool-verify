@@ -1,31 +1,24 @@
-export const slug = 'html-viewer';
-export const checking = slug === 'html-validator';
-const startup = ['file','edit','file-edit','file-erase','edit-file'];
-const delays = startup.map(() => '/assets/tool-html-viewer-B2e24HUg.js');
-if (checking) delays.push({ missing: '/assets/unused.js' }, { missing: '/assets/html-highlight-worker-B0cOuCMP.js' },
-    '/strings/translated/pages/tools/html-validator/es.json');
-export const pages = ['en','de','es','fr','pt-br'].map(lang => ({
-    lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + slug + '.html',
-    workers: ['/assets/html-highlight-worker-B0cOuCMP.js'], delays
+const worker = '/assets/image-converter-worker-DpWi-GIs.js';
+const imports = [
+    '/assets/image-converter-contract-CzL4jBrJ.js',
+    '/assets/canvas-png-pixels-DX2luBeY.js',
+    '/assets/__vite-browser-external-B9Vix4NB.js',
+    '/assets/pdf.image_decoders-DsBcdHEl.js',
+    '/assets/jpeg-icc-bZ1EYXfV.js'
+];
+export const pages = ['en', 'fr', 'de', 'pt-br', 'es'].map(lang => ({
+    lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + 'jpg-to-png.html',
+    workers: [worker, ...imports], workerImports: lang === 'en' ? { [worker]: imports } : undefined
 }));
-export const cases = startup.map((order,index) => ({ id:'before-'+order, order, index }));
-if (checking) {
-    cases.splice(1,0,{id:'retry-check'},{id:'text-only'});
-    cases.push({id:'early-notice'});
-}
-for (const wrap of ['page','piece']) {
-    for (const method of ['open','paste']) {
-        for (const kind of checking ? ['good','clash','nest','parent','repeated'] : ['live','step']) {
-            cases.push({ id:[wrap,method,kind].join('-'), wrap, method, kind });
-        }
-    }
-}
-const other = checking ? ['replace','twice','translate','seek','encoding','no-execution','size','to-preview',
-    'export','copy-denied','blank','focus','addresses','boundaries','limit-list'] :
-    ['translate','untouched','late-file','undo','wide-line','encoding','viewport','scripts','anchors'];
-for (const id of other) cases.push({ id });
-if (checking) {
-    for (const target of pages.slice(1)) cases.push({ id: 'to-preview-'+target.lang, target });
-}
-const languages = 'ar bg cs da de el en-gb es fa-ir fi fr gl hi hr hu id it ja ko lv ml nb nl pl pt-br pt-pt ro ru sk sr sv tr uk ur zh-cn zh-tw';
-for (const locale of languages.split(' ')) cases.push({ id:'lang-'+locale, locale });
+export const cases = [
+    ...pages.map(page => ({ id: 'example-' + page.lang, page })),
+    ...['browse', 'drop'].flatMap(method => ['jpg','jpeg','jfif'].map(ext => ({
+        id: method + '-' + ext, method, ext
+    }))),
+    ...['translated-buttons','keep-draft','short-display','deduplicate','interrupt','quantity',
+        'camera','camera-inline','calibration','calibration-inline','local-data','backup-writer'].map(id => ({ id }))
+];
+
+// The runner reads its ordered request holds from the first page.
+pages[0].delays = ['/strings/translated/pages/tools/jpg-to-png/es.json'];
+cases.unshift({ id: 'early-image' });
