@@ -1,102 +1,48 @@
 export const pages = [
   {
     "lang": "en",
-    "path": "/tools/markdown-to-pdf.html",
+    "path": "/tools/markdown-viewer.html",
     "workers": [
-      "/assets/markdown-print-photo-worker-wlnF3hO7.js",
       "/assets/markdown-render-worker-sL3XxES5.js"
     ],
-    "saveSlot": 6,
-    "dictionaries": [
-      "/strings/translated/pages/tools/markdown-to-pdf/en.json",
-      "/strings/translated/pages/tools/markdown-to-pdf/ar.json",
-      "/strings/translated/pages/tools/markdown-to-pdf/bg.json",
-      "/strings/translated/pages/tools/markdown-to-pdf/cs.json",
-      "/strings/translated/pages/tools/markdown-to-pdf/da.json",
-      "/strings/translated/pages/tools/markdown-to-pdf/de.json",
-      "/strings/translated/pages/tools/markdown-to-pdf/el.json",
-      "/strings/translated/pages/tools/markdown-to-pdf/en-gb.json",
-      "/strings/translated/pages/tools/markdown-to-pdf/es.json",
-      "/strings/translated/pages/tools/markdown-to-pdf/fa-ir.json",
-      "/strings/translated/pages/tools/markdown-to-pdf/fi.json",
-      "/strings/translated/pages/tools/markdown-to-pdf/fr.json",
-      "/strings/translated/pages/tools/markdown-to-pdf/gl.json",
-      "/strings/translated/pages/tools/markdown-to-pdf/hi.json",
-      "/strings/translated/pages/tools/markdown-to-pdf/hr.json",
-      "/strings/translated/pages/tools/markdown-to-pdf/hu.json",
-      "/strings/translated/pages/tools/markdown-to-pdf/id.json",
-      "/strings/translated/pages/tools/markdown-to-pdf/it.json",
-      "/strings/translated/pages/tools/markdown-to-pdf/ja.json",
-      "/strings/translated/pages/tools/markdown-to-pdf/ko.json",
-      "/strings/translated/pages/tools/markdown-to-pdf/lv.json",
-      "/strings/translated/pages/tools/markdown-to-pdf/ml.json",
-      "/strings/translated/pages/tools/markdown-to-pdf/nb.json",
-      "/strings/translated/pages/tools/markdown-to-pdf/nl.json",
-      "/strings/translated/pages/tools/markdown-to-pdf/pl.json",
-      "/strings/translated/pages/tools/markdown-to-pdf/pt-br.json",
-      "/strings/translated/pages/tools/markdown-to-pdf/pt-pt.json",
-      "/strings/translated/pages/tools/markdown-to-pdf/ro.json",
-      "/strings/translated/pages/tools/markdown-to-pdf/ru.json",
-      "/strings/translated/pages/tools/markdown-to-pdf/sk.json",
-      "/strings/translated/pages/tools/markdown-to-pdf/sr.json",
-      "/strings/translated/pages/tools/markdown-to-pdf/sv.json",
-      "/strings/translated/pages/tools/markdown-to-pdf/tr.json",
-      "/strings/translated/pages/tools/markdown-to-pdf/uk.json",
-      "/strings/translated/pages/tools/markdown-to-pdf/ur.json",
-      "/strings/translated/pages/tools/markdown-to-pdf/zh-cn.json",
-      "/strings/translated/pages/tools/markdown-to-pdf/zh-tw.json"
-    ],
-    "dictionarySlot": 7,
+    "dictionarySlot": 5,
     "delays": [
-      "/assets/tool-markdown-to-pdf-DdGToaro.js",
-      "/assets/tool-markdown-to-pdf-DdGToaro.js",
-      "/assets/tool-markdown-to-pdf-DdGToaro.js",
-      "/assets/tool-markdown-to-pdf-DdGToaro.js",
-      "/assets/tool-markdown-to-pdf-DdGToaro.js",
-      "/assets/tool-markdown-to-pdf-DdGToaro.js",
-      "/assets/markdown-pdf-file-BAJP7K_S.js",
-      "/strings/translated/pages/tools/markdown-to-pdf/es.json"
-    ],
-    "documentSamples": true,
-    "imageSamples": true
+      "/assets/tool-markdown-viewer-C_jSWGBA.js",
+      "/assets/tool-markdown-viewer-C_jSWGBA.js",
+      "/assets/tool-markdown-viewer-C_jSWGBA.js",
+      "/assets/tool-markdown-viewer-C_jSWGBA.js",
+      "/assets/tool-markdown-viewer-C_jSWGBA.js",
+      "/strings/translated/pages/tools/markdown-viewer/es.json"
+    ]
   },
   {
     "lang": "es",
-    "path": "/tools/es/markdown-to-pdf.html",
+    "path": "/tools/es/markdown-viewer.html",
     "workers": [
-      "/assets/markdown-print-photo-worker-wlnF3hO7.js",
       "/assets/markdown-render-worker-sL3XxES5.js"
     ]
   },
   {
     "lang": "fr",
-    "path": "/tools/fr/markdown-to-pdf.html",
+    "path": "/tools/fr/markdown-viewer.html",
     "workers": [
-      "/assets/markdown-print-photo-worker-wlnF3hO7.js",
       "/assets/markdown-render-worker-sL3XxES5.js"
     ]
   },
   {
     "lang": "de",
-    "path": "/tools/de/markdown-to-pdf.html",
-    "workers": [
-      "/assets/markdown-print-photo-worker-wlnF3hO7.js",
-      "/assets/markdown-render-worker-sL3XxES5.js"
-    ]
+    "path": "/tools/de/markdown-viewer.html",
+    "workers": []
   },
   {
     "lang": "pt-br",
-    "path": "/tools/pt-br/markdown-to-pdf.html",
+    "path": "/tools/pt-br/markdown-viewer.html",
     "workers": [
-      "/assets/markdown-print-photo-worker-wlnF3hO7.js",
       "/assets/markdown-render-worker-sL3XxES5.js"
     ]
   }
 ];
 export const cases = [
-  {
-    "id": "new-document-save"
-  },
   {
     "id": "pick-before-load"
   },
@@ -149,70 +95,58 @@ export const cases = [
     "id": "noninteractive"
   },
   {
-    "id": "print-settings"
+    "id": "read-a-file"
   },
   {
-    "id": "packaged-picture"
+    "id": "bad-encoding"
   },
   {
-    "id": "translation-content"
+    "id": "begin-empty"
   },
   {
-    "id": "letter-paper"
+    "id": "unavailable-badge"
   },
   {
-    "id": "a4-paper"
+    "id": "task-table"
   },
   {
-    "id": "visible-progress"
+    "id": "html-file"
   },
   {
-    "id": "size-and-export"
+    "id": "wide-print"
   },
   {
-    "id": "add-picture"
+    "id": "print-view"
   },
   {
-    "id": "picture-alone"
+    "id": "drop-notes"
   },
   {
-    "id": "repeat-path"
+    "id": "remember-position"
   },
   {
-    "id": "hidden-filename"
+    "id": "render-source"
   },
   {
-    "id": "original-pixels"
+    "id": "editor-history"
   },
   {
-    "id": "missing-picture"
+    "id": "math-notes"
   },
   {
-    "id": "refused-picture"
+    "id": "readme-preview"
   },
   {
-    "id": "slow-picture"
+    "id": "render-large-table"
   },
   {
-    "id": "printing-again"
+    "id": "only-document-content"
   },
   {
-    "id": "new-document"
+    "id": "read-only-html"
   },
   {
-    "id": "manual-break"
-  },
-  {
-    "id": "open-a-document"
-  },
-  {
-    "id": "queued-edit"
-  },
-  {
-    "id": "busy-render"
-  },
-  {
-    "id": "slow-file"
+    "id": "renderer-offline"
   },
   {
     "id": "reopen-md-note",
@@ -279,23 +213,7 @@ export const cases = [
   {
     "id": "buttons-1280",
     "width": 1280
-  },
-  {
-    "id": "save-de",
-    "locale": "de"
-  },
-  {
-    "id": "save-es",
-    "locale": "es"
-  },
-  {
-    "id": "save-fr",
-    "locale": "fr"
-  },
-  {
-    "id": "save-pt-br",
-    "locale": "pt-br"
   }
 ];
 
-cases.push({id:"late-illustration"});
+cases.push({id:"absent-illustration"});

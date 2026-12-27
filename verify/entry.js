@@ -12,29 +12,6 @@ export async function until(pred, code='sync', ms=23000) {
 }
 export const visible = node => !!node?.getClientRects().length;
 
-// The status read is safe to repeat. Do not repeat a release or a page action.
-export async function waitForHold(slot) {
-    let interrupted = false;
-    await until(async () => {
-        let response;
-        try {
-            response = await fetch('/waiting/' + slot);
-        } catch (error) {
-            if (!(error instanceof TypeError) || interrupted) throw Error('startup-timeout');
-            interrupted = true;
-            return false;
-        }
-        if (response.status === 409) return false;
-        expect(response.status === 204, 'initial');
-        return true;
-    }, 'startup-timeout');
-}
-
-export async function releaseHold(slot) {
-    const response = await fetch('/resume/' + slot).catch(() => null);
-    expect(response?.status === 204, 'load-timeout');
-}
-
 export function choose(doc, files, ready) {
     const w = doc.defaultView, input = doc.querySelector('#mdFile');
     const label = doc.getElementById('mdOpenBtn');
@@ -62,7 +39,7 @@ export async function visit({ page = pages[0], width=390, early, slot, options }
     frame.src = page.path;
     document.querySelector('iframe').replaceWith(frame);
     if (early) {
-        await waitForHold(slot);
+        await until(async () => (await fetch('/waiting/' + slot)).ok, 'startup-timeout');
         try {
             await until(() => {
                 const doc = frame.contentDocument;
@@ -71,7 +48,7 @@ export async function visit({ page = pages[0], width=390, early, slot, options }
             }, 'initial');
             await early(frame.contentDocument);
         } finally {
-            await releaseHold(slot);
+            expect((await fetch('/resume/' + slot)).ok, 'initial');
         }
     }
     await loaded;
