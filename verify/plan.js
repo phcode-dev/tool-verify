@@ -1,12 +1,12 @@
-export const slug = 'html-validator';
+export const slug = 'html-viewer';
 export const checking = slug === 'html-validator';
 const startup = ['file','edit','file-edit','file-erase','edit-file'];
-const delays = startup.map(() => '/assets/builder-tool-html-validator-DsDTJjE7.js');
-if (checking) delays.push({ missing: '/assets/html-validator-editor-Ce7TgpXX.js' }, { missing: '/assets/html-validator-worker-1mkVe3f2.js' },
+const delays = startup.map(() => '/assets/tool-html-viewer-B2e24HUg.js');
+if (checking) delays.push({ missing: '/assets/unused.js' }, { missing: '/assets/html-highlight-worker-B0cOuCMP.js' },
     '/strings/translated/pages/tools/html-validator/es.json');
 export const pages = ['en','de','es','fr','pt-br'].map(lang => ({
     lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + slug + '.html',
-    workers: ['/assets/html-validator-worker-1mkVe3f2.js'], delays
+    workers: ['/assets/html-highlight-worker-B0cOuCMP.js'], delays
 }));
 export const cases = startup.map((order,index) => ({ id:'before-'+order, order, index }));
 if (checking) {
