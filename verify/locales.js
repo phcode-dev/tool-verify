@@ -1,63 +1,75 @@
-import { capture, ensure, pauseLayout, save, readPng, shown, waitFor } from './controls.js';
+import { ensure, waitFor, view } from './controls.js';
+import { pages } from './plan.js';
 
-export async function start({ lang, path }) {
+export async function openPage(frame, page = pages[0]) {
     localStorage.removeItem('phcode-language');
-    const frame = document.querySelector('iframe');
-    frame.width = 1120;
-    frame.height = 870;
-    const arrived = new Promise(done => frame.addEventListener('load', done, { once: true }));
-    frame.src = path;
-    await arrived;
-    const win = frame.contentWindow, doc = win.document;
-    const el = id => doc.getElementById(id);
-    await waitFor(() => el('imageSample') && !el('imageSample').disabled &&
-        doc.querySelector('button[data-lang="es"]'), 'initial');
-    ensure(win.location.pathname === path && doc.documentElement.lang.toLowerCase() === lang, 'page-language');
-    await doc.fonts.ready;
-    const errors = [];
-    for (const type of ['unhandledrejection', 'error']) win.addEventListener(type, () => errors.push(type));
-    const rows = state => [...el('imageList').children].filter(row => !state || row.dataset.state === state);
-    const button = (name, row = rows()[0]) => row?.querySelector('[data-action="' + name + '"]');
-    async function resize(width, height) {
-        frame.width = width;
-        frame.height = height;
-        await pauseLayout(win);
-        await doc.fonts.ready;
-        win.scrollTo({ top: 0, behavior: 'instant' });
-        await pauseLayout(win);
-        ensure(win.innerWidth === width && win.innerHeight === height, 'layout');
-    }
-    async function change(language) {
-        const selector = [...doc.querySelectorAll('.language-selector-btn')].find(shown);
-        ensure(selector, 'language-menu');
-        selector.click();
-        const target = doc.querySelector('.language-selector.open [data-lang="' + language + '"]');
-        ensure(target, 'language-menu');
-        target.click();
-        await waitFor(() => doc.documentElement.lang.toLowerCase() === language, 'switch-timeout');
-        await doc.fonts.ready;
-        await pauseLayout(win);
-    }
-    return { doc, win, el, rows, button, change, resize, saved: capture(win), errors };
+    frame.width = 390;
+    frame.height = 850;
+    // The previous navigation can finish after we request the next page.
+    // Bind controls only to the new document at the requested path.
+    const previous = frame.contentDocument;
+    frame.src = page.path;
+    await waitFor(() => {
+        const current = frame.contentDocument;
+        return current && current !== previous && current.location.pathname === page.path &&
+            current.readyState === 'complete';
+    }, 'load-timeout');
+    const ui = view(frame);
+    await waitFor(ui.loaded, 'load-timeout');
+    ensure(ui.w.location.pathname === page.path && ui.d.documentElement.lang === page.lang, 'page-language');
+    ensure(ui.d.querySelector('link[rel=canonical]').href === 'https://phcode.dev' + page.path, 'labels');
+    return ui;
 }
 
-export async function labels(ui, lang) {
-    const response = await fetch('/strings/translated/pages/tools/jpg-to-png/' + lang + '.json');
+export async function locale(ui, code) {
+    const { d, get, hit, value } = ui;
+    ui.frame.width = 320;
+    const response = await fetch('/strings/translated/pages/tools/json-formatter/' + code + '.json');
     ensure(response.ok, 'translation');
-    const { strings } = await response.json();
-    const compare = (item, key) => ensure(strings[key] && item?.textContent.trim() === strings[key], 'labels');
-    compare(ui.doc.querySelector('h1'), 'TOOL_JPG_TO_PNG');
-    compare(ui.el('imageChoose'), 'WEBP_CHOOSE');
-    compare(ui.el('imageSample'), 'WEBP_SAMPLE');
-    compare(ui.button('download'), 'WEBP_DOWNLOAD');
+    const { dir, strings } = await response.json();
+    ui.choose('{"fruit":"apricot"}');
+    await ui.done('{\n  "fruit": "apricot"\n}');
+    await ui.language(code);
+    await waitFor(() => get('jsonStatus').textContent === strings.TOOL_JSON_FORMATTER_VALID, 'translation');
+    ensure(d.documentElement.dir === dir && get('jsonTreeTab').textContent === strings.JSON_TREE_TREE, 'labels');
+    const labels = d.querySelectorAll('.privacy-badge > [data-i18n^="TOOL_JSON_"], .tool-faq-item [data-i18n]');
+    ensure(labels.length === 13, 'labels');
+    for (const node of labels) {
+        const expected = strings[node.dataset.i18n];
+        ensure(expected && expected.trim() && expected === node.textContent, 'translation');
+    }
+    hit('jsonTreeTab');
+    await ui.search('apricot', '/fruit');
+    ensure(value('jsonInput') === '{"fruit":"apricot"}' && !get('jsonCopyPath').disabled, 'active-language');
+    await d.fonts.ready;
+    const panel = get('jsonTreePanel').getBoundingClientRect();
+    const bottom = d.querySelector('.json-selection').getBoundingClientRect().bottom;
+    ensure(bottom <= panel.bottom + 1 && get('jsonTree').clientHeight >= 98, 'layout');
+    const actions = ['jsonOpenBtn','jsonCodeTab','jsonTreeTab','formatBtn','validateBtn','minifyBtn','jsonCollapseBtn'];
+    for (const id of actions) {
+        const button = get(id), rect = button.getBoundingClientRect();
+        ensure(rect.height >= 44 && rect.width >= 44, 'bounds');
+        ensure(button.scrollWidth <= button.clientWidth + 1 && rect.left >= 0 &&
+            rect.right <= d.documentElement.clientWidth + 1, 'wrapping');
+    }
+    ensure(d.documentElement.scrollWidth <= d.documentElement.clientWidth + 1, 'overflow');
 }
 
-export async function example(ui, lang) {
-    ui.el('imageSample').click();
-    await waitFor(() => ui.rows('ready').length === 1, 'selection');
-    await labels(ui, lang);
-    ensure(!shown(ui.el('imageHandoff')), 'events');
-    const result = await readPng(await save(ui, 'example.png'));
-    ensure(result.width === 480 && result.height === 320, 'bounds');
-    ensure(result.color(.2, .2).join() !== result.color(.5, .5).join(), 'preview');
+export async function help(frame) {
+    for (const page of pages) {
+        const ui = await openPage(frame, page);
+        const rows = [...ui.d.querySelectorAll('.tool-faq-item')];
+        const graph = JSON.parse(ui.d.querySelector('script[type="application/ld+json"]').textContent)['@graph'];
+        const answers = graph.find(node => node['@type'] === 'FAQPage').mainEntity;
+        ensure(rows.length === 6 && answers.length === rows.length, 'labels');
+        for (const [index, row] of rows.entries()) {
+            row.querySelector('summary').click();
+            ensure(row.open && row.querySelector('p').textContent === answers[index].acceptedAnswer.text &&
+                row.querySelector('h3').textContent === answers[index].name, 'translation');
+        }
+        ui.choose('[ 4, "blue plum" ]');
+        await ui.done('[\n  4,\n  "blue plum"\n]');
+        ui.hit('minifyBtn');
+        await ui.done('[4,"blue plum"]');
+    }
 }

@@ -1,24 +1,25 @@
-const worker = '/assets/image-converter-worker-DpWi-GIs.js';
-const imports = [
-    '/assets/image-converter-contract-CzL4jBrJ.js',
-    '/assets/canvas-png-pixels-DX2luBeY.js',
-    '/assets/__vite-browser-external-B9Vix4NB.js',
-    '/assets/pdf.image_decoders-DsBcdHEl.js',
-    '/assets/jpeg-icc-bZ1EYXfV.js'
-];
-export const pages = ['en', 'fr', 'de', 'pt-br', 'es'].map(lang => ({
-    lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + 'jpg-to-png.html',
-    workers: [worker, ...imports], workerImports: lang === 'en' ? { [worker]: imports } : undefined
+const app = '/assets/tool-json-formatter-C26Wfkzu.js';
+const editor = '/assets/json-code-editor-CT8081VE.js';
+export const pages = ['en','es','fr','de','pt-br'].map(lang => ({
+    lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + 'json-formatter.html',
+    delays: [app, editor, app, app, app, '/strings/translated/pages/tools/json-formatter/es.json']
 }));
 export const cases = [
-    ...pages.map(page => ({ id: 'example-' + page.lang, page })),
-    ...['browse', 'drop'].flatMap(method => ['jpg','jpeg','jfif'].map(ext => ({
-        id: method + '-' + ext, method, ext
-    }))),
-    ...['translated-buttons','keep-draft','short-display','deduplicate','interrupt','quantity',
-        'camera','camera-inline','calibration','calibration-inline','local-data','backup-writer'].map(id => ({ id }))
+    { id:'welcome-file' }, { id:'plain-input' }, { id:'edit-order' }, { id:'early-actions' }
 ];
-
-// The runner reads its ordered request holds from the first page.
-pages[0].delays = ['/strings/translated/pages/tools/jpg-to-png/es.json'];
-cases.unshift({ id: 'early-image' });
+for (const entry of ['paste','choose','drop']) {
+    for (const action of ['pretty','check','compact']) {
+        for (const spacing of action === 'compact' ? ['2'] : ['2','3','4','tab']) {
+            cases.push({ id:[entry,action,spacing].join('-'), entry, action, spacing });
+        }
+    }
+}
+const steps = [
+    'view-boundary','keep-selection','translate-open','swivel','bad-import','read-settings',
+    'clear-start-over','path-ambiguity','save-exact','repair-typo','outside-window',
+    'depth-limit','worker-unavailable','copy-declined','key-navigation','help-and-files',
+    'data-boundary','load-denied','superseded','clean-navigation'
+];
+for (const id of steps) cases.push({ id });
+const languages = 'ar bg cs da de el en-gb es fa-ir fi fr gl hi hr hu id it ja ko lv ml nb nl pl pt-br pt-pt ro ru sk sr sv tr uk ur zh-cn zh-tw';
+for (const code of languages.split(' ')) cases.push({ id:'locale-' + code, code });

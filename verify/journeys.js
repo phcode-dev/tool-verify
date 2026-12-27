@@ -1,185 +1,289 @@
-import { add, archive, ensure, pauseLayout, readPng, save, shown, submit, waitFor } from './controls.js';
-import { picture, verifyPicture } from './entry.js';
-import { labels } from './locales.js';
+import { ensure, waitFor } from './controls.js';
+import { pages } from './plan.js';
 
-async function shortDisplay(ui) {
-    const { win, rows, el, button, resize } = ui;
-    for (const [width, height] of [[320,568],[844,390]]) {
-        await resize(width, height);
-        const sample = el('imageSample');
-        const bounds = sample.getBoundingClientRect();
-        ensure(bounds.top < height && bounds.bottom > 0, 'initial');
-        // A tap can start while the last few pixels are below the viewport.
-        if (bounds.bottom > height) win.scrollBy({ top: Math.ceil(bounds.bottom - height), behavior: 'instant' });
-        sample.click();
-        await waitFor(() => rows('ready').length === 1, 'selection');
-        await pauseLayout(win);
-        const primary = button('download').getBoundingClientRect();
-        ensure(primary.top >= 0 && primary.bottom <= height + 1 && primary.height >= 44, 'layout');
-        ensure(el('imageChoose').getBoundingClientRect().bottom > 0 && !shown(el('imageClear')), 'controls');
-        button('remove').click();
-        ensure(rows().length === 0 && ui.doc.activeElement === el('imageChoose'), 'reset');
-    }
-    await resize(844, 240);
-    ensure(el('imageChoose').getBoundingClientRect().top >= 240, 'initial');
-    await add(ui, [await picture(ui,'bay.jpg')]);
-    ensure(win.scrollY === 0, 'alignment');
+const basket = { bins: [{ item:'apple' }, { item:'apple' }], total:2 };
+const source = JSON.stringify(basket);
+const printed = pad => JSON.stringify(basket, null, pad);
+const frameTick = w => new Promise(done => w.requestAnimationFrame(() => w.requestAnimationFrame(done)));
+async function populated(ui) {
+    ui.choose(source);
+    await ui.done(printed(2));
+    ui.hit('jsonTreeTab');
+    await ui.search('apple', '/bins/0/item');
+    ui.hit('jsonSearchNext');
+    intact(ui);
 }
-
-async function translated(ui) {
-    await add(ui, [await picture(ui,'tree.jpg')]);
-    for (const lang of ['fr','pt-br','ml','ar']) {
-        await ui.change(lang);
-        await labels(ui, lang);
-        for (const width of [320, 390, 780]) {
-            await ui.resize(width, 650);
-            ensure(ui.doc.documentElement.scrollWidth <= width + 1, 'overflow');
-            for (const el of [ui.el('imageChoose'), ui.button('download'), ui.button('remove')]) {
-                const r = el.getBoundingClientRect();
-                ensure(r.left >= -1 && r.right <= width + 1 && r.height >= 44 && r.width >= 44, 'layout');
-                ensure(el.scrollWidth <= el.clientWidth + 1, 'wrapping');
-            }
-        }
-    }
+function intact(ui) {
+    ensure(ui.value('jsonInput') === source && ui.value('jsonSearch') === 'apple', 'selection');
+    ensure(ui.value('jsonPointer') === '/bins/1/item' && !ui.get('jsonCopyPath').disabled, 'selection');
 }
-
-async function keep(ui) {
-    await add(ui, [await picture(ui,'lake.morning.jfif', 7)]);
-    const src = ui.rows()[0].querySelector('img').src;
-    for (const lang of ['de','ar']) {
-        await ui.change(lang);
-        ensure(ui.rows('ready').length === 1 && ui.rows()[0].querySelector('img').src === src, 'active-language');
-        ensure(ui.rows()[0].querySelector('.image-name').textContent === 'lake.morning.jfif', 'labels');
-        ensure(ui.doc.documentElement.dir === (lang === 'ar' ? 'rtl' : 'ltr'), 'language');
-        await labels(ui, lang);
-    }
-    verifyPicture(await readPng(await save(ui, 'lake.morning.png')), 7);
-    ui.button('remove').click();
-    ensure(shown(ui.el('imageSample')), 'reset');
+async function resize(ui, width) {
+    ui.frame.width = width;
+    ui.frame.height = width > 700 ? 450 : 850;
+    await waitFor(() => Math.abs(ui.w.innerWidth - width) < 2, 'layout');
+    await frameTick(ui.w);
+    ensure(ui.d.documentElement.scrollWidth <= ui.d.documentElement.clientWidth + 1, 'overflow');
 }
-
-async function mix(ui) {
-    ui.el('imageSample').click();
-    await waitFor(() => ui.rows('ready').length === 1, 'selection');
-    const files = [await picture(ui, 'post.jpg', 5), new ui.win.File(['bad'], 'missing.jpg', { type:'image/jpeg' }),
-        await picture(ui, 'post.jfif', 4)];
-    await add(ui, files, 'drop', 2);
-    ensure(ui.rows('error').length === 1 && ui.rows().length === 3, 'recovery');
-    const saved = await archive(ui);
-    ensure(saved.size === 2, 'labels');
-    verifyPicture(await readPng(saved.get('post.png')), 5);
-    verifyPicture(await readPng(saved.get('post (2).png')), 4);
-    ui.el('imageClear').click();
-    ensure(ui.rows().length === 0 && shown(ui.el('imageSample')), 'reset');
+async function rejected(ui) {
+    await waitFor(() => ui.get('errorDisplay').getClientRects().length && ui.get('errorDisplay').textContent.trim(), 'recovery');
 }
-
-async function interrupt(ui) {
-    const { win, rows, el, button } = ui;
-    const Native = win.Worker;
-    let stopped = 0;
-    // Hold the first queued job in this frame until the visitor cancels.
-    win.Worker = class {
-        postMessage() {}
-        terminate() { stopped++; }
+function clipboard(ui) {
+    const observed = [];
+    Object.defineProperty(ui.w.navigator, 'clipboard', { configurable:true, value:{
+        async writeText(value) { observed.push(value); }
+    } });
+    return observed;
+}
+function readLater(ui) {
+    let resume;
+    const proto = ui.w.File.prototype, read = proto.arrayBuffer;
+    proto.arrayBuffer = function () {
+        proto.arrayBuffer = read;
+        const body = read.call(this);
+        return new Promise(resolve => { resume = () => resolve(body); });
     };
-    const files = [await picture(ui, 'sign.jpg', 2), await picture(ui, 'sign.jpeg', 6)];
-    submit(ui, files);
-    await waitFor(() => shown(el('imageCancel')) && rows('converting').length === 1, 'controls');
-    el('imageCancel').click();
-    await waitFor(() => rows('cancelled').length === 2 && stopped > 0, 'reset');
-    win.Worker = Native;
-    button('retry', rows()[1]).click();
-    await waitFor(() => rows('ready').length === 1, 'recovery');
-    ensure(rows('cancelled').length === 1, 'reset');
-    verifyPicture(await readPng(await save(ui, 'sign.png', button('download', rows()[1]))), 6);
-    button('retry', rows()[0]).click();
-    await waitFor(() => rows('ready').length === 2, 'recovery');
-    const result = await archive(ui);
-    verifyPicture(await readPng(result.get('sign.png')), 6);
-    verifyPicture(await readPng(result.get('sign (2).png')), 2);
-    el('imageClear').click();
-}
-
-async function quantity(ui) {
-    const file = await picture(ui, 'desk.jpg');
-    await add(ui, [file]);
-    submit(ui, Array.from({length:100}, (_, i) => new ui.win.File([file], i+'.jpg', {type:'image/jpeg'})));
-    await waitFor(() => ui.el('imageError').textContent.includes('100'), 'bounds');
-    ensure(ui.rows().length === 1, 'recovery');
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const at = bytes.findIndex((value,i) => value === 255 && [192,193,194].includes(bytes[i+1]));
-    ensure(at > 0, 'initial');
-    bytes.set([0x13,0x88,0x13,0x88], at + 5);
-    submit(ui, [new ui.win.File([bytes], 'dimensions.jpg', {type:'image/jpeg'})]);
-    await waitFor(() => ui.rows('error').length === 1, 'bounds');
-    verifyPicture(await readPng(await save(ui,'desk.png')), 1);
-}
-
-async function cameras(ui, inline) {
-    if (inline) { ui.win.Worker = undefined; ui.win.createImageBitmap = undefined; }
-    const batch = await Promise.all(Array.from({length:8}, (_,i) => picture(ui,'pose'+i+'.jpg',i+1)));
-    await add(ui,batch);
-    const shots = await archive(ui);
-    ensure(shots.size === 8, 'bounds');
-    for (let i=0;i<8;i++) verifyPicture(await readPng(shots.get('pose'+i+'.png')),i+1);
-}
-
-async function calibration(ui, inline) {
-    if (inline) ui.win.Worker = undefined;
-    await add(ui, [await picture(ui, 'screen.jpg',1,3), await picture(ui,'paper.jpg',1,4),
-        await picture(ui,'poster.jpg',6,4)]);
-    const outputs = await archive(ui);
-    ensure(outputs.size === 3, 'bounds');
-    for (const [name,w,h] of [['screen',64,32],['paper',32,16],['poster',16,32]]) {
-        const image = await readPng(outputs.get(name + '.png'));
-        ensure(image.width === w && image.height === h, 'bounds');
-        for (const x of [0.25,0.75]) for (const y of [0.25,0.75]) {
-            const gray = (w < h ? y : x) < .5 ? 0 : 255;
-            ensure(image.color(x,y).every(c => Math.abs(c-gray) <= 4), 'preview');
-        }
-    }
-}
-
-async function privacy(ui) {
-    const { win, doc } = ui;
-    const tag = 'frost-742', note = 'event-368';
-    const log = [];
-    const request = win.fetch.bind(win);
-    win.fetch = (url, opts) => {
-        log.push([url?.url || String(url), opts?.method, opts?.body]);
-        return request(url, opts);
-    };
-    await add(ui,[await picture(ui,tag+'.jpeg',2,0,note),await picture(ui,'dune.jpg')]);
-    const pixels = await save(ui, tag+'.png');
-    verifyPicture(await readPng(pixels),2);
-    const fields = ['#imageFiles','#imageStatus','#imageError','.image-details','.image-preview'];
-    for (const key of fields) {
-        const list = [...doc.querySelectorAll(key)];
-        ensure(list.length && list.every(el => el.closest('[data-clarity-mask="true"]')), 'controls');
-    }
-    const events = (win.dataLayer || []).map(item => Array.from(item)).filter(e => e[0] === 'event');
-    for (const name of ['tool_engaged','tool_success','file_downloaded']) {
-        ensure(events.filter(e => e[1] === name).length === 1, 'events');
-    }
-    const records = JSON.stringify([events,log,win.performance.getEntriesByType('resource').map(e=>e.name)]);
-    ensure(!records.includes(tag) && !records.includes(note) && !new TextDecoder().decode(pixels).includes(note), 'events');
-    ensure(log.every(([,method,body]) => (!method || method === 'GET') && !body), 'events');
-}
-
-async function backup(ui) {
-    const { win } = ui;
-    win.Worker = undefined;
-    win.OffscreenCanvas = undefined;
-    let attempts = 0;
-    win.HTMLCanvasElement.prototype.toBlob = function(done) { attempts++; done(null); };
-    await add(ui, [await picture(ui,'cloud.jpeg',8)]);
-    ensure(attempts >= 1, 'recovery');
-    verifyPicture(await readPng(await save(ui, 'cloud.png')),8);
+    ui.choose(source);
+    ensure(typeof resume === 'function' && ui.get('jsonWorkbench').getAttribute('aria-busy') === 'true', 'initial');
+    return resume;
 }
 
 export const journeys = {
-    'short-display':shortDisplay, 'translated-buttons':translated, 'keep-draft':keep, deduplicate:mix,
-    interrupt, quantity, camera:ui=>cameras(ui,false), 'camera-inline':ui=>cameras(ui,true),
-    calibration:ui=>calibration(ui,false), 'calibration-inline':ui=>calibration(ui,true),
-    'local-data':privacy, 'backup-writer':backup
+    async 'view-boundary'(ui) {
+        await populated(ui);
+        await ui.d.fonts.ready;
+        for (const width of [320, 390, 901]) {
+            await resize(ui, width);
+            const menu = ui.get('jsonIndent');
+            menu.scrollIntoView({ block:'center' });
+            await frameTick(ui.w);
+            const area = menu.getBoundingClientRect();
+            ensure(Math.min(area.width, area.height) >= 44, 'bounds');
+            ensure(menu.contains(ui.d.elementFromPoint(area.left + area.width / 2, Math.floor(area.top + 43))), 'bounds');
+            for (const key of ['Code','Tree']) {
+                const tab = ui.get('json' + key + 'Tab');
+                tab.scrollIntoView({ block:'center' });
+                await frameTick(ui.w);
+                const box = tab.getBoundingClientRect();
+                ensure(box.width >= 44 && box.height >= 44, 'bounds');
+                const target = ui.d.elementFromPoint(box.left + box.width / 2, Math.floor(box.top + 43));
+                ensure(tab.contains(target), 'bounds');
+                target.click();
+                ensure(tab.getAttribute('aria-selected') === 'true' && !ui.get(tab.getAttribute('aria-controls')).hidden, 'controls');
+                intact(ui);
+                await ui.done(printed(2));
+            }
+        }
+    },
+    async 'keep-selection'(ui) {
+        await populated(ui);
+        for (const indent of ['tab','3','2']) {
+            ui.set('jsonIndent', indent);
+            await ui.done(printed(indent === 'tab' ? '\t' : +indent));
+            ensure(!ui.get('jsonTreePanel').hidden, 'selection');
+            intact(ui);
+        }
+        const writes = clipboard(ui);
+        ui.hit('jsonCopyPath');
+        await waitFor(() => writes[0] === '/bins/1/item', 'copy');
+    },
+    async 'translate-open'(ui) {
+        await populated(ui);
+        ui.set('jsonIndent','4');
+        await ui.done(printed(4));
+        for (const code of ['es','ar','en']) {
+            await ui.language(code);
+            ensure(ui.w.location.pathname === pages[0].path && !ui.get('jsonTreePanel').hidden, 'navigation');
+            ensure(ui.value('jsonIndent') === '4', 'active-language');
+            intact(ui);
+            await ui.done(printed(4));
+        }
+        ui.hit('jsonSearchPrev');
+        ensure(ui.value('jsonPointer') === '/bins/0/item', 'selection');
+    },
+    async swivel(ui) {
+        const doc = { notes:'fruit'.repeat(550) };
+        ui.choose(JSON.stringify(doc));
+        await ui.done(JSON.stringify(doc, null, 2));
+        await ui.language('ar');
+        for (const width of [960, 320, 1024, 375]) {
+            await resize(ui, width);
+            for (const pane of ui.d.querySelectorAll('.json-cm .cm-scroller')) pane.scrollLeft = 80;
+            ui.hit('jsonTreeTab');
+            ensure(!ui.get('jsonTree').hidden && ui.value('jsonInput') === JSON.stringify(doc), 'layout');
+            ui.hit('jsonCodeTab');
+        }
+    },
+    async 'bad-import'(ui) {
+        await populated(ui);
+        ui.choose(null);
+        intact(ui);
+        ui.choose(new ui.w.Uint8Array([0xc3, 0x28]));
+        await rejected(ui);
+        ensure(ui.value('jsonOutput') === printed(2), 'recovery');
+        intact(ui);
+        ui.choose('true');
+        await ui.done('true');
+        ensure(ui.value('jsonPointer') === '', 'selection');
+    },
+    async 'read-settings'(ui) {
+        ui.choose('42');
+        await ui.done('42');
+        const finish = readLater(ui);
+        ui.set('jsonIndent','4');
+        finish();
+        await ui.done(printed(4));
+    },
+    async superseded(ui) {
+        const finish = readLater(ui);
+        ui.set('jsonIndent','3');
+        await ui.paste('[9]');
+        finish();
+        ui.hit('validateBtn');
+        await ui.done('[\n   9\n]');
+        ensure(ui.value('jsonInput') === '[9]');
+    },
+    async 'clear-start-over'(ui) {
+        await populated(ui);
+        let answers = 0;
+        ui.w.confirm = () => ++answers === 2;
+        ui.hit('jsonExampleBtn');
+        intact(ui);
+        ui.hit('jsonExampleBtn');
+        await waitFor(() => ui.value('jsonOutput').includes('9007199254740993'));
+        ensure(answers === 2, 'events');
+        ui.hit('clearBtn');
+        for (const id of ['jsonInput','jsonOutput','jsonPointer','jsonSearch']) ensure(!ui.value(id), 'reset');
+        ensure(ui.get('copyOutputBtn').disabled && ui.get('jsonDownloadBtn').disabled, 'reset');
+    },
+    async 'path-ambiguity'(ui) {
+        ui.choose('{"~/":8,"~/":9}');
+        await ui.done('{\n  "~/": 8,\n  "~/": 9\n}');
+        ui.hit('jsonTreeTab');
+        ui.d.querySelector('#jsonTree [role=treeitem]:last-child').click();
+        ensure(ui.get('jsonCopyPath').disabled && !ui.get('jsonDuplicate').hidden &&
+            ui.value('jsonPointer') === '/~0~1', 'selection');
+        const writes = clipboard(ui);
+        ui.hit('jsonCopyValue');
+        await waitFor(() => writes[0] === '9', 'copy');
+    },
+    async 'save-exact'(ui) {
+        const literal = '{"n":9007199254740997,"n":-0,"v":3.500e+3}';
+        await ui.paste(' ' + literal + ' ');
+        ui.hit('minifyBtn');
+        await ui.done(literal);
+        let bytes, filename;
+        const create = ui.w.URL.createObjectURL.bind(ui.w.URL);
+        ui.w.URL.createObjectURL = blob => { bytes = blob; return create(blob); };
+        ui.w.HTMLAnchorElement.prototype.click = function () { filename = this.download; };
+        ui.hit('jsonDownloadBtn');
+        ensure(filename === 'formatted.json' && await bytes.text() === literal, 'events');
+        const writes = clipboard(ui);
+        ui.hit('copyOutputBtn');
+        await waitFor(() => writes[0] === literal, 'copy');
+    },
+    async 'repair-typo'(ui) {
+        ui.choose('0');
+        await ui.done('0');
+        ui.choose('[1,]');
+        await rejected(ui);
+        ensure(/line 1, column [0-9]+/.test(ui.get('errorDisplay').textContent) && !ui.get('jsonStale').hidden, 'recovery');
+        ensure(ui.value('jsonOutput') === '0' && ui.get('jsonDownloadBtn').disabled && ui.get('copyOutputBtn').disabled);
+        ui.choose('[1]');
+        await ui.done('[\n  1\n]');
+        ensure(ui.get('jsonStale').hidden, 'recovery');
+    },
+    async 'outside-window'(ui) {
+        const doc = ['seed', ...Array(503).fill(false), 'seed'];
+        ui.choose(JSON.stringify(doc));
+        await ui.done(JSON.stringify(doc, null, 2));
+        ui.hit('jsonTreeTab');
+        await ui.search('seed', '/0');
+        ui.hit('jsonSearchNext');
+        ensure(ui.value('jsonPointer') === '/504' && !ui.get('jsonTreePrev').disabled, 'selection');
+        ui.hit('jsonSearchNext');
+        ensure(ui.value('jsonPointer') === '/0', 'selection');
+        await ui.language('ml');
+        for (const width of [768,320]) {
+            ui.frame.width = width;
+            await ui.d.fonts.ready;
+            const pager = ui.get('jsonTreePagination');
+            ensure(pager.clientWidth > 0 && pager.scrollWidth <= pager.clientWidth + 1, 'pager');
+            const panel = ui.get('jsonTreePanel').getBoundingClientRect();
+            ensure(ui.get('jsonPointerHint').getBoundingClientRect().bottom <= panel.bottom + 1, 'tree-size');
+            ui.hit('jsonTreeNext');
+            ensure(!ui.get('jsonTreePrev').disabled, 'next-page');
+            ui.hit('jsonTreePrev');
+            ensure(!ui.get('jsonTreeNext').disabled, 'previous-page');
+        }
+    },
+    async 'depth-limit'(ui) {
+        ui.choose(new ui.w.Uint8Array(2097153));
+        await rejected(ui);
+        ensure(ui.get('errorDisplay').textContent.includes('2 MiB'), 'recovery');
+        const wrap = count => '['.repeat(count) + '0' + ']'.repeat(count);
+        ui.choose(wrap(129));
+        await rejected(ui);
+        ensure(ui.get('errorDisplay').textContent.includes('128'), 'recovery');
+        ui.choose(wrap(128));
+        await ui.done(JSON.stringify(JSON.parse(wrap(128)), null, 2));
+    },
+    async 'worker-unavailable'(ui) {
+        let attempts = 0;
+        ui.w.Worker = class { constructor() { attempts++; throw Error(); } };
+        ui.choose(source);
+        await ui.done(printed(2));
+        ensure(attempts === 1, 'events');
+    },
+    async 'load-denied'(ui) {
+        let blocked = false;
+        ui.d.addEventListener('securitypolicyviolation', event => {
+            if (event.effectiveDirective === 'worker-src') blocked = true;
+        });
+        ui.choose(source);
+        await ui.done(printed(2));
+        await waitFor(() => blocked, 'events');
+        ui.choose('[false,]');
+        await rejected(ui);
+        ensure(ui.get('errorDisplay').textContent.includes('line 1') && ui.get('jsonDownloadBtn').disabled, 'recovery');
+    },
+    async 'copy-declined'(ui) {
+        ui.choose(source);
+        await ui.done(printed(2));
+        let denied = false, manual = false;
+        Object.defineProperty(ui.w.navigator,'clipboard',{value:{ async writeText() { denied = true; throw Error(); } }});
+        ui.d.execCommand = action => { manual = action === 'copy'; return false; };
+        ui.hit('copyOutputBtn');
+        await rejected(ui);
+        ensure(denied && manual && ui.get('errorDisplay').textContent.includes('manually'), 'copy');
+        ensure(!ui.get('jsonDownloadBtn').disabled && ui.value('jsonOutput') === printed(2), 'recovery');
+    },
+    async 'key-navigation'(ui) {
+        ui.choose(source);
+        await ui.done(printed(2));
+        for (const [key,from,to] of [['End','Code','Tree'],['Home','Tree','Code'],['ArrowRight','Code','Tree']]) {
+            const tab = name => ui.get('json' + name + 'Tab');
+            tab(from).focus();
+            tab(from).dispatchEvent(new ui.w.KeyboardEvent('keydown',{ key, bubbles:true, cancelable:true }));
+            ensure(tab(to) === ui.d.activeElement && tab(to).getAttribute('aria-selected') === 'true', 'navigation');
+            await ui.done(printed(2));
+        }
+    },
+    async 'data-boundary'(ui) {
+        ui.choose('{"fruit":"citrus-9601"}');
+        await ui.done('{\n  "fruit": "citrus-9601"\n}');
+        const events = [...ui.w.dataLayer].map(item => Array.from(item));
+        const urls = ui.w.performance.getEntriesByType('resource').map(entry => entry.name);
+        ensure(events.filter(x => x[1] === 'tool_success').length === 1, 'events');
+        ensure(!/orchard-731|citrus-9601/.test(JSON.stringify([events,urls,ui.w.location.href])), 'events');
+        for (const id of ['jsonInputCode','jsonOutputCode','jsonTree','jsonSearch','jsonFile','jsonPointer']) {
+            ensure(ui.get(id).closest('[data-clarity-mask=true]'), 'labels');
+        }
+    },
+    async 'clean-navigation'(ui) {
+        const loaded = new Promise(done => ui.frame.addEventListener('load', done, { once:true }));
+        ui.d.querySelector('button.language-option[data-lang=es]').click();
+        await loaded;
+        await waitFor(() => ui.frame.contentDocument.documentElement.lang === 'es', 'language');
+        ensure(ui.frame.contentWindow.location.pathname === '/tools/es/json-formatter.html','navigation');
+    }
 };
