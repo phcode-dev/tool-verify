@@ -1,90 +1,77 @@
-import { reviseAtLoad } from './entry.js';
-import { firstPick } from './entry.js';
+import { waitForHold } from './navigation.js';
 import { cases, pages } from './plan.js';
-import { openPage, convert } from './controls.js';
+import { start, example } from './locales.js';
+import { submit, waitFor, add, save, readPng, ensure } from './controls.js';
+import { picture, verifyPicture } from './entry.js';
 import { journeys } from './journeys.js';
-import { published, switchLanguage } from './locales.js';
 
-async function check(item) {
-    if (item.id === 'native-fields') return journeys[item.id]();
-    if (item.id === 'revise-at-load') return reviseAtLoad(document.querySelector('iframe'));
-    if (item.id === 'pending-picker') return firstPick(document.querySelector('iframe'));
-    if (item.id === 'translated-pages') return published();
-    const ui = await openPage();
-    if (item.via) return convert(ui, item);
-    if (item.id === 'change-language') return switchLanguage(ui);
-    return journeys[item.id](ui);
-}
 
-// Visit only the first part of the published form. No module has started yet.
-// The last edit may intentionally leave an empty draft.
-async function immediateInput(page, filename, independent) {
-    const response = await fetch(page.path);
-    if (!response.ok) throw Error('initial');
-    const raw = (await response.text()).split(/<main\b/i).at(1);
-    const file = /<input\b[^>]*\btype="file"[^>]*>/i.exec(raw);
-    const draft = /<textarea\b(?![^>]*\breadonly\b)[^>]*>[\s\S]*?<\/textarea>/i.exec(raw);
-    if (!draft || !file) throw Error('controls');
-    const last = token => token.index + token[0].length;
-    const fragment = raw.slice(Math.min(draft.index, file.index), Math.max(last(draft), last(file)));
-    if (/<(?:img|iframe|object|embed|link)\b|<script[^>]*\bsrc=/i.test(fragment)) throw Error('initial');
-    const target = document.createElement('iframe');
-    target.hidden = true;
-    document.body.append(target);
+// Select a synthetic image before the page's own translated labels arrive.
+// Keep the finished row and check it again after the page dictionary loads.
+async function earlyFile() {
+    const page = pages.find(p => p.lang === 'es');
+    const frame = document.querySelector('iframe');
+    const previous = frame.contentDocument;
+    localStorage.removeItem('phcode-language');
+    const opening = start(page);
+    await waitForHold(0, 20000);
+    let row;
     try {
-        const d = target.contentDocument, w = target.contentWindow;
-        d.open();
-        d.write('<!doctype html><body>' + fragment);
-        const box = d.querySelector('textarea:not([readonly])');
-        const open = d.querySelector('input[type=file]');
-        const pick = name => {
-            const selection = new w.DataTransfer();
-            selection.items.add(new w.File(['Orange'], name));
-            open.files = selection.files;
-            open.dispatchEvent(new w.Event('change', { bubbles: true }));
-            if (open.files[0]?.name !== name) throw Error('selection');
-        };
-        box.value = 'Apple';
-        for (const value of ['Pear', '']) {
-            pick(filename);
-            box.value = value;
-            box.dispatchEvent(new w.Event('input', { bubbles: true }));
-            if (open.files.length || box.value !== value) throw Error('selection');
-        }
-        if (independent) {
-            pick('letter.docx');
-            box.value = 'Apricot';
-            box.dispatchEvent(new w.Event('input', { bubbles: true }));
-            if (open.files[0]?.name !== 'letter.docx') throw Error('selection');
-        }
-        pick(filename);
-        d.close();
+        await waitFor(() => frame.contentDocument !== previous &&
+            frame.contentDocument?.querySelector('#imageChoose:enabled'), 'controls');
+        const doc = frame.contentDocument;
+        const ui = { win: doc.defaultView, el: id => doc.getElementById(id) };
+        ensure(!doc.querySelector('button.language-option'), 'initial');
+        submit(ui, [await picture(ui, 'forest.trail.jpg', 8)]);
+        await waitFor(() => (row = doc.querySelector('#imageList [data-state="ready"]')), 'selection');
+        ensure(!doc.querySelector('button.language-option'), 'initial');
     } finally {
-        target.remove();
+        ensure((await fetch('/resume/0')).status === 204, 'navigation');
     }
+    const ui = await opening;
+    ensure(ui.rows('ready')[0] === row, 'recovery');
+    const response = await fetch(pages[0].delays[0]);
+    ensure(response.ok, 'translation');
+    const words = (await response.json()).strings;
+    ensure(row.querySelector('.image-message').textContent === words.WEBP_READY, 'labels');
+    ensure(ui.el('imageStatus').textContent.trim() === words.WEBP_COMPLETE_ONE, 'labels');
+    ensure(ui.button('download', row).textContent.trim() === words.WEBP_DOWNLOAD, 'labels');
+    await verifyPicture(await readPng(await save(ui, 'forest.trail.png')), 8);
+    ensure(!ui.win.performance.getEntriesByType('resource').some(entry =>
+        /^\/strings\/translated\/(?!languages\.json)[a-z-]+\.json$/i.test(new URL(entry.name).pathname)), 'events');
+    ensure(!ui.errors.length, 'browser');
 }
 
-async function runVisit(item) {
-    if (item.id === 'revise-at-load') {
-        for (const route of pages) await immediateInput(route, 'draft.htm', false);
+async function exercise(item) {
+    if (item.id === 'early-image') return earlyFile();
+    const ui = await start(item.page || pages[0]);
+    if (item.page) await example(ui, item.page.lang);
+    else if (item.method) {
+        const name = 'summer.pier.' + item.ext;
+        const angle = item.method === 'browse' ? 8 : 6;
+        await add(ui, [await picture(ui, name, angle)], item.method);
+        await verifyPicture(await readPng(await save(ui, 'summer.pier.png')), angle);
+    } else {
+        await journeys[item.id](ui);
     }
-    return check(item);
+    ensure(!ui.errors.length, 'browser');
 }
 
-const results = [];
+const rows = [];
 for (const item of cases) {
     let timer, status = 'pass';
     try {
-        await Promise.race([runVisit(item), new Promise((_, reject) => {
-            timer = setTimeout(() => reject(Error('timeout')), item.id === 'cancel' ? 90000 : 30000);
+        await Promise.race([exercise(item), new Promise((_, reject) => {
+            timer = setTimeout(() => reject(Error('timeout')), 42000);
         })]);
     } catch (error) {
-        status = error?.name === 'CheckFailed' || error?.message === 'timeout' ? error.message : 'browser';
+        status = error?.message && error.message !== 'pass' ? error.message : 'browser';
     } finally {
         clearTimeout(timer);
     }
-    results.push({ id: item.id, status });
+    rows.push({ id: item.id, status });
     // A failed case can leave a resource held. Report that failure before later checks wait on it.
     if (status !== 'pass') break;
+    if (rows.length === 1 || rows.length % 5 === 0 || rows.length === cases.length) await fetch('/progress/' + rows.length);
 }
-await fetch('/done', { method: 'POST', body: JSON.stringify(results) });
+await fetch('/done', { method: 'POST', body: JSON.stringify(rows) });
