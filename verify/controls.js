@@ -1,72 +1,72 @@
-import { pages, slug } from './plan.js';
-
-export function check(condition, code = 'sync') {
-    if (!condition) throw new Error(code);
+export function requireThat(value, reason = 'sync') {
+    if (!value) throw Error(reason);
 }
-
-export async function until(condition, code = 'action-timeout') {
-    const limit = performance.now() + 12000;
+export async function until(condition, reason = 'action-timeout') {
+    const deadline = Date.now() + 15800;
     while (!await condition()) {
-        check(performance.now() < limit, code);
-        await new Promise(resolve => setTimeout(resolve, 36));
+        requireThat(Date.now() < deadline, reason);
+        await new Promise(resolve => setTimeout(resolve, 32));
     }
 }
-
-export const picker = slug === 'color-picker';
-const names = picker ? {
-    code:'colorPickerHexInput', triplet:'colorPickerRgbInput', hue:'colorPickerHslInput',
-    alpha:'colorPickerAlphaInput', paper:'colorPickerBackgroundInput', well:'colorPickerNativeInput',
-    ratio:'colorPickerContrastRatio', reset:'colorPickerResetBtn', feedback:'colorPickerStatus'
-} : {
-    code:'hexInput', triplet:'rgbInput', hue:'hslInput', alpha:'alphaInput',
-    paper:'contrastBackgroundInput', well:'hexNativeInput', ratio:'contrastRatio',
-    reset:'hexConverterResetBtn', feedback:'hexConverterStatus'
-};
-
-export async function open(frame, hold) {
-    localStorage.removeItem('phcode-language');
-    const old = frame.contentDocument;
-    frame.width = 360;
-    frame.height = 840;
-    frame.src = pages[0].path;
-    if (hold !== undefined) await waiting(hold);
-    await until(() => {
-        const doc = frame.contentDocument;
-        return doc && doc !== old && doc.location.pathname === pages[0].path && doc.getElementById(names.reset) &&
-               doc.getElementById(names.paper);
-    }, 'load-timeout');
+export function uiFor(frame) {
     const doc = frame.contentDocument;
-    const el = key => doc.getElementById(names[key]);
-    const read = key => el(key).value;
-    const notice = () => el('feedback').textContent.trim();
-    const ratio = () => el('ratio').textContent.trim();
-    const field = key => {
-        const node = el(key);
-        node.focus();
-        return node;
-    };
-    const dispatch = node => node.dispatchEvent(new doc.defaultView.Event('input', {bubbles:true}));
-    const change = (key, value) => {
-        const node = field(key);
-        node.value = value;
-        dispatch(node);
-    };
-    const append = (key, part) => {
-        const node = el(key);
-        check(doc.activeElement === node, 'selection');
-        node.setRangeText(part, node.selectionStart, node.selectionEnd, 'end');
-        dispatch(node);
-    };
-    const language = code => doc.querySelector('button.language-option[data-lang="' + code + '"]');
-    const ready = () => until(() => !el('reset').disabled && language('es') && doc.readyState === 'complete', 'load-timeout');
-    if (hold === undefined) await ready();
-    else check(el('reset').disabled, 'initial');
-    return {frame, doc, el, read, change, ratio, field, append, notice, ready, language};
-}
-
-export async function waiting(slot) {
-    await until(async () => (await fetch('/waiting/' + slot)).status === 204, 'startup-timeout');
-}
-export async function release(slot) {
-    check((await fetch('/resume/' + slot)).status === 204, 'initial');
+    const win = doc.defaultView;
+    const get = id => doc.getElementById(id);
+    const input = get('hcSource');
+    const picker = get('hcFile');
+    const name = get('hcSourceName');
+    function click(id) {
+        const target = get(id);
+        requireThat(target && !target.disabled, 'controls');
+        target.click();
+    }
+    function data(body, fileName = 'yard.html') {
+        const transfer = new win.DataTransfer();
+        transfer.items.add(new win.File([body], fileName, { type: 'text/html' }));
+        return transfer;
+    }
+    function load(body, fileName) {
+        picker.files = data(body, fileName).files;
+        picker.dispatchEvent(new win.Event('change', { bubbles: true }));
+    }
+    function type(body) {
+        requireThat(!input.disabled && !input.readOnly && !input.hidden, 'controls');
+        input.value = body;
+        input.dispatchEvent(new win.Event('input', { bubbles: true }));
+    }
+    function paste(text) {
+        const editor = doc.querySelector('#hcSourceEditor .cm-content');
+        requireThat(editor, 'controls');
+        editor.focus();
+        const transfer = new win.DataTransfer();
+        transfer.setData('text/plain', text);
+        const event = new win.ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: transfer });
+        // Some engines make a new data store for a synthetic clipboard event.
+        if (!event.clipboardData?.getData('text/plain')) event.clipboardData?.setData('text/plain', text);
+        requireThat(event.clipboardData?.getData('text/plain') === text, 'events');
+        requireThat(!editor.dispatchEvent(event), 'events');
+    }
+    // Keep downloads in memory and capture the bytes linked by the generated anchor.
+    async function download(id, expectedName, contents) {
+        const urls = new Map();
+        const create = win.URL.createObjectURL, link = win.HTMLAnchorElement.prototype;
+        const previous = link.click;
+        let result;
+        win.URL.createObjectURL = blob => {
+            const key = create.call(win.URL, blob);
+            urls.set(key, blob);
+            return key;
+        };
+        link.click = function () {
+            if (this.download) result = { bytes: urls.get(this.href), name: this.download };
+        };
+        try { click(id); }
+        finally {
+            link.click = previous;
+            win.URL.createObjectURL = create;
+        }
+        requireThat(result?.name === expectedName, 'labels');
+        requireThat(result.bytes && await result.bytes.text() === contents);
+    }
+    return { frame, doc, win, get, input, picker, name, click, data, load, type, paste, download };
 }
