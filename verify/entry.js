@@ -1,86 +1,51 @@
-import { waitForHold } from './navigation.js';
-import { pages } from './plan.js';
-import { controls, expect, until } from './controls.js';
-import { translated } from './locales.js';
+import { check, wait } from './controls.js';
 
-async function hold(slot, action) {
-    // The case already has a 30 second deadline. Confirm that the request
-    // reached the server before checking the controls behind the hold.
-    await waitForHold(slot, 25000);
+export function verifyExport(ui, count, kind) {
+    const palette=ui.read(), tiles=ui.items();
+    check(tiles.length===count && palette.kind===kind && palette.count===String(count));
+    const source=palette.data;
+    const json=kind==='css' ? null : JSON.parse(source);
+    if (kind==='tokens') check(json.palette.$type==='color');
+    const exported=kind==='css' ? new Map([...source.matchAll(/--palette-([a-z0-9-]+):\s*(#[0-9A-F]{6});/gi)].map(m=>[m[1],m[2]])) : json.palette;
+    check((kind==='css' ? exported.size : Object.keys(exported).length)===count*2+Number(kind==='tokens'));
+    tiles.forEach((item,i)=>{
+        const n=i+1;
+        for (const foreground of [true,false]) {
+            const tag=foreground ? 'on-' : '';
+            const key=tag+'color-'+n;
+            const value=item.dataset[foreground?'foreground':'color'];
+            check(/^#[0-9A-F]{6}$/i.test(value));
+            if (kind==='css') check(exported.get(key)===value,'css');
+            if (kind==='tailwind') check(exported[tag+n]===value);
+            if (kind==='tokens') {
+                const token=exported[key].$value;
+                check(token.hex===value && token.colorSpace==='srgb' && token.alpha===1);
+                check(token.components.length===3 && token.components.every((v,j)=> Math.round(v*255)===parseInt(value.slice(1+2*j,3+2*j),16)));
+            }
+        }
+    });
+}
+
+export async function fileFor(ui,kind) {
+    const win=ui.doc.defaultView;
+    const objects=new Map();
+    const create=win.URL.createObjectURL, link=win.HTMLAnchorElement.prototype, send=link.click;
+    let download;
     try {
-        await action();
+        win.URL.createObjectURL=function(data) {
+            const url=create.call(this,data);
+            objects.set(url,data);
+            return url;
+        };
+        link.click=function() {
+            download={file:this.download, body:objects.get(this.href)};
+        };
+        ui.by('DownloadBtn').click();
+        await wait(()=>download,'events');
+        check(download.file===(kind==='css'?'palette.css':'palette.'+kind+'.json'),'selection');
+        check((await download.body.text()).trim()===ui.read().data,'preview');
     } finally {
-        expect((await fetch('/resume/' + slot)).status === 204, 'navigation');
-    }
-}
-
-function blocked(ui) {
-    expect(ui.sample.disabled && ui.copy.disabled && ui.download.disabled && !ui.input.disabled &&
-        !ui.option.disabled && !ui.file.disabled, 'controls');
-}
-
-export async function entry(frame, { start, slot }) {
-    localStorage.removeItem('phcode-language');
-    const previous = frame.contentDocument;
-    const page = pages[start === 'menu' ? 1 : 0];
-    frame.width = 390;
-    frame.height = 844;
-    const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
-    frame.src = page.path;
-    let ui;
-    const source = 'Pier 11\nPier 2', ordered = 'Pier 2\nPier 11';
-    if (start === 'menu') await hold(1, async () => {
-        await until(() => frame.contentDocument !== previous && frame.contentDocument?.readyState === 'interactive' &&
-            frame.contentDocument?.getElementById('sortInput'), 'initial');
-        const sample = frame.contentDocument.getElementById('sortExample');
-        expect(sample.disabled, 'controls');
-    });
-    await hold(slot, async () => {
-        await until(() => frame.contentDocument !== previous &&
-            frame.contentDocument?.readyState !== 'loading' && frame.contentDocument?.getElementById('sortInput'), 'initial');
-        ui = controls(frame);
-        ui.masks();
-        if (start === 'menu') {
-            await until(() => !ui.sample.disabled, 'initial');
-            ui.edit(source);
-            const label = ui.doc.querySelector('[data-i18n="ALPHA_COPIED"]').textContent;
-            ui.copy.click();
-            await until(() => ui.status() === label && ui.writes[0] === ordered, 'copy');
-            const link = ui.doc.querySelector('a.language-option[hreflang="fr"]');
-            expect(link?.pathname === pages[4].path, 'navigation');
-            link.click();
-            return;
-        }
-        expect(ui.doc.readyState === 'interactive', 'initial');
-        blocked(ui);
-        ui.file.focus({ preventScroll: true });
-        expect(ui.doc.activeElement === ui.file, 'controls');
-        ui.pick('South.TXT', source);
-        expect(ui.file.files.length === 1 && !ui.input.value, 'initial');
-        if (start === 'typing') {
-            ui.edit('Loft\nTower');
-            ui.toggle();
-            expect(!ui.file.files.length && ui.option.value === 'desc' && !ui.output.value, 'initial');
-        }
-        blocked(ui);
-    });
-    await loaded;
-    expect(frame.contentDocument === ui.doc, 'navigation');
-    await translated(ui, start === 'menu' ? 'fr' : page.lang);
-    if (start === 'menu') {
-        ui.result(source, ordered);
-        expect(ui.status() === ui.words.ALPHA_COPIED, 'translation');
-        await ui.saved(ordered);
-        ui.edit('Gull');
-        expect(ui.status() === '', 'reset');
-    } else if (start === 'picker') {
-        await until(() => ui.input.value === source, 'initial');
-        ui.result(source, ordered);
-        await ui.saved(ordered, 'South_sorted.txt');
-        await ui.read('New.txt', 'Q\nK', 'Q\nK');
-        await ui.saved('K\nQ', 'New_sorted.txt');
-    } else {
-        ui.result('Loft\nTower', 'Tower\nLoft', 'desc');
-        await ui.both('Tower\nLoft');
+        win.URL.createObjectURL=create;
+        link.click=send;
     }
 }
