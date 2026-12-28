@@ -1,23 +1,31 @@
-export const slug = 'xml-formatter';
-const app = '/assets/tool-xml-formatter-BIIXloPu.js', editor = '/assets/xml-code-editor-xje8CliB.js';
-export const pages = ['en','es','de','pt-br','fr'].map(lang => ({
+export const slug = 'html-viewer';
+export const checking = slug === 'html-validator';
+const startup = ['file','edit','file-edit','file-erase','edit-file'];
+const delays = startup.map(() => '/assets/tool-html-viewer-DyelWzwL.js');
+if (checking) delays.push({ missing: '/assets/unused.js' }, { missing: '/assets/html-highlight-worker-B0cOuCMP.js' },
+    '/strings/translated/pages/tools/html-validator/es.json');
+export const pages = ['en','de','es','fr','pt-br'].map(lang => ({
     lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + slug + '.html',
-    delays: [app, editor, app, app, app, '/strings/translated/pages/tools/' + slug + '/es.json']
+    workers: ['/assets/html-highlight-worker-B0cOuCMP.js'], delays
 }));
-export const cases = [
-    { id:'first-selection' }, { id:'plain-fields' }, { id:'supersede' }, { id:'unready' },
-    { id:'slow-messages' }
-];
-for (const entry of ['paste','choose','drop']) {
-    for (const columns of [2,4]) {
-        for (const style of ['expand','reduce']) cases.push({
-            id: [entry, columns, style].join('-'), entry, columns, style
-        });
+export const cases = startup.map((order,index) => ({ id:'before-'+order, order, index }));
+if (checking) {
+    cases.splice(1,0,{id:'retry-check'},{id:'text-only'});
+    cases.push({id:'early-notice'});
+}
+for (const wrap of ['page','piece']) {
+    for (const method of ['open','paste']) {
+        for (const kind of checking ? ['good','clash','nest','parent','repeated'] : ['live','step']) {
+            cases.push({ id:[wrap,method,kind].join('-'), wrap, method, kind });
+        }
     }
 }
-for (const id of [
-    'sample','spacing','translate','navigate','keep-good-file','copy-refused','overtake',
-    'roundtrip','repair','landscape'
-]) cases.push({ id });
+const other = checking ? ['replace','twice','translate','seek','encoding','no-execution','size','to-preview',
+    'export','copy-denied','blank','focus','addresses','boundaries','limit-list'] :
+    ['translate','untouched','pause-first','late-file','undo','wide-line','encoding','viewport','scripts','anchors'];
+for (const id of other) cases.push({ id });
+if (checking) {
+    for (const target of pages.slice(1)) cases.push({ id: 'to-preview-'+target.lang, target });
+}
 const languages = 'ar bg cs da de el en-gb es fa-ir fi fr gl hi hr hu id it ja ko lv ml nb nl pl pt-br pt-pt ro ru sk sr sv tr uk ur zh-cn zh-tw';
-for (const code of languages.split(' ')) cases.push({ id:'locale-' + code, code });
+for (const locale of languages.split(' ')) cases.push({ id:'lang-'+locale, locale });
