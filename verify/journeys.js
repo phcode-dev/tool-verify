@@ -1,83 +1,50 @@
-import { check,wait } from './controls.js';
-import { verifyExport } from './entry.js';
+import { check } from './controls.js';
 
-export async function exercise(frame, ui, task) {
-    const { read,set,format,by,language,doc }=ui;
-    if (task==='default-route') {
-        doc.querySelector('button.language-option[data-lang=es]').click();
-        await wait(()=>frame.contentDocument!==doc && frame.contentDocument?.location.pathname==='/tools/es/color-palette-generator.html' &&
-            frame.contentDocument?.readyState==='complete' && frame.contentDocument?.documentElement?.lang==='es' &&
-            frame.contentDocument?.querySelector('#paletteSwatchGrid [data-color]'),'navigation');
-        return;
-    }
-    if (task==='photo-link') {
-        const link=doc.querySelector('details a[href="/tools/image-color-picker.html"]');
-        check(link && link.textContent.trim(),'navigation');
-        link.closest('details').open=true;
-        check(link.getClientRects().length,'layout');
-        return;
-    }
-    const start=read();
-    if (task==='finish-typing') {
-        set('BaseInput','#12','input');
-        await language('es');
-        check(read().user==='#12' && by('BaseInput').getAttribute('aria-invalid')==='true');
-        check(read().data===start.data && read().colors.join()===start.colors.join());
-        set('BaseInput','#123ABC','input');
-        await wait(()=>read().colors[0]==='#123ABC' && by('BaseInput').getAttribute('aria-invalid')!=='true');
-        return;
-    }
-    if (task==='change-export') {
-        format('tokens');
-        const before=read().data;
-        await language('fr');
-        check(read().user===start.user && read().data===before);
-        verifyExport(ui,start.colors.length,'tokens');
-        return;
-    }
-    set('BaseInput','#287596','input');
-    set('HarmonySelect','triadic');
-    if (task==='grow-shrink') {
-        let colors=[], copied;
-        Object.defineProperty(frame.contentWindow.navigator,'clipboard',{configurable:true,value:{
-            writeText:async hex=>{copied=hex;}
-        }});
-        for (const count of [12,3,6]) {
-            set('SizeSelect', count);
-            const after=read();
-            check(after.user==='#287596' && after.colors[0]===after.user && after.harmony==='triadic');
-            check(after.colors.slice(0,colors.length).every((c,i)=>c===colors[i]));
-            verifyExport(ui,count,'css');
-            colors=after.colors;
-            copied=null;
-            // Check the actual hit area as the new row appears. A direct
-            // button.click() can activate a button hidden by a transition.
-            const button = ui.items()[count - 1].querySelector('.palette-generator-swatch-copy');
-            button.scrollIntoView({block: 'center', inline: 'center', behavior: 'instant'});
-            const sample = () => {
-                const box = button.getBoundingClientRect();
-                const hit = doc.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-                check(hit && button.contains(hit), 'layout');
-                return hit;
-            };
-            await new Promise(resolve => frame.contentWindow.requestAnimationFrame(resolve));
-            sample();
-            await new Promise(resolve => frame.contentWindow.requestAnimationFrame(resolve));
-            sample().click();
-            await wait(()=>copied===colors[count-1],"copy");
-        }
-        return;
-    }
-    check(task==='change-language','initial');
-    set('SizeSelect',10);
-    format('tailwind');
-    verifyExport(ui,10,'tailwind');
-    const snapshot=read();
-    check(snapshot.user==='#287596' && snapshot.harmony==='triadic');
-    for (const lang of ['es','ar','de']) {
-        await language(lang);
-        await new Promise(resolve=>frame.contentWindow.requestAnimationFrame(resolve));
-        check(JSON.stringify(read())===JSON.stringify(snapshot),'sync');
-        verifyExport(ui,10,'tailwind');
+export function convert(ui, item) {
+    const dark = item.background === 'dark';
+    const transparent = item.opacity === 'zero';
+    const values = transparent
+        ? {code:'#0000FF00', triplet:'rgba(0, 0, 255, 0)', hue:'hsla(240, 100%, 50%, 0)'}
+        : {code:'#0000FF', triplet:'rgb(0, 0, 255)', hue:'hsl(240, 100%, 50%)'};
+    const comparison = dark ? '#000000' : '#FFFFFF';
+    const {change, read, el} = ui;
+    el('reset').click();
+    check(read('code').toUpperCase() === '#FF8C42', 'reset');
+    change('paper', comparison);
+    change(item.input, values[item.input]);
+    check(!el(item.input).hasAttribute('aria-invalid'));
+    for (const [field, expected] of Object.entries(values)) check(read(field) === expected);
+    check(read('well').toUpperCase() === '#0000FF');
+    check(Number(read('alpha')) === (transparent ? 0 : 100));
+    check(read('paper') === comparison);
+    // Pure blue has relative luminance 0.0722. A clear foreground matches the paper.
+    const ratio = transparent ? 1 : dark ? 0.1222 / 0.05 : 1.05 / 0.1222;
+    check(ui.ratio() === ratio.toFixed(2) + ':1', 'preview');
+}
+
+export function adjust(ui, id) {
+    const {change, read, ratio} = ui;
+    change('code', '#11223380');
+    change('paper', '#FFFFFF');
+    const solid = () => read('well').toLowerCase();
+    const state = () => [read('code'), read('triplet'), read('hue'), read('alpha')].join('|');
+    const initial = state(), contrast = ratio();
+    check(read('code') === '#11223380' && Number(read('alpha')) === 50.2);
+    if (id === 'fade-restore') {
+        change('alpha', 0);
+        check(solid() === '#112233' && read('paper') === '#FFFFFF');
+        check(read('code') === '#11223300' && ratio() === '1.00:1');
+        change('alpha', 50.2);
+        check(read('paper') === '#FFFFFF' && state() === initial && contrast === ratio());
+    } else if (id === 'compare-restore') {
+        change('paper', '#000000');
+        check(state() === initial && ratio() !== contrast);
+        change('paper', '#FFFFFF');
+        check(state() === initial && ratio() === contrast);
+    } else {
+        check(id === 'replace-hue');
+        change('well', '#556677');
+        check(read('code') === '#55667780' && read('triplet') === 'rgba(85, 102, 119, 0.502)');
+        check(Number(read('alpha')) === 50.2 && read('paper') === '#FFFFFF');
     }
 }
