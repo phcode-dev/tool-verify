@@ -351,6 +351,40 @@ export async function checkTask(ui,id) {
         }
         return;
     }
+    if (id === 'quick-repeat') {
+        const first = pane();
+        click('AutoRun');
+        edit('page','<p>Sketch two</p>');
+        edit('code','onmessage = ({data}) => { if (data === "next-page") location.assign("about:blank") }');
+        click('Run');
+        await phase('success');
+        const active = pane();
+        ok(active !== first && active.srcdoc.includes('Sketch two'), 'preview');
+        let rollback, retried = false;
+        const watch = new win.MutationObserver(() => {
+            if (get('Status').dataset.state !== 'error' || get('Notice').hidden) return;
+            watch.disconnect();
+            rollback = pane();
+            get('Run').click();
+            retried = true;
+        });
+        watch.observe(get('Status'), { attributes:true, attributeFilter:['data-state'] });
+        try {
+            active.contentWindow.postMessage('next-page','*');
+            await until(() => retried, 'navigation');
+        } finally {
+            watch.disconnect();
+        }
+        ok(rollback === first, 'preview');
+        await phase('success');
+        const fresh = pane();
+        ok(fresh !== first && fresh.srcdoc.includes('Sketch two') && get('Notice').hidden, 'preview');
+        ok(doc.querySelectorAll('.html-editor-preview-frame.is-visible').length === 1, 'preview');
+        fresh.contentWindow.postMessage('next-page','*');
+        await phase('error');
+        ok(!get('Notice').hidden && pane() === first, 'navigation');
+        return;
+    }
     if (id === 'stay') {
         await editPage('<p>Staying</p>');
         const prior = pane();

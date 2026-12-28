@@ -12,7 +12,7 @@ for (const auto of [true,false]) for (const source of ['page','theme','code']) {
 for (const id of [
     'switch-first', 'hold-code', 'result-page', 'download-fit', 'intro', 'continue-editing',
     'short-source', 'on-demand', 'line-number', 'inline-button', 'restrictions', 'local-form',
-    'notice', 'time-limit', 'stay', 'reload', 'keep-focus', 'field',
+    'notice', 'time-limit', 'stay', 'quick-repeat', 'reload', 'keep-focus', 'field',
     'bar-s', 'bar-m', 'bar-l', 'reveal-log', 'parse', 'unfinished-run',
     'suggest', 'small-panels', 'desktop-width', 'pocket-width', 'scroll-result', 'live-button',
     'keep-width', 'history', 'download-document',
