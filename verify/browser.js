@@ -1,14 +1,33 @@
-import { cases, pages } from './plan.js';
-import { visit } from './entry.js';
+import { cases, pages, checking } from './plan.js';
+import { until, requireThat } from './controls.js';
+import { opening, visit, state, rendered } from './entry.js';
 import { inspect } from './locales.js';
 import { task } from './journeys.js';
 const frame = document.querySelector('iframe');
-
+let ui;
 async function check(item) {
-    const ui = await visit(frame, item.pause);
-    if (Number.isInteger(item.pause)) return;
-    if (item.lang) return inspect(ui, item.lang);
-    await task(ui, item);
+    if (item.order) {
+        ui = await opening(frame, item);
+        return;
+    }
+    if (item.locale) {
+        if (!ui) {
+            ui = await visit(frame);
+            ui.load(checking ? '<b id="x">Vine</b><i id="x">Rose</i>' : '<p>Flora</p>');
+            if (checking) await state(ui, 'Findings');
+            else await rendered(ui,'Flora');
+        }
+        return inspect(ui, item.locale);
+    }
+    if (item.id === 'retry-check' || item.id === 'text-only') {
+        requireThat(ui,'initial');
+        return task(ui,item);
+    }
+    ui = null;
+    if (item.id === 'early-notice') return task({frame},item);
+    const current = await visit(frame,item.target);
+    if (checking) await until(() => current.doc.querySelector('.cm-content'),'initial');
+    return task(current,item);
 }
 
 // Visit only the first part of the published form. No module has started yet.
@@ -16,12 +35,7 @@ async function check(item) {
 async function immediateInput(page, filename, independent) {
     const response = await fetch(page.path);
     if (!response.ok) throw Error('initial');
-    const source = await response.text();
-    const rawTitle = /<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(source)?.[1];
-    if (!rawTitle) throw Error('labels');
-    const title = new DOMParser().parseFromString('<title>'+rawTitle+'</title>', 'text/html').title;
-    if (Array.from(title).length > 70 || !title.includes('HTML') || !title.endsWith('| Phoenix Code')) throw Error('labels');
-    const raw = source.split(/<main\b/i).at(1);
+    const raw = (await response.text()).split(/<main\b/i).at(1);
     const file = /<input\b[^>]*\btype="file"[^>]*>/i.exec(raw);
     const draft = /<textarea\b(?![^>]*\breadonly\b)[^>]*>[\s\S]*?<\/textarea>/i.exec(raw);
     if (!draft || !file) throw Error('controls');
@@ -65,8 +79,8 @@ async function immediateInput(page, filename, independent) {
 }
 
 async function runVisit(item) {
-    if (item.id === 'start-grid') {
-        for (const route of pages) await immediateInput(route, 'draft.csv', false);
+    if (item.id === 'before-file-edit') {
+        for (const route of pages) await immediateInput(route, 'draft.htm', false);
     }
     return check(item);
 }
