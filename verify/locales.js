@@ -1,45 +1,41 @@
-import { check, until, picker } from './controls.js';
-import { slug, pages } from './plan.js';
+import { slug } from './plan.js';
+import { requireThat, until } from './controls.js';
 
-async function changeLanguage(ui, code, message) {
-    const response = await fetch('/strings/translated/pages/tools/' + slug + '/' + code + '.json');
-    check(response.ok, 'translation');
-    const expected = (await response.json()).strings[(picker ? 'COLOR_PICKER_' : 'HEX_TO_RGB_') + message];
-    check(expected, 'labels');
-    const before = ui.notice();
-    ui.language(code).click();
-    await until(() => ui.doc.documentElement.lang === code && ui.notice() === expected, 'translation');
-    check(ui.frame.contentDocument === ui.doc && ui.notice() !== before, 'switch-language');
+export async function change(ui, code) {
+    const root = ui.doc.documentElement;
+    const item = '.language-option[data-lang="' + code + '"]';
+    await until(() => ui.doc.querySelector(item), 'language-menu');
+    ui.doc.querySelector(item).click();
+    const r = await fetch('/strings/translated/pages/tools/'+slug+'/'+code+'.json');
+    requireThat(r.ok, 'translation');
+    const { strings, dir } = await r.json();
+    const title = ui.doc.querySelector('main h1');
+    await until(() => root.lang.toLowerCase() === code && root.dir === dir &&
+        title.textContent.trim() === strings[title.dataset.i18n], 'active-language');
+    requireThat(ui.frame.contentDocument === ui.doc, 'navigation');
+    return strings;
 }
 
-export async function translate(ui, id) {
-    const {read, change, el, ratio} = ui;
-    if (id === 'route-unused') {
-        ui.language('es').click();
-        await until(() => {
-            const target = ui.frame.contentDocument;
-            return target && target !== ui.doc && target.location.pathname === pages[1].path &&
-                target.readyState === 'complete' && target.documentElement?.lang === 'es';
-        }, 'navigation');
-    } else if (id === 'help-recovery') {
-        const old = read('triplet');
-        change('code', '#1Q');
-        check(el('code').getAttribute('aria-invalid') === 'true');
-        await changeLanguage(ui, 'es', 'INVALID_HEX');
-        check(read('code') === '#1Q' && el('code').getAttribute('aria-invalid') === 'true' && read('triplet') === old);
-        change('code', '#800080');
-        check(read('triplet') === 'rgb(128, 0, 128)' && !el('code').hasAttribute('aria-invalid'), 'recovery');
-    } else {
-        check(id === 'keep-working' || id === 'paper-only');
-        if (id === 'keep-working') change('code', '#00FFFF00');
-        change('paper', '#101020');
-        const collect = () => [read('code'), read('paper'), read('triplet'), read('alpha'), ratio()].join('|');
-        const original = collect();
-        check(read('paper') === '#101020');
-        if (id === 'keep-working') check(el('alpha').valueAsNumber === 0 && ratio() === '1.00:1');
-        for (const code of ['es', 'en']) {
-            await changeLanguage(ui, code, 'STATUS_UPDATED');
-            check(collect() === original);
+export async function inspect(ui, code) {
+    const { input, name, doc, frame, get } = ui;
+    const original = input.value, before = get('hcResult').value;
+    const dictionary = await change(ui, code);
+    await doc.fonts.ready;
+    for (const width of [320,768,961,1230]) {
+        frame.width = width;
+        await until(() => Math.abs(doc.documentElement.clientWidth - width) < 27, 'layout');
+        const size = doc.documentElement.clientWidth;
+        requireThat(doc.documentElement.scrollWidth <= size+1,'overflow');
+        for (const el of [ui.picker.labels[0],get('hcClear'),get('hcShowResult'),get('hcDownload')]) {
+            const r = el.getBoundingClientRect();
+            if (!r.width && (el.id === 'hcShowResult' ? width >= 961 : el.id === 'hcDownload' && width <= 960)) continue;
+            requireThat(r.width >= 43.9 && r.height >= 43.9 && r.left >= -1 && r.right <= size+1, 'bounds');
+            requireThat(el.scrollWidth <= el.clientWidth+1,'wrapping');
+            const label = el.querySelector('span[data-i18n]');
+            requireThat(label.textContent.trim() === dictionary[label.dataset.i18n],'labels');
         }
     }
+    frame.width = 390;
+    requireThat(original && input.value === original && name.textContent === 'orchard.htm');
+    requireThat(before && get('hcResult').value === before && get('hcResultName').textContent === 'orchard_cleaned.html');
 }
