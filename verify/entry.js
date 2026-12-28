@@ -1,72 +1,103 @@
-import { pages, checking } from './plan.js';
-import { uiFor, requireThat, until } from './controls.js';
+import { ensure, waitFor, view } from './controls.js';
+import { pages } from './plan.js';
 
-export async function visit(frame, page = pages[0], before) {
+async function hold(frame, slot) {
     localStorage.removeItem('phcode-language');
-    localStorage.removeItem('phoenix-html-viewer-preview:v1');
-    const old = frame.contentDocument;
     frame.width = 390;
     frame.height = 840;
-    frame.src = page.path;
-    return ready(frame, old, page, before);
-}
-export async function ready(frame, old, page, before) {
-    await until(() => {
-        const doc = frame.contentDocument;
-        return doc && doc !== old && doc.location.pathname === page.path &&
-            doc.querySelector('footer') && doc.getElementById(checking ? 'hvClear' : 'clearBtn');
-    }, 'navigation');
-    const ui = uiFor(frame);
-    if (before) await before(ui);
-    await until(() => ui.doc.readyState === 'complete' &&
-        !ui.get(checking ? 'hvExample' : 'loadSampleBtn').disabled, 'load-timeout');
-    requireThat(ui.doc.documentElement.lang.toLowerCase() === page.lang &&
-        ui.doc.querySelector('[rel=canonical]').href === 'https://phcode.dev'+(page.canonical || page.path), 'page-language');
+    frame.src = pages[0].path;
+    await waitFor(async () => (await fetch('/waiting/' + slot)).status === 204, 'startup-timeout');
+    await waitFor(() => {
+        const d = frame.contentDocument;
+        return d?.readyState === 'interactive' && d.getElementById('jsonFile') &&
+            [...d.querySelectorAll('link[rel=stylesheet]')].every(node => node.sheet);
+    }, 'load-timeout');
+    const ui = view(frame);
+    await new Promise(resolve => ui.w.requestAnimationFrame(() => ui.w.requestAnimationFrame(resolve)));
     return ui;
 }
-export const waitSlot = i => until(async () => (await fetch('/waiting/'+i)).ok, 'startup-timeout');
-export async function release(i) {
-    requireThat((await fetch('/resume/'+i)).ok, 'events');
+async function resume(slot) {
+    ensure((await fetch('/resume/' + slot)).status === 204, 'initial');
 }
-export function state(ui, name) {
-    return until(() => ui.get('hvPanel').dataset.state === name, 'preview');
+
+export async function welcome(frame) {
+    const ui = await hold(frame, 0);
+    try {
+        ui.set('jsonInput', '0');
+        ui.choose('{"pears":3}');
+        ensure(ui.get('jsonFile').files.length === 1, 'initial');
+    } finally { await resume(0); }
+    await ui.done('{\n  "pears": 3\n}');
+    ensure(!ui.get('jsonFile').files.length && ui.value('jsonInput') === '{"pears":3}', 'selection');
 }
-export function rendered(ui, token) {
-    return until(() => ui.get('htmlPreview').srcdoc.includes(token) &&
-        !ui.get('previewViewport').hidden && !ui.get('phoenixEditorBtn').hidden, 'preview');
+
+export async function basic(frame) {
+    const ui = view(frame);
+    try {
+        await waitFor(async () => (await fetch('/waiting/1')).status === 204, 'startup-timeout');
+        ensure(ui.get('jsonInput').getClientRects().length && ui.get('jsonOutput').getClientRects().length, 'controls');
+        ui.set('jsonInput', '[ "berry pie", 8 ]');
+        ui.hit('minifyBtn');
+        await ui.done('["berry pie",8]');
+        ui.hit('clearBtn');
+        ui.choose('{"pears":3}');
+        await ui.done('{\n  "pears": 3\n}');
+    } finally { await resume(1); }
+    await waitFor(ui.loaded, 'load-timeout');
+    ensure(ui.value('jsonInput') === '{"pears":3}');
 }
-export async function opening(frame, item) {
-    const picked = checking ? '<p id="r">Red</p><p id="r">Rose</p>' : '<p>Lake view</p>';
-    const typed = '<p>Hillside</p>';
-    const { order, index } = item;
-    const lastFile = order === 'file' || order === 'edit-file';
-    const erased = order === 'file-erase';
-    const data = lastFile ? picked : erased ? '' : typed;
-    const first = pages[0];
-    const page = checking && index === 0 ? { ...first, path: '/outage'+first.path, canonical: first.path } : first;
-    const ui = await visit(frame, page, async api => {
-        await waitSlot(index);
+
+export async function order(frame) {
+    for (const slot of [2, 3]) {
+        const ui = await hold(frame, slot);
+        const text = slot === 2 ? '[0,]' : '';
         try {
-            // Firefox can finish parsing before the styles controlling the tap target arrive.
-            await until(() => [...api.doc.querySelectorAll('link[rel=stylesheet]')].every(link => link.sheet), 'load-timeout');
-            requireThat(api.get(checking ? 'hvExample' : 'loadSampleBtn').disabled, 'controls');
-            requireThat(api.picker.labels[0]?.getBoundingClientRect().height >= 44, 'bounds');
-            if (order.startsWith('file')) api.load(picked, 'Hill.HTM');
-            if (order !== 'file') api.type(typed);
-            if (erased) api.type('');
-            if (order === 'edit-file') api.load(picked, 'Hill.HTM');
-            requireThat(api.picker.files.length === Number(lastFile), 'selection');
-        } finally { await release(index); }
-        if (checking && index === 0) {
-            for (const slot of [5, 6]) { await waitSlot(slot); await release(slot); }
+            ui.choose('{"pears":3}');
+            ui.set('jsonInput', '2');
+            ui.set('jsonInput', text);
+            ui.set('jsonIndent', 'tab');
+            ensure(!ui.get('jsonFile').files.length, 'selection');
+        } finally { await resume(slot); }
+        await waitFor(ui.loaded, 'load-timeout');
+        ensure(ui.value('jsonInput') === text && !ui.value('jsonOutput') && ui.value('jsonIndent') === 'tab');
+    }
+}
+
+export async function boot(frame) {
+    const ui = await hold(frame, 4);
+    try {
+        const buttons = [...ui.d.querySelectorAll('#jsonWorkbench button')].filter(button => button.getClientRects().length);
+        ensure(buttons.length >= 8 && buttons.every(button => button.disabled), 'initial');
+    } finally { await resume(4); }
+    await waitFor(ui.loaded, 'load-timeout');
+    ui.hit('jsonExampleBtn');
+    await waitFor(() => ui.value('jsonOutput').includes('9007199254740993'));
+    ui.hit('clearBtn');
+    ensure(!ui.value('jsonInput') && !ui.value('jsonOutput'), 'reset');
+
+    // Begin with a prerendered page before its small dictionary arrives.
+    const spanish = pages.find(item => item.lang === 'es');
+    frame.src = spanish.path;
+    await waitFor(async () => (await fetch('/waiting/5')).status === 204, 'startup-timeout');
+    const pending = view(frame);
+    try {
+        await waitFor(() => pending.get('jsonWorkbench').hasAttribute('aria-busy'));
+        const help = [...pending.d.querySelectorAll('.tool-guide-row .tool-accordion-toggle')];
+        ensure(help.length === 2, 'controls');
+        for (const action of help) {
+            action.click();
+            ensure(!action.closest('.tool-guide-row').querySelector('details:not([open])'), 'controls');
         }
-    });
-    if (checking) {
-        await state(ui, index === 0 ? 'Failed' : erased ? 'Ready' : lastFile ? 'Findings' : 'Clean');
-        if (index) await until(() => ui.doc.querySelector('.cm-content'));
-    } else if (!erased) await rendered(ui, data);
-    await until(() => ui.input.value === data);
-    requireThat((ui.name.textContent === 'Hill.HTM') === lastFile, 'labels');
-    if (erased) requireThat(ui.get(checking ? 'hvDownload' : 'downloadHtmlBtn').disabled, 'controls');
-    return ui;
+        pending.choose('[7]');
+        await pending.done('[\n  7\n]');
+    } finally { await resume(5); }
+    await waitFor(pending.loaded, 'load-timeout');
+    const language = await fetch(pages[0].delays[5]).then(r => r.json());
+    ensure(pending.get('jsonStatus').textContent === language.strings.TOOL_JSON_FORMATTER_VALID, 'labels');
+    const resources = pending.w.performance.getEntriesByType('resource');
+    ensure(!resources.some(r => /^\/strings\/translated\/(en|es)\.json$/.test(new URL(r.name).pathname)), 'labels');
+    for (const action of pending.d.querySelectorAll('.tool-guide-row .tool-accordion-toggle')) {
+        ensure(action.title === language.strings.PRICING_FAQ_COLLAPSE_ALL && action.getAttribute('aria-label') === action.title &&
+            !action.closest('.tool-guide-row').querySelector('details:not([open])'), 'labels');
+    }
 }

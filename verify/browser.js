@@ -1,33 +1,42 @@
-import { cases, pages, checking } from './plan.js';
-import { until, requireThat } from './controls.js';
-import { opening, visit, state, rendered } from './entry.js';
-import { inspect } from './locales.js';
-import { task } from './journeys.js';
+import { cases, pages } from './plan.js';
+import { welcome, basic, order, boot } from './entry.js';
+import { convert } from './controls.js';
+import { journeys } from './journeys.js';
+import { openPage, locale, help } from './locales.js';
+
 const frame = document.querySelector('iframe');
-let ui;
+const start = { 'welcome-file':welcome, 'plain-input':basic, 'edit-order':order, 'early-actions':boot, 'help-and-files':help };
+let sample, session;
 async function check(item) {
-    if (item.order) {
-        ui = await opening(frame, item);
-        return;
+    if (start[item.id]) {
+        session = undefined;
+        return start[item.id](frame);
     }
-    if (item.locale) {
-        if (!ui) {
-            ui = await visit(frame);
-            ui.load(checking ? '<b id="x">Vine</b><i id="x">Rose</i>' : '<p>Flora</p>');
-            if (checking) await state(ui, 'Findings');
-            else await rendered(ui,'Flora');
-        }
-        return inspect(ui, item.locale);
+    if (item.entry) {
+        sample ??= await openPage(frame);
+        return convert(sample, item);
     }
-    if (item.id === 'retry-check' || item.id === 'text-only') {
-        requireThat(ui,'initial');
-        return task(ui,item);
+    sample = undefined;
+    // Keep cases that instrument browser APIs, count events or navigate
+    // isolated. Use Clear between ordinary edits and language changes.
+    if (['save-exact','worker-unavailable','load-denied','copy-declined',
+        'data-boundary','clean-navigation'].includes(item.id)) {
+        session = undefined;
+        return journeys[item.id](await openPage(frame));
     }
-    ui = null;
-    if (item.id === 'early-notice') return task({frame},item);
-    const current = await visit(frame,item.target);
-    if (checking) await until(() => current.doc.querySelector('.cm-content'),'initial');
-    return task(current,item);
+    if (!session) session = await openPage(frame);
+    else {
+        if (session.d.documentElement.lang !== 'en') await session.language('en');
+        session.hit('clearBtn');
+        session.hit('jsonCodeTab');
+        session.set('jsonIndent', '2');
+        frame.width = 390;
+        frame.height = 850;
+        if (['jsonInput','jsonOutput','jsonSearch','jsonPointer'].some(id => session.value(id)) ||
+            !session.get('jsonDownloadBtn').disabled || !session.get('jsonTreePanel').hidden) throw Error('reset');
+    }
+    if (item.code) return locale(session, item.code);
+    return journeys[item.id](session);
 }
 
 // Visit only the first part of the published form. No module has started yet.
@@ -79,8 +88,8 @@ async function immediateInput(page, filename, independent) {
 }
 
 async function runVisit(item) {
-    if (item.id === 'before-file-edit') {
-        for (const route of pages) await immediateInput(route, 'draft.htm', false);
+    if (item.id === 'edit-order') {
+        for (const route of pages) await immediateInput(route, 'draft.json', false);
     }
     return check(item);
 }
@@ -100,8 +109,6 @@ for (const item of cases) {
     results.push({ id: item.id, status });
     // A failed case can leave a resource held. Report that failure before later checks wait on it.
     if (status !== 'pass') break;
-    if (results.length === 1 || results.length % 8 === 0 || results.length === cases.length) {
-        await fetch('/progress/' + results.length);
-    }
+    if (results.length % 12 === 0) await fetch('/progress/' + results.length);
 }
 await fetch('/done', { method: 'POST', body: JSON.stringify(results) });

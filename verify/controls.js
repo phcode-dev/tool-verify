@@ -1,72 +1,97 @@
-export function requireThat(value, reason = 'sync') {
-    if (!value) throw Error(reason);
+export const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+export function ensure(valid, code = 'sync') {
+    if (!valid) throw Error(code);
 }
-export async function until(condition, reason = 'action-timeout') {
-    const deadline = Date.now() + 15800;
-    while (!await condition()) {
-        requireThat(Date.now() < deadline, reason);
-        await new Promise(resolve => setTimeout(resolve, 32));
+export async function waitFor(predicate, code = 'action-timeout') {
+    const until = performance.now() + 10500;
+    while (!await predicate()) {
+        ensure(performance.now() < until, code);
+        await pause(24);
     }
 }
-export function uiFor(frame) {
-    const doc = frame.contentDocument;
-    const win = doc.defaultView;
-    const get = id => doc.getElementById(id);
-    const input = get('hvInput') || get('htmlInput');
-    const picker = get('hvFile') || get('htmlFileInput');
-    const name = get('hvName') || get('sourceFilename');
-    function click(id) {
-        const target = get(id);
-        requireThat(target && !target.disabled, 'controls');
-        target.click();
-    }
-    function data(body, fileName = 'blue.html') {
-        const transfer = new win.DataTransfer();
-        transfer.items.add(new win.File([body], fileName, { type: 'text/html' }));
-        return transfer;
-    }
-    function load(body, fileName) {
-        picker.files = data(body, fileName).files;
-        picker.dispatchEvent(new win.Event('change', { bubbles: true }));
-    }
-    function type(body) {
-        requireThat(!input.disabled && !input.readOnly && !input.hidden, 'controls');
-        input.value = body;
-        input.dispatchEvent(new win.Event('input', { bubbles: true }));
-    }
-    function paste(text) {
-        const editor = doc.querySelector('.cm-content');
-        requireThat(editor, 'controls');
-        editor.focus();
-        const transfer = new win.DataTransfer();
-        transfer.setData('text/plain', text);
-        const event = new win.ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: transfer });
-        // Some engines make a new data store for a synthetic clipboard event.
-        if (!event.clipboardData?.getData('text/plain')) event.clipboardData?.setData('text/plain', text);
-        requireThat(event.clipboardData?.getData('text/plain') === text, 'events');
-        requireThat(!editor.dispatchEvent(event), 'events');
-    }
-    // Keep downloads in memory and capture the bytes linked by the generated anchor.
-    async function download(id, expectedName, contents) {
-        const urls = new Map();
-        const create = win.URL.createObjectURL, link = win.HTMLAnchorElement.prototype;
-        const previous = link.click;
-        let result;
-        win.URL.createObjectURL = blob => {
-            const key = create.call(win.URL, blob);
-            urls.set(key, blob);
-            return key;
-        };
-        link.click = function () {
-            if (this.download) result = { bytes: urls.get(this.href), name: this.download };
-        };
-        try { click(id); }
-        finally {
-            link.click = previous;
-            win.URL.createObjectURL = create;
+
+export function view(frame) {
+    const d = frame.contentDocument, w = d.defaultView;
+    const get = id => d.getElementById(id);
+    const value = id => get(id).value;
+    const hit = id => {
+        const el = get(id);
+        ensure(el && !el.disabled && el.getClientRects().length, 'controls');
+        el.click();
+    };
+    const event = (id, name) => get(id).dispatchEvent(new w.Event(name, { bubbles:true }));
+    const set = (id, value) => {
+        get(id).value = value;
+        event(id, id === 'jsonIndent' ? 'change' : 'input');
+    };
+    const choose = (body, kind = 'choose') => {
+        const picker = get('jsonFile');
+        const list = new w.DataTransfer();
+        if (body !== null) list.items.add(new w.File([body], 'orchard-731.json', { type:'application/json' }));
+        if (kind === 'drop') {
+            const drop = new w.Event('drop', { bubbles:true, cancelable:true });
+            Object.defineProperty(drop, 'dataTransfer', { value:list });
+            d.querySelector('#jsonInputCode .cm-content').dispatchEvent(drop);
+        } else {
+            const label = picker.labels[0];
+            const rect = label.getBoundingClientRect();
+            ensure(rect.width >= 44 && rect.height >= 44, 'bounds');
+            let attempts = 0;
+            const track = event => { attempts++; event.preventDefault(); };
+            picker.addEventListener('click', track);
+            label.click();
+            picker.removeEventListener('click', track);
+            ensure(attempts === 1, 'events');
+            picker.files = list.files;
+            event('jsonFile', 'change');
         }
-        requireThat(result?.name === expectedName, 'labels');
-        requireThat(result.bytes && await result.bytes.text() === contents);
+    };
+    const paste = async text => {
+        const editor = d.querySelector('#jsonInputCode .cm-content');
+        editor.focus();
+        const input = new w.Event('paste', { bubbles:true, cancelable:true });
+        const transfer = new w.DataTransfer();
+        transfer.setData('text/plain', text);
+        Object.defineProperty(input, 'clipboardData', { value:transfer });
+        editor.dispatchEvent(input);
+        await waitFor(() => value('jsonInput') === text, 'selection');
+        editor.blur();
+    };
+    const done = async expected => {
+        await waitFor(() => get('jsonWorkbench').getAttribute('aria-busy') === 'false' &&
+            !get('jsonDownloadBtn').disabled && value('jsonOutput') === expected);
+        ensure(!get('errorDisplay').getClientRects().length, 'recovery');
+    };
+    const search = async (term, pointer) => {
+        set('jsonSearch', term);
+        await waitFor(() => value('jsonPointer') === pointer, 'selection');
+    };
+    const language = async lang => {
+        const el = d.querySelector('button.language-option[data-lang="' + lang + '"]');
+        ensure(el, 'language-menu');
+        el.click();
+        await waitFor(() => d.documentElement.lang === lang, 'switch-timeout');
+    };
+    const loaded = () => get('jsonWorkbench')?.hasAttribute('aria-busy') &&
+        d.querySelectorAll('.json-cm .cm-editor').length === 2 && d.querySelector('button.language-option[data-lang="es"]');
+    return { frame, d, w, get, value, hit, set, event, choose, paste, done, search, language, loaded };
+}
+
+export async function convert(ui, sample) {
+    const { entry, action, spacing } = sample;
+    const doc = { fruits: ['red plum','lime'], total: 2, fresh:true, extra:null };
+    const input = JSON.stringify(doc, null, 1);
+    const output = JSON.stringify(doc, null, spacing === 'tab' ? '\t' : +spacing);
+    ui.hit('clearBtn');
+    ui.set('jsonIndent', spacing);
+    if (entry === 'paste') await ui.paste(input);
+    else {
+        ui.choose(input, entry);
+        await ui.done(output);
     }
-    return { frame, doc, win, get, input, picker, name, click, data, load, type, paste, download };
+    ensure(ui.value('jsonInput') === input);
+    ui.hit(({ pretty:'formatBtn', check:'validateBtn', compact:'minifyBtn' })[action]);
+    await ui.done(action === 'compact' ? JSON.stringify(doc) : output);
+    ensure(JSON.stringify(JSON.parse(ui.value('jsonOutput'))) === JSON.stringify(doc));
+    ensure(!ui.get('copyOutputBtn').disabled, 'copy');
 }

@@ -1,233 +1,289 @@
-import { requireThat as ok, until } from './controls.js';
-import { visit, state, waitSlot, release, rendered } from './entry.js';
-import { change } from './locales.js';
+import { ensure, waitFor } from './controls.js';
 import { pages } from './plan.js';
 
-const green = '<p>Found a fern</p>';
-const clash = '<p id="oak">One</p>\n<p id="oak">Two</p>';
-const editor = ui => ui.doc.querySelector('.cm-content');
-const quantity = ui => ui.get('hvList').querySelectorAll('li').length;
-async function focusIssue(ui, last = false) {
-    const rows = ui.get('hvList').querySelectorAll('button');
-    rows[last ? rows.length-1 : 0].click();
-    await until(() => ui.doc.activeElement === editor(ui) && ui.doc.querySelector('.cm-selectionBackground'), 'selection');
+const basket = { bins: [{ item:'apple' }, { item:'apple' }], total:2 };
+const source = JSON.stringify(basket);
+const printed = pad => JSON.stringify(basket, null, pad);
+const frameTick = w => new Promise(done => w.requestAnimationFrame(() => w.requestAnimationFrame(done)));
+async function populated(ui) {
+    ui.choose(source);
+    await ui.done(printed(2));
+    ui.hit('jsonTreeTab');
+    await ui.search('apple', '/bins/0/item');
+    ui.hit('jsonSearchNext');
+    intact(ui);
 }
-async function examples(ui, item) {
-    const options = {
-        good:[green], clash:[clash,'no-dup-id'],
-        nest:['<article><em>Trail','close-order'],
-        parent:['<ol><aside>Sign</aside></ol>','element-permitted-content'],
-        repeated:['<p id="tree" id="park">Walk</p>','no-dup-attr']
+function intact(ui) {
+    ensure(ui.value('jsonInput') === source && ui.value('jsonSearch') === 'apple', 'selection');
+    ensure(ui.value('jsonPointer') === '/bins/1/item' && !ui.get('jsonCopyPath').disabled, 'selection');
+}
+async function resize(ui, width) {
+    ui.frame.width = width;
+    ui.frame.height = width > 700 ? 450 : 850;
+    await waitFor(() => Math.abs(ui.w.innerWidth - width) < 2, 'layout');
+    await frameTick(ui.w);
+    ensure(ui.d.documentElement.scrollWidth <= ui.d.documentElement.clientWidth + 1, 'overflow');
+}
+async function rejected(ui) {
+    await waitFor(() => ui.get('errorDisplay').getClientRects().length && ui.get('errorDisplay').textContent.trim(), 'recovery');
+}
+function clipboard(ui) {
+    const observed = [];
+    Object.defineProperty(ui.w.navigator, 'clipboard', { configurable:true, value:{
+        async writeText(value) { observed.push(value); }
+    } });
+    return observed;
+}
+function readLater(ui) {
+    let resume;
+    const proto = ui.w.File.prototype, read = proto.arrayBuffer;
+    proto.arrayBuffer = function () {
+        proto.arrayBuffer = read;
+        const body = read.call(this);
+        return new Promise(resolve => { resume = () => resolve(body); });
     };
-    const [body,rule] = options[item.kind];
-    const src = item.wrap === 'piece' ? body :
-        '<!doctype html><html lang="en"><head><title>Trail</title></head><body>\n'+body+'\n</body></html>';
-    if (item.method === 'open') ui.load(src);
-    else ui.paste(src);
-    await state(ui,rule ? 'Findings' : 'Clean');
-    ok(ui.input.value === src && ui.name.textContent === (item.method === 'open' ? 'blue.html' : 'index.html'));
-    const issues = [...ui.get('hvList').querySelectorAll('code')].map(el => el.textContent);
-    ok(rule ? issues.includes(rule) : !issues.length, 'preview');
-    if (rule === 'no-dup-id') {
-        ok(ui.get('hvList').querySelector('strong').textContent === 'Line '+(item.wrap === 'piece' ? 2 : 3)+', column 8','selection');
-    }
-}
-async function refuse(ui) {
-    Object.defineProperty(ui.win.navigator,'clipboard',{ value:undefined, configurable:true });
-    ui.doc.execCommand = () => false;
-    ui.click('hvCopy');
-    const alert = () => ui.get('hvPanel').querySelector('.tool-error.visible');
-    await until(alert,'copy');
-    return alert().textContent;
-}
-async function notices(frame) {
-    const spanish = pages.find(page => page.lang === 'es');
-    await visit(frame, spanish, async ui => {
-        await waitSlot(7);
-        try {
-            const strings = Object.fromEntries([...ui.doc.querySelectorAll('[hidden][data-i18n]')].map(el =>
-                [el.dataset.i18n,el.textContent]));
-            ok(strings.TOOLS_COPIED && strings.TOOLS_COPIED !== 'Copied!' && strings.JSON_TREE_COPY_ERROR &&
-                strings.JSON_TREE_DOWNLOAD_ERROR, 'translation');
-            ui.load(green);
-            await state(ui,'Clean');
-            let result;
-            Object.defineProperty(ui.win.navigator,'clipboard',{configurable:true,
-                value:{writeText: async value => { result = value; }}});
-            ui.click('hvCopy');
-            await until(() => ui.doc.querySelector('.tool-sr-live').textContent === strings.TOOLS_COPIED,'copy');
-            ok(result === green);
-            ok(await refuse(ui) === strings.JSON_TREE_COPY_ERROR, 'copy');
-            ui.click('hvClear');
-            ui.load(green);
-            await state(ui,'Clean');
-            ui.win.URL.createObjectURL = () => { throw Error('unavailable'); };
-            ui.click('hvDownload');
-            ok(ui.doc.querySelector('.tool-error.visible').textContent === strings.JSON_TREE_DOWNLOAD_ERROR);
-            ui.click('hvClear');
-            ok(!ui.doc.querySelector('.tool-error.visible'));
-        } finally { await release(7); }
-    });
+    ui.choose(source);
+    ensure(typeof resume === 'function' && ui.get('jsonWorkbench').getAttribute('aria-busy') === 'true', 'initial');
+    return resume;
 }
 
-export async function task(ui, item) {
-    const id = item.target ? 'to-preview' : item.id;
-    const { frame, doc, input, get, load, name, paste, click } = ui;
-    if (item.kind) return examples(ui,item);
-    if (id === 'early-notice') return notices(frame);
-    if (id === 'retry-check') {
-        ok(get('hvPanel').dataset.state === 'Failed' && get('hvDownload').disabled && !quantity(ui));
-        const previous = input.value;
-        click('hvRetry');
-        await state(ui,'Findings');
-        return ok(input.value === previous && quantity(ui) === 1, 'recovery');
-    }
-    if (id === 'text-only') {
-        ok(!input.hidden && !editor(ui));
-        get('hvList').querySelector('button').click();
-        ok(input.value.slice(input.selectionStart,input.selectionEnd) === 'r', 'selection');
-        const fixed = input.value.replace('id="r"', 'id="garden"');
-        ui.type(fixed);
-        await state(ui,'Clean');
-        return ok(input.value === fixed && !quantity(ui), 'recovery');
-    }
-    if (id === 'twice' || id === 'focus') {
-        for (let round = 0; round < (id === 'twice' ? 2 : 1); round++) {
-            get('hvExample').focus();
-            click('hvExample');
-            await state(ui,'Findings');
-            ok(get('hvList').querySelector('strong').textContent === 'Line 4, column 10');
-            await focusIssue(ui);
-            paste('afternoon');
-            await state(ui,'Clean');
-            ok(input.value.includes('id="afternoon"'));
+export const journeys = {
+    async 'view-boundary'(ui) {
+        await populated(ui);
+        await ui.d.fonts.ready;
+        for (const width of [320, 390, 901]) {
+            await resize(ui, width);
+            const menu = ui.get('jsonIndent');
+            menu.scrollIntoView({ block:'center' });
+            await frameTick(ui.w);
+            const area = menu.getBoundingClientRect();
+            ensure(Math.min(area.width, area.height) >= 44, 'bounds');
+            ensure(menu.contains(ui.d.elementFromPoint(area.left + area.width / 2, Math.floor(area.top + 43))), 'bounds');
+            for (const key of ['Code','Tree']) {
+                const tab = ui.get('json' + key + 'Tab');
+                tab.scrollIntoView({ block:'center' });
+                await frameTick(ui.w);
+                const box = tab.getBoundingClientRect();
+                ensure(box.width >= 44 && box.height >= 44, 'bounds');
+                const target = ui.d.elementFromPoint(box.left + box.width / 2, Math.floor(box.top + 43));
+                ensure(tab.contains(target), 'bounds');
+                target.click();
+                ensure(tab.getAttribute('aria-selected') === 'true' && !ui.get(tab.getAttribute('aria-controls')).hidden, 'controls');
+                intact(ui);
+                await ui.done(printed(2));
+            }
         }
-        if (id === 'focus') {
-            click('hvClear');
-            ok(doc.activeElement === editor(ui), 'selection');
-            paste(green);
-            await state(ui,'Clean');
-            ok(input.value === green);
+    },
+    async 'keep-selection'(ui) {
+        await populated(ui);
+        for (const indent of ['tab','3','2']) {
+            ui.set('jsonIndent', indent);
+            await ui.done(printed(indent === 'tab' ? '\t' : +indent));
+            ensure(!ui.get('jsonTreePanel').hidden, 'selection');
+            intact(ui);
         }
-        return;
-    }
-    if (id === 'no-execution') {
-        const image = '/unused-image-test.png';
-        const scripts = get('hvPanel').querySelectorAll('script').length;
-        paste('<script>window.renderedContent=true</script><img alt="Tree" src="'+image+'">');
-        await state(ui,'Clean');
-        ok(!ui.win.renderedContent && !get('hvPanel').querySelector('img'));
-        ok(get('hvPanel').querySelectorAll('script').length === scripts);
-        for (const id of ['hvFile','hvName','hvEditor','hvList','hvError','hvStatus']) {
-            ok(get(id).dataset.clarityMask === 'true', 'controls');
+        const writes = clipboard(ui);
+        ui.hit('jsonCopyPath');
+        await waitFor(() => writes[0] === '/bins/1/item', 'copy');
+    },
+    async 'translate-open'(ui) {
+        await populated(ui);
+        ui.set('jsonIndent','4');
+        await ui.done(printed(4));
+        for (const code of ['es','ar','en']) {
+            await ui.language(code);
+            ensure(ui.w.location.pathname === pages[0].path && !ui.get('jsonTreePanel').hidden, 'navigation');
+            ensure(ui.value('jsonIndent') === '4', 'active-language');
+            intact(ui);
+            await ui.done(printed(4));
         }
-        ok(!get('hvPanel').hasAttribute('data-clarity-mask') && editor(ui).closest('[data-clarity-mask="true"]'));
-        ok(!ui.win.performance.getEntriesByType('resource').some(r => r.name.endsWith(image)));
-        return;
-    }
-    if (id === 'size') {
-        const exact = '<p>' + 'é'.repeat(131068) + '*</p>';
-        ok(new Blob([exact]).size === 262144);
-        load(exact);
-        await state(ui,'Clean');
-        load(exact + 'x', 'bigger.htm');
-        await until(() => get('hvError').textContent.includes('256'));
-        return ok(input.value === exact && name.textContent === 'blue.html');
-    }
-    if (id === 'limit-list') {
-        load('<p id="bud">Tulip</p>\n'.repeat(108));
-        await state(ui,'Findings');
-        ok(quantity(ui) === 100 && get('hvStatus').textContent.includes('107') && get('hvHint').textContent.includes('100'));
-        await focusIssue(ui,true);
-        paste('newid');
-        await until(() => get('hvStatus').textContent.includes('106'));
-        ok(get('hvList').lastElementChild.innerText.includes('Line 102'));
-        load(green);
-        await state(ui,'Clean');
-        return ok(!quantity(ui));
-    }
-    if (['translate','seek','export','to-preview','replace'].includes(id)) {
-        const prefix = id === 'seek' ? '<!-- 🍃 -->\n'.repeat(80) : '';
-        load(prefix+clash,'Spring.É.HTM');
-        await state(ui,'Findings');
-        if (id === 'replace') {
-            load(green,'after.htm');
-            await state(ui,'Clean');
-            editor(ui).focus();
-            ui.doc.execCommand('undo');
-            await new Promise(resolve => requestAnimationFrame(resolve));
-            return ok(!quantity(ui) && input.value === green && name.textContent === 'after.htm');
+        ui.hit('jsonSearchPrev');
+        ensure(ui.value('jsonPointer') === '/bins/0/item', 'selection');
+    },
+    async swivel(ui) {
+        const doc = { notes:'fruit'.repeat(550) };
+        ui.choose(JSON.stringify(doc));
+        await ui.done(JSON.stringify(doc, null, 2));
+        await ui.language('ar');
+        for (const width of [960, 320, 1024, 375]) {
+            await resize(ui, width);
+            for (const pane of ui.d.querySelectorAll('.json-cm .cm-scroller')) pane.scrollLeft = 80;
+            ui.hit('jsonTreeTab');
+            ensure(!ui.get('jsonTree').hidden && ui.value('jsonInput') === JSON.stringify(doc), 'layout');
+            ui.hit('jsonCodeTab');
         }
-        await focusIssue(ui);
-        if (id === 'translate') {
-            await change(ui,'es');
-            ok(get('hvList').querySelector('code').textContent === 'no-dup-id');
-            ok(editor(ui).closest('.cm-editor').querySelector('.cm-selectionBackground'), 'selection');
+    },
+    async 'bad-import'(ui) {
+        await populated(ui);
+        ui.choose(null);
+        intact(ui);
+        ui.choose(new ui.w.Uint8Array([0xc3, 0x28]));
+        await rejected(ui);
+        ensure(ui.value('jsonOutput') === printed(2), 'recovery');
+        intact(ui);
+        ui.choose('true');
+        await ui.done('true');
+        ensure(ui.value('jsonPointer') === '', 'selection');
+    },
+    async 'read-settings'(ui) {
+        ui.choose('42');
+        await ui.done('42');
+        const finish = readLater(ui);
+        ui.set('jsonIndent','4');
+        finish();
+        await ui.done(printed(4));
+    },
+    async superseded(ui) {
+        const finish = readLater(ui);
+        ui.set('jsonIndent','3');
+        await ui.paste('[9]');
+        finish();
+        ui.hit('validateBtn');
+        await ui.done('[\n   9\n]');
+        ensure(ui.value('jsonInput') === '[9]');
+    },
+    async 'clear-start-over'(ui) {
+        await populated(ui);
+        let answers = 0;
+        ui.w.confirm = () => ++answers === 2;
+        ui.hit('jsonExampleBtn');
+        intact(ui);
+        ui.hit('jsonExampleBtn');
+        await waitFor(() => ui.value('jsonOutput').includes('9007199254740993'));
+        ensure(answers === 2, 'events');
+        ui.hit('clearBtn');
+        for (const id of ['jsonInput','jsonOutput','jsonPointer','jsonSearch']) ensure(!ui.value(id), 'reset');
+        ensure(ui.get('copyOutputBtn').disabled && ui.get('jsonDownloadBtn').disabled, 'reset');
+    },
+    async 'path-ambiguity'(ui) {
+        ui.choose('{"~/":8,"~/":9}');
+        await ui.done('{\n  "~/": 8,\n  "~/": 9\n}');
+        ui.hit('jsonTreeTab');
+        ui.d.querySelector('#jsonTree [role=treeitem]:last-child').click();
+        ensure(ui.get('jsonCopyPath').disabled && !ui.get('jsonDuplicate').hidden &&
+            ui.value('jsonPointer') === '/~0~1', 'selection');
+        const writes = clipboard(ui);
+        ui.hit('jsonCopyValue');
+        await waitFor(() => writes[0] === '9', 'copy');
+    },
+    async 'save-exact'(ui) {
+        const literal = '{"n":9007199254740997,"n":-0,"v":3.500e+3}';
+        await ui.paste(' ' + literal + ' ');
+        ui.hit('minifyBtn');
+        await ui.done(literal);
+        let bytes, filename;
+        const create = ui.w.URL.createObjectURL.bind(ui.w.URL);
+        ui.w.URL.createObjectURL = blob => { bytes = blob; return create(blob); };
+        ui.w.HTMLAnchorElement.prototype.click = function () { filename = this.download; };
+        ui.hit('jsonDownloadBtn');
+        ensure(filename === 'formatted.json' && await bytes.text() === literal, 'events');
+        const writes = clipboard(ui);
+        ui.hit('copyOutputBtn');
+        await waitFor(() => writes[0] === literal, 'copy');
+    },
+    async 'repair-typo'(ui) {
+        ui.choose('0');
+        await ui.done('0');
+        ui.choose('[1,]');
+        await rejected(ui);
+        ensure(/line 1, column [0-9]+/.test(ui.get('errorDisplay').textContent) && !ui.get('jsonStale').hidden, 'recovery');
+        ensure(ui.value('jsonOutput') === '0' && ui.get('jsonDownloadBtn').disabled && ui.get('copyOutputBtn').disabled);
+        ui.choose('[1]');
+        await ui.done('[\n  1\n]');
+        ensure(ui.get('jsonStale').hidden, 'recovery');
+    },
+    async 'outside-window'(ui) {
+        const doc = ['seed', ...Array(503).fill(false), 'seed'];
+        ui.choose(JSON.stringify(doc));
+        await ui.done(JSON.stringify(doc, null, 2));
+        ui.hit('jsonTreeTab');
+        await ui.search('seed', '/0');
+        ui.hit('jsonSearchNext');
+        ensure(ui.value('jsonPointer') === '/504' && !ui.get('jsonTreePrev').disabled, 'selection');
+        ui.hit('jsonSearchNext');
+        ensure(ui.value('jsonPointer') === '/0', 'selection');
+        await ui.language('ml');
+        for (const width of [768,320]) {
+            ui.frame.width = width;
+            await ui.d.fonts.ready;
+            const pager = ui.get('jsonTreePagination');
+            ensure(pager.clientWidth > 0 && pager.scrollWidth <= pager.clientWidth + 1, 'pager');
+            const panel = ui.get('jsonTreePanel').getBoundingClientRect();
+            ensure(ui.get('jsonPointerHint').getBoundingClientRect().bottom <= panel.bottom + 1, 'tree-size');
+            ui.hit('jsonTreeNext');
+            ensure(!ui.get('jsonTreePrev').disabled, 'next-page');
+            ui.hit('jsonTreePrev');
+            ensure(!ui.get('jsonTreeNext').disabled, 'previous-page');
         }
-        ok(quantity(ui) === 1 && input.value === prefix+clash && name.textContent === 'Spring.É.HTM');
-        paste('elm');
-        await state(ui,'Clean');
-        const changeTo = prefix + clash.replace('oak">Two', 'elm">Two');
-        ok(input.value === changeTo && !quantity(ui));
-        if (id === 'export') await ui.download('hvDownload','Spring.É_checked.html',changeTo);
-        if (id === 'to-preview') {
-            click('hvPreview');
-            const arrived = () => frame.contentDocument?.getElementById('htmlInput');
-            await until(() => arrived()?.value === changeTo, 'navigation');
-            const page = frame.contentDocument;
-            const start = item.target || pages[0];
-            ok(page.location.pathname === start.path.replace('html-validator.html','html-viewer.html'));
-            await until(() => page.documentElement.lang.toLowerCase() === start.lang, 'language');
-            await until(() => !page.getElementById('previewViewport').hidden &&
-                page.getElementById('htmlPreview').srcdoc.includes('id="elm"'), 'preview');
-            ok(page.getElementById('sourceFilename').textContent === 'Spring.É_checked.html','labels');
-            frame.src = page.location.pathname;
-            await until(() => frame.contentDocument !== page && arrived()?.value === '' &&
-                frame.contentDocument.readyState === 'complete','reset');
+    },
+    async 'depth-limit'(ui) {
+        ui.choose(new ui.w.Uint8Array(2097153));
+        await rejected(ui);
+        ensure(ui.get('errorDisplay').textContent.includes('2 MiB'), 'recovery');
+        const wrap = count => '['.repeat(count) + '0' + ']'.repeat(count);
+        ui.choose(wrap(129));
+        await rejected(ui);
+        ensure(ui.get('errorDisplay').textContent.includes('128'), 'recovery');
+        ui.choose(wrap(128));
+        await ui.done(JSON.stringify(JSON.parse(wrap(128)), null, 2));
+    },
+    async 'worker-unavailable'(ui) {
+        let attempts = 0;
+        ui.w.Worker = class { constructor() { attempts++; throw Error(); } };
+        ui.choose(source);
+        await ui.done(printed(2));
+        ensure(attempts === 1, 'events');
+    },
+    async 'load-denied'(ui) {
+        let blocked = false;
+        ui.d.addEventListener('securitypolicyviolation', event => {
+            if (event.effectiveDirective === 'worker-src') blocked = true;
+        });
+        ui.choose(source);
+        await ui.done(printed(2));
+        await waitFor(() => blocked, 'events');
+        ui.choose('[false,]');
+        await rejected(ui);
+        ensure(ui.get('errorDisplay').textContent.includes('line 1') && ui.get('jsonDownloadBtn').disabled, 'recovery');
+    },
+    async 'copy-declined'(ui) {
+        ui.choose(source);
+        await ui.done(printed(2));
+        let denied = false, manual = false;
+        Object.defineProperty(ui.w.navigator,'clipboard',{value:{ async writeText() { denied = true; throw Error(); } }});
+        ui.d.execCommand = action => { manual = action === 'copy'; return false; };
+        ui.hit('copyOutputBtn');
+        await rejected(ui);
+        ensure(denied && manual && ui.get('errorDisplay').textContent.includes('manually'), 'copy');
+        ensure(!ui.get('jsonDownloadBtn').disabled && ui.value('jsonOutput') === printed(2), 'recovery');
+    },
+    async 'key-navigation'(ui) {
+        ui.choose(source);
+        await ui.done(printed(2));
+        for (const [key,from,to] of [['End','Code','Tree'],['Home','Tree','Code'],['ArrowRight','Code','Tree']]) {
+            const tab = name => ui.get('json' + name + 'Tab');
+            tab(from).focus();
+            tab(from).dispatchEvent(new ui.w.KeyboardEvent('keydown',{ key, bubbles:true, cancelable:true }));
+            ensure(tab(to) === ui.d.activeElement && tab(to).getAttribute('aria-selected') === 'true', 'navigation');
+            await ui.done(printed(2));
         }
-        return;
-    }
-    load(green);
-    await state(ui,'Clean');
-    if (id === 'copy-denied') {
-        ok(await refuse(ui) && input.value === green);
-        click('hvClear');
-        return ok(!get('hvPanel').querySelector('.tool-error.visible'));
-    }
-    if (id === 'encoding') {
-        for (const bytes of [[226,40,161],[60,0,62]]) {
-            load(new Uint8Array(bytes),'wrong.html');
-            await until(() => get('hvError').textContent.includes('UTF-8'));
-            ok(name.textContent === 'blue.html' && input.value === green);
-            load(green);
-            await until(() => get('hvError').hidden);
-            await state(ui,'Clean');
+    },
+    async 'data-boundary'(ui) {
+        ui.choose('{"fruit":"citrus-9601"}');
+        await ui.done('{\n  "fruit": "citrus-9601"\n}');
+        const events = [...ui.w.dataLayer].map(item => Array.from(item));
+        const urls = ui.w.performance.getEntriesByType('resource').map(entry => entry.name);
+        ensure(events.filter(x => x[1] === 'tool_success').length === 1, 'events');
+        ensure(!/orchard-731|citrus-9601/.test(JSON.stringify([events,urls,ui.w.location.href])), 'events');
+        for (const id of ['jsonInputCode','jsonOutputCode','jsonTree','jsonSearch','jsonFile','jsonPointer']) {
+            ensure(ui.get(id).closest('[data-clarity-mask=true]'), 'labels');
         }
-        return;
+    },
+    async 'clean-navigation'(ui) {
+        const loaded = new Promise(done => ui.frame.addEventListener('load', done, { once:true }));
+        ui.d.querySelector('button.language-option[data-lang=es]').click();
+        await loaded;
+        await waitFor(() => ui.frame.contentDocument.documentElement.lang === 'es', 'language');
+        ensure(ui.frame.contentWindow.location.pathname === '/tools/es/json-formatter.html','navigation');
     }
-    if (id === 'boundaries') {
-        load('<style>b { opacity: bad }</style><form><input type="email" value="fern"></form>','note.htm');
-        await until(() => name.textContent === 'note.htm');
-        await state(ui,'Clean');
-        return ok(!quantity(ui));
-    }
-    if (id === 'addresses') {
-        for (const address of ['https://example.test/','http://example.test/page','www.example.test']) {
-            click('hvClear');
-            paste(address);
-            await state(ui,'Address');
-            ok(!quantity(ui) && get('hvPreview').disabled);
-        }
-        ok(!ui.win.performance.getEntriesByType('resource').some(r => r.name.includes('example.test')));
-        click('hvClear');
-        paste('<a href="https://example.test/">Fern</a>');
-        return state(ui,'Clean');
-    }
-    ok(id === 'blank');
-    click('hvClear');
-    ok(name.textContent === 'index.html' && input.value === '');
-    paste('   ');
-    await until(() => input.value === '   ');
-    await state(ui,'Ready');
-    ok(['hvCopy','hvPreview','hvDownload'].every(key => get(key).disabled));
-}
+};
