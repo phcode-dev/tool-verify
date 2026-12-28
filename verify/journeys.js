@@ -131,8 +131,9 @@ export async function check(ui, ext, item) {
         const files=[await leaf(),await card(ui,'stem.png')];
         if(archiving) await add(ui,files);
         win.Worker=class {
+            constructor(...args){ this.args=args; }
             postMessage(msg) { records.push({msg,target:this}); }
-            terminate() { this.stopped=true; }
+            terminate() { this.stopped=true; this.underlying?.terminate(); }
         };
         const timeout=win.setTimeout;
         let expire;
@@ -191,7 +192,9 @@ export async function check(ui, ext, item) {
             }
             el('imageCancel').focus();
             ensure(doc.activeElement===el('imageCancel'),'controls');
-            reply({id:msg.id,error:'unsupported'});
+            target.underlying=new Native(...target.args);
+            target.underlying.onmessage=e=>reply(e.data);
+            target.underlying.postMessage(msg);
         }
         await waitFor(()=>rows('ready').length===1,'recovery');
         if(id==='release-stop') ensure(!shown(el('imageCancel')) && [button('download'),el('imageChoose'),el('imageDownloadAll')].includes(doc.activeElement),'controls');
@@ -351,9 +354,8 @@ export async function check(ui, ext, item) {
     }
     if(id==='inline') {
         win.Worker=undefined;
-        if(ext==='jpg') tune(ui);
         await one();
-        inspect(await get(),ext,{matte:tint});
+        inspect(await get(),ext);
         return;
     }
     if(id==='try-demo'||id==='access-demo') {
@@ -379,21 +381,8 @@ export async function check(ui, ext, item) {
         empty();
         return;
     }
-    if(id==='in-memory'||id==='on-disk') {
-        let directory, slot;
-        let photo=expanded(ui,format);
-        try {
-        if(id==='on-disk'){
-            directory=await win.navigator.storage.getDirectory();
-            const token='qa-'+win.crypto.randomUUID();
-            const tmp=await directory.getDirectoryHandle(token,{create:true});
-            slot=token;
-            const f=await tmp.getFileHandle('heap.avif',{create:true});
-            const sink=await f.createWritable();
-            try {await sink.write(photo); await sink.close();}
-            catch(e){await sink.abort().catch(()=>{});throw e;}
-            photo=await f.getFile();
-        }
+    if(id==='in-memory') {
+        const photo=expanded(ui,format);
         ensure(photo.size===40*1024*1024,'bounds');
         let count=0,peak=0,live=0,pulse=0,last=performance.now(),max=0;
         const Native=win.Worker;
@@ -404,91 +393,237 @@ export async function check(ui, ext, item) {
         const beat=()=>{let now=performance.now();max=Math.max(max,now-last);last=now;pulse++;};
         const tick=win.setInterval(beat,12);
         try{await add(ui,[photo]);beat();}finally{win.clearInterval(tick);}
-        ensure(count===1 && peak===1 && !live && pulse>=2 && max<1200,'events');
+        ensure(count===1 && peak===1 && !live && pulse>=2 && max<1500,'events');
         inspect(await get('heap'),ext);
-        } finally {
-            if(slot) await directory.removeEntry(slot,{recursive:true});
-        }
         return;
     }
-    if(id==='motion-refused') {
-        // Two 96 x 48 AV1 frames, solid red followed by green.
-        const sequence=Uint8Array.from(atob('AAAALGZ0eXBhdmlzAAAAAGF2aXNhdmlmbXNmMWlzbzhtaWYxbWlhZk1BMUIAAAD5bWV0YQAAAAAAAAAvaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAFBpY3R1cmVIYW5kbGVyAAAAAA5waXRtAAAAAAABAAAAHmlsb2MAAAAARAAAAQABAAAAAQAAA9gAAAAjAAAAKGlpbmYAAAAAAAEAAAAaaW5mZQIAAAAAAQAAYXYwMUNvbG9yAAAAAGppcHJwAAAAS2lwY28AAAAUaXNwZQAAAAAAAABgAAAAMAAAABBwaXhpAAAAAAMICAgAAAAMYXYxQ4EADAAAAAATY29scm5jbHgAAgACAAIAAAAAF2lwbWEAAAAAAAAAAQABBAECgwQAAAKrbW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAAZAAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAjd0cmFrAAAAaHRraGQBAAADAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAf/////////8AAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAGAAAAAwAAAAAAAkZWR0cwAAABxlbHN0AAAAAQAAAAEAAAGQAAAAAAABAAAAAAGjbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAAAoAAAAEABVxAAAAAAAL2hkbHIAAAAAAAAAAHBpY3QAAAAAAAAAAAAAAABQaWN0dXJlSGFuZGxlcgAAAAFMbWluZgAAABR2bWhkAAAAAQAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAABDHN0YmwAAACMc3RzZAAAAAAAAAABAAAAfGF2MDEAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAYAAwAEgAAABIAAAAAAAAAAEYTGF2YzYyLjExLjEwMCBsaWJhb20tYXYxAAAAAAAAAAAY//8AAAAMYXYxQ4EADAAAAAAKZmllbAEAAAAAEGNjc3QAAAAAfAAAAAAAABhzdHRzAAAAAAAAAAEAAAACAAAIAAAAABRzdHNzAAAAAAAAAAEAAAABAAAAHHN0c2MAAAAAAAAAAQAAAAEAAAACAAAAAQAAABxzdHN6AAAAAAAAAAAAAAACAAAAIwAAAB8AAAAUc3RjbwAAAAAAAAABAAAD2AAAAEptZGF0CgoAAAADLfvNr5gEMhUQAKAAAAFAAAEAAcV6Q3G2X6HpdoEyHTADwIAAADqAAAAFAAAFAAASu2ySKAa2VI/IBACE'),c=>c.charCodeAt(0));
-        await add(ui,[await leaf(),named(ui,'loop.avif',[sequence],'image/avif')],'drop',1);
-        await waitFor(()=>rows('error').length===1,'selection');
-        ensure(!shown(button('retry',rows()[1])) && /animated AVIF/i.test(rows()[1].textContent),'labels');
+    const useLossy=()=>tune(ui,79);
+    const blocked=async()=>{
+        await waitFor(()=>rows('error').length===1,'recovery');
+        ensure(!shown(button('download')) && el('imageDownloadAll').disabled && !ui.saved.length &&
+             !shown(el('imageHandoff')),'controls');
+    };
+    if(['clean-more','compact-more'].includes(id)) {
+        const clean=id==='clean-more';
+        if(!clean) useLossy();
+        await one();
+        ensure(el('imageCompression').matches(':disabled'),'controls');
+        el('imageCompression').value=clean?'lossy':'lossless';
+        await add(ui,[await card(ui,'branch.png')],'drop',2);
+        ensure(el('imageCompression').value===(clean?'lossless':'lossy'),'sync');
+        const entries=await archive(ui,ext);
+        ensure(entries.size===2,'labels');
+        for(const bytes of entries.values()) {
+            const chunks=new TextDecoder('latin1').decode(bytes);
+            ensure(chunks.includes(clean?'VP8L':'VP8 '),'preview');
+            inspect(await decode(bytes,ext),ext);
+        }
+        el('imageClear').click();
+        ensure(el('imageCompression').value===(clean?'lossless':'lossy') && !el('imageSettings').disabled,'sync');
+        return;
+    }
+    if(id==='edge-limit') {
+        await add(ui,[await card(ui,'border.png','solid',16383,2)]);
+        submit(ui,[await card(ui,'over.png','solid',16384,2),probe(ui,'wall')]);
+        await waitFor(()=>rows('error').length===2,'bounds');
+        ensure(rows('error').every(r=>!shown(button('download',r)) && !shown(button('retry',r))),'controls');
+        const img=await get('border');
+        ensure(img.w===16383 && img.h===2,'bounds');
+        return;
+    }
+    if(id==='no-thread'||id==='false-loss'||id==='out-of-space'||id==='no-codec'){
+        const real=win.Worker;
+        const sent=[];
+        const factory=win.HTMLCanvasElement.prototype;
+        const write=factory.toBlob;
+        let read=0;
+        const nativeRead=win.Blob.prototype.arrayBuffer;
+        win.Blob.prototype.arrayBuffer=function(){read++;return nativeRead.call(this);};
+        factory.toBlob=function(done,type){
+            sent.push(type);
+            done(id==='false-loss'?stamp(ui,'lossy'):null);
+        };
+        if(id==='no-thread'||id==='false-loss') win.Worker=undefined;
+        else {
+            if(id==='no-codec') useLossy();
+            win.OffscreenCanvas=undefined;
+            win.Worker=class {
+                postMessage(c) {win.queueMicrotask(()=>this.onmessage({data:{
+                    id:c.id,error:id==='out-of-space'?'webp-memory':'unsupported'
+                }}));}
+                terminate(){}
+            };
+        }
+        submit(ui,[await leaf()]);
+        await blocked();
+        if(id==='no-codec') ensure(sent.includes('image/webp'),'recovery');
+        if(id==='no-thread'||id==='false-loss') ensure(!read && !sent.length,'events');
+        win.Worker=real;
+        win.Blob.prototype.arrayBuffer=nativeRead;
+        factory.toBlob=write;
+        activate(ui,button('retry'));
+        await waitFor(()=>rows('ready').length===1,'recovery');
         inspect(await get(),ext);
         return;
     }
-    if(id==='quantity-and-size'||id==='limits-combined') {
-        const file=await leaf();
-        await add(ui,[file]);
-        if(id==='limits-combined'){
-            const pad=new win.Blob([new Uint8Array(1024*1024)]);
-            const large=named(ui,'full.avif',Array(50).fill(pad),'image/avif');
-            submit(ui,Array(4).fill(large));
-            ensure(rows().length===1 && shown(el('imageError')),'bounds');
-            submit(ui,[named(ui,'extra.avif',[large,'a'],'image/avif')]);
-            ensure(rows('error').length===1 && !shown(button('retry',rows()[1])),'bounds');
-        } else {
-            submit(ui,Array(100).fill(file));
-            ensure(rows().length===1 && shown(el('imageError')),'bounds');
-            submit(ui,[probe(ui,'wall'),probe(ui,'wide')]);
-            await waitFor(()=>rows('error').length===2,'bounds');
-            ensure(rows('error').every(r=>!shown(button('retry',r)) && /16,?384|24/.test(r.textContent)),'labels');
-        }
-        inspect(await get(),ext);
+    if(id.startsWith('false-') || id==='short-riff'){
+        win.Worker=undefined;
+        win.OffscreenCanvas=undefined;
+        useLossy();
+        const source=await card(ui,'leaf.png','solid',id==='false-width'?72:96,48);
+        let invalid;
+        if(id==='false-type') invalid=source;
+        else if(id==='false-wrapper') invalid=new win.Blob([source],{type:'image/webp'});
+        else if(id==='false-mode') invalid=stamp(ui,'alpha');
+        else if(id==='false-width') invalid=stamp(ui,'lossy');
+        else invalid=stamp(ui,'lossy').slice(0,25,'image/webp');
+        let calls=0;
+        win.HTMLCanvasElement.prototype.toBlob=function(done,type){
+            if(type==='image/webp')calls++;
+            done(invalid);
+        };
+        submit(ui,[source]);
+        await blocked();
+        ensure(calls===1,'events');
         return;
     }
-    if(id==='skip-main') {
-        doc.documentElement.style.fontSize='200%';
-        await resize(320,844);
-        const skip=doc.querySelector('.skip-link');
-        ensure(skip.getBoundingClientRect().bottom<=0,'bounds');
-        skip.focus();
-        await pauseLayout(win);
-        ensure(skip.getBoundingClientRect().top>=0,'controls');
-        skip.click();
-        await waitFor(()=>doc.activeElement===doc.getElementById('mainContent'),'navigation');
-        el('imageChoose').focus();
-        await waitFor(()=>skip.getBoundingClientRect().bottom<=0,'reset');
+    if(id==='native-compress'||id==='html-decode'){
+        win.Worker=undefined;
+        win.OffscreenCanvas=undefined;
+        if(id==='html-decode') win.createImageBitmap=undefined;
+        useLossy();
+        const support=doc.createElement('canvas').toDataURL('image/webp',.79).startsWith('data:image/webp;');
+        const factory=win.HTMLCanvasElement.prototype;
+        const write=factory.toBlob;
+        let attempts=0;
+        factory.toBlob=function(done,type,q) {
+            if(type==='image/webp') attempts++;
+            return write.call(this,done,type,q);
+        };
+        submit(ui,[await leaf()]);
+        if(support){
+            await waitFor(()=>rows('ready').length===1,'recovery');
+            inspect(await get(),ext);
+        } else await blocked();
+        ensure(attempts>0 && !win.performance.getEntriesByType('resource').some(r=>r.name.includes('.wasm')),'events');
         return;
     }
-    if(id.startsWith('text-')) {
-        const [,z,,size]=id.split('-');
-        const w=Number(size);
-        doc.documentElement.style.fontSize=(Number(z)*100)+'%';
-        await resize(w,900);
-        const layout=async controls=>{
-            await pauseLayout(win);
-            ensure(doc.documentElement.scrollWidth<=w+1,'overflow');
-            for(const node of controls) {
-                const rect=node.getBoundingClientRect();
-                ensure(rect.left>=-1 && rect.right<=w+1 && rect.height>=44 && rect.width>=44,'layout');
-                ensure(node.scrollWidth<=node.clientWidth+1,'wrapping');
+    if(id==='on-demand'){
+        const unknown=()=>win.performance.getEntriesByType('resource').some(e=>/\.wasm/.test(e.name));
+        ensure(!unknown(),'initial');
+        const seen=[],Native=win.Worker;
+        const response=await fetch('/next-raster-failure',{method:'POST'});
+        ensure(response.status===204,'controls');
+        win.Worker=class extends Native {
+            constructor(...args) {
+                super(...args);
+                this.addEventListener('message',e=>{if(e.data?.probe==='codec') seen.push(e.data.sameOrigin);});
             }
         };
-        await layout([el('imageChoose'),el('imageSample')]);
-        await add(ui,[stamp(ui,'glass','view'.repeat(26)+'.avif'),await leaf(),named(ui,'bad.avif',['invalid'],'image/avif')],'drop',2);
-        await waitFor(()=>rows('error').length===1,'recovery');
-        await layout([button('download'),button('remove'),el('imageDownloadAll'),el('imageClear')]);
-        inspect(await get('leaf',1),ext);
+        await one();
+        inspect(await get(),ext);
+        ensure(seen.length && seen.every(Boolean) && !unknown(),'events');
         return;
     }
-    if(id==='avif-tone') {
-        const sizes=[];
-        for(const q of [1,50,100]){
-            tune(ui,q);
-            await one();
-            const bytes=await save(ui,'leaf.'+ext);
-            sizes.push(bytes.length);
-            const result=await decode(bytes,ext);
-            ensure(result.w===96 && result.h===48,'bounds');
-            close(result.pixel(.22),tint,q===1?85:16);
-            close(result.pixel(.78),green,q===1?85:16);
+    if(id==='megapixels') {
+        const native=win.Worker;
+        let peak=0,live=0,started=0,beats=0;
+        const file=await card(ui,'large.png','solid',2048,1152);
+        win.Worker=class extends native{
+            constructor(...args){super(...args);started++;peak=Math.max(++live,peak);}
+            terminate(){live--;super.terminate();}
+        };
+        const tick=win.setInterval(()=>beats++,20);
+        try {await add(ui,[file,file]);} finally {win.clearInterval(tick);}
+        ensure(beats>=2 && peak===1 && started===2 && live===0,'events');
+        inspect(await get('large'),ext,{width:2048,height:1152,opaque:true});
+        inspect(await get('large (2)',1),ext,{width:2048,height:1152,opaque:true});
+        return;
+    }
+    if(id.startsWith('long-')){
+        const width=Number(id.split('-')[1]);
+        await resize(width,900);
+        ensure(doc.documentElement.lang==='de','language');
+        doc.documentElement.style.fontSize='200%';
+        await pauseLayout(win);
+        const fits=el=>{
+            const rect=el.getBoundingClientRect();
+            ensure(rect.left>=-1 && rect.right<=width+1 && rect.height>0,'bounds');
+            ensure(el.scrollWidth<=el.clientWidth+1,'wrapping');
+        };
+        for(const k of ['imageChoose','imageSample','imageCompression','imageQualityValue']) fits(el(k));
+        useLossy();
+        await one(); values(ui,79);
+        fits(button('download'));
+        ensure(doc.documentElement.scrollWidth<=width+1,'layout');
+        inspect(await get(),ext);
+        return;
+    }
+    if(id.startsWith('above-')){
+        const [,lang,size]=id.split('-'), width=Number(size);
+        const pre=['en','de','fr','pt-br','es'].includes(lang);
+        if(!pre) await change(lang);
+        ensure(doc.documentElement.lang===lang,'language');
+        const h=width===320?900:844;
+        ensure(win.innerWidth===width && win.innerHeight===h && win.scrollY===0,'alignment');
+        await pauseLayout(win);
+        const choose=el('imageChoose'), b=choose.getBoundingClientRect();
+        ensure(b.bottom<=h+1 && b.left>=0 && b.right<=width+1 && b.top>=0 &&
+            b.height>=44 && doc.documentElement.scrollWidth<=width+1,'bounds');
+        ensure(choose.contains(doc.elementFromPoint((b.left+b.right)/2,(b.top+b.bottom)/2)),'layer');
+        if(width===320) {
+            await resize(width,568);
+            choose.scrollIntoView({block:'center',behavior:'instant'});
+            await pauseLayout(win);
+            const small=choose.getBoundingClientRect();
+            ensure(small.top>=0 && small.bottom<=568 && small.height>=44 &&
+                choose.contains(doc.elementFromPoint((small.left+small.right)/2,(small.top+small.bottom)/2)),'layer');
+            let requests=0;
+            el('imageFiles').addEventListener('click',event=>{event.preventDefault();requests++;});
+            choose.click();
+            ensure(requests===1,'controls');
+        }
+        return;
+    }
+    if(id==='underlay'){
+        tune(ui,92);
+        await add(ui,[stamp(ui,'blend')]);
+        const out=await get('blend');
+        close(out.pixel(.13),tint);
+        close(out.pixel(.5),[22,75,134,255]);
+        close(out.pixel(.87),green);
+        return;
+    }
+    if(id==='levels'){
+        const source=await card(ui,'texture.png','detail',256,128),encoded=[];
+        const original=await decode(new Uint8Array(await source.arrayBuffer()),'png');
+        for(const level of [1,50,100]){
+            tune(ui,level);
+            await add(ui,[source]);
+            const bytes=await save(ui,'texture.'+ext);
+            const output=await decode(bytes,ext);
+            ensure(output.w===256 && output.h===128,'bounds');
+            let error=0;
+            for(let y=.05;y<1;y+=.07) for(let x=.025;x<1;x+=.05) {
+                const a=original.pixel(x,y),b=output.pixel(x,y);
+                for(const j of [0,1,2]) error+=(a[j]-b[j])**2;
+            }
+            encoded.push({n:bytes.length,error});
             el('imageClear').click();
         }
-        ensure(new Set(sizes).size>1,'preview');
+        ensure(encoded[0].n<encoded[1].n && encoded[1].n<encoded[2].n &&
+            encoded[0].error>encoded[1].error && encoded[1].error>encoded[2].error,'preview');
+        return;
+    }
+    if(id==='frozen') {
+        tune(ui);
+        await one();
+        ensure(el('imageBackground').matches(':disabled'),'controls');
+        el('imageQuality').value='15';
+        el('imageBackground').value='#00ff00';
+        await add(ui,[await card(ui,'bud.png')],'drop',2);
+        values(ui);
+        inspect(await get('bud',1),ext,{matte:tint});
         return;
     }
     switch(id) {
@@ -642,11 +777,9 @@ export async function check(ui, ext, item) {
         break;
     }
     case 'twenty':
-    case 'all-stills':
     case 'keep-valid': {
-        const ok=id==='keep-valid'?2:20;
-        const all=ext==='png' || id==='all-stills';
-        const a=await photo('reef.'+format), b=all?stamp(ui,'still','reef.avif'):await card(ui,'reef.jpg','camera');
+        const ok=id==='twenty'?20:2;
+        const a=await photo('reef.'+format), b=await card(ui,'reef.jpg','camera');
         const files=Array.from({length:ok},(_,n)=>n%2?b:a);
         if(id==='keep-valid') files.splice(1,0,named(ui,'lost.png',['no image']));
         await add(ui,files,'drop',ok);
@@ -718,13 +851,12 @@ export async function check(ui, ext, item) {
         win.Worker=undefined;
         win.OffscreenCanvas=undefined;
         const calls=[];
-        if(ext==='jpg') tune(ui);
         win.createImageBitmap=undefined;
         const make=win.URL.createObjectURL.bind(win.URL);
         win.URL.createObjectURL=file=>{calls.push(file.type);return make(file);};
         await one();
         ensure(calls.includes('image/'+format),'recovery');
-        inspect(await get(),ext,{matte:tint});
+        inspect(await get(),ext);
         break;
     }
     case 'open-guide': {

@@ -1,10 +1,10 @@
 import { capture, ensure, pauseLayout, shown, waitFor } from './controls.js';
 
-export async function start({ lang, path }) {
+export async function start({ lang, path }, width=1120, height=870) {
     localStorage.removeItem('phcode-language');
     const frame = document.querySelector('iframe');
-    frame.width = 1120;
-    frame.height = 870;
+    frame.width = width;
+    frame.height = height;
     const arrived = new Promise(done => frame.addEventListener('load', done, { once: true }));
     frame.src = path;
     await arrived;
