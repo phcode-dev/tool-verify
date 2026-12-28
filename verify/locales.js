@@ -1,65 +1,83 @@
-import { check, until, picker } from './controls.js';
-import { slug, pages } from './plan.js';
+import { ensure, waitFor, view, sample } from './controls.js';
+import { pages, toJson, slug } from './plan.js';
 
-async function changeLanguage(ui, code, message) {
-    const response = await fetch('/strings/translated/pages/tools/' + slug + '/' + code + '.json');
-    check(response.ok, 'translation');
-    const expected = (await response.json()).strings[(picker ? 'COLOR_PICKER_' : 'HEX_TO_RGB_') + message];
-    check(expected, 'labels');
-    const before = ui.notice();
-    ui.language(code).click();
-    await until(() => ui.doc.documentElement.lang === code && ui.notice() === expected, 'translation');
-    check(ui.frame.contentDocument === ui.doc && ui.notice() !== before, 'switch-language');
+export async function openPage(frame, page = pages[0]) {
+    localStorage.removeItem('phcode-language');
+    frame.width = 390;
+    frame.height = 850;
+    // The previous navigation can finish after we request the next page.
+    // Bind controls only to the new document at the requested path.
+    const previous = frame.contentDocument;
+    frame.src = page.path;
+    await waitFor(() => {
+        const current = frame.contentDocument;
+        return current && current !== previous && current.location.pathname === page.path &&
+            current.readyState === 'complete';
+    }, 'load-timeout');
+    const ui = view(frame);
+    await waitFor(ui.loaded, 'load-timeout');
+    ensure(ui.w.location.pathname === page.path && ui.d.documentElement.lang === page.lang, 'page-language');
+    ensure(ui.d.querySelector('link[rel=canonical]').href === 'https://phcode.dev' + page.path, 'labels');
+    return ui;
 }
 
-export async function translate(ui, id) {
-    const {read, change, el, ratio} = ui;
-    if (id === 'route-unused') {
-        ui.language('es').click();
-        await until(() => {
-            const target = ui.frame.contentDocument;
-            return target && target !== ui.doc && target.location.pathname === pages[1].path &&
-                target.readyState === 'complete' && target.documentElement?.lang === 'es';
-        }, 'navigation');
-    } else if (id === 'help-recovery') {
-        const old = read('triplet');
-        change('code', '#1Q');
-        check(el('code').getAttribute('aria-invalid') === 'true');
-        await changeLanguage(ui, 'es', 'INVALID_HEX');
-        check(read('code') === '#1Q' && el('code').getAttribute('aria-invalid') === 'true' && read('triplet') === old);
-        change('code', '#800080');
-        check(read('triplet') === 'rgb(128, 0, 128)' && !el('code').hasAttribute('aria-invalid'), 'recovery');
+export async function locale(ui, code) {
+    const { d, get, val } = ui;
+    ui.frame.width = 320;
+    const response = await fetch('/strings/translated/pages/tools/' + slug + '/' + code + '.json');
+    ensure(response.ok, 'translation');
+    const { dir, strings } = await response.json();
+    ui.choose(sample);
+    await ui.done();
+    const status = strings.TOOL_CJ_STATUS.replace('{0}', toJson ? 1 : 2).replace('{1}', toJson ? 3 : 2);
+    await ui.language(code);
+    await waitFor(() => get('Status').textContent === status, 'translation');
+    ensure(d.documentElement.dir === dir && get('Table').caption.textContent === status, 'labels');
+    const labels = d.querySelectorAll('.privacy-badge > [data-i18n$="_PRIVACY"], .tool-faq-item h3');
+    ensure(labels.length === (toJson ? 9 : 8), 'labels');
+    for (const node of labels) {
+        const expected = strings[node.dataset.i18n];
+        ensure(expected && expected.trim() && expected === node.textContent, 'translation');
+    }
+    ensure(val('Input') === sample && get('DownloadBtn').getAttribute('aria-label') === strings.TOOL_CJ_DOWNLOAD_NAME,
+        'active-language');
+    if (toJson) {
+        d.querySelector('label[for=cjParseTypes]').click();
+        ensure(JSON.parse(val('Output'))[0].pieces === 8, 'selection');
     } else {
-        check(id === 'keep-working' || id === 'paper-only');
-        if (id === 'keep-working') change('code', '#00FFFF00');
-        change('paper', '#101020');
-        const collect = () => [read('code'), read('paper'), read('triplet'), read('alpha'), ratio()].join('|');
-        const original = collect();
-        check(read('paper') === '#101020');
-        if (id === 'keep-working') check(el('alpha').valueAsNumber === 0 && ratio() === '1.00:1');
-        const verifyLayout = picker && id === 'keep-working';
-        const widths = verifyLayout ? [['ml', 320], ['de', 992], ['pl', 992]] : [];
-        for (const [code, width] of [...widths, ['es', 360], ['en', 360]]) {
-            ui.frame.width = width;
-            await changeLanguage(ui, code, 'STATUS_UPDATED');
-            check(collect() === original);
-            if (!verifyLayout) continue;
-            const field = el('code');
-            const reset = el('reset');
-            const region = reset.parentElement;
-            const labels = ui.doc.querySelectorAll('#colorPickerShadeRow button span');
-            check(labels.length === 5, 'shades');
-            region.getBoundingClientRect();
-            await ui.doc.fonts.ready;
-            const inside = (box, area) => box.left >= area.left - 1 && box.right <= area.right + 1;
-            check(inside(reset.getBoundingClientRect(), region.getBoundingClientRect()), 'reset-fit');
-            check(field.clientWidth > 0 && field.scrollWidth <= field.clientWidth + 1, 'hex-fit');
-            for (const label of labels) {
-                const text = ui.doc.createRange();
-                text.selectNodeContents(label);
-                const button = label.closest('button').getBoundingClientRect();
-                check([...text.getClientRects()].every(part => inside(part, button)), 'shade-fit');
+        ensure(get('RowPath').options[0].text === strings.TOOL_CJ_ONE_ROW, 'translation');
+        ui.select('RowPath','');
+        ensure(ui.rows().length === 2, 'selection');
+    }
+    if (dir === 'rtl') {
+        ui.choose(sample.replace('Bonn', 'Bonn' + 'j'.repeat(260)));
+        await ui.done('j'.repeat(260));
+        const scroller = get('TableWrap');
+        ensure(scroller.scrollWidth > scroller.clientWidth && get('Table').caption.textContent === get('Status').textContent, 'layout');
+    }
+    await d.fonts.ready;
+    for (const button of [get('OpenBtn'),get('Delimiter'),get('DownloadBtn')]) {
+        const rect = button.getBoundingClientRect();
+        ensure(rect.height >= 44 && rect.width >= 44, 'bounds');
+    }
+    ensure(d.documentElement.scrollWidth <= d.documentElement.clientWidth + 1, 'overflow');
+}
+
+export async function help(frame) {
+    for (const page of pages) {
+        const ui = await openPage(frame, page);
+        const rows = [...ui.d.querySelectorAll('.tool-faq-item')];
+        ensure(rows.length === (toJson ? 8 : 7), 'labels');
+        for (const row of rows) {
+            row.querySelector('summary').click();
+            ensure(row.open && row.querySelector('p').getClientRects().length && row.querySelector('p').textContent.trim(), 'labels');
+        }
+        for (const dest of ['json-formatter','json-compare',toJson ? 'json-to-csv' : 'csv-to-json']) {
+            for (const area of ['.tool-guide ', '.tool-faq ']) {
+                ensure(ui.d.querySelector(area + 'a[href$="' + dest + '.html"]'), 'navigation');
             }
         }
+        ui.choose(sample);
+        await ui.done();
     }
 }

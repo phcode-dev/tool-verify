@@ -1,19 +1,27 @@
-export const slug = 'color-picker';
-const app = '/assets/tool-color-picker-DUJqOqNC.js';
-const words = '/strings/translated/pages/tools/' + slug + '/en.json';
-export const pages = ['en', 'es', 'de', 'fr', 'pt-br'].map(lang => ({
-    path: '/tools/' + (lang === 'en' ? '' : lang + '/') + slug + '.html',
-    lang,
-    delays: [app, words, app, words, ...Array(8).fill(words)]
+// One direction is served in each run.
+export const slug = 'csv-to-json';
+const app = '/assets/tool-csv-json-DzNwbQSS.js';
+const editor = '/assets/json-code-editor-CT8081VE.js';
+export const toJson = slug === 'csv-to-json';
+export const pages = ['en','es','de','pt-br','fr'].map(lang => ({
+    lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + slug + '.html',
+    delays: [app, editor, app, app, app, '/strings/translated/pages/tools/' + slug + '/es.json']
 }));
-
-const pending = ["paused-entry","before-slider","replace-code","two-digits","start-over","finish-rgb","finish-hsl","prefer-code","prefer-triplet","cursor-position"];
-export const cases = pending.map((id, step) => ({id, step}));
-for (const input of ['code', 'triplet', 'hue']) {
-    for (const opacity of ['full', 'zero']) {
-        for (const background of ['light', 'dark']) {
-            cases.push({id: [input, opacity, background].join('-'), input, opacity, background});
+export const cases = [
+    { id:'welcome-file' }, { id:'plain-input' }, { id:'edit-order' }, { id:'early-actions' }
+];
+for (const entry of ['paste','choose','drop']) {
+    for (const delimiter of ['comma','semicolon','tab']) {
+        for (const style of toJson ? ['flat','objects','numbers','deep'] : ['split','keep']) {
+            cases.push({ id:[entry,delimiter,style].join('-'), entry, delimiter, style });
         }
     }
 }
-for (const id of ["route-unused","keep-working","help-recovery","paper-only","fade-restore","compare-restore","replace-hue"]) cases.push({id});
+
+for (const id of [
+    'reverse-choice','keep-language','clean-navigation','form-edges','import-errors',
+    'delayed-import','select-format','start-over','repair','copy-declined','help-and-files',
+    'data-boundary','distinct-columns','preserve-arrays','save-as','preview-boundary'
+]) cases.push({ id });
+const languages = 'ar bg cs da de el en-gb es fa-ir fi fr gl hi hr hu id it ja ko lv ml nb nl pl pt-br pt-pt ro ru sk sr sv tr uk ur zh-cn zh-tw';
+for (const code of languages.split(' ')) cases.push({ id:'locale-' + code, code });
