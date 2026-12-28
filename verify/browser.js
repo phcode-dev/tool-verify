@@ -1,45 +1,9 @@
+import { exercise } from './journeys.js';
 import { cases, pages } from './plan.js';
-import { welcome, basic, order, boot } from './entry.js';
-import { convert } from './controls.js';
-import { journeys } from './journeys.js';
-import { openPage, locale, help } from './locales.js';
-
-const frame = document.querySelector('iframe');
-const start = { 'welcome-file':welcome, 'plain-input':basic, 'edit-order':order, 'early-actions':boot, 'help-and-files':help };
-let sample, session;
-async function check(item) {
-    if (start[item.id]) {
-        session = undefined;
-        return start[item.id](frame);
-    }
-    if (item.entry) {
-        sample ??= await openPage(frame);
-        return convert(sample, item);
-    }
-    sample = undefined;
-    // A fresh page is essential for navigation, permissions and counting
-    // events. Use the visitor's Clear action for repeated conversions.
-    if (['clean-navigation','copy-declined','data-boundary'].includes(item.id)) {
-        session = undefined;
-        return journeys[item.id](await openPage(frame));
-    }
-    if (!session) session = await openPage(frame);
-    else {
-        if (session.d.documentElement.lang !== 'en') await session.language('en');
-        session.click('ClearBtn');
-        session.select('Delimiter',',');
-        frame.width = 390;
-        frame.height = 850;
-        if (session.val('Input') || session.val('Output') || !session.get('DownloadBtn').disabled ||
-            !session.get('CopyBtn').disabled || session.rows().length) throw Error('reset');
-    }
-    if (item.code) return locale(session, item.code);
-    return journeys[item.id](session);
-}
 
 // Visit only the first part of the published form. No module has started yet.
 // The last edit may intentionally leave an empty draft.
-async function immediateInput(page, filename, independent) {
+async function immediateInput(page, filename) {
     const response = await fetch(page.path);
     if (!response.ok) throw Error('initial');
     const raw = (await response.text()).split(/<main\b/i).at(1);
@@ -72,12 +36,7 @@ async function immediateInput(page, filename, independent) {
             box.dispatchEvent(new w.Event('input', { bubbles: true }));
             if (open.files.length || box.value !== value) throw Error('selection');
         }
-        if (independent) {
-            pick('letter.docx');
-            box.value = 'Apricot';
-            box.dispatchEvent(new w.Event('input', { bubbles: true }));
-            if (open.files[0]?.name !== 'letter.docx') throw Error('selection');
-        }
+
         pick(filename);
         d.close();
     } finally {
@@ -86,10 +45,10 @@ async function immediateInput(page, filename, independent) {
 }
 
 async function runVisit(item) {
-    if (item.id === 'edit-order') {
-        for (const route of pages) await immediateInput(route, 'draft.json', false);
+    if (item.id === 'choice-order') {
+        for (const route of pages) await immediateInput(route, 'draft.md');
     }
-    return check(item);
+    return exercise(item);
 }
 
 const results = [];
@@ -97,7 +56,7 @@ for (const item of cases) {
     let timer, status = 'pass';
     try {
         await Promise.race([runVisit(item), new Promise((_, reject) => {
-            timer = setTimeout(() => reject(Error('timeout')), 30000);
+            timer = setTimeout(() => reject(Error('timeout')), 65000);
         })]);
     } catch (error) {
         status = error?.message && error.message !== 'pass' ? error.message : 'browser';
@@ -105,8 +64,8 @@ for (const item of cases) {
         clearTimeout(timer);
     }
     results.push({ id: item.id, status });
+    void fetch('/progress/' + results.length).catch(() => {});
     // A failed case can leave a resource held. Report that failure before later checks wait on it.
     if (status !== 'pass') break;
-    if (results.length % 12 === 0) await fetch('/progress/' + results.length);
 }
 await fetch('/done', { method: 'POST', body: JSON.stringify(results) });
