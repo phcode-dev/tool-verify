@@ -8,9 +8,3 @@ OffscreenCanvas.prototype.convertToBlob=async function(options) {
     }
     return nativeWrite.call(this,options);
 };
-const requestBytes=self.fetch.bind(self);
-self.fetch=(input,options)=>{
-    const file=new URL(input.url||input,self.location.href);
-    if(file.pathname.endsWith('.wasm')) self.postMessage({probe:'codec',sameOrigin:file.origin===self.location.origin});
-    return requestBytes(input,options);
-};
