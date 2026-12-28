@@ -48,3 +48,14 @@ export function openFailure(error) {
     const domain = /\bdomain=(FBSOpenApplicationServiceErrorDomain|SBSOpenApplicationErrorDomain|NSOSStatusErrorDomain|NSPOSIXErrorDomain|com\.apple\.CoreSimulator\.SimError), code=(-?\d{1,6})\)/.exec(error?.stderr || '');
     return domain ? 'rejected ' + domain[1] + ' ' + domain[2] : 'rejected';
 }
+
+// Long sequences of page navigations have crashed the simulator's
+// WebContent process. Bound each visit. Never retry a failed visit or case.
+export function simulatorVisits(total) {
+    if (!Number.isSafeInteger(total) || total < 1) throw Error('invalid-count');
+    const out = [];
+    for (let start = 0; start < total; start += 10) {
+        out.push({ start, end: Math.min(total, start + 10) });
+    }
+    return out;
+}

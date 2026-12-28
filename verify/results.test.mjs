@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { evaluate, browserMatches, evidence, navigationSummary } from './results.mjs';
-import { loadState, waitForHold } from './navigation.js';
+import { loadState, progressDue, waitForHold } from './navigation.js';
 import { cases } from './plan.js';
 import { contentType } from './content-type.mjs';
 
@@ -367,4 +367,35 @@ test('later open attempts retain their deadlines after a slow rejection', async 
     }, () => false, async ms => { time += ms; }, () => time), /startup/);
     assert.deepEqual(limits, [120000, 40000, 40000]);
     assert.equal(time, 310000);
+});
+
+import { simulatorVisits } from './ios.mjs';
+
+test('simulator visits partition the complete ordered plan exactly once', () => {
+    for (const size of [1, 9, 10, 11, 19, 20, 21, 40, 67, 76, 81, 101, 143]) {
+        const all = Array.from({ length: size }, (_, i) => ({ id: 'item-' + i }));
+        const rows = [];
+        for (const {start, end} of simulatorVisits(size)) {
+            assert.equal(start, rows.length);
+            assert.ok(end > start && end <= size && end - start <= 10);
+            const group = all.slice(start, end);
+            const passed = group.map(({id}) => ({id, status:'pass'}));
+            assert.equal(evaluate(group, passed), end - start);
+            assert.throws(() => evaluate(group, passed.slice(1)));
+            assert.throws(() => evaluate(group, [{ ...passed[0], status:'recovery' }, ...passed.slice(1)]));
+            rows.push(...passed);
+        }
+        assert.deepEqual(rows.map(r => r.id), all.map(r => r.id));
+        assert.equal(evaluate(all, rows), size);
+        assert.throws(() => evaluate(all, rows.slice(1)));
+        assert.throws(() => evaluate(all, rows.concat(rows[0])));
+    }
+    for (const size of [0, -1, 1.5, NaN]) assert.throws(() => simulatorVisits(size));
+});
+
+test('the final report never waits for a progress response', () => {
+    for (const size of [1, 2, 7, 8, 9, 10, 16, 80, 81]) {
+        assert.equal(progressDue(size, size), false);
+        for (let i = 1; i < size; i++) assert.equal(progressDue(i, size), i === 1 || i % 8 === 0);
+    }
 });

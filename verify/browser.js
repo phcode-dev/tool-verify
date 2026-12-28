@@ -1,7 +1,10 @@
-import { cases } from './plan.js';
+import { cases as plan } from './plan.js';
+import { progressDue } from './navigation.js';
 import { visit } from './entry.js';
 import { inspect } from './locales.js';
 import { checkTask, checkFile } from './journeys.js';
+const { start, end } = document.documentElement.dataset;
+const cases = start === undefined ? plan : plan.slice(Number(start), Number(end));
 let frame = document.querySelector('iframe');
 async function check(item) {
     if (results.length) {
@@ -31,7 +34,7 @@ for (const item of cases) {
     }
     results.push({ id: item.id, status });
     if (status === 'timeout') break;
-    if (results.length === 1 || results.length % 8 === 0 || results.length === cases.length) {
+    if (progressDue(results.length, cases.length)) {
         await fetch('/progress/' + results.length);
     }
 }
