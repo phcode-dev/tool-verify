@@ -12,9 +12,9 @@ export function uiFor(frame) {
     const doc = frame.contentDocument;
     const win = doc.defaultView;
     const get = id => doc.getElementById(id);
-    const input = get('hcSource');
-    const picker = get('hcFile');
-    const name = get('hcSourceName');
+    const input = get('hdSource');
+    const picker = get('hdFile');
+    const name = get('hdSourceName');
     function click(id) {
         const target = get(id);
         requireThat(target && !target.disabled, 'controls');
@@ -35,7 +35,7 @@ export function uiFor(frame) {
         input.dispatchEvent(new win.Event('input', { bubbles: true }));
     }
     function paste(text) {
-        const editor = doc.querySelector('#hcSourceEditor .cm-content');
+        const editor = doc.querySelector('#hdSourceEditor .cm-content');
         requireThat(editor, 'controls');
         editor.focus();
         const transfer = new win.DataTransfer();
