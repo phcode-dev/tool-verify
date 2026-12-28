@@ -27,7 +27,9 @@ export function submit({ win, el }, files, method = 'browse') {
 
 export async function add(ui, files, method, expected = files.length) {
     submit(ui, files, method);
-    await waitFor(() => ui.rows('ready').length === expected, 'selection');
+    // Success and error rows can finish in different turns of the event loop.
+    await waitFor(() => ui.rows('ready').length === expected &&
+        ui.rows().every(row => ['ready', 'error', 'cancelled'].includes(row.dataset.state)), 'selection');
     ensure(ui.el('imageFiles').value === '', 'reset');
     ensure(ui.rows('ready').every(row => shown(row.querySelector('img'))), 'preview');
 }
@@ -68,10 +70,10 @@ export async function save(ui, filename, button = ui.button('download')) {
     return new Uint8Array(await action.bytes);
 }
 
-// These archives store complete PNG files uncompressed. Walk the central directory
+// These archives store whole images uncompressed. Walk the central directory
 // and read its offsets rather than searching for names in the image payload.
-export async function archive(ui) {
-    const bytes = await save(ui, 'converted-pngs.zip', ui.el('imageDownloadAll'));
+export async function archive(ui, ext) {
+    const bytes = await save(ui, 'converted-'+ext+'s.zip', ui.el('imageDownloadAll'));
     const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
     const u16 = i => data.getUint16(i, true), u32 = i => data.getUint32(i, true);
     const last = bytes.length - 22;
@@ -85,30 +87,18 @@ export async function archive(ui) {
         const offset = u32(idx + 42);
         ensure(!files.has(label) && u32(offset) === 0x04034b50, 'labels');
         const first = offset + 30 + u16(offset + 26) + u16(offset + 28);
-        files.set(label, bytes.slice(first, first + u32(idx + 24)));
+        const body = bytes.slice(first, first + u32(idx + 24));
+        let crc = -1;
+        for (const b of body) {
+            crc ^= b;
+            for (let bit=0; bit<8; bit++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+        }
+        ensure((~crc >>> 0) === u32(idx+16) && u32(idx+20) === body.length &&
+            u32(offset+14) === u32(idx+16) && u32(offset+18) === body.length, 'bounds');
+        ensure(new TextDecoder().decode(bytes.slice(offset+30,offset+30+u16(offset+26)))===label,'labels');
+        files.set(label, body);
         idx += 46 + length + u16(idx + 30) + u16(idx + 32);
     }
     ensure(idx === last, 'bounds');
     return files;
-}
-
-export async function readPng(bytes) {
-    ensure(bytes && bytes.subarray(0, 8).join() === '137,80,78,71,13,10,26,10', 'preview');
-    const image = new Image();
-    image.src = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
-    try {
-        await image.decode();
-        const canvas = document.createElement('canvas');
-        const width = canvas.width = image.naturalWidth, height = canvas.height = image.naturalHeight;
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        ctx.drawImage(image, 0, 0);
-        const { data } = ctx.getImageData(0, 0, width, height);
-        for (let i = 3; i < data.length; i += 4) ensure(data[i] === 255, 'preview');
-        return { width, height, color(x, y) {
-            const p = 4 * (Math.floor(y * height) * width + Math.floor(x * width));
-            return data.slice(p, p + 3);
-        }};
-    } finally {
-        URL.revokeObjectURL(image.src);
-    }
 }

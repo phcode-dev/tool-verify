@@ -6,6 +6,55 @@ import { evaluate, browserMatches, evidence, navigationSummary } from './results
 import { loadState, waitForHold } from './navigation.js';
 import { cases } from './plan.js';
 import { contentType } from './content-type.mjs';
+import { rasterProbe } from './raster-probe.mjs';
+
+test('pinned high-efficiency samples require fingerprinted asset paths', () => {
+    for (const ext of ['heic', 'avif']) {
+        assert.equal(contentType('/assets/cloud-AB-0_cD1.' + ext), 'image/' + ext);
+        for (const stem of ['/cloud-12345678.', '/assets/cloud.', '/assets/sub/cloud-12345678.',
+            '/assets/../cloud-12345678.', '/assets/cloud-1234567.']) {
+            assert.equal(contentType(stem + ext), undefined);
+        }
+    }
+});
+
+test('each fault has a separate pinned module graph, including after a normal worker', () => {
+    const path = '/assets/image-converter-worker-aBC3_deF.js';
+    const encoder = '/assets/encoder.js';
+    const files = new Set([path, encoder]);
+    const approved = new Map([[path, [encoder]]]);
+    const plan = [{}, {probe: '/probe-one'}, {probe: '/probe-two'}];
+    const probe = rasterProbe(approved, path, plan);
+    assert.deepEqual(probe.route(path, files), { path, prefix: '' });
+    assert.equal(probe.take(path), false);
+    for (const prefix of ['/probe-one', '/probe-two']) {
+        for (const asset of files) {
+            assert.deepEqual(probe.route(prefix + asset, files), { path: asset, prefix });
+        }
+        assert.equal(probe.route(prefix + '/browser.js', files), null);
+        assert.equal(probe.route(prefix + '/outage' + path, files), null);
+        assert.equal(probe.take(prefix + path), false);
+        assert.equal(probe.arm(), true);
+        assert.equal(probe.arm(), false);
+        for (const other of [path, path + '?fault', '/outage' + path, encoder,
+            prefix + path + '?fault', prefix + encoder, '/probe-other' + path]) {
+            assert.equal(probe.take(other), false);
+        }
+        if (prefix === '/probe-two') assert.equal(probe.take('/probe-one' + path), false);
+        assert.equal(probe.take(prefix + path), true);
+        assert.equal(probe.take(prefix + path), false);
+    }
+    assert.equal(probe.arm(), false);
+    assert.equal(rasterProbe(new Map(), path, plan).arm(), false);
+    assert.equal(rasterProbe(approved, undefined, plan).arm(), false);
+    assert.equal(rasterProbe(approved, path, []).arm(), false);
+    const other = '/assets/analytics-aBC3_deF.js';
+    approved.set(other, []);
+    assert.equal(rasterProbe(approved, other, plan).arm(), false);
+    for (const bad of ['/probe-../', null, '/probe-one', '//external', '/outage']) {
+        assert.throws(() => rasterProbe(approved, path, [...plan, {probe: bad}]), /invalid-raster-plan/);
+    }
+});
 
 test('a fresh navigation still needs the correct, complete page and enabled control', () => {
     const page={location:{pathname:'/check'},readyState:'complete',querySelector:selector=>selector==='#start:enabled'};
@@ -367,4 +416,28 @@ test('later open attempts retain their deadlines after a slow rejection', async 
     }, () => false, async ms => { time += ms; }, () => time), /startup/);
     assert.deepEqual(limits, [120000, 40000, 40000]);
     assert.equal(time, 310000);
+});
+
+import { simulatorVisits } from './ios.mjs';
+
+test('simulator visits partition the complete ordered plan exactly once', () => {
+    for (const size of [1, 19, 20, 21, 40, 67, 76, 101]) {
+        const all = Array.from({ length: size }, (_, i) => ({ id: 'image-' + i }));
+        const rows = [];
+        for (const {start, end} of simulatorVisits(size)) {
+            assert.equal(start, rows.length);
+            assert.ok(end > start && end <= size && end - start <= 20);
+            const group = all.slice(start, end);
+            const passed = group.map(({id}) => ({id, status:'pass'}));
+            assert.equal(evaluate(group, passed), end - start);
+            assert.throws(() => evaluate(group, passed.slice(1)));
+            assert.throws(() => evaluate(group, [{ ...passed[0], status:'recovery' }, ...passed.slice(1)]));
+            rows.push(...passed);
+        }
+        assert.deepEqual(rows.map(r => r.id), all.map(r => r.id));
+        assert.equal(evaluate(all, rows), size);
+        assert.throws(() => evaluate(all, rows.slice(1)));
+        assert.throws(() => evaluate(all, rows.concat(rows[0])));
+    }
+    for (const size of [0, -1, 1.5, NaN]) assert.throws(() => simulatorVisits(size));
 });

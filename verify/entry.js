@@ -1,89 +1,142 @@
 import { ensure } from './controls.js';
 
-// Four flat patches have different corners and make flipping detectable.
-const patches = [[8, 40, 80], [246, 124, 16], [20, 212, 100], [222, 14, 208]];
-async function photograph(chart) {
-    const base = document.createElement('canvas');
-    base.width = 64;
-    base.height = 32;
-    const ctx = base.getContext('2d');
-    const colors = chart ? [[0,0,0],[255,0,0],[0,255,0],[255,0,255]] : patches;
-    colors.forEach((rgb, i) => {
-        ctx.fillStyle = 'rgb(' + rgb.join(',') + ')';
-        ctx.fillRect(i % 2 * 32, i > 1 ? 16 : 0, 32, 16);
-    });
-    const jpeg = await new Promise(resolve => base.toBlob(resolve, 'image/jpeg', 1));
-    // Some canvas encoders add their own sRGB profile. Keep the encoded scan
-    // and strip leading application metadata before assigning a test profile.
-    const bytes = new Uint8Array(await jpeg.arrayBuffer());
-    let offset = 2;
-    while (bytes[offset] === 255 && (bytes[offset + 1] & 240) === 224) {
-        const size = bytes[offset + 2] * 256 + bytes[offset + 3];
-        ensure(size >= 2 && offset + size + 2 < bytes.length, 'bounds');
-        offset += size + 2;
+// Generated from solid color strips. Indexed alpha, a 16-bit ramp, a TIFF
+// turn tag, two APNG arrangements and dimension bounds need real byte streams.
+const probes = {
+    "indexed": "iVBORw0KGgoAAAANSUhEUgAAADAAAAAYCAMAAACLI47uAAAACVBMVEXQJD4WRHkewaBuQCHeAAAAA3RSTlMAgP/s97MYAAAAHUlEQVR42mNgQAOMaIAJDTCMahjVMKphVANtNQAAKy4EgfLEbSUAAAAASUVORK5CYII=",
+    "ramp": "iVBORw0KGgoAAAANSUhEUgAAADAAAAAYEAAAAADJBv1DAAAAJ0lEQVR42mPgJADqCYDPBADDqAWjFoxaMGrBqAWjFoxaMGrB0LAAAD7tcT3kSTieAAAAAElFTkSuQmCC",
+    "upright": "iVBORw0KGgoAAAANSUhEUgAAADAAAAAYCAIAAAAzn+mLAAAAGmVYSWZJSSoACAAAAAEAEgEDAAEAAAAGAAAAAAAAALdIESkAAAA0SURBVHjaY7igYkcVJHdwAVUQw6iDRh006qBRB406aNRBow4addCog0YdNOqgUQeNLAcBABe1DptphlH7AAAAAElFTkSuQmCC",
+    "first": "iVBORw0KGgoAAAANSUhEUgAAADAAAAAYCAIAAAAzn+mLAAAACGFjVEwAAAACAAAAAPONk3AAAAAaZmNUTAAAAAAAAAAwAAAAGAAAAAAAAAAAAAoAZAAAv9KijQAAAC1JREFUeNrtzkEJAAAIBLALYw77P41kDcHBAixTfUqEhISEhISEhISEhIR+hRYPRGFMlsqu8wAAABpmY1RMAAAAAQAAADAAAAAYAAAAAAAAAAAACgBkAAAkoUhZAAAANWZkQVQAAAACeJztzkENADAIBDCUoB0rczYXHI8mFdDqN6dUfCAkJCSUHggJCQmlB0JCQss+3Pa721ZbSa4AAAAASUVORK5CYII=",
+    "wall": "iVBORw0KGgoAAAANSUhEUgAAEsEAABOIAQAAAADWwknMAAALfElEQVR42u3BAQ0AAADCoPdPbQ43oAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAODHAPBzAAGZhq6/AAAAAElFTkSuQmCC",
+    "wide": "iVBORw0KGgoAAAANSUhEUgAAQBAAAAABAQAAAAApSgodAAAAF0lEQVR42mNgGAWjYBSMglEwCkbBCAQACAMAAWLE/mkAAAAASUVORK5CYII=",
+    "cover": "iVBORw0KGgoAAAANSUhEUgAAAAwAAAAJCAIAAACJ2loDAAAACGFjVEwAAAACAAAAAPONk3AAAAATSURBVHicYxBzqSSIGEYVEaUIAL/6WQWNiwe8AAAAGmZjVEwAAAAAAAAADAAAAAkAAAAAAAAAAAABAAoAAKLdbGgAAAAXZmRBVAAAAAF4nGMImKZBEDGMKiJKEQAr53Hplsa5FAAAABpmY1RMAAAAAgAAAAwAAAAJAAAAAAAAAAAAAQAKAABPS7+BAAAAF2ZkQVQAAAADeJxjeBMgRxAxjCoiShEATZKR+cf3sKEAAAAASUVORK5CYII="
+};
+export const raw = key => Uint8Array.from(atob(probes[key]), c => c.charCodeAt(0));
+export const named = ({win}, name, parts, type = 'image/png') => new win.File(parts, name, { type });
+export const probe = (ui, key) => named(ui, key + '.png', [raw(key)]);
+
+export async function card(ui, name='leaf.png', kind='alpha', width=96, height=48) {
+    // Use the parent's encoder. The child may deliberately have no encoder.
+    const c=document.createElement('canvas');
+    c.width=width;
+    c.height=height;
+    try {
+        const ctx=c.getContext('2d');
+        if (kind === 'detail') {
+            const pix=ctx.createImageData(width,height);
+            let bits=145;
+            for (let p=0; p<pix.data.length; p+=4) {
+                bits=(Math.imul(1664525,bits)+1013904223)>>>0;
+                pix.data.set([bits>>>24,bits>>>16&255,bits>>>8&255,255],p);
+            }
+            ctx.putImageData(pix,0,0);
+        } else {
+            if (kind !== 'alpha') {
+                ctx.fillStyle='#d0243e';
+                ctx.fillRect(0,0,width/2,height);
+            }
+            ctx.fillStyle='#1ec1a0';
+            ctx.fillRect(width/2,0,width/2,height);
+        }
+        const type=kind==='camera'?'image/jpeg':'image/png';
+        const blob=await new Promise(resolve=>c.toBlob(resolve,type,0.96));
+        ensure(blob?.type===type,'preview');
+        return named(ui,name,[blob],type);
+    } finally { c.width=c.height=1; }
+}
+
+export function close(actual,expected,range=9) {
+    ensure(expected.every((c,i)=>Math.abs(actual[i]-c)<=range),'preview');
+}
+export async function decode(bytes,ext) {
+    if (ext==='jpg') ensure(bytes[0]===255 && bytes[1]===216 && bytes.at(-2)===255 && bytes.at(-1)===217,'preview');
+    else if (ext==='png') ensure(bytes.slice(0,8).join()==='137,80,78,71,13,10,26,10','preview');
+    else {
+        const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
+        ensure(view.getUint32(0)===0x52494646 && view.getUint32(8)===0x57454250 &&
+            view.getUint32(4,true)===bytes.length-8,'preview');
     }
-    return new Uint8Array([255,216,...bytes.subarray(offset)]);
+    const img=new Image();
+    img.src=URL.createObjectURL(new Blob([bytes],{type:'image/'+(ext==='jpg'?'jpeg':ext)}));
+    try {
+        await img.decode();
+        return sample(img);
+    } finally { URL.revokeObjectURL(img.src); }
 }
 
-function orientation(turn) {
-    return new Uint8Array([255,225,0,34,69,120,105,102,0,0,77,77,0,42,0,0,0,8,0,1,
-        1,18,0,3,0,0,0,1,0,turn,0,0,0,0,0,0]);
+export function sample(img) {
+    const w=img.naturalWidth,h=img.naturalHeight;
+    ensure(w>0 && h>0, 'bounds');
+    const c=document.createElement('canvas');
+    // Use a small readback buffer even when the image has millions of pixels.
+    c.width=c.height=1;
+    const ctx=c.getContext('2d',{willReadFrequently:true});
+    return {w,h, pixel(x,y=.5) {
+        ctx.clearRect(0,0,1,1);
+        ctx.drawImage(img,Math.floor(w*x),Math.floor(h*y),1,1,0,0,1,1);
+        return ctx.getImageData(0,0,1,1).data;
+    }};
 }
 
-// A diagnostic ICC profile maps the first channel to neutral lightness.
-// The cyan half of the print strip must come out white and the paper black.
-// A decoder that ignores the profile cannot match these expectations.
-function chartProfile(n) {
-    const entries = 2 ** n;
-    const tableSize = 52 + 4 * n + 6 * entries + 12;
-    const buf = new Uint8Array(176 + tableSize), dv = new DataView(buf.buffer);
-    const put = (i, str) => buf.set(new TextEncoder().encode(str), i);
-    const word = (i, value) => dv.setUint32(i, value);
-    const half = (i, value) => dv.setUint16(i, value);
-    function d50(k) { word(k, 0xf6d6); word(k + 4, 65536); word(k + 8, 0xd32d); }
-    word(0, buf.length); word(8, 0x02100000);
-    put(12, n === 4 ? 'prtrCMYKLab ' : 'scnrRGB Lab ');
-    half(24, 2026); half(26, 1); half(28, 1);
-    put(36, 'acsp'); d50(68); word(128, 2);
-    put(132, 'wtpt'); word(136, 156); word(140, 20);
-    put(144, 'A2B0'); word(148, 176); word(152, tableSize);
-    put(156, 'XYZ '); d50(164); put(176, 'mft2');
-    buf.set([n, 3, 2], 184);
-    for (let i = 188; i < 224; i += 16) word(i, 65536);
-    half(224, 2); half(226, 2);
-    let p = 228;
-    const identity = () => { half(p, 0); half(p + 2, 65535); p += 4; };
-    for (let c = 0; c < n; c++) identity();
-    for (let c = 0; c < entries; c++) {
-        half(p, c < entries / 2 ? 0 : 0xff00);
-        half(p + 2, 0x8000); half(p + 4, 0x8000); p += 6;
+export const red=[208,36,62,255], green=[30,193,160,255], paper=[255,255,255,255];
+export function inspect(out,ext,{width=96,height=48,opaque=false,matte=paper}={}) {
+    ensure(out.w===width && out.h===height,'bounds');
+    close(out.pixel(.75),green);
+    if (opaque) close(out.pixel(.25),red);
+    else if (ext==='jpg') close(out.pixel(.25),matte);
+    else ensure(out.pixel(.25)[3]===0,'preview');
+}
+
+// Synthetic two-color cards. WebP variants exercise VP8, VP8L, animation
+// frame bounds and TIFF rotation. The AVIF variations use ISO image properties.
+const tiles = {
+    "alpha": "UklGRiwAAABXRUJQVlA4TCAAAAAvX8ALEA8wweMxoPMf8FDTtgFT/qQ3gl4R/Z8ATM7PAA==",
+    "blend": "UklGRkAAAABXRUJQVlA4TDMAAAAvX8ALEBcgEEhxcGstFkzxzggSCCTZzLi9gKDoOdMD+q8MZMIQSiqp5xq4Ivo/AWE5/gwA",
+    "lossy": "UklGRmgAAABXRUJQVlA4IFwAAABQBACdASpgADAAPpVKn0slpKKhpygAsBKJZQDQCcAAIW1UZO7jlBW6C7MAAP7rjl+WZwrr7//PTP3L+vPVAkvFVnTGuDLEe//+dg/fL5g84GJcKgazSGLG1cgAAA==",
+    "blank": "UklGRiAAAABXRUJQVlA4TBMAAAAvX8ALEAcQEREAEsL/+VJE/1MfAA==",
+    "turn": "UklGRmIAAABXRUJQVlA4WAoAAAAIAAAAXwAALwAAVlA4TCIAAAAvX8ALAA9wks47Qd9HbP5DC2raNmDKn/RG0Cui/xOAyfkZRVhJRhoAAABJSSoACAAAAAEAEgEDAAEAAAAGAAAAAAAAAA==",
+    "offset": "UklGRpQAAABXRUJQVlA4WAoAAAASAAAAXwAALwAAQU5JTQYAAAAAAAAAAABBTk1GMAAAABgAAAAAAC8AAC8AAH0AAAJWUDhMFwAAAC8vwAsAB9DgehS0/wEgIfxfL0b0P/UAAEFOTUYwAAAAAAAAAAAAXwAALwAAfQAAAlZQOEwXAAAAL1/ACwAH0OB6FLT/ASAh/J8vRfQ/9QEA",
+    "moving": "UklGRpQAAABXRUJQVlA4WAoAAAASAAAAXwAALwAAQU5JTQYAAAAAAAAAAABBTk1GMAAAAAAAAAAAAF8AAC8AAH0AAAJWUDhMFwAAAC9fwAsAB1CSQten/wEgIfyfL0X0P/UBAEFOTUYwAAAAAAAAAAAAXwAALwAAfQAAAlZQOEwXAAAAL1/ACwAH0OB6FLT/ASAh/J8vRfQ/9QEA",
+    "gif": "R0lGODdhYAAwAIEAAB7BoNAkPgAAAAAAACwAAAAAYAAwAEAI2AADCBxIsKDBgwgTDgTAsKHDhxAjSpzYUKHFixgFUtzIsSPDjCBDLvRIsuRHkSgvmlzZMaXLhCxjTnxJs6DMmw9r6gyAsyeAnTV94gRKU+hNoi+NykTqUmlMpimdsoSKUupKqiKtmsQaUmtJriC9kgSbUaxHshjNtkRrUS1Htm3dUoSrUO5cugjtzsR7UK9Evn39QgRsUPBgwgQN50Q8UvFJxjwdP2YseTLiyj8hR5asebPjzphBVxbNWXNo06NRl4Z8mnVq16spv5Yd+/Js27UJt6b9WbXjgAA7",
+    "next": "R0lGODlhYAAwAIEAANAkPgAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQADgAAACwAAAAAYAAwAAAIbwABCBxIsKDBgwgTKlzIsKHDhxAjSpxIsaLFixgzatzIsaPHjyBDihxJsqTJkyhTqlzJsqXLlzBjypxJs6bNmzhz6tzJs6fPn0CDCh1KtKjRo0iTKl3KtKnTp1CjSp1KtarVq1izat3KtavXrzADAgAh+QQBDgABACwAAAAAYAAwAIEewaAAAAAAAAAAAAAIbwABCBxIsKDBgwgTKlzIsKHDhxAjSpxIsaLFixgzatzIsaPHjyBDihxJsqTJkyhTqlzJsqXLlzBjypxJs6bNmzhz6tzJs6fPn0CDCh1KtKjRo0iTKl3KtKnTp1CjSp1KtarVq1izat3KtavXrzADAgA7",
+    "still": "AAAAHGZ0eXBhdmlmAAAAAG1pZjFhdmlmbWlhZgAAANZtZXRhAAAAAAAAACFoZGxyAAAAAAAAAABwaWN0AAAAAAAAAAAAAAAAAAAAAA5waXRtAAAAAAABAAAAImlsb2MAAAAAREAAAQABAAAAAAD6AAEAAAAAAAAANwAAACNpaW5mAAAAAAABAAAAFWluZmUCAAAAAAEAAGF2MDEAAAAAVmlwcnAAAAA4aXBjbwAAAAxhdjFDgQAMAAAAABRpc3BlAAAAAAAAAGAAAAAwAAAAEHBpeGkAAAAAAwgICAAAABZpcG1hAAAAAAAAAAEAAQOBAgMAAAA/bWRhdBIACgkYGW/ewQENBoQyKBDAAAAgtFVVEgRGV52Bt08KzQCntwCywZTXRdYl/ODRe+H5UwHsHoA=",
+    "glass": "AAAAHGZ0eXBhdmlmAAAAAG1pZjFhdmlmbWlhZgAAAXBtZXRhAAAAAAAAACFoZGxyAAAAAAAAAABwaWN0AAAAAAAAAAAAAAAAAAAAAA5waXRtAAAAAAABAAAANGlsb2MAAAAAREAAAgABAAAAAAGUAAEAAAAAAAAALwACAAAAAAHDAAEAAAAAAAAAIwAAADhpaW5mAAAAAAACAAAAFWluZmUCAAAAAAEAAGF2MDEAAAAAFWluZmUCAAAAAAIAAGF2MDEAAAAAr2lwcnAAAACKaXBjbwAAAAxhdjFDgQAMAAAAABRpc3BlAAAAAAAAAGAAAAAwAAAAEHBpeGkAAAAAAwgICAAAAAxhdjFDgQAcAAAAAA5waXhpAAAAAAEIAAAAOGF1eEMAAAAAdXJuOm1wZWc6bXBlZ0I6Y2ljcDpzeXN0ZW1zOmF1eGlsaWFyeTphbHBoYQAAAAAdaXBtYQAAAAAAAAACAAEDgQIDAAIEhAIFhgAAABppcmVmAAAAAAAAAA5hdXhsAAIAAQABAAAAWm1kYXQSAAoJGBlv3sEBDQaEMiAQwAAAILRVVMU9tKURQyGGSJG7CCBTirs5YFOE0M+kfxIACgYYGW/ewqAyFxDAAACAtHPxbbhKbDZZ8toW6dMgBDw4",
+    "twist": "AAAAHGZ0eXBhdmlmAAAAAG1pZjFhdmlmbWlhZgAAAOBtZXRhAAAAAAAAACFoZGxyAAAAAAAAAABwaWN0AAAAAAAAAAAAAAAAAAAAAA5waXRtAAAAAAABAAAAImlsb2MAAAAAREAAAQABAAAAAAEEAAEAAAAAAAAANwAAACNpaW5mAAAAAAABAAAAFWluZmUCAAAAAAEAAGF2MDEAAAAAYGlwcnAAAABBaXBjbwAAAAxhdjFDgQAMAAAAABRpc3BlAAAAAAAAAGAAAAAwAAAAEHBpeGkAAAAAAwgICAAAAAlpcm90AwAAABdpcG1hAAAAAAAAAAEAAQSBAgOEAAAAP21kYXQSAAoJGBlv3sEBDQaEMigQwAAAILRVVRIERledgbdPCs0Ap7cAssGU10XWJfzg0Xvh+VMB7B6A",
+    "mirror": "AAAAHGZ0eXBhdmlmAAAAAG1pZjFhdmlmbWlhZgAAAOBtZXRhAAAAAAAAACFoZGxyAAAAAAAAAABwaWN0AAAAAAAAAAAAAAAAAAAAAA5waXRtAAAAAAABAAAAImlsb2MAAAAAREAAAQABAAAAAAEEAAEAAAAAAAAANwAAACNpaW5mAAAAAAABAAAAFWluZmUCAAAAAAEAAGF2MDEAAAAAYGlwcnAAAABBaXBjbwAAAAxhdjFDgQAMAAAAABRpc3BlAAAAAAAAAGAAAAAwAAAAEHBpeGkAAAAAAwgICAAAAAlpbWlyAQAAABdpcG1hAAAAAAAAAAEAAQSBAgOEAAAAP21kYXQSAAoJGBlv3sEBDQaEMigQwAAAILRVVRIERledgbdPCs0Ap7cAssGU10XWJfzg0Xvh+VMB7B6A",
+    "frame": "AAAAHGZ0eXBhdmlmAAAAAG1pZjFhdmlmbWlhZgAAAP9tZXRhAAAAAAAAACFoZGxyAAAAAAAAAABwaWN0AAAAAAAAAAAAAAAAAAAAAA5waXRtAAAAAAABAAAAImlsb2MAAAAAREAAAQABAAAAAAEjAAEAAAAAAAAANwAAACNpaW5mAAAAAAABAAAAFWluZmUCAAAAAAEAAGF2MDEAAAAAf2lwcnAAAABgaXBjbwAAAAxhdjFDgQAMAAAAABRpc3BlAAAAAAAAAGAAAAAwAAAAEHBpeGkAAAAAAwgICAAAAChjbGFwAAAAUAAAAAEAAAAgAAAAAQAAAAAAAAABAAAAAAAAAAEAAAAXaXBtYQAAAAAAAAABAAEEgQIDhAAAAD9tZGF0EgAKCRgZb97BAQ0GhDIoEMAAACC0VVUSBEZXnYG3TwrNAKe3ALLBlNdF1iX84NF74flTAewegA=="
+};
+export function stamp(ui, key, name) {
+    const kind=['gif','next'].includes(key)?'gif':
+        ['still','glass','twist','mirror','frame'].includes(key)?'avif':'webp';
+    const bytes=Uint8Array.from(atob(tiles[key]),ch=>ch.charCodeAt(0));
+    return named(ui,name || key+'.'+kind,[bytes],'image/'+kind);
+}
+
+export async function turnCamera(ui,orientation) {
+    const blob=await card(ui,'fern.jpg','camera');
+    const head=new Uint8Array([255,225,0,34,69,120,105,102,0,0,
+        73,73,42,0,8,0,0,0,1,0,18,1,3,0,1,0,0,0,orientation,0,0,0,0,0,0,0]);
+    // A second EXIF block describes resolution, without a turn. Canvas can
+    // already emit a similar block in some engines.
+    const units=head.slice();
+    units[20]=0x28;
+    units[28]=2;
+    return named(ui,'fern.jpg',[blob.slice(0,2),head,units,blob.slice(2)],'image/jpeg');
+}
+
+export function expanded(ui,format) {
+    const bytes=Uint8Array.from(atob(tiles[format==='webp'?'alpha':'glass']),c=>c.charCodeAt(0));
+    const size=40*1024*1024;
+    const free=new Uint8Array(8);
+    const left=size-bytes.length;
+    if(format==='webp') {
+        new DataView(bytes.buffer).setUint32(4,size-8,true);
+        free.set([74,85,78,75]);
+        new DataView(free.buffer).setUint32(4,left-8,true);
+    } else {
+        new DataView(free.buffer).setUint32(0,left);
+        free.set([102,114,101,101],4);
     }
-    identity(); identity(); identity();
-    ensure(p === buf.length, 'bounds');
-    const len = buf.length + 16;
-    return new Blob([new Uint8Array([255,226,len >> 8,len & 255]), 'ICC_PROFILE', new Uint8Array([0,1,1]), buf]);
-}
-
-// 32 x 16 synthetic print swatch generated from solid colors only.
-// convert -size 16x16 xc:white xc:cyan +append -colorspace CMYK -sampling-factor 1x1 -quality 100 -strip jpg:-
-const print = '/9j/7gAOQWRvYmUAZAAAAAAC/9sAQwABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB/9sAQwEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB/8AAFAgAEAAgBAERAAIRAQMRAQQRAP/EABYAAQEBAAAAAAAAAAAAAAAAAAAKC//EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAWAQEBAQAAAAAAAAAAAAAAAAAACQr/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADgQBAAIRAxEEAAA/AM/8F/AApgSnb+AATPqsMA4AKYEp2/gAH//Z';
-export async function picture({ win }, name, turn = 1, channels = 0, note = '') {
-    const data = channels === 4 ? Uint8Array.from(atob(print), ch => ch.charCodeAt(0)) : await photograph(channels);
-    const parts = [data.slice(0, 2), orientation(turn)];
-    if (note) parts.push(new Uint8Array([255,254,0,note.length + 2]), note);
-    if (channels) parts.push(chartProfile(channels));
-    parts.push(data.slice(2));
-    return new win.File(parts, name, { type: name.toLowerCase().endsWith('.jfif') ? '' : 'image/jpeg' });
-}
-
-export function verifyPicture(image, turn) {
-    const tall = turn > 4;
-    ensure(image.width === (tall ? 32 : 64) && image.height === (tall ? 64 : 32), 'bounds');
-    for (let index = 0; index < 4; index++) {
-        let u = index % 2 ? 0.75 : 0.25, v = index < 2 ? 0.25 : 0.75;
-        if (tall) [u, v] = [v, u];
-        if ([2,3,6,7].includes(turn)) u = 1 - u;
-        if ([3,4,7,8].includes(turn)) v = 1 - v;
-        ensure(image.color(u, v).every((x, k) => Math.abs(x - patches[index][k]) < 10), 'preview');
-    }
+    const pad=new ui.win.Blob([new Uint8Array(1024**2)]);
+    return named(ui,'heap.'+format,[bytes,free,...Array(39).fill(pad),pad.slice(0,left-8-39*1024**2)],'image/'+format);
 }
