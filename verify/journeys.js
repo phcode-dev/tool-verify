@@ -1,276 +1,223 @@
-import {add,archive,ensure,pauseLayout,save,shown,submit,waitFor} from './controls.js';
-import {heic,photoBytes,close,decode,green,inspect,named,paper,red,sample} from './entry.js';
-import {labels} from './locales.js';
+import { pages } from './plan.js';
+import { changeLanguage, openPage } from './locales.js';
+import { expect, pause, until } from './controls.js';
 
-const color='#165293', tint=[22,82,147,255];
-function tune(ui,level=78,fill=color) {
-    const set=(id,value)=>{
-        const node=ui.el(id);
-        ensure(!node.matches(':disabled'),'controls');
-        node.value=value;
-        node.dispatchEvent(new ui.win.Event('input',{bubbles:true}));
-        node.dispatchEvent(new ui.win.Event('change',{bubbles:true}));
-    };
-    if(ui.el('imageCompression')) set('imageCompression','lossy');
-    set('imageQuality',String(level));
-    if(ui.el('imageBackground')) set('imageBackground',fill);
+const result = (ui, text) => expect(ui.output.value === text, 'preview');
+function use(ui, entry, from, to, after) {
+    ui.edit(ui.source, entry);
+    ui.terms(from, to);
+    result(ui, after);
 }
-function values(ui,level=78) {
-    const slider=ui.el('imageQuality');
-    ensure(Number(slider.value)===level && slider.getAttribute('aria-valuetext')===level+'%' &&
-        ui.el('imageQualityValue').textContent===level+'%','sync');
-    const bg=ui.el('imageBackground');
-    if(bg) ensure(bg.value===color && ui.el('imageBackgroundValue').textContent===color.toUpperCase(),'sync');
-    if(ui.el('imageCompression')) ensure(ui.el('imageCompression').value==='lossy','sync');
-}
-function activate(ui,node) {
-    ensure(shown(node) && !node.matches(':disabled') && node.tabIndex>=0,'controls');
-    node.focus();
-    ensure(ui.doc.activeElement===node,'controls');
-    node.click();
-}
-async function example(ui) {
-    activate(ui,ui.el('imageSample'));
-    await waitFor(()=>ui.rows('ready').length===1,'selection');
-    ensure(!shown(ui.el('imageHandoff')) && shown(ui.button('download')),'initial');
-    ensure(ui.doc.activeElement===ui.el('imageChoose'),'controls');
-}
+const starter = 'Studio A\nStudio B\nStudio C\nGallery\nWorkshop';
 
-export async function check(ui,ext,item) {
-    const {win,doc,el,rows,button,change,resize}=ui;
-    const {id,method}=item;
-    const get=async(stem='leaf',n=0)=>decode(await save(ui,stem+'.'+ext,button('download',rows()[n])),ext);
-    const leaf=()=>heic(ui);
-    const one=()=>add(ui,[leaf()]);
-    const verify=(image,more={})=>inspect(image,ext,{width:128,height:64,...more});
-    const blue=[34,85,170,255];
-    if(method) {
-        if(item.replace) await example(ui);
-        await add(ui,[heic(ui,'phone.view.heic')],method);
-        ensure(rows().length===1 && rows()[0].querySelector('.image-name').textContent==='phone.view.heic','labels');
-        verify(await get('phone.view'));
-        return;
-    }
-    if(id.startsWith('double-')){
-        const w=Number(id.split('-')[1]);
-        doc.documentElement.style.fontSize='200%';
-        await resize(w,900);
-        const geometry=async controls=>{
-            await pauseLayout(win);
-            ensure(doc.documentElement.scrollWidth<=w+1,'overflow');
-            for(const node of controls){
-                const rect=node.getBoundingClientRect();
-                ensure(rect.width>=44 && rect.height>=44 && rect.left>=-1 && rect.right<=w+1,'bounds');
-                ensure(node.scrollWidth<=node.clientWidth+1,'wrapping');
+export const journeys = {
+    async starter(ui) {
+        ui.get('replaceExample').click();
+        result(ui,starter);
+        ui.once.click();
+        expect(ui.source.value === starter.replaceAll('\n',',') && ui.find.value === ',' &&
+            ui.value.value === '\n' && !ui.exact.checked, 'sync');
+        result(ui,'Studio A\nStudio B,Studio C,Gallery,Workshop');
+        ui.clear.click();
+        ui.empty();
+        expect(ui.doc.activeElement === ui.source, 'controls');
+    },
+    async punctuation(ui) {
+        for (const test of [['bbbbb','bb','!','!!b'], ['[x].[x]','[x]','$&','$&.$&'],
+            ['🚤Łódź, łódź','łódź','Port','🚤Port, Port'], ['\\n\n','\\n','!','!\n'],
+            ['a\tb\nX','\tb\n',':','a:X']]) use(ui,...test);
+        await ui.both('a:X');
+    },
+    async separators(ui) {
+        ui.pick('blue\r\nlight wind\r\nbay');
+        await until(() => ui.source.value === 'blue\nlight wind\nbay','selection');
+        ui.get('findBreak').click();
+        expect(!ui.get('findTextHint').hidden && ui.find.value === '\n','controls');
+        ui.edit(ui.value, ', ');
+        result(ui,'blue, light wind, bay');
+        ui.terms('light wind','new day');
+        ui.value.setSelectionRange(3,4);
+        ui.get('replaceBreak').click();
+        result(ui,'blue\nnew\nday\nbay');
+        await ui.saved('blue\r\nnew\r\nday\r\nbay','tide.log_replaced.txt');
+    },
+    async erase(ui) {
+        use(ui,'bbb','b','','');
+        expect(ui.copy.disabled && !ui.download.disabled,'controls');
+        await ui.saved('');
+        ui.terms('a','c');
+        expect(ui.status().includes('No matches') && ui.download.disabled,'labels');
+        ui.terms('b','b');
+        expect(ui.status().includes('unchanged') && ui.download.disabled,'labels');
+        ui.terms('', 'a');
+        result(ui,'');
+    },
+    async languages(ui) {
+        ui.pick('Port port port');
+        await until(() => ui.source.value === 'Port port port','selection');
+        ui.terms('port','pier');
+        ui.exact.click();
+        ui.once.click();
+        for (const lang of ['hi','es']) {
+            await changeLanguage(ui,lang);
+            expect(ui.source.value === 'Port port port' && ui.find.value === 'port' && ui.value.value === 'pier' &&
+                ui.exact.checked && ui.once.checked,'sync');
+            result(ui,'Port pier port');
+            await ui.both('Port pier port','tide.log_replaced.txt');
+        }
+        ui.clear.click();
+        ui.empty();
+    },
+    async race(ui) {
+        const base = ui.win.File.prototype.arrayBuffer;
+        let resume;
+        ui.win.File.prototype.arrayBuffer = async function () {
+            if (this.name === 'later.txt') await new Promise(resolve => { resume = resolve; });
+            return base.call(this);
+        };
+        for (const choice of ['edit','file','clear']) {
+            use(ui,'bay','bay','town','town');
+            resume = null;
+            ui.pick('bay bay','later.txt');
+            await until(() => resume,'selection');
+            expect(ui.download.disabled && ui.copy.disabled,'controls');
+            if (choice === 'clear') ui.clear.click();
+            else if (choice === 'file') ui.pick('new bay','new.txt');
+            else ui.edit(ui.source,'new bay');
+            resume();
+            await until(() => choice === 'clear' || ui.output.value === 'new town','sync');
+            await pause(50);
+            if (choice === 'clear') ui.empty();
+            else {
+                expect(ui.source.value === 'new bay','sync');
+                await ui.saved('new town',choice === 'file' ? 'new_replaced.txt' : undefined);
+                ui.clear.click();
             }
-        };
-        await geometry([el('imageChoose'),el('imageSample')]);
-        await add(ui,[heic(ui,'sea'.repeat(32)+'.heic'),leaf()]);
-        await geometry([button('remove'),button('download'),el('imageDownloadAll'),el('imageClear')]);
-        verify(await get('leaf',1));
-        return;
-    }
-    if(id==='redaction'){
-        const mask=n=>n?.closest('[data-clarity-mask="true"]');
-        for(const name of ['imageFiles','imageStatus','imageError']) ensure(mask(el(name)),'controls');
-        await one();
-        for(const surface of [el('imageRowTemplate').content,rows()[0]]) {
-            for(const sel of ['.image-preview','.image-name','.image-meta']) ensure(mask(surface.querySelector(sel)),'controls');
         }
-        ensure(!mask(button('download')) && !mask(button('remove')),'controls');
-        return;
-    }
-    if(id==='tune-first'||id==='empty-again'){
-        if(id==='empty-again'){
-            await add(ui,[leaf(),heic(ui,'alt.heic')]);
-            activate(ui,el('imageClear'));
-            ensure(!rows().length,'reset');
+    },
+    async invalid(ui) {
+        ui.pick('dock:bay');
+        await until(() => ui.source.value === 'dock:bay','selection');
+        ui.terms(':','/');
+        for (const sample of ['', 'A\0B', new Uint8Array([194])]) {
+            ui.pick(sample, 'failed.txt');
+            await until(() => ui.status().includes(sample === '' ? 'empty' : 'UTF-8'),'recovery');
+            result(ui,'dock/bay');
+            expect(ui.source.value === 'dock:bay', 'sync');
+            await ui.saved('dock/bay','tide.log_replaced.txt');
         }
-        tune(ui); values(ui);
-        await change(id==='tune-first'?'de':'es');
-        values(ui);
-        await one(); values(ui);
-        verify(await get(),{matte:tint});
-        return;
-    }
-    if(id==='retain-file'){
-        await one();
-        const node=rows()[0], url=node.querySelector('img').src;
-        for(const lang of ['fr','ar']){
-            await change(lang);
-            await labels(ui,lang);
-            ensure(rows('ready')[0]===node && node.querySelector('img').src===url &&
-                node.querySelector('.image-name').textContent==='leaf.heic','active-language');
+    },
+    async size(ui) {
+        const full = 'ø'.repeat(524288);
+        ui.pick(full);
+        await until(() => ui.source.value === full,'selection');
+        ui.pick(full + 'a');
+        expect(ui.status().includes('1 MiB') && ui.source.value === full,'recovery');
+    },
+    async answers(ui) {
+        use(ui,'Red bus, red bike','red','blue','blue bus, blue bike');
+        ui.once.click();
+        result(ui,'blue bus, red bike');
+        use(ui,'AB-12','-','','AB12');
+        for (const code of ['en','ml']) {
+            if (code === 'ml') await changeLanguage(ui,code);
+            const entries = section => [...ui.doc.querySelectorAll('.tool-' + section + ' details')];
+            const toggle = section => ui.doc.querySelector('.tool-' + section + ' .tool-accordion-toggle').click();
+            const questions = entries('faq');
+            expect(questions.length === 6 && questions.every(q => q.querySelector('summary').textContent.trim() &&
+                q.querySelector('p').textContent.trim()),'labels');
+            questions[0].querySelector('summary').click();
+            toggle('guide');
+            expect(questions.filter(q => q.open).length === 1 && entries('guide').filter(q => q.open).length === 4,'events');
+            toggle('guide');
+            toggle('faq');
+            expect(questions.every(q => q.open),'events');
+            toggle('faq');
+            expect(questions.every(q => !q.open) && entries('guide').every(q => !q.open),'events');
         }
-        verify(await get());
-        return;
-    }
-    if(id==='try-demo'){
-        ensure(!shown(el('imageHandoff')) && !rows().length,'initial');
-        ensure(!win.performance.getEntriesByType('resource').some(e=>/libheif|\.heic$/.test(e.name)),'events');
-        await example(ui);
-        const out=await get('example');
-        ensure(out.w>40 && out.h>40 && !shown(el('imageHandoff')),'preview');
-        ensure(!(win.dataLayer||[]).some(a=>a[1]==='tool_success'||a[1]==='file_downloaded'),'events');
-        return;
-    }
-    if(id==='focus-actions'){
-        let opened=0;
-        el('imageFiles').addEventListener('click',e=>{e.preventDefault();opened++;});
-        activate(ui,el('imageChoose'));
-        ensure(opened===1,'controls');
-        await one();
-        button('download').focus();
-        ensure(doc.activeElement===button('download'),'controls');
-        verify(await get());
-        ensure(shown(el('imageHandoff')) && !JSON.stringify(win.dataLayer||[]).includes('leaf.heic'),'events');
-        activate(ui,button('remove'));
-        ensure(!rows().length && doc.activeElement===el('imageChoose'),'reset');
-        return;
-    }
-    if(id==='writer-recovery'||id==='software-colors'){
-        ensure((await fetch('/next-raster-failure',{method:'POST'})).status===204,'recovery');
-        const Native=win.Worker, seen=[];
-        win.Worker=class extends Native {
-            constructor(...args){
-                super(...args);
-                this.addEventListener('message',e=>{if(e.data?.probe==='no-native')seen.push(e.data.type);});
+    },
+    async retry(ui) {
+        use(ui,'April','April','May','May');
+        ui.clipboard(async () => { throw Error('denied'); });
+        ui.doc.execCommand = () => false;
+        ui.copy.click();
+        await until(() => ui.status().includes('blocked'), 'copy');
+        result(ui,'May');
+        const create = ui.win.URL.createObjectURL;
+        ui.win.URL.createObjectURL = () => { throw Error('blocked'); };
+        try { ui.download.click(); }
+        finally { ui.win.URL.createObjectURL = create; }
+        expect(ui.status().includes('could not start'),'recovery');
+        result(ui,'May');
+        ui.clipboard();
+        await ui.both('May');
+    },
+    async capacity(ui) {
+        ui.enter('a'.repeat(5000));
+        ui.terms('a', 'z'.repeat(900));
+        expect(ui.status().includes('too large') && ui.download.disabled && ui.copy.disabled,'recovery');
+        ui.once.click();
+        result(ui,'z'.repeat(900) + 'a'.repeat(4999));
+        const word = '🚲'.repeat(4096);
+        ui.edit(ui.source,word);
+        ui.terms(word + 'a','ok');
+        expect(ui.status().includes('shorter') && ui.download.disabled,'recovery');
+        ui.terms(word, 'ok');
+        result(ui,'ok');
+        await ui.saved('ok');
+    },
+    async drag(ui) {
+        use(ui,'Oak street','Oak','Main','Main street');
+        expect(!ui.drop(['a'],ui.doc.querySelector('h1')) && ui.drop([]),'events');
+        expect(!ui.drop(['a','b'],ui.find) && ui.status().includes('one file'),'recovery');
+        result(ui,'Main street');
+        expect(ui.source.value === 'Oak street','sync');
+    },
+    async labels(ui,checkpoint) {
+        for (const page of pages) {
+            if (page.lang !== 'en') ui = await openPage(ui.frame,page);
+            ui.get('replaceExample').click();
+            await ui.doc.fonts.ready;
+            result(ui,starter);
+            for (const size of [320,720,721,844,1280]) {
+                ui.frame.width = size;
+                ui.frame.height = size === 844 ? 390 : 800;
+                await pause(45);
+                const width = ui.doc.documentElement.clientWidth;
+                expect(width > 290 && ui.doc.documentElement.scrollWidth <= width+1,'layout');
+                for (const target of ui.doc.querySelectorAll('.replace-panel :is(button,.tool-checkbox-label,.tool-file-action)')) {
+                    if (!target.hidden) expect(Math.min(target.offsetHeight,target.offsetWidth) >= 44,'controls');
+                }
+                for (const [a,b] of [[ui.source,ui.output],[ui.find,ui.value]]) {
+                    const gap = b.getBoundingClientRect().top - a.getBoundingClientRect().top;
+                    expect(ui.win.matchMedia('(min-width: 721px)').matches ? Math.abs(gap)<1.1 : gap>30,'alignment');
+                }
             }
-        };
-        if(id==='writer-recovery'){
-            await one();
-            ensure(seen.includes('image/png') && (ext!=='jpg'||seen.includes('image/jpeg')),'recovery');
-            const img=rows()[0].querySelector('img');
-            await img.decode();
-            verify(sample(img));
-            verify(await get());
-            return;
+            checkpoint();
         }
-        await add(ui,[heic(ui,'leaf.heic','tones')]);
-        ensure(seen.includes('display-p3'),'recovery');
+    },
+    async bidi(ui) {
+        use(ui,'ليل نهار ليل','ليل','صباح','صباح نهار صباح');
+        await changeLanguage(ui,'ar');
+        expect(ui.doc.documentElement.dir === 'rtl', 'language');
+        await ui.both('صباح نهار صباح');
+    },
+    async snippet(ui) {
+        use(ui,'<b>A,B</b>,"C,D"',',','|','<b>A|B</b>|"C|D"');
+        expect(!ui.doc.querySelector('.replace-panel b'),'preview');
+        await ui.saved('<b>A|B</b>|"C|D"');
+    },
+    async local(ui) {
+        const before = ui.win.performance.getEntriesByType('resource').length;
+        const deny = () => { throw Error('offline'); };
+        ui.win.fetch = deny;
+        ui.win.XMLHttpRequest.prototype.send = deny;
+        ui.pick('low high');
+        await until(() => ui.source.value === 'low high','selection');
+        ui.terms('high','low');
+        result(ui,'low low');
+        await ui.both('low low','tide.log_replaced.txt');
+        expect(ui.win.performance.getEntriesByType('resource').slice(before).every(r =>
+            !['fetch','xmlhttprequest','beacon'].includes(r.initiatorType)),'events');
     }
-    if(['bands','wide-colors','software-colors'].includes(id)){
-        if(id!=='software-colors') await add(ui,[heic(ui,'leaf.heic',id==='bands'?'card':'tones')]);
-        const image=await get();
-        ensure(image.w===128 && image.h===64,'bounds');
-        close(image.pixel(.25),id==='bands'?[207,36,62]:[43,169,192],10);
-        close(image.pixel(.75),id==='bands'?[30,194,160]:[230,97,87],10);
-        return;
-    }
-    if(id==='transparent'||id==='white-canvas'||id==='blue-canvas'){
-        if(id==='blue-canvas') tune(ui,90,'#2255aa');
-        await one();
-        verify(await get(),{matte:id==='blue-canvas'?blue:paper});
-        return;
-    }
-    if(id==='quality-slider') {
-        const lengths=[];
-        for(const q of [25,95]){
-            tune(ui,q);
-            await one();
-            const bytes=await save(ui,'leaf.jpg');
-            lengths.push(bytes.length);
-            const out=await decode(bytes,'jpg');
-            const img=rows()[0].querySelector('img');
-            await img.decode();
-            const thumb=sample(img);
-            ensure(thumb.w===out.w && thumb.h===out.h,'bounds');
-            for(const u of [.2,.48,.52,.8]) close(thumb.pixel(u),out.pixel(u),6);
-            el('imageClear').click();
-        }
-        ensure(lengths[0]!==lengths[1],'preview');
-        return;
-    }
-    if(id==='varied') {
-        await add(ui,[leaf(),named(ui,'lost.heic',['invalid'],'image/heic'),heic(ui,'leaf.heic','card')],'drop',2);
-        ensure(rows('error').length===1,'recovery');
-        const members=await archive(ui,ext);
-        ensure(members.size===2,'bounds');
-        verify(await decode(members.get('leaf.'+ext),ext));
-        verify(await decode(members.get('leaf (2).'+ext),ext),{opaque:true});
-        return;
-    }
-    if(id==='blocked'){
-        const Native=win.Worker;
-        win.Worker=undefined;
-        submit(ui,[leaf()]);
-        await waitFor(()=>rows('error').length===1,'recovery');
-        ensure(!shown(button('download')) && shown(button('retry')),'controls');
-        win.Worker=Native;
-        activate(ui,button('retry'));
-        await waitFor(()=>rows('ready').length===1,'recovery');
-        verify(await get());
-        return;
-    }
-    if(id==='empty-busy'||id==='halt'){
-        const Native=win.Worker;
-        let task,ended=false;
-        win.Worker=class {
-            postMessage(data){task={target:this,id:data.id};}
-            terminate(){ended=true;}
-        };
-        submit(ui,[leaf(),heic(ui,'sea.heic')]);
-        await waitFor(()=>!!task && shown(el('imageCancel')),'controls');
-        win.Worker=Native;
-        activate(ui,el(id==='halt'?'imageCancel':'imageClear'));
-        ensure(ended,'reset');
-        task.target.onmessage({data:{id:task.id,error:'decode'}});
-        await pauseLayout(win);
-        if(id==='empty-busy'){
-            ensure(!rows().length && !shown(el('imageHandoff')) && !el('imageSettings')?.disabled,'reset');
-            await one();
-        }else{
-            ensure(rows('cancelled').length===2,'reset');
-            activate(ui,button('retry'));
-            await waitFor(()=>rows('ready').length===1,'recovery');
-            ensure(rows('cancelled').length===1,'reset');
-        }
-        verify(await get());
-        return;
-    }
-    if(['unusable','untagged','fields','color-profile'].includes(id)){
-        const invalid=(bytes,n)=>named(ui,'bad-'+n+'.heic',[bytes],'image/heic');
-        const change=(tag,by,value,base='card')=>{
-            const bytes=photoBytes(base);
-            const index=new TextDecoder('latin1').decode(bytes).indexOf(tag);
-            ensure(index>=0,'bounds');
-            bytes[index+by]=value;
-            return bytes;
-        };
-        let inputs;
-        if(id==='fields'){
-            inputs=[photoBytes('card').slice(0,14),change('ispe',9,3),new Uint8Array(52)];
-        }else if(id==='color-profile'){
-            const override=photoBytes('icc');
-            const offset=new TextDecoder('latin1').decode(override).indexOf('prof')+4;
-            const view=new DataView(override.buffer);
-            const count=view.getUint32(offset+128);
-            let curve;
-            for(let n=0;n<count;n++) {
-                const entry=offset+132+n*12;
-                const code=new TextDecoder().decode(override.slice(entry,entry+4));
-                if(code==='rTRC')curve=offset+view.getUint32(entry+4);
-            }
-            ensure(curve && curve<override.length-16,'bounds');
-            const unsupported=override.slice();
-            unsupported[curve]=88;
-            override.set([65,50,66,48],offset+132);
-            inputs=[change('prof',12,7,'icc'),change('prof',16,88,'icc'),unsupported,override];
-        }else{
-            const vague=change('nclx',5,2);
-            vague[new TextDecoder('latin1').decode(vague).indexOf('nclx')+7]=2;
-            inputs=[vague,change('nclx',5,9),change('nclx',7,16)];
-            if(id==='unusable') inputs.push(change('ftyp',7,115),new Uint8Array(30));
-        }
-        const good=id==='color-profile'?heic(ui,'leaf.heic','icc'):leaf();
-        submit(ui,[...inputs.map(invalid),good]);
-        await waitFor(()=>rows('error').length+rows('ready').length===inputs.length+1,'selection');
-        ensure(rows('ready').length===1 && rows('error').every(r=>!shown(button('download',r))),'recovery');
-        if(id==='untagged'||id==='color-profile') {
-            ensure(rows('error').every(r=>/color/i.test(r.textContent)),'labels');
-        }
-        verify(await get('leaf',inputs.length),{opaque:id==='color-profile'});
-        return;
-    }
-    throw Error('controls');
-}
+};

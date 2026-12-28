@@ -3,18 +3,16 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { readFileSync, readdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { contentType } from './content-type.mjs';
 import { fileURLToPath } from 'node:url';
-import { evaluate, browserMatches, evidence, navigationSummary } from './results.mjs';
-import { simulatorVisits, launchIOS, openFailure, safariDeadline } from './ios.mjs';
+import { browserMatches, evidence, navigationSummary } from './results.mjs';
+import { launchIOS, openFailure, safariDeadline } from './ios.mjs';
 import { launchAndroid } from './android.mjs';
 import { checkSnapshot } from './snapshot.mjs';
 import { sampleWord } from './sample.mjs';
 import { cases, pages } from './plan.js';
-import { rasterProbe } from './raster-probe.mjs';
 
 const exec = promisify(execFile);
 const engine = process.argv[2];
@@ -33,15 +31,15 @@ files.delete('/.nojekyll'); // Include the marker in the digest and keep it off 
 if (!pages.length || pages.some(page => !files.has(page.path))) throw Error('missing-page');
 const runtimePaths = new Set(files.keys());
 for (const name of ['entry.js', 'browser.js', 'plan.js', 'controls.js', 'journeys.js', 'locales.js', 'navigation.js']) files.set('/' + name, readFileSync(new URL(name, import.meta.url)));
-const driver = (start, end) => '<!doctype html><html data-start="' + start + '" data-end="' + end + '"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+const driver = '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<style>body{margin:0}iframe{border:0;display:block}</style><iframe height="960"></iframe><script type="module" src="/browser.js"></script>';
-let origin, timer, browser, profile;
+let origin, timer, browser;
 let complete;
 let testing = false;
 let checkVisits = 0;
 let reported = 0;
 let lastProgress = 0;
-let checkURL = '/check', first = 0, limit = cases.length;
+const report = new Promise(resolve => { complete = resolve; });
 // Worker permissions belong to the page that needs them. Accept only complete
 // script names from the already pinned site, never origins, blobs or patterns.
 const workers = new Map();
@@ -128,16 +126,10 @@ function fixture(req,res) {
     res.writeHead(items?204:409,{'Cache-Control':'no-store'}).end();
     return true;
 }
-const nativeFailure = rasterProbe(workers, pages[0].rasterWorker, cases);
 const server = createServer(async (req, res) => {
     if(fixture(req,res))return;
     if (req.headers.host !== new URL(origin).host) return res.writeHead(403).end();
-    if (req.url === '/next-raster-failure' && req.method === 'POST' && testing &&
-        engine !== 'serve' && req.headers.origin === origin) {
-        return res.writeHead(nativeFailure.arm() ? 204 : 409).end();
-    }
-    const pathname = new URL(req.url, origin).pathname;
-    const route = testing && engine !== 'serve' ? nativeFailure.route(pathname, runtimePaths) : routePath(pathname, runtimePaths);
+    const route = routePath(new URL(req.url, origin).pathname, runtimePaths);
     if (!route) return res.writeHead(404).end();
     const { path, prefix } = route;
     res.setHeader('Cache-Control', 'no-store');
@@ -167,9 +159,7 @@ const server = createServer(async (req, res) => {
             .end('<meta charset="utf-8"><script>location.replace("/check")</script>');
     }
     if (path === '/check') {
-        // A late open from a completed visit must not start the next group.
-        if (req.url !== checkURL) return res.writeHead(204).end();
-        const page = checkPage(engine, ++checkVisits, driver(first, limit));
+        const page = checkPage(engine, ++checkVisits, driver);
         if (page.status === 409) complete({ repeatedNavigation: true });
         if (page.status === 204) console.log('Ignored a late simulator visit.');
         testing = true;
@@ -178,11 +168,11 @@ const server = createServer(async (req, res) => {
     if (testing && engine !== 'serve') {
         // Accept bounded case counts, never log browser text or payloads.
         const count = Number(/^\/progress\/(\d{1,6})$/.exec(path)?.[1]);
-        if (Number.isInteger(count) && count > 0 && count <= limit - first) {
+        if (Number.isInteger(count) && count > 0 && count <= cases.length) {
             if (count > reported && (engine === 'android' || engine === 'ios')) {
                 reported = count;
                 lastProgress = performance.now();
-                console.log('Completed checks ' + (first + count) + '/' + cases.length);
+                console.log('Completed checks ' + count + '/' + cases.length);
             }
             return res.writeHead(204).end();
         }
@@ -213,14 +203,6 @@ const server = createServer(async (req, res) => {
         }
     }
     if (!files.has(path)) return res.writeHead(404).end();
-    // A single opted-in failure check can intercept native writes in its
-    // own worker. Normal requests always get the pinned bytes unchanged.
-    if (testing && engine !== 'serve' && req.method === 'GET' && prefix &&
-        nativeFailure.take(req.url)) {
-        res.writeHead(200, { 'content-type': contentType(path) });
-        res.write(readFileSync(new URL('./reject.js', import.meta.url)));
-        return res.end(files.get(path));
-    }
     res.writeHead(200, { 'content-type': contentType(path) }).end(files.get(path));
 });
 
@@ -228,18 +210,12 @@ server.listen(0, '127.0.0.1');
 await once(server, 'listening');
 const port = server.address().port;
 origin = 'http://127.0.0.1:' + port;
+const url = origin + '/check';
 if (engine === 'serve') {
     console.log(origin);
 } else {
     let category = 'launch';
-    async function visit(range) {
-        first = range.start;
-        limit = range.end;
-        checkURL = first ? '/check?start=' + first : '/check';
-        const url = origin + checkURL;
-        const report = new Promise(resolve => { complete = resolve; });
-        checkVisits = reported = lastProgress = 0;
-        testing = false;
+    try {
         if (engine === 'ios') {
             category = 'startup';
             const start = Date.now();
@@ -261,20 +237,11 @@ if (engine === 'serve') {
             await launchAndroid(exec, port, () => testing);
         } else {
             const playwright = await import('playwright');
-            let context;
-            // WebKit's ephemeral sessions cannot open the origin file system.
-            // Never use an existing profile or reuse storage between runs.
-            if (engine === 'webkit' && pages[0].fileStorage === true) {
-                profile = mkdtempSync(resolve(tmpdir(), 'raster-qa-'));
-                context = await playwright.webkit.launchPersistentContext(profile, { headless: true });
-                browser = context;
-            } else {
-                browser = engine === 'edge' ? await playwright.chromium.launch({ channel: 'msedge' })
-                    : await playwright[engine].launch();
-                context = await browser.newContext();
-            }
+            browser = engine === 'edge' ? await playwright.chromium.launch({ channel: 'msedge' })
+                : await playwright[engine].launch();
             // Leave the sandboxed document untouched. Only explicitly listed
             // same-origin worker assets can load on the selected page.
+            const context = await browser.newContext();
             await context.route('**/*', route => (new URL(route.request().url()).origin === origin || (route.request().resourceType()==='image' && isPicture(new URL(route.request().url())))) ? route.continue() : route.abort());
             await (await context.newPage()).goto(url, { waitUntil: 'domcontentloaded' });
         }
@@ -300,17 +267,7 @@ if (engine === 'serve') {
         if (!browserMatches(engine, result.agent)) throw Error();
         const summary=navigationSummary(result.rows);
         if (summary) console.log(summary);
-        clearTimeout(timer);
-        try { evaluate(cases.slice(first, limit), result.rows); }
-        catch (err) { category = err.message; throw err; }
-        return result.rows;
-    }
-    try {
-        const visits = engine === 'ios' ? simulatorVisits(cases.length) : [{ start: 0, end: cases.length }];
-        const rows = [];
-        for (const range of visits) rows.push(...await visit(range));
-        // Recheck uniqueness, completeness and the original fingerprint as one run.
-        try { console.log(evidence(engine, cases, rows)); }
+        try { console.log(evidence(engine, cases, result.rows)); }
         catch (err) { category = err.message; throw err; }
     } catch {
         console.error('verification failed ' + engine + ' ' + category);
@@ -319,7 +276,6 @@ if (engine === 'serve') {
         clearTimeout(timer);
         server.close();
         server.closeAllConnections();
-        try { await browser?.close(); }
-        finally { if (profile) rmSync(profile, { recursive: true }); }
+        await browser?.close();
     }
 }

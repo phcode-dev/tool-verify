@@ -1,104 +1,137 @@
-export function ensure(ok, code) {
-    if (!ok) throw Error(code);
+export const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+export function expect(ok, reason) {
+    if (!ok) throw Error(reason);
 }
-export async function waitFor(probe, code) {
-    const deadline = performance.now() + 20000;
-    while (!probe()) {
-        ensure(performance.now() < deadline, code);
-        await new Promise(resolve => setTimeout(resolve, 25));
-    }
-}
-export const pauseLayout = win => new Promise(done => win.requestAnimationFrame(() => win.requestAnimationFrame(done)));
-export const shown = node => !!node && node.getClientRects().length > 0 && !node.hidden;
-
-export function submit({ win, el }, files, method = 'browse') {
-    const box = new win.DataTransfer();
-    for (const file of files) box.items.add(file);
-    if (method === 'drop') {
-        const event = new win.Event('drop', { bubbles: true, cancelable: true });
-        Object.defineProperty(event, 'dataTransfer', { value: box });
-        el('imageDropzone').dispatchEvent(event);
-    } else {
-        const input = el('imageFiles');
-        input.files = box.files;
-        input.dispatchEvent(new win.Event('change', { bubbles: true }));
+export async function until(ready, reason) {
+    const end = Date.now() + 9000;
+    while (!ready()) {
+        expect(Date.now() < end, reason);
+        await pause(20);
     }
 }
 
-export async function add(ui, files, method, expected = files.length) {
-    submit(ui, files, method);
-    // Success and error rows can finish in different turns of the event loop.
-    await waitFor(() => ui.rows('ready').length === expected &&
-        ui.rows().every(row => ['ready', 'error', 'cancelled'].includes(row.dataset.state)), 'selection');
-    ensure(ui.el('imageFiles').value === '', 'reset');
-    ensure(ui.rows('ready').every(row => shown(row.querySelector('img'))), 'preview');
+export const plainName = 'replaced-text.txt';
+export function matchesBytes(bytes, text) {
+    const expected = new TextEncoder().encode(text);
+    return bytes.length === expected.length && expected.every((b, i) => b === bytes[i]);
 }
 
-export function capture(win) {
-    const receipts = [];
-    // Read the exact Blob linked by the download, without a second request.
-    const outputs = new Map();
-    const issue = win.URL.createObjectURL.bind(win.URL);
-    const revoke = win.URL.revokeObjectURL.bind(win.URL);
+export function controls(frame) {
+    const win = frame.contentWindow;
+    const doc = win.document;
+    const get = name => doc.getElementById(name);
+    const [source, find, value, output, exact, once, file, clear, copy, download, count, note] =
+        ['replaceSource','findText','replacement','replaceOutput','matchCase','firstOnly','replaceFile',
+         'replaceClear','replaceCopy','replaceDownload','replaceCounts','replaceStatus'].map(get);
+    const ui = { frame, win, doc, get, source, find, value, output, exact, once, file, clear, copy, download, count, note };
+    const status = () => note.textContent.trim();
+    const writes = [], saves = [], blobs = new Map();
+    function empty() {
+        expect(![source,find,value,output].some(el => el.value) && !once.checked && !exact.checked &&
+            !get('replaceExample').hidden && clear.hidden && copy.disabled && download.disabled, 'controls');
+    }
+    function masks() {
+        expect([source,find,value,output,file,count,note].every(el => el.closest('[data-clarity-mask="true"]')), 'initial');
+    }
+    function edit(el, text) {
+        el.value = text;
+        el.dispatchEvent(new win.Event('input',{bubbles:true}));
+    }
+    function terms(query, next) {
+        edit(find, query);
+        edit(value, next);
+    }
+    function enter(text) {
+        source.focus({preventScroll:true});
+        const data = new win.DataTransfer();
+        data.setData('text/plain', text);
+        const ev = new win.Event('paste',{bubbles:true,cancelable:true});
+        Object.defineProperty(ev,'clipboardData',{value:data});
+        // A synthetic event has no native insertion in a textarea.
+        if (source.dispatchEvent(ev)) edit(source, text);
+        expect(source.value === text,'sync');
+    }
+    function pick(bytes, name = 'tide.log.txt') {
+        const label = get('replaceOpen');
+        const rect = label.getBoundingClientRect();
+        expect(!file.disabled && rect.height >= 44 && rect.width >= 44, 'controls');
+        let opened = 0;
+        const observe = e => { opened++; e.preventDefault(); };
+        file.addEventListener('click', observe);
+        label.click();
+        file.removeEventListener('click',observe);
+        expect(opened === 1, 'events');
+        const data = new win.DataTransfer();
+        data.items.add(new win.File([bytes], name, {type:'text/plain'}));
+        file.files = data.files;
+        file.dispatchEvent(new win.Event('change',{bubbles:true}));
+    }
+    function drop(parts, target = source) {
+        const data = new win.DataTransfer();
+        for (const [i, part] of parts.entries()) data.items.add(new win.File([part], 'list.' + i + '.txt', {type:'text/plain'}));
+        if (!parts.length) data.setData('text/plain','words');
+        const ev = new win.Event('drop',{bubbles:true,cancelable:true});
+        Object.defineProperty(ev, 'dataTransfer', {value:data});
+        return target.dispatchEvent(ev);
+    }
+    function clipboard(writer = async text => { writes.push(text); }) {
+        Object.defineProperty(win.navigator, 'clipboard', {
+            configurable: true, value: writer ? { writeText: writer } : undefined
+        });
+    }
+    clipboard();
+    // Intercept just the download dispatch. Preserve the browser's object URL
+    // generation and pair the clicked link with its actual Blob before revocation.
+    const create = win.URL.createObjectURL.bind(win.URL);
     win.URL.createObjectURL = blob => {
-        const url = issue(blob);
-        outputs.set(url, blob);
+        const url = create(blob);
+        blobs.set(url, blob);
         return url;
     };
-    win.URL.revokeObjectURL = url => {
-        outputs.delete(url);
-        revoke(url);
+    const click = win.HTMLAnchorElement.prototype.click;
+    win.HTMLAnchorElement.prototype.click = function () {
+        if (!this.hasAttribute('download')) return click.call(this);
+        saves.push({ name: this.download, blob: blobs.get(this.href) });
+        blobs.delete(this.href);
     };
-    const anchor = win.HTMLAnchorElement.prototype;
-    const click = anchor.click;
-    anchor.click = function () {
-        if (!this.download || !this.href.startsWith('blob:')) return click.call(this);
-        const blob = outputs.get(this.href);
-        ensure(blob, 'selection');
-        receipts.push({ name: this.download, bytes: blob.arrayBuffer() });
-    };
-    return receipts;
-}
-
-export async function save(ui, filename, button = ui.button('download')) {
-    ensure(shown(button) && !button.disabled, 'controls');
-    ensure(ui.saved.length === 0, 'events');
-    button.click();
-    await waitFor(() => ui.saved.length === 1, 'action-timeout');
-    const action = ui.saved.shift();
-    ensure(action.name === filename, 'labels');
-    return new Uint8Array(await action.bytes);
-}
-
-// These archives store whole images uncompressed. Walk the central directory
-// and read its offsets rather than searching for names in the image payload.
-export async function archive(ui, ext) {
-    const bytes = await save(ui, 'converted-'+ext+'s.zip', ui.el('imageDownloadAll'));
-    const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
-    const u16 = i => data.getUint16(i, true), u32 = i => data.getUint32(i, true);
-    const last = bytes.length - 22;
-    ensure(u32(last) === 0x06054b50 && u16(last + 20) === 0, 'bounds');
-    let idx = u32(last + 16);
-    const files = new Map();
-    for (let i = 0; i < u16(last + 10); i++) {
-        ensure(u32(idx) === 0x02014b50 && u16(idx + 10) === 0, 'bounds');
-        const length = u16(idx + 28);
-        const label = new TextDecoder().decode(bytes.slice(idx + 46, idx + 46 + length));
-        const offset = u32(idx + 42);
-        ensure(!files.has(label) && u32(offset) === 0x04034b50, 'labels');
-        const first = offset + 30 + u16(offset + 26) + u16(offset + 28);
-        const body = bytes.slice(first, first + u32(idx + 24));
-        let crc = -1;
-        for (const b of body) {
-            crc ^= b;
-            for (let bit=0; bit<8; bit++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
-        }
-        ensure((~crc >>> 0) === u32(idx+16) && u32(idx+20) === body.length &&
-            u32(offset+14) === u32(idx+16) && u32(offset+18) === body.length, 'bounds');
-        ensure(new TextDecoder().decode(bytes.slice(offset+30,offset+30+u16(offset+26)))===label,'labels');
-        files.set(label, body);
-        idx += 46 + length + u16(idx + 30) + u16(idx + 32);
+    async function copied(text) {
+        const previous = writes.length;
+        expect(text && !copy.disabled, 'controls');
+        copy.click();
+        await pause(0);
+        expect(writes.length === previous + 1 && writes[previous] === text &&
+            status() === (ui.words?.TOOLS_COPIED ?? 'Copied!'), 'copy');
     }
-    ensure(idx === last, 'bounds');
-    return files;
+    async function saved(text, name = plainName) {
+        const previous = saves.length;
+        expect(!download.disabled, 'controls');
+        download.click();
+        await pause(0);
+        const entry = saves[previous];
+        expect(saves.length === previous + 1 && entry.name === name && entry.blob instanceof win.Blob, 'preview');
+        expect(matchesBytes(new Uint8Array(await entry.blob.arrayBuffer()), text), 'sync');
+        expect(status() === (ui.words?.ALPHA_DOWNLOADED ?? 'Download started.'), 'labels');
+    }
+    async function both(text, name) {
+        await copied(text);
+        await saved(text, name);
+    }
+    return Object.assign(ui, { empty, masks, enter, edit, terms, drop, pick, status, clipboard, saved, copied, both });
+}
+
+export async function sweep(ui, {via, exact, once, change}) {
+    const source = 'bay Bay bay';
+    const name = {file:'tide.log_replaced.txt',drop:'list.0_replaced.txt',paste:plainName}[via];
+    if (via === 'paste') ui.enter(source);
+    else if (via === 'file') ui.pick(source);
+    else expect(!ui.drop([source]),'selection');
+    await until(() => ui.source.value === source, 'selection');
+    if (once) ui.once.click();
+    if (exact) ui.exact.click();
+    const token = {symbol:'$1',delete:'',split:'\n'}[change];
+    ui.terms('bay',token);
+    const expected = once ? [token,'Bay','bay'] : [token,exact ? 'Bay' : token,token];
+    expect(ui.output.value === expected.join(' ') && ui.source.value === source, 'preview');
+    expect(ui.count.textContent === 'Matches ' + (exact ? 2 : 3) + ' · Changes ' + (once ? 1 : exact ? 2 : 3), 'labels');
+    await ui.both(expected.join(' '),name);
 }

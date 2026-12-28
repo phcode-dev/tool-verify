@@ -1,59 +1,83 @@
-import {ensure} from './controls.js';
-export const named=({win},name,parts,type)=>new win.File(parts,name,{type});
-export function close(actual,expected,range=9) {
-    ensure(expected.every((c,i)=>Math.abs(actual[i]-c)<=range),'preview');
-}
-export async function decode(bytes,ext) {
-    if (ext==='jpg') ensure(bytes[0]===255 && bytes[1]===216 && bytes.at(-2)===255 && bytes.at(-1)===217,'preview');
-    else if (ext==='png') ensure(bytes.slice(0,8).join()==='137,80,78,71,13,10,26,10','preview');
-    else {
-        const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
-        ensure(view.getUint32(0)===0x52494646 && view.getUint32(8)===0x57454250 &&
-            view.getUint32(4,true)===bytes.length-8,'preview');
+import { pages } from './plan.js';
+import { loadState } from './navigation.js';
+import { controls, expect, pause, until } from './controls.js';
+import { translated } from './locales.js';
+
+// The case deadline also covers cold navigation. Poll until the server
+// confirms the exact request, or stop when the case ends.
+async function hold(slot, signal, observed, action) {
+    while (true) {
+        const response = await fetch('/waiting/' + slot, { signal });
+        observed();
+        if (response.status === 204) break;
+        expect(response.status === 409, 'navigation');
+        await pause(50);
     }
-    const img=new Image();
-    img.src=URL.createObjectURL(new Blob([bytes],{type:'image/'+(ext==='jpg'?'jpeg':ext)}));
     try {
-        await img.decode();
-        return sample(img);
-    } finally { URL.revokeObjectURL(img.src); }
+        await action();
+    } finally {
+        expect((await fetch('/resume/' + slot)).status === 204, 'navigation');
+    }
 }
 
-export function sample(img) {
-    const w=img.naturalWidth,h=img.naturalHeight;
-    ensure(w>0 && h>0, 'bounds');
-    const c=document.createElement('canvas');
-    // Use a small readback buffer even when the image has millions of pixels.
-    c.width=c.height=1;
-    const ctx=c.getContext('2d',{willReadFrequently:true});
-    return {w,h, pixel(x,y=.5) {
-        ctx.clearRect(0,0,1,1);
-        ctx.drawImage(img,Math.floor(w*x),Math.floor(h*y),1,1,0,0,1,1);
-        return ctx.getImageData(0,0,1,1).data;
-    }};
-}
-
-export const red=[208,36,62,255], green=[30,193,160,255], paper=[255,255,255,255];
-export function inspect(out,ext,{width=128,height=64,opaque=false,matte=paper}={}) {
-    ensure(out.w===width && out.h===height,'bounds');
-    close(out.pixel(.75),green);
-    if (opaque) close(out.pixel(.25),red);
-    else if (ext==='jpg') close(out.pixel(.25),matte);
-    else ensure(out.pixel(.25)[3]===0,'preview');
-}
-
-// A 128 × 64 two-stripe chart encoded as HEIC from synthetic colors.
-// Display P3 reference pixels were measured through ColorSync. A second
-// sRGB version embeds a Little CMS-generated matrix and tone curve profile.
-const photos={
-    "card": "AAAAJGZ0eXBoZWljAAAAAG1pZjFNaVBybWlhZk1pSEJoZWljAAABhW1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAHBpY3QAAAAAAAAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAAADnBpdG0AAAAAAAEAAAAjaWluZgAAAAAAAQAAABVpbmZlAgAAAAABAABodmMxAAAAAOVpcHJwAAAAxGlwY28AAAATY29scm5jbHgAAQANAAaAAAAADGNsbGkAywBAAAAAFGlzcGUAAAAAAAAAgAAAAEAAAAAJaXJvdAAAAAAQcGl4aQAAAAADCAgIAAAAcGh2Y0MBA3AAAACwAAAAAAAe8AD8/fj4AAALA6AAAQAXQAEMAf//A3AAAAMAsAAAAwAAAwAecCShAAEAIkIBAQNwAAADALAAAAMAAAMAHqAUIEHCPiHuRZVNwICBgCCiAAEACUQBwGDEshAUyQAAABlpcG1hAAAAAAAAAAEAAQaBAgMFhoQAAAAeaWxvYwAAAABEAAABAAEAAAABAAABuQAAAD4AAAABbWRhdAAAAAAAAABOAAAAOigBr6NXjxOwv71l///rX/ZfvtuWfceT1fwkJ5H23n//6mPZ/XRQx8IdX/s2U8+pvChq3b14k7vdd/w=",
-    "tones": "AAAAJGZ0eXBoZWljAAAAAG1pZjFNaVBybWlhZk1pSEJoZWljAAABhW1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAHBpY3QAAAAAAAAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAAADnBpdG0AAAAAAAEAAAAjaWluZgAAAAAAAQAAABVpbmZlAgAAAAABAABodmMxAAAAAOVpcHJwAAAAxGlwY28AAAATY29scm5jbHgADAANAAaAAAAADGNsbGkAywBAAAAAFGlzcGUAAAAAAAAAgAAAAEAAAAAJaXJvdAAAAAAQcGl4aQAAAAADCAgIAAAAcGh2Y0MBA3AAAACwAAAAAAAe8AD8/fj4AAALA6AAAQAXQAEMAf//A3AAAAMAsAAAAwAAAwAecCShAAEAIkIBAQNwAAADALAAAAMAAAMAHqAUIEHCPiHuRZVNwICBgCCiAAEACUQBwGDEshAUyQAAABlpcG1hAAAAAAAAAAEAAQaBAgMFhoQAAAAeaWxvYwAAAABEAAABAAEAAAABAAABuQAAAD0AAAABbWRhdAAAAAAAAABNAAAAOSgBr6NVjxOlv2yH/X/F3///f8ZZ9x5TL51Df/67J5v9uPZ/XRQx5JU43c83/+FXKGrdvXiTu913/A==",
-    "alpha": "AAAAKGZ0eXBoZWljAAAAAG1pZjFNaUhFTWlQcm1pYWZNaUhCaGVpYwAAAn5tZXRhAAAAAAAAACFoZGxyAAAAAAAAAABwaWN0AAAAAAAAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAA5waXRtAAAAAAABAAAAOGlpbmYAAAAAAAIAAAAVaW5mZQIAAAAAAQAAaHZjMQAAAAAVaW5mZQIAAAEAAgAAaHZjMQAAAAAaaXJlZgAAAAAAAAAOYXV4bAACAAEAAQAAAaFpcHJwAAABeGlwY28AAAATY29scm5jbHgAAQANAAaAAAAADGNsbGkAywBAAAAAFGlzcGUAAAAAAAAAgAAAAEAAAAAJaXJvdAAAAAAQcGl4aQAAAAADCAgIAAAADnBpeGkAAAAAAQgAAAA3YXV4QwAAAAB1cm46bXBlZzpoZXZjOjIwMTU6YXV4aWQ6MQAAAAAMAAAACE4BpQQAAf5AAAAAcGh2Y0MBA3AAAACwAAAAAAAe8AD8/fj4AAALA6AAAQAXQAEMAf//A3AAAAMAsAAAAwAAAwAecCShAAEAIkIBAQNwAAADALAAAAMAAAMAHqAUIEHCPiHuRZVNwICBgCCiAAEACUQBwGDEshAUyQAAAG9odmNDAQQIAAAAv8gAAAAAHvAA/Pz4+AAACwOgAAEAF0ABDAH//wQIAAADAL/IAAADAAAeFwJAoQABACFCAQEECAAAAwC/yAAAAwAAHsBQgQcEPiBe5FlU3AgICAKiAAEACUQBwGHSyEBTJAAAACFpcG1hAAAAAAAAAAIAAQaBAgMFiIQAAgUDBoeJhAAAACxpbG9jAAAAAEQAAAIAAQAAAAEAAAK2AAAAOAACAAAAAQAAAu4AAAAiAAAAAW1kYXQAAAAAAAAAagAAADQoAa+jS48/lZb/kD2FPCdFN/4G+v73yVf//3e0V653avqwA//au9Z+2kGgatt6525/abjAAAAAHigBr0WUjAb//wjiTv6w/2tD5zo0/5xMpGHX1MoXgA==",
-    "icc": "AAAAJGZ0eXBoZWljAAAAAG1pZjFNaVBybWlhZk1pSEJoZWljAAADym1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAHBpY3QAAAAAAAAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAAADnBpdG0AAAAAAAEAAAAjaWluZgAAAAAAAQAAABVpbmZlAgAAAAABAABodmMxAAAAAyppcHJwAAADCWlwY28AAAJYY29scnByb2YAAAJMbGNtcwRAAABtbnRyUkdCIFhZWiAH6gAMABsACwAMACZhY3NwQVBQTAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA9tYAAQAAAADTLWxjbXMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAtkZXNjAAABCAAAADZjcHJ0AAABQAAAAEx3dHB0AAABjAAAABRjaGFkAAABoAAAACxyWFlaAAABzAAAABRiWFlaAAAB4AAAABRnWFlaAAAB9AAAABRyVFJDAAACCAAAACBnVFJDAAACCAAAACBiVFJDAAACCAAAACBjaHJtAAACKAAAACRtbHVjAAAAAAAAAAEAAAAMZW5VUwAAABoAAAAcAHMAUgBHAEIAIABiAHUAaQBsAHQALQBpAG4AAG1sdWMAAAAAAAAAAQAAAAxlblVTAAAAMAAAABwATgBvACAAYwBvAHAAeQByAGkAZwBoAHQALAAgAHUAcwBlACAAZgByAGUAZQBsAHlYWVogAAAAAAAA9tYAAQAAAADTLXNmMzIAAAAAAAEMQgAABd7///MlAAAHkwAA/ZD///uh///9ogAAA9wAAMBuWFlaIAAAAAAAAG+gAAA49QAAA5BYWVogAAAAAAAAJJ8AAA+EAAC2w1hZWiAAAAAAAABilwAAt4cAABjZcGFyYQAAAAAAAwAAAAJmZgAA8qcAAA1ZAAAT0AAACltjaHJtAAAAAAADAAAAAKPXAABUewAATM0AAJmaAAAmZgAAD1wAAAAMY2xsaQDLAEAAAAAUaXNwZQAAAAAAAACAAAAAQAAAAAlpcm90AAAAABBwaXhpAAAAAAMICAgAAABwaHZjQwEDcAAAALAAAAAAAB7wAPz9+PgAAAsDoAABABdAAQwB//8DcAAAAwCwAAADAAADAB5wJKEAAQAiQgEBA3AAAAMAsAAAAwAAAwAeoBQgQcI+Ie5FlU3AgIGAIKIAAQAJRAHAYMSyEBTJAAAAGWlwbWEAAAAAAAAAAQABBoECAwWGhAAAAB5pbG9jAAAAAEQAAAEAAQAAAAEAAAP+AAAAPgAAAAFtZGF0AAAAAAAAAE4AAAA6KAGvo1ePE7C/vWX//+tf9l++25Z9x5PV/CQnkfbef//qY9n9dFDHwh1f+zZTz6m8KGrdvXiTu913/A=="
-};
-export function photoBytes(kind) {
-    return Uint8Array.from(atob(photos[kind]),ch=>ch.charCodeAt(0));
-}
-export function heic(ui,name='leaf.heic',kind='alpha') {
-    return named(ui,name,[photoBytes(kind)],'image/heic');
+export async function entry(frame, {action,slot}, signal, timing) {
+    localStorage.removeItem('phcode-language');
+    const loaded = new Promise(resolve => frame.addEventListener('load',resolve,{once:true}));
+    const page = action === 'counts' ? pages[4] : pages[0];
+    const before = frame.contentDocument;
+    const start = performance.now();
+    let last = start;
+    function observed() {
+        const now = performance.now();
+        timing.ms = Math.round(now - start);
+        timing.gap = Math.max(timing.gap || 0, Math.round(now - last));
+        timing.state = loadState(frame.contentDocument, before, page.path, '#findBreak:enabled');
+        last = now;
+    }
+    frame.width = 390;
+    frame.height = 760;
+    frame.src = page.path;
+    let ui;
+    await hold(slot,signal,observed,async () => {
+        await until(() => frame.contentDocument !== before &&
+            frame.contentDocument?.getElementById('replaceOutput') &&
+            Array.from(frame.contentDocument.querySelectorAll('link[rel=stylesheet]')).every(link => link.sheet), 'navigation');
+        ui = controls(frame);
+        if (action === 'counts') {
+            await until(() => !ui.get('replaceExample').disabled, 'controls');
+            ui.pick(new Uint8Array([0xff]));
+            await until(() => ui.status().includes('UTF-8'),'recovery');
+            ui.edit(ui.source,'lake lake');
+            ui.terms('lake','sea');
+            expect(ui.output.value === 'sea sea', 'preview');
+        } else {
+            expect(ui.get('replaceExample').disabled && ui.copy.disabled && ui.download.disabled,'controls');
+            ui.pick('harbor,bay');
+            expect(ui.file.files.length === 1,'selection');
+            if (action === 'typing') {
+                ui.edit(ui.source,'lake,bay');
+                ui.terms('lake','sea');
+                expect(!ui.file.files.length,'selection');
+            }
+        }
+    });
+    await loaded;
+    expect(frame.contentDocument === ui.doc, 'navigation');
+    observed();
+    expect(timing.state === 'ready', 'controls');
+    await translated(ui,page.lang);
+    if (action === 'counts') {
+        expect(ui.count.textContent === ui.words.FIND_COUNT.replace('{0}','2').replace('{1}','2'),'translation');
+        const requests = ui.win.performance.getEntriesByType('resource');
+        expect(!requests.some(r => /^\/strings\/translated\/(?!languages\.json)[a-z-]+\.json$/i.test(new URL(r.name).pathname)), 'events');
+        return ui.both('sea sea');
+    }
+    if (action === 'picker') {
+        await until(() => ui.source.value === 'harbor,bay' && !ui.file.files.length, 'selection');
+        ui.terms(',', ' / ');
+        expect(ui.output.value === 'harbor / bay', 'preview');
+        return ui.both('harbor / bay','tide.log_replaced.txt');
+    }
+    expect(ui.source.value === 'lake,bay' && ui.output.value === 'sea,bay', 'preview');
+    await ui.both('sea,bay');
 }
