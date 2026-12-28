@@ -351,8 +351,34 @@ export async function checkTask(ui,id) {
         }
         return;
     }
-    if (['inline-button','local-form','notice','stay','restrictions','keep-focus','field'].includes(id)) {
-        if (id === 'stay') await editPage('<p>Staying</p>');
+    if (id === 'stay') {
+        await editPage('<p>Staying</p>');
+        const prior = pane();
+        const restored = async () => {
+            await until(() => !get('Notice').hidden && get('NoticeText').textContent.includes('Navigation is blocked'), 'navigation');
+            ok(get('Status').dataset.state === 'error', 'navigation');
+            ok(doc.querySelectorAll('.html-editor-preview-frame.is-visible').length === 1, 'preview');
+            ok(pane() === prior && pane().srcdoc.includes('Staying'), 'preview');
+        };
+        click('AutoRun');
+        edit('code','setTimeout(()=>{ location.href="about:blank" },400)');
+        edit('page','<p>Leaving</p>');
+        click('Run');
+        // Navigation can finish between two observations of the status.
+        await restored();
+
+        // Exercise the committed preview as well. Trigger its navigation
+        // only after observing the new content and the successful render.
+        edit('code','addEventListener("message", e => { if (e.data === "leave-preview") location.href="about:blank" })');
+        click('Run');
+        await phase('success');
+        const next = pane();
+        ok(next && next !== prior && next.srcdoc.includes('<p>Leaving</p>'), 'preview');
+        ok(get('Notice').hidden, 'navigation');
+        next.contentWindow.postMessage('leave-preview','*');
+        return restored();
+    }
+    if (['inline-button','local-form','notice','restrictions','keep-focus','field'].includes(id)) {
         click('AutoRun');
         const form = '<form><button>Join</button></form>';
         const start = 'addEventListener("load",()=>{';
@@ -363,7 +389,6 @@ export async function checkTask(ui,id) {
             'local-form': [form,'document.forms[0].onsubmit = e=>{ e.preventDefault(); console.log("In list"); };'+
                 start+'document.querySelector("button").click()})','In list'],
             notice: ['<p>Notice</p>','alert("Welcome back")','Welcome back'],
-            stay: ['<p>Leaving</p>','setTimeout(()=>{ location.href="about:blank" },400)',''],
             restrictions: ['<a href="https://example.invalid/">Go</a>'+form,
                 start+'fetch("https://example.invalid/").catch(()=>console.log("request-rejected"));'+
                 'console.log("window-null",window.open("https://example.invalid/")===null);'+
@@ -380,10 +405,6 @@ export async function checkTask(ui,id) {
         if (id === 'notice') ok(!get('Dialog').hidden && get('DialogMessage').textContent === stamp,'layer');
         if (id === 'restrictions') {
             ok(logs().includes('window-null true') && logs().includes("Links don't open") && logs().includes('Form submission is blocked'),'layer');
-        }
-        if (id === 'stay') {
-            await until(() => get('NoticeText').textContent.includes('Navigation is blocked'), 'navigation');
-            ok(pane().srcdoc.includes('Staying'),'preview');
         }
         if (id === 'keep-focus') {
             await until(() => doc.activeElement === input(),'selection');
