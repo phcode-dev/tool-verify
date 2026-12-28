@@ -4,8 +4,9 @@ import {check} from './journeys.js';
 import {ensure} from './controls.js';
 
 export async function run(item) {
+    const width=item.id.startsWith('above-') ? Number(item.id.split('-')[2]) : undefined;
     const page=pages.find(p=>p.lang===(item.lang || 'en'));
-    const ui=await start(item.probe ? {...page,path:item.probe+page.path} : page);
+    const ui=await start(item.probe ? {...page,path:item.probe+page.path} : page, width, width===320 ? 900 : 844);
     const ext=ui.win.location.pathname.split('-').at(-1).split('.')[0];
     await check(ui,ext,item);
     ensure(!ui.errors.length,'browser');
