@@ -27,9 +27,3 @@ export async function waitForHold(slot, timeoutMs, request = fetch) {
     }
     throw Error('startup-timeout');
 }
-
-// Submit the last result directly. An extra progress request can fail
-// after every case has run and prevent the result from reaching the server.
-export function progressDue(count, size) {
-    return count < size && (count === 1 || count % 8 === 0);
-}
