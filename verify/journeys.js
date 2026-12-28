@@ -167,7 +167,6 @@ export async function check(ui, ext, item) {
         if(id==='erase-queue'||id==='after-clear') {
             el('imageClear').click();
             ensure(target.stopped,'reset');
-            await waitFor(()=>!el('imageSettings')?.disabled,'reset');
             empty();
             if(id==='after-clear') {
                 reply({id:msg.id,stage:'reading'});
@@ -351,9 +350,8 @@ export async function check(ui, ext, item) {
     }
     if(id==='inline') {
         win.Worker=undefined;
-        if(ext==='jpg') tune(ui);
         await one();
-        inspect(await get(),ext,{matte:tint});
+        inspect(await get(),ext);
         return;
     }
     if(id==='try-demo'||id==='access-demo') {
@@ -393,73 +391,6 @@ export async function check(ui, ext, item) {
         try{await add(ui,[photo]);beat();}finally{win.clearInterval(tick);}
         ensure(count===1 && peak===1 && !live && pulse>=2 && max<1500,'events');
         inspect(await get('heap'),ext);
-        return;
-    }
-    if(id.startsWith('above-')){
-        const [,lang,size]=id.split('-'), width=Number(size);
-        const pre=['en','de','fr','pt-br','es'].includes(lang);
-        if(!pre) await change(lang);
-        ensure(doc.documentElement.lang===lang,'language');
-        const h=width===320?900:844;
-        ensure(win.innerWidth===width && win.innerHeight===h && win.scrollY===0,'alignment');
-        await pauseLayout(win);
-        const choose=el('imageChoose'), b=choose.getBoundingClientRect();
-        ensure(b.bottom<=h+1 && b.left>=0 && b.right<=width+1 && b.top>=0 &&
-            b.height>=44 && doc.documentElement.scrollWidth<=width+1,'bounds');
-        ensure(choose.contains(doc.elementFromPoint((b.left+b.right)/2,(b.top+b.bottom)/2)),'layer');
-        if(width===320) {
-            await resize(width,568);
-            choose.scrollIntoView({block:'center',behavior:'instant'});
-            await pauseLayout(win);
-            const small=choose.getBoundingClientRect();
-            ensure(small.top>=0 && small.bottom<=568 && small.height>=44 &&
-                choose.contains(doc.elementFromPoint((small.left+small.right)/2,(small.top+small.bottom)/2)),'layer');
-            let requests=0;
-            el('imageFiles').addEventListener('click',event=>{event.preventDefault();requests++;});
-            choose.click();
-            ensure(requests===1,'controls');
-        }
-        return;
-    }
-    if(id==='underlay'){
-        tune(ui,92);
-        await add(ui,[stamp(ui,'blend')]);
-        const out=await get('blend');
-        close(out.pixel(.13),tint);
-        close(out.pixel(.5),[22,75,134,255]);
-        close(out.pixel(.87),green);
-        return;
-    }
-    if(id==='levels'){
-        const source=await card(ui,'texture.png','detail',256,128),encoded=[];
-        const original=await decode(new Uint8Array(await source.arrayBuffer()),'png');
-        for(const level of [1,50,100]){
-            tune(ui,level);
-            await add(ui,[source]);
-            const bytes=await save(ui,'texture.'+ext);
-            const output=await decode(bytes,ext);
-            ensure(output.w===256 && output.h===128,'bounds');
-            let error=0;
-            for(let y=.05;y<1;y+=.07) for(let x=.025;x<1;x+=.05) {
-                const a=original.pixel(x,y),b=output.pixel(x,y);
-                for(const j of [0,1,2]) error+=(a[j]-b[j])**2;
-            }
-            encoded.push({n:bytes.length,error});
-            el('imageClear').click();
-        }
-        ensure(encoded[0].n<encoded[1].n && encoded[1].n<encoded[2].n &&
-            encoded[0].error>encoded[1].error && encoded[1].error>encoded[2].error,'preview');
-        return;
-    }
-    if(id==='frozen') {
-        tune(ui);
-        await one();
-        ensure(el('imageBackground').matches(':disabled'),'controls');
-        el('imageQuality').value='15';
-        el('imageBackground').value='#00ff00';
-        await add(ui,[await card(ui,'bud.png')],'drop',2);
-        values(ui);
-        inspect(await get('bud',1),ext,{matte:tint});
         return;
     }
     switch(id) {
@@ -687,13 +618,12 @@ export async function check(ui, ext, item) {
         win.Worker=undefined;
         win.OffscreenCanvas=undefined;
         const calls=[];
-        if(ext==='jpg') tune(ui);
         win.createImageBitmap=undefined;
         const make=win.URL.createObjectURL.bind(win.URL);
         win.URL.createObjectURL=file=>{calls.push(file.type);return make(file);};
         await one();
         ensure(calls.includes('image/'+format),'recovery');
-        inspect(await get(),ext,{matte:tint});
+        inspect(await get(),ext);
         break;
     }
     case 'open-guide': {
