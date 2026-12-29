@@ -1,0 +1,642 @@
+<!DOCTYPE html><html lang="fr" dir="ltr"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <meta http-equiv="Content-Security-Policy" content="frame-src 'none'">
+
+    <title>Playground React – Exécutez du JSX en ligne gratuitement | Phoenix Code</title>
+    <meta name="title" content="Playground React – Exécutez du JSX en ligne gratuitement | Phoenix Code">
+    <meta name="description" content="Écrivez et exécutez du JSX React en ligne dans un playground local dans le navigateur, avec aperçu en direct, erreurs intégrées, Problèmes et Console. Aucune inscription requise.">
+    <link rel="canonical" href="https://phcode.dev/tools/fr/react-playground.html">
+
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://phcode.dev/tools/fr/react-playground.html">
+    <meta property="og:title" content="Playground React – Exécutez du JSX en ligne gratuitement | Phoenix Code">
+    <meta property="og:description" content="Écrivez et exécutez du JSX React en ligne dans un playground local dans le navigateur, avec aperçu en direct, erreurs intégrées, Problèmes et Console. Aucune inscription requise.">
+    <meta property="og:image" content="https://phcode.dev/assets/images/tools/react-playground.jpg">
+
+    <meta property="twitter:card" content="summary_large_image">
+    <meta property="twitter:url" content="https://phcode.dev/tools/fr/react-playground.html">
+    <meta property="twitter:title" content="Playground React – Exécutez du JSX en ligne gratuitement | Phoenix Code">
+    <meta property="twitter:description" content="Écrivez et exécutez du JSX React en ligne dans un playground local dans le navigateur, avec aperçu en direct, erreurs intégrées, Problèmes et Console. Aucune inscription requise.">
+    <meta property="twitter:image" content="https://phcode.dev/assets/images/tools/react-playground.jpg">
+
+    <script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "name": "Playground React – Exécutez du JSX en ligne gratuitement | Phoenix Code",
+      "url": "https://phcode.dev/tools/fr/react-playground.html",
+      "description": "Écrivez et exécutez du JSX React en ligne dans un playground local dans le navigateur, avec aperçu en direct, erreurs intégrées, Problèmes et Console. Aucune inscription requise.",
+      "publisher": {
+        "@type": "Organization",
+        "name": "core.ai",
+        "url": "https://phcode.dev"
+      },
+      "inLanguage": "fr",
+      "primaryImageOfPage": {
+        "@type": "ImageObject",
+        "url": "https://phcode.dev/assets/images/tools/react-playground.jpg"
+      },
+      "dateModified": "2026-12-22"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Accueil",
+          "item": "https://phcode.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Outils",
+          "item": "https://phcode.dev/tools/fr/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Exécutez du JSX en ligne dans un Playground React",
+          "item": "https://phcode.dev/tools/fr/react-playground.html"
+        }
+      ]
+    }
+  ]
+}</script>
+
+    <link rel="preload" href="../../assets/PlusJakartaSans-500-latin-eXO_dkmS.woff2" as="font" type="font/woff2" crossorigin="">
+    <link rel="icon" type="image/png" href="../../assets/fav-C-P3qZFj.png">
+  <script type="module" crossorigin="" src="../../assets/tool-react-playground-B8klhkBD.js"></script>
+  <link rel="modulepreload" crossorigin="" href="../../assets/modulepreload-polyfill-YP0FEG5d.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/i18n-CHIynvoM.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/analytics-Fru-lfLB.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/navigation-disclosure-Bs2NotQ2.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/tools-page-CfvcyG30.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/holiday-greeting-C1oVA6dW.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/black-friday-strip-CJAUdAH6.js">
+  <link rel="stylesheet" crossorigin="" href="../../assets/i18n-BUZfADF5.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/tools-page-WmFj1Czb.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/black-friday-strip-D702EzG9.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/tool-react-playground-Djampd8k.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/footer-D15NCDW2.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/fonts-Wp9x-aTJ.css">
+<meta property="og:locale" content="fr_FR">
+    <link rel="alternate" hreflang="en" href="https://phcode.dev/tools/react-playground.html">
+    <link rel="alternate" hreflang="es" href="https://phcode.dev/tools/es/react-playground.html">
+    <link rel="alternate" hreflang="pt-BR" href="https://phcode.dev/tools/pt-br/react-playground.html">
+    <link rel="alternate" hreflang="de" href="https://phcode.dev/tools/de/react-playground.html">
+    <link rel="alternate" hreflang="fr" href="https://phcode.dev/tools/fr/react-playground.html">
+    <link rel="alternate" hreflang="x-default" href="https://phcode.dev/tools/react-playground.html">
+</head>
+<body class="tools-page-body react-playground-page">
+    <!--
+    THESIS: The last good React component stays onstage while broken candidates explain themselves; refuse blank-on-error sandboxes.
+    OWN-WORLD: Near-black Phoenix workbench planes, warm action and focus accents, compact controls, and monospace source.
+    STORY: Start in a runnable two-file example, edit and run, inspect failures without losing the useful result, then graduate full projects to Phoenix Code.
+    FIRST VIEWPORT: A compact search heading leads directly into a wide command rail above a resizable code-and-preview stage; Run owns the top-right action.
+    FORM: User-pinned persistent split-stage workbench, candidate 2 of 7; surface seed d8b09523 dealt 5, 2, 4 and the supplied reference overrode the lead.
+    FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, and DESIGN.md
+    -->
+    <a class="skip-link" href="#mainContent" data-i18n="SKIP_TO_CONTENT">Passer au contenu</a>
+
+    <!-- Christmas 2026 strip, site-wide (css/black-friday-strip.css, js/black-friday-strip.js); the whole bar links to pricing -->
+    <a class="bf-strip xmas-strip" id="bfStrip" href="../../pricing.html">
+        <span class="bf-strip-text"><b data-i18n="BF_STRIP_TITLE">Joyeux Noël !</b> 🎁 <span data-i18n="BF_STRIP_TEXT">Économisez 40 $ chaque année sur Phoenix Pro</span></span>
+        <span class="xmas-strip-ends" data-i18n="BF_STRIP_ENDS">Se termine le 6 janvier</span>
+        <span class="bf-strip-arrow" aria-hidden="true">→</span>
+    </a>
+    <nav class="navbar navbar-expand-lg" id="mainNav" data-navbar-mode="floating">
+        <a class="navbar-brand" href="../../">
+            <img src="../../assets/nav-logo-Buel7EpO.svg" alt="">
+            <span class="navFixed-text">Phoenix Code</span>
+        </a>
+        <div class="language-selector language-selector-mobile" id="languageSelectorMobile">
+            <button class="language-selector-btn" aria-label="Select language" aria-expanded="false">
+                <span class="current-lang">EN</span>
+                <svg class="chevron-icon" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2 3.5 5 6.5l3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+            </button>
+            <div class="language-dropdown">
+                <div class="language-dropdown-header" data-i18n="SELECT_LANGUAGE">Sélectionner la langue</div>
+                <div class="language-list"><a class="language-option" href="/tools/react-playground.html" hreflang="en" lang="en"><span class="lang-native">English</span> <span class="lang-code">en</span></a><a class="language-option" href="/tools/es/react-playground.html" hreflang="es" lang="es"><span class="lang-native">Español</span> <span class="lang-code">es</span></a><a class="language-option" href="/tools/pt-br/react-playground.html" hreflang="pt-BR" lang="pt-BR"><span class="lang-native">Português (Brasil)</span> <span class="lang-code">pt-br</span></a><a class="language-option" href="/tools/de/react-playground.html" hreflang="de" lang="de"><span class="lang-native">Deutsch</span> <span class="lang-code">de</span></a><a class="language-option active" href="/tools/fr/react-playground.html" hreflang="fr" lang="fr" aria-current="page"><span class="lang-native">Français</span> <span class="lang-code">fr</span></a></div>
+            </div>
+        </div>
+        <button class="navbar-toggler" type="button" id="navbarToggle" aria-label="Toggle navigation">
+            <svg class="nav-toggle-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>
+        </button>
+
+        <div class="navbar-collapse" id="navbarSupportedContent">
+            <ul class="navbar-nav mr-auto"></ul>
+            <div class="div-inline my-2 my-lg-0">
+                <div class="language-selector language-selector-desktop" id="languageSelectorDesktop">
+                    <button class="language-selector-btn" aria-label="Select language" aria-expanded="false">
+                        <span class="current-lang">EN</span>
+                        <svg class="chevron-icon" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2 3.5 5 6.5l3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                    </button>
+                    <div class="language-dropdown">
+                        <div class="language-dropdown-header" data-i18n="SELECT_LANGUAGE">Sélectionner la langue</div>
+                        <div class="language-list"><a class="language-option" href="/tools/react-playground.html" hreflang="en" lang="en"><span class="lang-native">English</span> <span class="lang-code">en</span></a><a class="language-option" href="/tools/es/react-playground.html" hreflang="es" lang="es"><span class="lang-native">Español</span> <span class="lang-code">es</span></a><a class="language-option" href="/tools/pt-br/react-playground.html" hreflang="pt-BR" lang="pt-BR"><span class="lang-native">Português (Brasil)</span> <span class="lang-code">pt-br</span></a><a class="language-option" href="/tools/de/react-playground.html" hreflang="de" lang="de"><span class="lang-native">Deutsch</span> <span class="lang-code">de</span></a><a class="language-option active" href="/tools/fr/react-playground.html" hreflang="fr" lang="fr" aria-current="page"><span class="lang-native">Français</span> <span class="lang-code">fr</span></a></div>
+                    </div>
+                </div>
+                <ul class="navbar-nav mr-auto">
+                    <li class="nav-item active">
+                        <a class="nav-link" href="../../" data-i18n="NAV_PRODUCT">Produit</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" href="../../pricing.html" data-i18n="NAV_PRICING">Tarifs</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" href="./" data-i18n="NAV_TOOLS">Outils</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" target="_blank" rel="noopener" href="https://docs.phcode.dev/" data-i18n="NAV_DOCS">Documentation</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" target="_blank" rel="noopener" href="https://account.phcode.dev/" data-i18n="NAV_ACCOUNT">Compte</a>
+                    </li>
+                </ul>
+                <ul class="social-icons-group">
+                    <li>
+                        <a class="nav-link icon" href="https://github.com/phcode-dev/phoenix" target="_blank" rel="noopener" aria-label="GitHub">
+                            <img class="navbar-nav-svg" src="../../assets/social-github-CCrP7rCh.svg" alt="GitHub">
+                        </a>
+                    </li>
+                    <li>
+                        <a class="nav-link icon" href="https://www.youtube.com/channel/UCNK2a8DKqPQQe3GlfTk-RHg" target="_blank" rel="noopener" aria-label="YouTube">
+                            <img class="navbar-nav-svg" src="../../assets/social-youtube-D-aorQBB.svg" alt="YouTube">
+                        </a>
+                    </li>
+                    <li data-hide-on-scroll-past-hero="">
+                        <a class="nav-link icon" href="https://discord.com/invite/rBpTBPttca" target="_blank" rel="noopener" aria-label="Discord">
+                            <img class="navbar-nav-svg" src="../../assets/social-discord-B-cX2zA9.svg" alt="Discord">
+                        </a>
+                    </li>
+                    <li data-hide-on-scroll-past-hero="">
+                        <a class="nav-link icon" href="https://x.com/phcodedev" target="_blank" rel="noopener" aria-label="X">
+                            <img class="navbar-nav-svg" src="../../assets/social-twitter-DT2l_gC7.svg" alt="Twitter">
+                        </a>
+                    </li>
+                    <li class="nav-download-li">
+                        <a class="nav-download-btn primary-button" href="../../" id="navDownloadBtn" aria-label="Download Phoenix Code">
+                            <svg class="bi-download" viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true"><path class="bi-download-tray" d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5"></path><path class="bi-download-arrow" d="M7.646 11.854a.5.5 0 0 0 .708 0l3-3a.5.5 0 0 0-.708-.708L8.5 10.293V1.5a.5.5 0 0 0-1 0v8.793L5.354 8.146a.5.5 0 1 0-.708.708z"></path></svg>
+                            <span data-i18n="DOWNLOAD">Télécharger</span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <main id="mainContent" tabindex="-1">
+        <section class="tools-hero">
+            <div class="container">
+                <a href="./" class="tools-hero-back"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span data-i18n="TOOLS_ALL_TOOLS">Tous les outils</span></a>
+                <h1 id="reactPlaygroundTitle" class="tools-hero-title" data-i18n="TOOL_REACT_PLAYGROUND_TITLE">Exécutez du JSX en ligne dans un Playground React</h1>
+                <p class="tools-hero-subtitle" data-i18n="TOOL_REACT_PLAYGROUND_SUBTITLE">Modifiez un composant React, exécutez-le instantanément et déboguez les erreurs sans avoir à configurer un projet.</p>
+                <div class="privacy-badge" tabindex="0" aria-describedby="privacyTip">
+                    <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+                    <span data-i18n="REACT_PLAYGROUND_PRIVACY_BADGE">Priorité à la confidentialité — le code s'exécute localement dans un bac à sable restreint</span>
+                    <span class="privacy-badge-tip" id="privacyTip" role="tooltip" data-i18n="REACT_PLAYGROUND_PRIVACY_TIP">Votre code est compilé et exécuté directement dans votre navigateur, pas sur nos serveurs. Il n’est jamais envoyé où que ce soit.</span>
+                </div>
+            </div>
+        </section>
+
+        <section class="tool-workspace react-playground-workspace" aria-labelledby="reactPlaygroundWorkspaceTitle">
+            <div class="container react-playground-container">
+                <h2 id="reactPlaygroundWorkspaceTitle" class="tool-sr-only" data-i18n="REACT_PLAYGROUND_WORKSPACE_TITLE">Espace de travail Playground React</h2>
+
+                <div id="reactPlayground" class="tool-panel react-playground-panel" data-run-state="loading" data-mobile-pane="code">
+                    <span id="reactPlaygroundLiveRegion" class="tool-sr-live" aria-live="polite"></span>
+
+                    <div id="reactPlaygroundMessages" class="tool-sr-only" aria-hidden="true">
+                        <span data-message="statusLoading" data-i18n="REACT_PLAYGROUND_STATUS_LOADING">Démarrage du compilateur…</span>
+                        <span data-message="statusReady" data-i18n="REACT_PLAYGROUND_STATUS_READY">Prêt</span>
+                        <span data-message="statusDirty" data-i18n="REACT_PLAYGROUND_STATUS_DIRTY">Modifications en attente</span>
+                        <span data-message="statusCompiling" data-i18n="REACT_PLAYGROUND_STATUS_COMPILING">Compilation du JSX…</span>
+                        <span data-message="statusRendering" data-i18n="REACT_PLAYGROUND_STATUS_RENDERING">Démarrage de l'aperçu…</span>
+                        <span data-message="statusSuccess" data-i18n="REACT_PLAYGROUND_STATUS_SUCCESS">Aperçu prêt</span>
+                        <span data-message="statusError" data-i18n="REACT_PLAYGROUND_STATUS_ERROR">Problème lors de l'exécution</span>
+                        <span data-message="statusFatal" data-i18n="REACT_PLAYGROUND_STATUS_FATAL">Playground indisponible</span>
+                        <span data-message="previewStarting" data-i18n="REACT_PLAYGROUND_PREVIEW_STARTING">Préparation du playground…</span>
+                        <span data-message="previewCompiling" data-i18n="REACT_PLAYGROUND_PREVIEW_COMPILING">Compilation du JSX…</span>
+                        <span data-message="previewRendering" data-i18n="REACT_PLAYGROUND_PREVIEW_RENDERING">Rendu de l'aperçu candidat…</span>
+                        <span data-message="compileErrorTitle" data-i18n="REACT_PLAYGROUND_COMPILE_ERROR_TITLE">Le nouveau code n'a pas compilé</span>
+                        <span data-message="runtimeErrorTitle" data-i18n="REACT_PLAYGROUND_RUNTIME_ERROR_TITLE">Le nouvel aperçu s'est arrêté</span>
+                        <span data-message="networkErrorTitle" data-i18n="REACT_PLAYGROUND_NETWORK_ERROR_TITLE">Cette requête réseau est bloquée</span>
+                        <span data-message="problemsEmpty" data-i18n="REACT_PLAYGROUND_PROBLEMS_EMPTY">Aucun problème lors de la dernière exécution réussie.</span>
+                        <span data-message="consoleEmpty" data-i18n="REACT_PLAYGROUND_CONSOLE_EMPTY">La sortie de la console s'affichera ici.</span>
+                        <span data-message="renderTimeout" data-i18n="REACT_PLAYGROUND_RENDER_TIMEOUT">Le nouvel aperçu n'est pas prêt. Le dernier aperçu fonctionnel est toujours affiché.</span>
+                        <span data-message="runtimeUnknown" data-i18n="REACT_PLAYGROUND_RUNTIME_UNKNOWN">L'aperçu a signalé une erreur d'exécution inconnue.</span>
+                        <span data-message="compileUnknown" data-i18n="REACT_PLAYGROUND_COMPILE_UNKNOWN">Le compilateur a signalé une erreur JSX inconnue.</span>
+                        <span data-message="compilerFailed" data-i18n="REACT_PLAYGROUND_COMPILER_FAILED">Le compilateur JSX local n'a pas pu démarrer. Actualisez la page pour réessayer.</span>
+                        <span data-message="compileTimeout" data-i18n="REACT_PLAYGROUND_COMPILE_TIMEOUT">Le compilateur JSX n'a pas répondu. Il a redémarré ; modifiez le code ou appuyez sur Exécuter pour réessayer.</span>
+                        <span data-message="editorEnhanced" data-i18n="REACT_PLAYGROUND_EDITOR_ENHANCED">Coloration syntaxique</span>
+                        <span data-message="editorBasic" data-i18n="REACT_PLAYGROUND_EDITOR_BASIC">Édition de texte brut</span>
+                        <span data-message="editorAppAria" data-i18n="REACT_PLAYGROUND_EDITOR_ARIA">Éditeur de code App.jsx</span>
+                        <span data-message="editorStylesAria" data-i18n="REACT_PLAYGROUND_EDITOR_STYLES_ARIA">Éditeur de code styles.css</span>
+                        <span data-message="previewActualSize" data-i18n="HTML_VIEWER_ACTUAL_SIZE">Afficher l'aperçu à la taille réelle</span>
+                        <span data-message="previewFitSize" data-i18n="HTML_VIEWER_FIT_PREVIEW">Ajuster l'aperçu au canevas</span>
+                        <span data-message="previewExpand" data-i18n="HTML_VIEWER_EXPAND_PREVIEW">Agrandir l'aperçu</span>
+                        <span data-message="previewExitExpanded" data-i18n="HTML_VIEWER_EXIT_EXPANDED_PREVIEW">Revenir à la vue fractionnée</span>
+                    </div>
+
+                    <header class="react-playground-command-bar">
+                        <div class="react-playground-command-context">
+                            <span class="react-playground-runtime-mark" aria-hidden="true">
+                                <i class="fa-brands fa-react"></i>
+                            </span>
+                            <div class="react-playground-runtime-copy">
+                                <strong data-i18n="REACT_PLAYGROUND_RUNTIME_LABEL">React 18 · Sandbox du navigateur</strong>
+                                <span data-i18n="REACT_PLAYGROUND_RUNTIME_LIMIT">App.jsx + styles.css · packages bloqués · exécutez du code de confiance</span>
+                            </div>
+                            <div id="reactPlaygroundStatus" class="react-playground-status" data-state="loading">
+                                <span id="reactPlaygroundStatusLabel" data-i18n="REACT_PLAYGROUND_STATUS_LOADING">Démarrage du compilateur…</span>
+                            </div>
+                        </div>
+
+                        <div class="react-playground-command-actions">
+                            <label class="react-playground-auto-run">
+                                <input id="reactPlaygroundAutoRun" type="checkbox" checked="">
+                                <span data-i18n="REACT_PLAYGROUND_AUTO_RUN">Exécution automatique</span>
+                            </label>
+                            <button id="reactPlaygroundReset" type="button" class="tool-btn-secondary react-playground-reset" aria-label="Réinitialiser" data-i18n-aria-label="REACT_PLAYGROUND_RESET">
+                                <i class="fa-solid fa-arrow-rotate-left" aria-hidden="true"></i>
+                                <span data-i18n="REACT_PLAYGROUND_RESET">Réinitialiser</span>
+                            </button>
+                            <button id="reactPlaygroundRun" type="button" class="tool-btn react-playground-run" disabled="">
+                                <i class="fa-solid fa-play" aria-hidden="true"></i>
+                                <span data-i18n="REACT_PLAYGROUND_RUN">Exécuter</span>
+                            </button>
+                        </div>
+                    </header>
+
+                    <div class="react-playground-mobile-tabs" role="tablist" aria-label="Panneaux du playground React" data-i18n-aria-label="REACT_PLAYGROUND_PANELS_LABEL">
+                        <button id="reactPlaygroundCodeTab" type="button" class="react-playground-mobile-tab is-active" data-playground-pane="code" role="tab" aria-selected="true" aria-controls="reactPlaygroundCodePane">
+                            <i class="fa-solid fa-code" aria-hidden="true"></i>
+                            <span data-i18n="REACT_PLAYGROUND_CODE_TAB">Code</span>
+                        </button>
+                        <button id="reactPlaygroundPreviewTab" type="button" class="react-playground-mobile-tab" data-playground-pane="preview" role="tab" aria-selected="false" aria-controls="reactPlaygroundPreviewPane" tabindex="-1">
+                            <i class="fa-regular fa-window-maximize" aria-hidden="true"></i>
+                            <span data-i18n="REACT_PLAYGROUND_PREVIEW_TAB">Aperçu</span>
+                        </button>
+                    </div>
+
+                    <div id="reactPlaygroundGrid" class="react-playground-grid">
+                        <section id="reactPlaygroundCodePane" class="react-playground-pane react-playground-code-pane is-mobile-active" role="region" aria-labelledby="reactPlaygroundCodeTitle">
+                            <header class="react-playground-pane-header">
+                                <div class="react-playground-file-tabs" role="tablist" aria-label="Fichiers du playground" data-i18n-aria-label="REACT_PLAYGROUND_FILES_LABEL">
+                                    <button id="reactPlaygroundAppTab" type="button" class="react-playground-file-tab is-active" data-playground-file="App.jsx" role="tab" aria-selected="true" aria-controls="reactPlaygroundEditorShell">
+                                        <i class="fa-brands fa-react" aria-hidden="true"></i>
+                                        <span>App.jsx</span>
+                                    </button>
+                                    <button id="reactPlaygroundStylesTab" type="button" class="react-playground-file-tab" data-playground-file="styles.css" role="tab" aria-selected="false" aria-controls="reactPlaygroundEditorShell" tabindex="-1">
+                                        <i class="fa-brands fa-css3-alt" aria-hidden="true"></i>
+                                        <span>styles.css</span>
+                                    </button>
+                                </div>
+                                <div class="react-playground-editor-meta">
+                                    <span id="reactPlaygroundCodeTitle" data-i18n="REACT_PLAYGROUND_EDITOR_LABEL">Éditeur de code</span>
+                                    <span id="reactPlaygroundEditorMode" data-i18n="REACT_PLAYGROUND_EDITOR_ENHANCED">Coloration syntaxique</span>
+                                </div>
+                            </header>
+
+                            <div id="reactPlaygroundEditorShell" class="react-playground-editor-shell" data-clarity-mask="true" role="tabpanel" aria-labelledby="reactPlaygroundAppTab">
+                                <div id="reactPlaygroundEditorHost" class="react-playground-editor-host" data-tool-editor="codemirror" data-clarity-mask="true" hidden=""></div>
+                                <textarea id="reactPlaygroundFallback" class="react-playground-editor-fallback" data-clarity-mask="true" dir="ltr" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" translate="no" aria-label="Éditeur de code App.jsx" data-i18n-aria-label="REACT_PLAYGROUND_EDITOR_ARIA" aria-describedby="reactPlaygroundEditorHint">import { useState } from 'react';
+
+export default function App() {
+  const [count, setCount] = useState(0);
+
+  return (
+    &lt;main className="demo-card"&gt;
+      &lt;h1&gt;Build something brilliant.&lt;/h1&gt;
+      &lt;p&gt;Edit the component, press Run, and the last working preview stays here if the next run fails.&lt;/p&gt;
+      &lt;button type="button" onClick={() =&gt; setCount((value) =&gt; value + 1)}&gt;
+        Spark count: {count}
+      &lt;/button&gt;
+    &lt;/main&gt;
+  );
+}</textarea>
+                            </div>
+                            <p id="reactPlaygroundEditorHint" class="tool-sr-only" data-i18n="REACT_PLAYGROUND_EDITOR_HINT">Appuyez sur Contrôle ou Commande plus Entrée pour exécuter. Lorsque Tab insère une indentation, appuyez sur Échap puis sur Tab pour déplacer le focus hors de l'éditeur.</p>
+                        </section>
+
+                        <div id="reactPlaygroundSplitter" class="react-playground-splitter" role="separator" aria-orientation="vertical" aria-controls="reactPlaygroundCodePane reactPlaygroundPreviewPane" aria-label="Redimensionner les panneaux de code et d'aperçu" data-i18n-aria-label="REACT_PLAYGROUND_SPLITTER_LABEL" aria-valuemin="30" aria-valuemax="70" aria-valuenow="48" tabindex="0">
+                            <span aria-hidden="true"></span>
+                        </div>
+
+                        <section id="reactPlaygroundPreviewPane" class="react-playground-pane react-playground-preview-pane" role="region" aria-labelledby="reactPlaygroundPreviewTitle">
+                            <header class="react-playground-pane-header">
+                                <span id="reactPlaygroundPreviewTitle" data-i18n="REACT_PLAYGROUND_PREVIEW_LABEL">Aperçu en direct</span>
+                                <div class="react-playground-pane-actions">
+                                    <label class="tool-sr-only" for="reactPlaygroundViewport" data-i18n="REACT_PLAYGROUND_VIEWPORT_LABEL">Viewport de l'aperçu</label>
+                                    <select id="reactPlaygroundViewport" class="react-playground-viewport" aria-label="Viewport de l'aperçu" data-i18n-aria-label="REACT_PLAYGROUND_VIEWPORT_LABEL">
+                                        <option value="fit" data-i18n="REACT_PLAYGROUND_VIEWPORT_FIT">Adaptatif</option>
+                                        <option value="1280" data-i18n="REACT_PLAYGROUND_VIEWPORT_DESKTOP">Bureau · 1280px</option>
+                                        <option value="768" data-i18n="REACT_PLAYGROUND_VIEWPORT_TABLET">Tablette · 768px</option>
+                                        <option value="390" data-i18n="REACT_PLAYGROUND_VIEWPORT_MOBILE">Mobile · 390px</option>
+                                    </select>
+                                    <button id="reactPlaygroundActualSize" type="button" class="react-playground-preview-action" aria-pressed="false" aria-label="Afficher l'aperçu à la taille réelle" data-i18n-aria-label="HTML_VIEWER_ACTUAL_SIZE" title="Afficher l'aperçu à la taille réelle" data-i18n-title="HTML_VIEWER_ACTUAL_SIZE" disabled="">
+                                        <span aria-hidden="true">1:1</span>
+                                    </button>
+                                    <button id="reactPlaygroundExpandPreview" type="button" class="react-playground-preview-action react-playground-expand-preview" aria-controls="reactPlaygroundGrid" aria-pressed="false" aria-label="Agrandir l'aperçu" data-i18n-aria-label="HTML_VIEWER_EXPAND_PREVIEW" title="Agrandir l'aperçu" data-i18n-title="HTML_VIEWER_EXPAND_PREVIEW">
+                                        <i class="fa-solid fa-expand" aria-hidden="true"></i>
+                                        <span class="tool-sr-only" data-i18n="HTML_VIEWER_EXPAND_PREVIEW">Agrandir l'aperçu</span>
+                                    </button>
+                                    <button id="reactPlaygroundProblemsToggle" type="button" class="react-playground-diagnostic-toggle" aria-controls="reactPlaygroundDrawer" aria-expanded="false" aria-label="Problèmes" data-i18n-aria-label="REACT_PLAYGROUND_PROBLEMS">
+                                        <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+                                        <span data-i18n="REACT_PLAYGROUND_PROBLEMS">Problèmes</span>
+                                        <output id="reactPlaygroundProblemCount" data-clarity-mask="true">0</output>
+                                    </button>
+                                    <button id="reactPlaygroundConsoleToggle" type="button" class="react-playground-diagnostic-toggle" aria-controls="reactPlaygroundDrawer" aria-expanded="false" aria-label="Console" data-i18n-aria-label="REACT_PLAYGROUND_CONSOLE">
+                                        <i class="fa-solid fa-terminal" aria-hidden="true"></i>
+                                        <span data-i18n="REACT_PLAYGROUND_CONSOLE">Console</span>
+                                        <output id="reactPlaygroundConsoleCount" data-clarity-mask="true">0</output>
+                                    </button>
+                                </div>
+                            </header>
+
+                            <div id="reactPlaygroundPreviewShell" class="react-playground-preview-shell" data-clarity-mask="true" aria-labelledby="reactPlaygroundPreviewTitle" tabindex="-1" aria-busy="true">
+                                <div id="reactPlaygroundPreviewCanvas" class="react-playground-preview-canvas" data-viewport="fit">
+                                    <div id="reactPlaygroundPreviewScaleCanvas" class="react-playground-preview-scale-canvas">
+                                        <div id="reactPlaygroundPreviewPlaceholder" class="react-playground-preview-placeholder">
+                                            <div>
+                                                <i class="fa-brands fa-react" aria-hidden="true"></i>
+                                                <strong data-i18n="REACT_PLAYGROUND_EMPTY_TITLE">Votre composant apparaîtra ici</strong>
+                                                <p data-i18n="REACT_PLAYGROUND_EMPTY_DESC">Le starter est en cours de compilation locale. Les erreurs futures conserveront le dernier aperçu fonctionnel.</p>
+                                            </div>
+                                        </div>
+                                        <iframe id="reactPlaygroundPreviewA" class="react-playground-preview-frame is-staging" data-clarity-mask="true" title="Aperçu du composant React" data-i18n-title="REACT_PLAYGROUND_IFRAME_TITLE" sandbox="allow-scripts" referrerpolicy="no-referrer" credentialless="" allow="camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'; usb 'none'; serial 'none'; clipboard-read 'none'; clipboard-write 'none'; fullscreen 'none'" hidden=""></iframe>
+                                        <iframe id="reactPlaygroundPreviewB" class="react-playground-preview-frame is-staging" data-clarity-mask="true" title="Aperçu du composant React" data-i18n-title="REACT_PLAYGROUND_IFRAME_TITLE" sandbox="allow-scripts" referrerpolicy="no-referrer" credentialless="" allow="camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'; usb 'none'; serial 'none'; clipboard-read 'none'; clipboard-write 'none'; fullscreen 'none'" hidden=""></iframe>
+                                    </div>
+                                </div>
+
+                                <div id="reactPlaygroundPreviewLoading" class="react-playground-preview-loading">
+                                    <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+                                    <span id="reactPlaygroundPreviewLoadingLabel" data-i18n="REACT_PLAYGROUND_PREVIEW_STARTING">Préparation du playground…</span>
+                                </div>
+
+                                <div id="reactPlaygroundPreviewOverlay" class="react-playground-preview-error" role="alert" hidden="">
+                                    <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+                                    <div>
+                                        <strong id="reactPlaygroundPreviewErrorTitle">The new code did not compile</strong>
+                                        <p id="reactPlaygroundPreviewErrorMessage"></p>
+                                        <code id="reactPlaygroundPreviewErrorLocation" hidden=""></code>
+                                    </div>
+                                    <button id="reactPlaygroundDismissError" type="button" aria-label="Fermer le résumé de l'erreur" data-i18n-aria-label="REACT_PLAYGROUND_DISMISS_ERROR">
+                                        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+
+                    <section id="reactPlaygroundDrawer" class="react-playground-drawer" aria-label="Diagnostics du playground" data-i18n-aria-label="REACT_PLAYGROUND_DIAGNOSTICS_LABEL" aria-hidden="true" inert="">
+                        <header class="react-playground-drawer-header">
+                            <div class="react-playground-drawer-tabs" role="tablist" aria-label="Panneaux de diagnostics" data-i18n-aria-label="REACT_PLAYGROUND_DIAGNOSTICS_TABS_LABEL">
+                                <button id="reactPlaygroundProblemsTab" type="button" class="react-playground-drawer-tab is-active" data-playground-drawer-tab="problems" role="tab" aria-selected="true" aria-controls="reactPlaygroundProblemsPanel">
+                                    <span data-i18n="REACT_PLAYGROUND_PROBLEMS">Problèmes</span>
+                                </button>
+                                <button id="reactPlaygroundConsoleTab" type="button" class="react-playground-drawer-tab" data-playground-drawer-tab="console" role="tab" aria-selected="false" aria-controls="reactPlaygroundConsolePanel" tabindex="-1">
+                                    <span data-i18n="REACT_PLAYGROUND_CONSOLE">Console</span>
+                                </button>
+                            </div>
+                            <button id="reactPlaygroundDrawerClose" type="button" class="react-playground-drawer-close" aria-label="Fermer les diagnostics" data-i18n-aria-label="REACT_PLAYGROUND_CLOSE_DIAGNOSTICS">
+                                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                            </button>
+                        </header>
+                        <div id="reactPlaygroundProblemsPanel" class="react-playground-drawer-panel" role="tabpanel" aria-labelledby="reactPlaygroundProblemsTab">
+                            <div id="reactPlaygroundProblems" data-clarity-mask="true"></div>
+                        </div>
+                        <div id="reactPlaygroundConsolePanel" class="react-playground-drawer-panel" role="tabpanel" aria-labelledby="reactPlaygroundConsoleTab" hidden="">
+                            <div class="react-playground-console-toolbar">
+                                <button id="reactPlaygroundClearConsole" type="button" class="react-playground-clear-console" data-i18n="REACT_PLAYGROUND_CLEAR_CONSOLE">Vider la console</button>
+                            </div>
+                            <div id="reactPlaygroundConsole" data-clarity-mask="true"></div>
+                        </div>
+                    </section>
+
+                    <div id="reactPlaygroundUndoNotice" class="react-playground-undo" hidden="">
+                        <span role="status" data-i18n="REACT_PLAYGROUND_RESET_DONE">Fichiers de démarrage restaurés.</span>
+                        <button id="reactPlaygroundUndo" type="button" data-i18n="REACT_PLAYGROUND_UNDO_RESET">Annuler la réinitialisation</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="tool-help react-playground-guide">
+            <div class="container">
+                <div class="tool-guide-row tool-guide">
+                    <div class="tool-guide-head">
+                        <p class="tool-guide-title" data-i18n="TOOLS_GUIDE_TITLE">À propos de cet outil</p>
+                        <button type="button" class="tool-accordion-toggle" title="Tout développer" aria-label="Tout développer" data-i18n-title="PRICING_FAQ_EXPAND_ALL" data-i18n-aria-label="PRICING_FAQ_EXPAND_ALL"><i class="fa-solid fa-angles-down" aria-hidden="true"></i></button>
+                    </div>
+                    <div class="tool-accordion">
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="REACT_PLAYGROUND_SEO_RUN_TITLE">Exécuter du React JSX en ligne sans configuration de projet</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n="REACT_PLAYGROUND_SEO_RUN_DESC">Ce playground React spécialisé démarre avec un composant fonctionnel, un compilateur JSX, un fichier CSS et un aperçu en direct. Modifiez App.jsx, utilisez les hooks React et appuyez sur Exécuter ou Contrôle/Commande + Entrée pour tester une idée sans créer de dépôt ni installer de paquets.</p>
+                            </div>
+                        </details>
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="REACT_PLAYGROUND_SEO_ERRORS_TITLE">Conserver le dernier aperçu fonctionnel lorsque le code échoue</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n="REACT_PLAYGROUND_SEO_ERRORS_DESC">Le nouveau code est compilé et rendu dans un cadre candidat masqué. Le résultat visible ne change qu'après le démarrage réussi de ce candidat. Les erreurs de syntaxe, les importations bloquées, les échecs d'exécution et la sortie de la console restent disponibles via Problèmes et Console, pendant que le dernier composant réussi reste visible.</p>
+                            </div>
+                        </details>
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="REACT_PLAYGROUND_SEO_PRIVATE_TITLE">Un aperçu React restreint et en bac à sable</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n="REACT_PLAYGROUND_SEO_PRIVATE_DESC">La compilation s’effectue dans un worker du navigateur et le code de l’aperçu s’exécute dans une iframe sans accès de même origine. Fetch, XHR, WebSocket, les paquets externes, les formulaires, les fenêtres contextuelles et la navigation de premier niveau sont bloqués. N’exécutez que du code auquel vous faites confiance.</p>
+                            </div>
+                        </details>
+                        <details class="tool-guide-item" open="">
+                            <summary><h2 data-i18n="REACT_PLAYGROUND_SEO_SCOPE_TITLE">Axé sur les composants, pas sur les projets complets</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n="REACT_PLAYGROUND_SEO_SCOPE_DESC">Le playground initial contient intentionnellement App.jsx et styles.css. Il prend en charge les importations React et une importation facultative de styles.css pour les effets de bord, mais pas les paquets npm, les arborescences de projet, le déploiement ou le partage hébergé. Utilisez Phoenix Code lorsque l'expérimentation se transforme en un projet web complet.</p>
+                                <a class="tool-btn react-playground-handoff" href="../../" target="_blank" rel="noopener" data-destination="downloads" data-surface="seo_cta">
+                                    <i class="fa-solid fa-download" aria-hidden="true"></i>
+                                    <span data-i18n="DOWNLOAD">Télécharger</span>
+                                </a>
+                            </div>
+                        </details>
+                    </div>
+                </div>
+                <div class="tool-guide-row tool-faq">
+                    <div class="tool-guide-head">
+                        <h2 class="tool-guide-title" data-i18n="FAQ_TITLE">Foire aux questions</h2>
+                        <button type="button" class="tool-accordion-toggle" title="Tout développer" aria-label="Tout développer" data-i18n-title="PRICING_FAQ_EXPAND_ALL" data-i18n-aria-label="PRICING_FAQ_EXPAND_ALL"><i class="fa-solid fa-angles-down" aria-hidden="true"></i></button>
+                    </div>
+                    <div class="tool-accordion">
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="REACT_PLAYGROUND_FAQ_Q1">Puis-je utiliser les hooks React ?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="REACT_PLAYGROUND_FAQ_A1">Oui. Importez les hooks tels que useState, useEffect, useMemo et useRef depuis React, puis exportez votre composant en tant qu'exportation par défaut depuis App.jsx.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="REACT_PLAYGROUND_FAQ_Q2">Puis-je installer des paquets npm ?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="REACT_PLAYGROUND_FAQ_A2">Pas dans cette version ciblée. Les importations autres que React et le fichier styles.css inclus génèrent un problème clair au lieu de contacter un CDN de paquets.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="REACT_PLAYGROUND_FAQ_Q3">Que se passe-t-il lorsque mon JSX contient une erreur ?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="REACT_PLAYGROUND_FAQ_A3">L'éditeur marque l'emplacement source, la section Problèmes explique ce qui a échoué, et le dernier aperçu réussi reste visible. Corrigez le code et exécutez-le à nouveau pour le remplacer.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="REACT_PLAYGROUND_FAQ_Q4">Ce playground React est-il gratuit ?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="REACT_PLAYGROUND_FAQ_A4">Oui. Phoenix Code n'envoie pas votre code source à un serveur de build, mais le code de l'aperçu s'exécute toujours en tant que JavaScript dans votre navigateur. N'exécutez que du code auquel vous faites confiance et ne collez pas de secrets.</p>
+                        </details>
+                    </div>
+                </div>
+            <p class="tool-last-updated">Dernière mise à jour : <time datetime="2026-12-22">22 décembre 2026</time></p>
+</div>
+        </section>
+
+        <section class="tools-cta">
+            <div class="container">
+                <img class="tools-cta-logo" src="../../assets/nav-logo-Buel7EpO.svg" alt="" width="56" height="56">
+                <h2 data-i18n="TOOLS_CTA_TITLE">Créez avec Phoenix Code</h2>
+                <p data-i18n="TOOLS_CTA_DESC_REACT_PLAYGROUND">Quand votre composant dépasse les possibilités du bac à sable, transférez-le dans un véritable projet avec une assistance intelligente au codage JavaScript et TypeScript, un terminal intégré et Git.</p>
+                <div class="tools-cta-actions">
+                    <a href="../../" class="primary-button" data-i18n="DOWNLOAD">Télécharger</a>
+                    <a href="https://web.phcode.dev/" class="tool-text-link" target="_blank" rel="noopener" data-i18n="TOOLS_CTA_WEB">Ouvrir dans le navigateur</a>
+                </div>
+            </div>
+        </section>
+
+        <section class="related-tools">
+            <div class="container">
+                <h2 data-i18n="RELATED_TOOLS">Outils associés</h2>
+                <div class="related-tools-grid">
+                    <a href="html-editor.html" class="tool-card">
+                        <div class="tool-card-icon"><i class="fa-brands fa-html5" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_HTML_EDITOR">Éditeur HTML</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_HTML_EDITOR_DESC">Écrivez du HTML, CSS et JavaScript avec un aperçu en direct</p>
+                    </a>
+                    <a href="css-grid-generator.html" class="tool-card">
+                        <div class="tool-card-icon"><i class="fa-solid fa-table-cells" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_CSS_GRID">Générateur de Grille CSS</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_CSS_GRID_DESC">Créez visuellement des mises en page en grille responsives et exportez le code HTML et CSS.</p>
+                    </a>
+                    <a href="html-viewer.html" class="tool-card">
+                        <div class="tool-card-icon"><i class="fa-solid fa-eye" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_HTML_VIEWER">Visualiseur HTML</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_HTML_VIEWER_DESC">Collez du HTML ou ouvrez un fichier pour voir son rendu.</p>
+                    </a>
+                    <a href="html-formatter.html" class="tool-card" data-tool-locales="en es pt-br de fr">
+                        <div class="tool-card-icon"><i class="fa-solid fa-indent" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_HTML_FORMATTER">Formateur HTML</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_HTML_FORMATTER_DESC">Formatez, embellissez et minifiez du HTML valide ou malformé.</p>
+                    </a>
+                    <a href="json-formatter.html" class="tool-card">
+                        <div class="tool-card-icon tool-card-glyph" aria-hidden="true">{ }</div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_JSON_FORMATTER">Formateur JSON</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_JSON_FORMATTER_DESC">Formatez, validez et explorez du JSON. Ouvrez un fichier local, parcourez une arborescence pliable, et copiez ou téléchargez le résultat.</p>
+                    </a>
+                    <a href="./" class="tool-card tool-card-all">
+                        <div class="tool-card-icon"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOLS_ALL_TOOLS">Tous les outils</h3>
+                        <p class="tool-card-description" data-i18n="TOOLS_ALL_TOOLS_DESC">Retrouvez tous les outils gratuits au même endroit</p>
+                    </a>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="site-footer" id="site-footer">
+        <div class="footer-inner">
+            <div class="footer-grid">
+                <div class="footer-about">
+                    <a href="../../" class="footer-brand-link"><img src="../../assets/nav-logo-Buel7EpO.svg" alt="" width="28" height="28" class="footer-brand-logo"><span data-i18n="BRAND_NAME">Phoenix Code</span></a>
+                    <p class="footer-about-text" data-i18n-html="BRAND_TAGLINE">Un <strong>éditeur visuel</strong> pour sites web, applications web et Markdown.</p>
+                </div>
+                <nav class="footer-nav" aria-labelledby="footer-heading-product">
+                    <h2 class="footer-nav-title" id="footer-heading-product" data-i18n="NAV_PRODUCT">Produit</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="../../downloads.html" data-i18n="DOWNLOAD">Télécharger</a></li>
+                        <li><a href="../../pricing.html" data-i18n="NAV_PRICING">Tarifs</a></li>
+                        <li><a href="../../fr/markdown-editor.html" data-i18n="RD_LANG_LABEL">Éditeur Markdown</a></li>
+                        <li><a href="./" data-i18n="NAV_TOOLS">Outils</a></li>
+                        <li><a href="https://account.phcode.dev" target="_blank" rel="noopener"><span data-i18n="NAV_ACCOUNT">Compte</span><span class="footer-external" aria-hidden="true">↗</span></a></li>
+                    </ul>
+                </nav>
+                <nav class="footer-nav" aria-labelledby="footer-heading-resources">
+                    <h2 class="footer-nav-title" id="footer-heading-resources" data-i18n="FOOTER_RESOURCES">Ressources</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="https://docs.phcode.dev/" target="_blank" rel="noopener"><span data-i18n="DOCUMENTATION">Documentation</span><span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://account.phcode.dev?returnUrl=https%3A%2F%2Faccount.phcode.dev%2F%23support" target="_blank" rel="noopener"><span data-i18n="SUPPORT">Assistance</span><span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="../../brackets-text-editor.html" data-i18n="MIGRATE_FROM_BRACKETS">Migrer depuis l’éditeur Brackets</a></li>
+                    </ul>
+                </nav>
+                <nav class="footer-nav" aria-labelledby="footer-heading-company">
+                    <h2 class="footer-nav-title" id="footer-heading-company" data-i18n="FOOTER_COMPANY">Entreprise</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="../../about.html" data-i18n="ABOUT">À propos</a></li>
+                        <li><a href="../../privacy.html" data-i18n="PRIVACY_POLICY">Politique de confidentialité</a></li>
+                        <li><a href="../../terms-of-service.html" data-i18n="TERMS_OF_SERVICE">Conditions d'utilisation</a></li>
+                        <li><a href="../../terms.html" data-i18n="LICENSES_TERMS">Licences et Conditions</a></li>
+                    </ul>
+                </nav>
+                <nav class="footer-nav" aria-labelledby="footer-heading-community">
+                    <h2 class="footer-nav-title" id="footer-heading-community" data-i18n="RD_FT_COMMUNITY">Communauté</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="https://github.com/phcode-dev/phoenix" target="_blank" rel="noopener">GitHub<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://www.youtube.com/channel/UCNK2a8DKqPQQe3GlfTk-RHg" target="_blank" rel="noopener">YouTube<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://discord.com/invite/rBpTBPttca" target="_blank" rel="noopener">Discord<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://x.com/phcodedev" target="_blank" rel="noopener">X<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                    </ul>
+                </nav>
+            </div>
+            <div class="footer-legal">
+                <p>© <span id="currentYear">2026</span> core.ai</p>
+                <p data-i18n-html="MADE_WITH_LOVE">Développé avec <span class="heart-icon">❤︎</span> et JavaScript dans Phoenix Code</p>
+                <p data-i18n-html="BUILT_BY_BRACKETS">Conçu pour vous par l’équipe de développement de <a href="https://brackets.io" target="_blank" rel="noopener">brackets.io</a></p>
+            </div>
+        </div>
+    </footer>
+
+
+    <!--
+      GA is ONLY loaded when the page is served from phcode.dev itself. Any
+      other host (localhost, LAN IPs, preview/staging deploys, file://) skips
+      it, so development and test runs never pollute production analytics.
+      To enable it anywhere else, run this in the devtools console and reload:
+          localStorage.setItem('enable_ga', 'true')
+      and localStorage.removeItem('enable_ga') to turn it back off.
+      The gtag() stub below is always defined, so tracking calls elsewhere on
+      the page stay harmless no-ops (queued in dataLayer, never sent) when the
+      GA library is not loaded.
+    -->
+    <script>
+        (function () {
+            var isProductionHost = location.hostname === 'phcode.dev';
+            var forceEnabled = false;
+            try {
+                forceEnabled = !!localStorage.getItem('enable_ga');
+            } catch (e) { /* storage blocked, treat as not enabled */ }
+            if (!isProductionHost && !forceEnabled) {
+                return;
+            }
+            var gaScript = document.createElement('script');
+            gaScript.async = true;
+            gaScript.src = 'https://www.googletagmanager.com/gtag/js?id=G-BC29335838';
+            document.head.appendChild(gaScript);
+        })();
+    </script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+        gtag('config', 'G-BC29335838');
+    </script>
+
+    <script type="text/javascript">
+        (function(c,l,a,r,i,t,y){
+            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "l7tf5yjp2p");
+    </script>
+
+
+</body></html>

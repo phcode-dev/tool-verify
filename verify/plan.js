@@ -1,230 +1,246 @@
-export const slug = "image-compressor";
+export const slug = "react-playground";
 export const pages = [
     {
         "lang": "en",
-        "path": "/tools/image-compressor.html",
+        "path": "/tools/react-playground.html",
         "workers": [
-            "/assets/image-compressor-worker-ChQFay11.js",
-            "/assets/image-converter-contract-CzL4jBrJ.js",
-            "/assets/canvas-png-pixels-BEQJCQR2.js",
-            "/assets/encode-Bzg3-iJR.js",
-            "/assets/image-converter-webp-CxXOWVZo.js",
-            "/assets/__vite-browser-external-B9Vix4NB.js",
-            "/assets/squoosh_oxipng-CS2eGTGT.js",
-            "/assets/pdf.image_decoders-DsBcdHEl.js",
-            "/assets/jpeg-icc-bZ1EYXfV.js"
+            "/assets/react-playground-compiler-DrfoN5QO.js",
+            "/assets/react-playground-language-worker-BxFwzmC9.js"
         ],
         "delays": [
-            "/assets/builder-tool-image-compressor-U6U_7O4q.js",
-            {
-                "missing": "/assets/squoosh_oxipng-CS2eGTGT.js"
-            }
-        ],
-        "workerImports": {
-            "/assets/image-compressor-worker-ChQFay11.js": [
-                "/assets/image-converter-contract-CzL4jBrJ.js",
-                "/assets/canvas-png-pixels-BEQJCQR2.js",
-                "/assets/encode-Bzg3-iJR.js",
-                "/assets/image-converter-webp-CxXOWVZo.js",
-                "/assets/__vite-browser-external-B9Vix4NB.js",
-                "/assets/squoosh_oxipng-CS2eGTGT.js",
-                "/assets/pdf.image_decoders-DsBcdHEl.js",
-                "/assets/jpeg-icc-bZ1EYXfV.js"
-            ]
-        }
+            "/assets/tool-react-playground-B8klhkBD.js",
+            "/assets/tool-react-playground-B8klhkBD.js",
+            "/assets/tool-react-playground-B8klhkBD.js",
+            "/assets/tool-react-playground-B8klhkBD.js",
+            "/assets/tool-react-playground-B8klhkBD.js"
+        ]
     },
     {
         "lang": "es",
-        "path": "/tools/es/image-compressor.html",
+        "path": "/tools/es/react-playground.html",
         "workers": [
-            "/assets/image-compressor-worker-ChQFay11.js",
-            "/assets/image-converter-contract-CzL4jBrJ.js",
-            "/assets/canvas-png-pixels-BEQJCQR2.js",
-            "/assets/encode-Bzg3-iJR.js",
-            "/assets/image-converter-webp-CxXOWVZo.js",
-            "/assets/__vite-browser-external-B9Vix4NB.js",
-            "/assets/squoosh_oxipng-CS2eGTGT.js",
-            "/assets/pdf.image_decoders-DsBcdHEl.js",
-            "/assets/jpeg-icc-bZ1EYXfV.js"
+            "/assets/react-playground-compiler-DrfoN5QO.js",
+            "/assets/react-playground-language-worker-BxFwzmC9.js"
         ]
     },
     {
         "lang": "pt-br",
-        "path": "/tools/pt-br/image-compressor.html",
+        "path": "/tools/pt-br/react-playground.html",
         "workers": [
-            "/assets/image-compressor-worker-ChQFay11.js",
-            "/assets/image-converter-contract-CzL4jBrJ.js",
-            "/assets/canvas-png-pixels-BEQJCQR2.js",
-            "/assets/encode-Bzg3-iJR.js",
-            "/assets/image-converter-webp-CxXOWVZo.js",
-            "/assets/__vite-browser-external-B9Vix4NB.js",
-            "/assets/squoosh_oxipng-CS2eGTGT.js",
-            "/assets/pdf.image_decoders-DsBcdHEl.js",
-            "/assets/jpeg-icc-bZ1EYXfV.js"
+            "/assets/react-playground-compiler-DrfoN5QO.js",
+            "/assets/react-playground-language-worker-BxFwzmC9.js"
         ]
     },
     {
         "lang": "de",
-        "path": "/tools/de/image-compressor.html",
+        "path": "/tools/de/react-playground.html",
         "workers": [
-            "/assets/image-compressor-worker-ChQFay11.js",
-            "/assets/image-converter-contract-CzL4jBrJ.js",
-            "/assets/canvas-png-pixels-BEQJCQR2.js",
-            "/assets/encode-Bzg3-iJR.js",
-            "/assets/image-converter-webp-CxXOWVZo.js",
-            "/assets/__vite-browser-external-B9Vix4NB.js",
-            "/assets/squoosh_oxipng-CS2eGTGT.js",
-            "/assets/pdf.image_decoders-DsBcdHEl.js",
-            "/assets/jpeg-icc-bZ1EYXfV.js"
+            "/assets/react-playground-compiler-DrfoN5QO.js",
+            "/assets/react-playground-language-worker-BxFwzmC9.js"
         ]
     },
     {
         "lang": "fr",
-        "path": "/tools/fr/image-compressor.html",
+        "path": "/tools/fr/react-playground.html",
         "workers": [
-            "/assets/image-compressor-worker-ChQFay11.js",
-            "/assets/image-converter-contract-CzL4jBrJ.js",
-            "/assets/canvas-png-pixels-BEQJCQR2.js",
-            "/assets/encode-Bzg3-iJR.js",
-            "/assets/image-converter-webp-CxXOWVZo.js",
-            "/assets/__vite-browser-external-B9Vix4NB.js",
-            "/assets/squoosh_oxipng-CS2eGTGT.js",
-            "/assets/pdf.image_decoders-DsBcdHEl.js",
-            "/assets/jpeg-icc-bZ1EYXfV.js"
+            "/assets/react-playground-compiler-DrfoN5QO.js",
+            "/assets/react-playground-language-worker-BxFwzmC9.js"
         ]
     }
 ];
 export const cases = [
     {
-        "id": "launch"
+        "id": "compiler-unavailable",
+        "slot": 0
     },
     {
-        "id": "retry"
+        "id": "reload",
+        "slot": 1
     },
     {
-        "id": "jpg-select-level",
-        "format": "jpg",
-        "via": "select",
-        "setting": "level"
+        "id": "single-worker",
+        "slot": 2
     },
     {
-        "id": "jpg-select-limit",
-        "format": "jpg",
-        "via": "select",
-        "setting": "limit"
+        "id": "simple-editor",
+        "slot": 3
     },
     {
-        "id": "jpg-drop-level",
-        "format": "jpg",
-        "via": "drop",
-        "setting": "level"
+        "id": "no-observer",
+        "slot": 4
     },
     {
-        "id": "jpg-drop-limit",
-        "format": "jpg",
-        "via": "drop",
-        "setting": "limit"
+        "id": "pause-de",
+        "what": "pause",
+        "lang": "de"
     },
     {
-        "id": "png-select-level",
-        "format": "png",
-        "via": "select",
-        "setting": "level"
+        "id": "pause-ar",
+        "what": "pause",
+        "lang": "ar"
     },
     {
-        "id": "png-select-limit",
-        "format": "png",
-        "via": "select",
-        "setting": "limit"
+        "id": "both-de",
+        "what": "both",
+        "lang": "de"
     },
     {
-        "id": "png-drop-level",
-        "format": "png",
-        "via": "drop",
-        "setting": "level"
+        "id": "both-ar",
+        "what": "both",
+        "lang": "ar"
     },
     {
-        "id": "png-drop-limit",
-        "format": "png",
-        "via": "drop",
-        "setting": "limit"
+        "id": "unrun-de",
+        "what": "unrun",
+        "lang": "de"
     },
     {
-        "id": "webp-select-level",
-        "format": "webp",
-        "via": "select",
-        "setting": "level"
+        "id": "unrun-ar",
+        "what": "unrun",
+        "lang": "ar"
     },
     {
-        "id": "webp-select-limit",
-        "format": "webp",
-        "via": "select",
-        "setting": "limit"
+        "id": "stale"
     },
     {
-        "id": "webp-drop-level",
-        "format": "webp",
-        "via": "drop",
-        "setting": "level"
+        "id": "latest"
     },
     {
-        "id": "webp-drop-limit",
-        "format": "webp",
-        "via": "drop",
-        "setting": "limit"
+        "id": "exports"
     },
     {
-        "id": "miss"
+        "id": "objects"
     },
     {
-        "id": "no-gain"
+        "id": "later"
     },
     {
-        "id": "localize"
+        "id": "retired"
     },
     {
-        "id": "bytes"
+        "id": "no-commit"
     },
     {
-        "id": "levels"
+        "id": "shortcut"
     },
     {
-        "id": "swap"
+        "id": "module"
     },
     {
-        "id": "outdated"
+        "id": "international"
     },
     {
-        "id": "broken"
+        "id": "many-lines"
     },
     {
-        "id": "motion"
+        "id": "new-log"
     },
     {
-        "id": "dimensions"
+        "id": "both-files"
     },
     {
-        "id": "turn"
+        "id": "last-reset"
     },
     {
-        "id": "inks"
+        "id": "sizes"
     },
     {
-        "id": "translucency"
+        "id": "one-to-one"
     },
     {
-        "id": "interrupt"
+        "id": "last-preview"
     },
     {
-        "id": "main-thread"
+        "id": "open-wide"
     },
     {
-        "id": "portable"
+        "id": "zoom"
     },
     {
-        "id": "narrow"
+        "id": "arrows"
     },
     {
-        "id": "project"
+        "id": "languages"
+    },
+    {
+        "id": "responsive"
+    },
+    {
+        "id": "touch"
+    },
+    {
+        "id": "blank"
+    },
+    {
+        "id": "counter"
+    },
+    {
+        "id": "device"
+    },
+    {
+        "id": "restore"
+    },
+    {
+        "id": "measure"
+    },
+    {
+        "id": "scale-1120",
+        "task": "scale",
+        "width": 1120
+    },
+    {
+        "id": "leaving-1120",
+        "task": "leaving",
+        "width": 1120
+    },
+    {
+        "id": "next-1120",
+        "task": "next",
+        "width": 1120
+    },
+    {
+        "id": "private-1120",
+        "task": "private",
+        "width": 1120
+    },
+    {
+        "id": "scale-1296",
+        "task": "scale",
+        "width": 1296
+    },
+    {
+        "id": "leaving-1296",
+        "task": "leaving",
+        "width": 1296
+    },
+    {
+        "id": "next-1296",
+        "task": "next",
+        "width": 1296
+    },
+    {
+        "id": "private-1296",
+        "task": "private",
+        "width": 1296
+    },
+    {
+        "id": "scale-1440",
+        "task": "scale",
+        "width": 1440
+    },
+    {
+        "id": "leaving-1440",
+        "task": "leaving",
+        "width": 1440
+    },
+    {
+        "id": "next-1440",
+        "task": "next",
+        "width": 1440
+    },
+    {
+        "id": "private-1440",
+        "task": "private",
+        "width": 1440
     }
 ];
