@@ -56,7 +56,9 @@ export async function run(frame,item){
     const id=item.id;
     if(id==='unavailable' || id==='interrupt'){
         const fault=id==='unavailable',slot=fault?0:1;
-        const target=pages[0];
+        // Keep a failed import separate from the next page's renderer URL in WebKit.
+        const page=pages[0];
+        const target=fault?{...page,path:'/outage'+page.path,canonical:page.path}:page;
         const a=controls(await start(frame,{target}));
         a.select([[mainName,pair()]]);
         await held(slot);
