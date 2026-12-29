@@ -23,7 +23,7 @@ export async function start(frame, options={}) {
     frame.width=options.width || 390;
     frame.height=840;
     frame.src=target.path;
-    const prefix=slug.endsWith('jpg')?'pdfJpg':'pdfPng';
+    const prefix=slug.split('-')[0]+'Pdf';
     await until(()=>{
         const doc=frame.contentDocument;
         return doc && doc!==old && doc.location.pathname===target.path &&
@@ -47,7 +47,7 @@ export async function start(frame, options={}) {
             get('Workbench').dispatchEvent(event);
             requireThat(event.defaultPrevented,'selection');
         }else{
-            const input=get('Files');
+            const input=get('Input');
             requireThat(!input.disabled,'selection');
             input.files=transfer.files;
             input.dispatchEvent(new win.Event('change',{bubbles:true}));
@@ -69,28 +69,21 @@ export async function start(frame, options={}) {
         await layout();
         requireThat(frame.contentDocument===doc,'active-language');
     }
-    const ready=()=>until(()=>get('Workbench').dataset.state==='populated' && !get('Workbench').dataset.busy);
-    async function output(key) {
-        let url,name;
-        function watch(event){
-            const link=event.target.closest('a[download]');
-            if (!link) return;
-            event.preventDefault();
-            url=link.href;name=link.download;
-        }
-        doc.addEventListener('click',watch,true);
-        try{
-            click(key);
-            await until(()=>url && url.startsWith('blob:'),'preview');
-        }finally{doc.removeEventListener('click',watch,true);}
-        const response=await fetch(url);
+    const ready=()=>until(()=>visible(get('Submit')) && !get('Submit').disabled);
+    async function output(name){
+        const a=get('Download');
+        await until(()=>visible(a) && a.href.startsWith('blob:'),'preview');
+        requireThat(a.download===name,'labels');
+        const response=await fetch(a.href);
         requireThat(response.ok,'preview');
-        return {bytes:new Uint8Array(await response.arrayBuffer()),name};
+        const bytes=new Uint8Array(await response.arrayBuffer());
+        requireThat(bytes.length>64,'preview');
+        return bytes;
     }
     const app={frame,doc,win,get,click,select,set,language,ready,output};
     if(options.early)await options.early(app);
     await until(()=>doc.readyState==='complete' && !get('Choose').disabled,'load-timeout');
     requireThat(doc.documentElement.lang.toLowerCase()===target.lang &&
-        doc.querySelector('link[rel="canonical"]').href==='https://phcode.dev'+(target.canonical||target.path),'page-language');
+        doc.querySelector('link[rel="canonical"]').href==='https://phcode.dev'+target.path,'page-language');
     return app;
 }

@@ -1,1 +1,0 @@
-self.onmessage=async({data:{pixels:e,type:a,quality:s}})=>{try{let t;if("image/jpeg"===a){const{default:a}=await import("./encode-Bzg3-iJR.js");t=await a(e,{quality:Math.round(100*s),baseline:!0,progressive:!1})}else{const{encodeImageDataPng:a}=await import("./canvas-png-pixels-BAGr2tGD.js");t=await a(e)}self.postMessage(t,[t])}catch{self.postMessage(null)}};

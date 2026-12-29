@@ -4,7 +4,7 @@ const encode = s => new TextEncoder().encode(s);
 export function requireThat(ok, code = 'sync') {
     if (!ok) throw Error(code);
 }
-export function sheets(widths, photo, label) {
+export function sheets(widths, photo) {
     const count = widths.length;
     const pictureId = 3 + 2 * count;
     const data = ['<< /Type /Catalog /Pages 2 0 R >>',
@@ -19,24 +19,6 @@ export function sheets(widths, photo, label) {
     }
     if (photo) data.push(['<< /Type /XObject /Subtype /Image /Filter /DCTDecode /ColorSpace /DeviceRGB ' +
         '/Width 720 /Height 480 /BitsPerComponent 8 /Length ' + photo.length + ' >>\nstream\n', photo, '\nendstream']);
-    if(label==='form'){
-        const xml='<xdp:xdp xmlns:xdp="http://ns.adobe.com/xdp/"/>';
-        data[0]='<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [] /XFA ' + pictureId + ' 0 R >> >>';
-        data.push('<< /Length '+xml.length+' >>\nstream\n'+xml+'\nendstream');
-    }
-    if(label==='private'){
-        data[0]='<< /Type /Catalog /Pages 2 0 R /OpenAction << /S /URI /URI (https://example.invalid/) >> >>';
-        data[2]=data[2].replace('/Resources','/Annots [<< /Type /Annot /Subtype /Link /Rect [6 6 92 32] /A << /S /URI /URI (https://example.invalid/) >> >>] /Resources');
-    }
-    if(label==='omega'){
-        // An original Type 3 glyph with an explicit Unicode mapping. No bundled font data.
-        const paint='800 0 d0 50 40 m 250 40 l 55 310 l 116 680 l 674 680 l 755 310 l 550 40 l 750 40 l 90 w S\n';
-        const map='/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Local) /Ordering (Text) /Supplement 0 >> def\n/CMapName /Sample def\n/CMapType 2 def\n1 begincodespacerange\n<00> <FF>\nendcodespacerange\n1 beginbfchar\n<2A> <03A9>\nendbfchar\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n';
-        const draw='0.25 0.4 0.7 rg 12 16 48 28 re f\n0 0 0 rg BT /Custom 84 Tf 48 136 Td <2A> Tj ET\n';
-        data[2]=data[2].replace('/Resources <<  >>','/Resources << /Font << /Custom << /Type /Font /Subtype /Type3 /FontBBox [0 -5 800 790] /FontMatrix [.001 0 0 .001 0 0] /Encoding << /Type /Encoding /Differences [42 /Ohm] >> /FirstChar 42 /LastChar 42 /Widths [800] /Resources << >> /CharProcs << /Ohm 5 0 R >> /ToUnicode 6 0 R >> >> >>');
-        data[3]='<< /Length '+draw.length+' >>\nstream\n'+draw+'endstream';
-        for(const item of [paint,map])data.push('<< /Length '+item.length+' >>\nstream\n'+item+'endstream');
-    }
     const parts = [], refs = [];
     let size = 0;
     function append(s) {
@@ -57,10 +39,81 @@ export function sheets(widths, photo, label) {
     return new Blob(parts, {type:'application/pdf'});
 }
 
+export async function photoSheet() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 720;
+    canvas.height = 480;
+    const c = canvas.getContext('2d'), noise = c.createImageData(720,480);
+    for (let i=0; i<noise.data.length; i+=4) {
+        noise.data[i] = (i >> 2) % 251;
+        noise.data[i+1] = (i >> 5) % 241;
+        noise.data[i+2] = (i >> 3) % 239;
+        noise.data[i+3] = 255;
+    }
+    c.putImageData(noise,0,0);
+    const image = await new Promise(resolve => canvas.toBlob(resolve,'image/jpeg',0.97));
+    requireThat(image?.type === 'image/jpeg','selection');
+    return sheets([272], new Uint8Array(await image.arrayBuffer()));
+}
+
+// Read just the page tree, boxes and image dimensions emitted for our synthetic cases.
+// Every offset below refers to bytes. A one-byte decoder keeps binary stream offsets intact.
+const ascii = new TextDecoder('latin1');
 async function expand(bytes, how='deflate') {
     const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream(how));
     return new Uint8Array(await new Response(stream).arrayBuffer());
 }
+const number = (record,key) => Number(new RegExp('/'+key+'\\s+(\\d+)\\b').exec(record)?.[1]);
+export async function readPdf(bytes) {
+    const source = ascii.decode(bytes);
+    requireThat(source.startsWith('%PDF-') && source.trimEnd().endsWith('%%EOF'), 'preview');
+    const objects = new Map(), images = [];
+    const headers = /(?:^|[\n\r])(\d+)\s+0\s+obj\b/g;
+    for (let m; (m=headers.exec(source));) {
+        const begin = headers.lastIndex;
+        const finish = source.indexOf('endobj',begin);
+        requireThat(finish > begin,'preview');
+        const match = /\bstream\r?\n/.exec(source.slice(begin,finish));
+        const entry = source.slice(begin,match ? begin+match.index : finish);
+        objects.set(Number(m[1]),entry);
+        if (!match) continue;
+        const start = begin+match.index+match[0].length;
+        const size = number(entry,'Length');
+        requireThat(size >= 0 && start+size <= bytes.length,'preview');
+        headers.lastIndex = start+size;
+        if (/\/Subtype\s*\/Image\b/.test(entry)) images.push([number(entry,'Width'),number(entry,'Height')]);
+        if (!/\/Type\s*\/ObjStm\b/.test(entry)) continue;
+        const content = ascii.decode(await expand(bytes.subarray(start,start+size)));
+        const first = number(entry,'First'), refs = content.slice(0,first).trim().split(/\s+/).map(Number);
+        requireThat(refs.length === 2*number(entry,'N'),'preview');
+        for (let j=0;j<refs.length;j+=2) {
+            const end = j+3 < refs.length ? first+refs[j+3] : content.length;
+            objects.set(refs[j], content.slice(first+refs[j+1],end));
+        }
+    }
+    const boxes = [], seen = new Set();
+    function walk(id) {
+        requireThat(objects.has(id) && !seen.has(id),'preview');
+        seen.add(id);
+        const obj = objects.get(id);
+        if (/\/Type\s*\/Pages\b/.test(obj)) {
+            const kids = /\/Kids\s*\[([^\]]+)\]/.exec(obj);
+            requireThat(kids,'preview');
+            const start = boxes.length;
+            for (const child of kids[1].matchAll(/(\d+)\s+0\s+R/g)) walk(Number(child[1]));
+            requireThat(boxes.length-start === number(obj,'Count'),'preview');
+        } else {
+            const rect = /\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/.exec(obj);
+            requireThat(rect && /\/Type\s*\/Page\b/.test(obj) && obj.includes('/Contents'),'preview');
+            boxes.push([Number(rect[1]),Number(rect[2]),number(obj,'Rotate') || 0]);
+        }
+    }
+    const root = [...objects.values()].find(o=>/\/Type\s*\/Catalog\b/.test(o));
+    walk(number(root,'Pages'));
+    requireThat(boxes.length>0,'preview');
+    return {boxes,images};
+}
+
 export async function unpack(bytes) {
     const entries = new Map();
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -79,49 +132,4 @@ export async function unpack(bytes) {
     requireThat(long(i)===0x02014b50 && long(bytes.length-22)===0x06054b50 &&
         entries.size===word(bytes.length-12),'preview');
     return entries;
-}
-
-// Generated from sheets([170]) with qpdf and the sample passwords garden-demo and field-demo.
-export const locked = () => new Blob([Uint8Array.from(atob('JVBERi0xLjcKJb/3ov4KMSAwIG9iago8PCAvRXh0ZW5zaW9ucyA8PCAvQURCRSA8PCAvQmFzZVZlcnNpb24gLzEuNyAvRXh0ZW5zaW9uTGV2ZWwgOCA+PiA+PiAvUGFnZXMgMiAwIFIgL1R5cGUgL0NhdGFsb2cgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL0NvdW50IDEgL0tpZHMgWyAzIDAgUiBdIC9UeXBlIC9QYWdlcyA+PgplbmRvYmoKMyAwIG9iago8PCAvQ29udGVudHMgNCAwIFIgL01lZGlhQm94IFsgMCAwIDE3MCAzNjAgXSAvUGFyZW50IDIgMCBSIC9SZXNvdXJjZXMgPDwgPj4gL1R5cGUgL1BhZ2UgPj4KZW5kb2JqCjQgMCBvYmoKPDwgL0xlbmd0aCA2NCAvRmlsdGVyIC9GbGF0ZURlY29kZSA+PgpzdHJlYW0KhhKlSJhmavjhiNyvaRwiHcvh8g1YDt64R2vMTXLAxqv5qhsPApsISicWbAxMoug9Fg5nuFbYxK0vCnJQgwHSSGVuZHN0cmVhbQplbmRvYmoKNSAwIG9iago8PCAvQ0YgPDwgL1N0ZENGIDw8IC9BdXRoRXZlbnQgL0RvY09wZW4gL0NGTSAvQUVTVjMgL0xlbmd0aCAzMiA+PiA+PiAvRmlsdGVyIC9TdGFuZGFyZCAvTGVuZ3RoIDI1NiAvTyA8OTZmNTc5ZDI0OTY0ZTcwZGI5ZjJkOTBkNWE3YTQwYjgzNWJiNGI2NTNmZmQzOGVkNmQyNzU2NWYwMDgwYWU0OGQxOWYzNDk3NGUwNDc2NTY5MTlkNTU0ODYxMDQ4ZjY4PiAvT0UgPGVmMzM3YjI4NmY0MGM1NTI2ZTc0M2Y1YzgxYjEyMzRlMTY0NmQ4MDE4ZTUxZDljNTkzZWYwYTVmOTNhZGY5MDA+IC9QIC00IC9QZXJtcyA8OWEzNDRkZGM4NzA3MmJmNzg1M2VhNzJlNWYyNzE1OTU+IC9SIDYgL1N0bUYgL1N0ZENGIC9TdHJGIC9TdGRDRiAvVSA8ZmNmNjE1MDQ4NTg4MWQ1NWZkMWY2ZTk2Y2MyY2ZhNzdhMjIyNDg1ZmVjNDU5M2YzNjJkMmE5M2JlMmQxMmZkOTJlNDViMGEyNTg1MDRiNWM1ZDk3NGQ2ODlhZjI5ZmYxPiAvVUUgPGMzM2YzYjhmNGE2OTRlOTk2MTIyYmJlYTZhMTAzZjkwODUyZGE2OGRjMTQ2YmVjNzg2ZjcwMzhhNzU5YWU1MjY+IC9WIDUgPj4KZW5kb2JqCnhyZWYKMCA2CjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDAxNSAwMDAwMCBuIAowMDAwMDAwMTMwIDAwMDAwIG4gCjAwMDAwMDAxODkgMDAwMDAgbiAKMDAwMDAwMDI5NSAwMDAwMCBuIAowMDAwMDAwNDI5IDAwMDAwIG4gCnRyYWlsZXIgPDwgL1Jvb3QgMSAwIFIgL1NpemUgNiAvSUQgWzwwMGNiODNkOTgxMTI2NDZiMDU5ZWViZWNhMTYyNTY0OT48MDBjYjgzZDk4MTEyNjQ2YjA1OWVlYmVjYTE2MjU2NDk+XSAvRW5jcnlwdCA1IDAgUiA+PgpzdGFydHhyZWYKOTc2CiUlRU9GCg=='),c=>c.charCodeAt(0))],{type:'application/pdf'});
-
-// Check encoded density and decode actual bytes, including files extracted from archives.
-export async function examine(bytes, ext, spec) {
-    const {w,h,dpi,ink=true,glyph=false}=spec;
-    const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
-    if(ext==='jpg'){
-        requireThat(view.getUint16(0)===0xffd8 && view.getUint16(bytes.length-2)===0xffd9,'preview');
-        requireThat(view.getUint32(6)===0x4a464946 && bytes[13]===1 &&
-            view.getUint16(14)===Math.round(dpi) && view.getUint16(16)===Math.round(dpi),'bounds');
-    }else{
-        requireThat(view.getUint32(0)===0x89504e47,'preview');
-        let found=0;
-        for(let i=8;i+12<=bytes.length;i+=12+view.getUint32(i)){
-            if(view.getUint32(i+4)!==0x70485973)continue;
-            found++;
-            const perMeter=Math.round(dpi*1000/25.4);
-            requireThat(view.getUint32(i)===9 && view.getUint32(i+8)===perMeter &&
-                view.getUint32(i+12)===perMeter && bytes[i+16]===1,'bounds');
-        }
-        requireThat(found===1,'bounds');
-    }
-    const img=new Image();
-    const src=URL.createObjectURL(new Blob([bytes],{type:ext==='jpg'?'image/jpeg':'image/png'}));
-    try{
-        img.src=src;
-        await img.decode();
-        requireThat(img.naturalWidth===w && img.naturalHeight===h,'bounds');
-        if(!ink)return;
-        const canvas=document.createElement('canvas');
-        canvas.width=1;
-        canvas.height=1;
-        const ctx=canvas.getContext('2d');
-        function pixel(x,y){
-            ctx.drawImage(img,Math.floor(x*dpi/72),h-Math.ceil(y*dpi/72),1,1,0,0,1,1);
-            return ctx.getImageData(0,0,1,1).data;
-        }
-        requireThat(pixel(12,290).every(v=>v>240),'preview');
-        const [r,g,b,a]=pixel(21,31);
-        requireThat(b>r+50 && b>g+25 && a===255,'preview');
-        if(glyph)requireThat(pixel(84,193).slice(0,3).every(v=>v<65),'preview');
-    }finally{URL.revokeObjectURL(src);}
 }

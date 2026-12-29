@@ -1,199 +1,130 @@
-export const slug = "pdf-to-jpg";
+export const slug = "compress-pdf";
 export const pages = [
     {
         "lang": "en",
-        "path": "/tools/pdf-to-jpg.html",
+        "path": "/tools/compress-pdf.html",
         "workerImports": {
-            "/assets/pdf-raster-encode-worker-B9WBmhv8.js": [
-                "/assets/encode-Bzg3-iJR.js",
-                "/assets/canvas-png-pixels-BAGr2tGD.js"
+            "/assets/compress-pdf-worker-wnrCpPhy.js": [
+                "/assets/png-pdf-contract-CLZUbE8D.js",
+                "/assets/index-xtsIO0n1.js",
+                "/assets/compress-pdf-software-DmIMDLtp.js"
             ]
         },
         "workers": [
+            "/assets/compress-pdf-worker-wnrCpPhy.js",
             "/assets/pdf.worker.min-B5Yc7dP4.mjs",
-            "/assets/pdf-raster-encode-worker-B9WBmhv8.js",
-            "/assets/encode-Bzg3-iJR.js",
-            "/assets/canvas-png-pixels-BAGr2tGD.js"
+            "/assets/png-pdf-contract-CLZUbE8D.js",
+            "/assets/index-xtsIO0n1.js",
+            "/assets/compress-pdf-software-DmIMDLtp.js"
         ],
         "delays": [
-            {
-                "missing": "/assets/pdf-png-engine-Cg2GMK4h.js"
-            },
-            "/assets/pdf-png-engine-Cg2GMK4h.js"
-        ]
-    },
-    {
-        "lang": "de",
-        "path": "/tools/de/pdf-to-jpg.html",
-        "workers": [
-            "/assets/pdf.worker.min-B5Yc7dP4.mjs",
-            "/assets/pdf-raster-encode-worker-B9WBmhv8.js",
-            "/assets/encode-Bzg3-iJR.js",
-            "/assets/canvas-png-pixels-BAGr2tGD.js"
+            "/assets/samples/compress-pdf-example.pdf",
+            "/assets/tool-compress-pdf-CEhnXO4x.js"
         ]
     },
     {
         "lang": "es",
-        "path": "/tools/es/pdf-to-jpg.html",
+        "path": "/tools/es/compress-pdf.html",
         "workers": [
+            "/assets/compress-pdf-worker-wnrCpPhy.js",
             "/assets/pdf.worker.min-B5Yc7dP4.mjs",
-            "/assets/pdf-raster-encode-worker-B9WBmhv8.js",
-            "/assets/encode-Bzg3-iJR.js",
-            "/assets/canvas-png-pixels-BAGr2tGD.js"
+            "/assets/png-pdf-contract-CLZUbE8D.js",
+            "/assets/index-xtsIO0n1.js",
+            "/assets/compress-pdf-software-DmIMDLtp.js"
         ]
     },
     {
         "lang": "pt-br",
-        "path": "/tools/pt-br/pdf-to-jpg.html",
+        "path": "/tools/pt-br/compress-pdf.html",
         "workers": [
+            "/assets/compress-pdf-worker-wnrCpPhy.js",
             "/assets/pdf.worker.min-B5Yc7dP4.mjs",
-            "/assets/pdf-raster-encode-worker-B9WBmhv8.js",
-            "/assets/encode-Bzg3-iJR.js",
-            "/assets/canvas-png-pixels-BAGr2tGD.js"
+            "/assets/png-pdf-contract-CLZUbE8D.js",
+            "/assets/index-xtsIO0n1.js",
+            "/assets/compress-pdf-software-DmIMDLtp.js"
+        ]
+    },
+    {
+        "lang": "de",
+        "path": "/tools/de/compress-pdf.html",
+        "workers": [
+            "/assets/compress-pdf-worker-wnrCpPhy.js",
+            "/assets/pdf.worker.min-B5Yc7dP4.mjs",
+            "/assets/png-pdf-contract-CLZUbE8D.js",
+            "/assets/index-xtsIO0n1.js",
+            "/assets/compress-pdf-software-DmIMDLtp.js"
         ]
     },
     {
         "lang": "fr",
-        "path": "/tools/fr/pdf-to-jpg.html",
+        "path": "/tools/fr/compress-pdf.html",
         "workers": [
+            "/assets/compress-pdf-worker-wnrCpPhy.js",
             "/assets/pdf.worker.min-B5Yc7dP4.mjs",
-            "/assets/pdf-raster-encode-worker-B9WBmhv8.js",
-            "/assets/encode-Bzg3-iJR.js",
-            "/assets/canvas-png-pixels-BAGr2tGD.js"
+            "/assets/png-pdf-contract-CLZUbE8D.js",
+            "/assets/index-xtsIO0n1.js",
+            "/assets/compress-pdf-software-DmIMDLtp.js"
         ]
     }
 ];
 export const cases = [
     {
-        "id": "unavailable"
+        "id": "opening",
+        "sampleBytes": 232409
     },
     {
-        "id": "interrupt"
+        "id": "cancel",
+        "sampleBytes": 232409
     },
     {
-        "id": "welcome"
+        "id": "sample",
+        "sampleBytes": 232409
     },
     {
-        "id": "focus"
+        "id": "thumb",
+        "sampleBytes": 232409
     },
     {
-        "id": "orientations"
+        "id": "privacy",
+        "sampleBytes": 232409
     },
     {
-        "id": "numbers"
+        "id": "recover",
+        "sampleBytes": 232409
     },
     {
-        "id": "choose"
+        "id": "recompute",
+        "sampleBytes": 232409
     },
     {
-        "id": "scale"
+        "id": "pixels",
+        "sampleBytes": 232409
     },
     {
-        "id": "width"
+        "id": "phone",
+        "sampleBytes": 232409
     },
     {
-        "id": "box"
+        "id": "search-card",
+        "sampleBytes": 232409
     },
     {
-        "id": "density"
+        "id": "keep",
+        "sampleBytes": 232409
     },
     {
-        "id": "bounds"
+        "id": "choose-30",
+        "quality": "30",
+        "sampleBytes": 232409
     },
     {
-        "id": "zoom"
+        "id": "choose-60",
+        "quality": "60",
+        "sampleBytes": 232409
     },
     {
-        "id": "routes"
-    },
-    {
-        "id": "keep"
-    },
-    {
-        "id": "locked"
-    },
-    {
-        "id": "damaged"
-    },
-    {
-        "id": "form"
-    },
-    {
-        "id": "count"
-    },
-    {
-        "id": "oversize"
-    },
-    {
-        "id": "cancel"
-    },
-    {
-        "id": "resume"
-    },
-    {
-        "id": "local"
-    },
-    {
-        "id": "glyph"
-    },
-    {
-        "id": "wrap"
-    },
-    {
-        "id": "discard"
-    },
-    {
-        "id": "from-folder"
-    },
-    {
-        "id": "typing"
-    },
-    {
-        "id": "detail"
-    },
-    {
-        "id": "paper"
-    },
-    {
-        "id": "encoder"
-    },
-    {
-        "id": "retain"
-    },
-    {
-        "id": "again"
-    },
-    {
-        "id": "tiny"
-    },
-    {
-        "id": "print-72-first",
-        "dpi": 72,
-        "selection": "1"
-    },
-    {
-        "id": "print-72-both",
-        "dpi": 72,
-        "selection": "1-2"
-    },
-    {
-        "id": "print-150-first",
-        "dpi": 150,
-        "selection": "1"
-    },
-    {
-        "id": "print-150-both",
-        "dpi": 150,
-        "selection": "1-2"
-    },
-    {
-        "id": "print-300-first",
-        "dpi": 300,
-        "selection": "1"
-    },
-    {
-        "id": "print-300-both",
-        "dpi": 300,
-        "selection": "1-2"
+        "id": "choose-90",
+        "quality": "90",
+        "sampleBytes": 232409
     }
 ];
