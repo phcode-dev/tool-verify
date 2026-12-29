@@ -1,0 +1,504 @@
+<!DOCTYPE html><html lang="en" dir="ltr"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="dark">
+<title>CSS Grid Generator – Visual Layout Builder | Phoenix Code</title>
+<meta name="title" content="CSS Grid Generator – Visual Layout Builder | Phoenix Code">
+<meta name="description" content="Build CSS Grid layouts visually. Set columns, rows, gaps and item spans, preview responsive layouts, and copy CSS or download working HTML. Free, no signup.">
+<link rel="canonical" href="https://phcode.dev/tools/css-grid-generator.html">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://phcode.dev/tools/css-grid-generator.html">
+<meta property="og:title" content="CSS Grid Generator – Visual Layout Builder | Phoenix Code">
+<meta property="og:description" content="Build CSS Grid layouts visually. Set columns, rows, gaps and item spans, preview responsive layouts, and copy CSS or download working HTML. Free, no signup.">
+<meta property="og:image" content="https://phcode.dev/assets/images/tools/css-grid-generator.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="CSS Grid Generator – Visual Layout Builder | Phoenix Code">
+<meta name="twitter:description" content="Build CSS Grid layouts visually. Set columns, rows, gaps and item spans, preview responsive layouts, and copy CSS or download working HTML. Free, no signup.">
+<meta name="twitter:image" content="https://phcode.dev/assets/images/tools/css-grid-generator.jpg">
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "name": "CSS Grid Generator – Visual Layout Builder | Phoenix Code",
+      "url": "https://phcode.dev/tools/css-grid-generator.html",
+      "description": "Build CSS Grid layouts visually. Set columns, rows, gaps and item spans, preview responsive layouts, and copy CSS or download working HTML. Free, no signup.",
+      "publisher": {
+        "@type": "Organization",
+        "name": "core.ai",
+        "url": "https://phcode.dev"
+      },
+      "inLanguage": "en",
+      "primaryImageOfPage": {
+        "@type": "ImageObject",
+        "url": "https://phcode.dev/assets/images/tools/css-grid-generator.jpg"
+      },
+      "dateModified": "2026-12-29"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://phcode.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Tools",
+          "item": "https://phcode.dev/tools/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "CSS Grid Generator",
+          "item": "https://phcode.dev/tools/css-grid-generator.html"
+        }
+      ]
+    }
+  ]
+}</script>
+<link rel="preload" href="../assets/PlusJakartaSans-500-latin-eXO_dkmS.woff2" as="font" type="font/woff2" crossorigin="">
+<link rel="icon" type="image/png" href="../assets/fav-C-P3qZFj.png">
+  <script type="module" crossorigin="" src="../assets/tool-css-grid-generator-s5RSqPkK.js"></script>
+  <link rel="modulepreload" crossorigin="" href="../assets/modulepreload-polyfill-YP0FEG5d.js">
+  <link rel="modulepreload" crossorigin="" href="../assets/i18n-CHIynvoM.js">
+  <link rel="modulepreload" crossorigin="" href="../assets/analytics-Fru-lfLB.js">
+  <link rel="modulepreload" crossorigin="" href="../assets/navigation-disclosure-Bs2NotQ2.js">
+  <link rel="modulepreload" crossorigin="" href="../assets/tools-page-CfvcyG30.js">
+  <link rel="modulepreload" crossorigin="" href="../assets/holiday-greeting-C1oVA6dW.js">
+  <link rel="modulepreload" crossorigin="" href="../assets/black-friday-strip-CJAUdAH6.js">
+  <link rel="modulepreload" crossorigin="" href="../assets/preload-helper-DTdAas1V.js">
+  <link rel="modulepreload" crossorigin="" href="../assets/tools-common-BcU_1S9G.js">
+  <link rel="modulepreload" crossorigin="" href="../assets/tool-language-state-BBf3yS9O.js">
+  <link rel="stylesheet" crossorigin="" href="../assets/i18n-BUZfADF5.css">
+  <link rel="stylesheet" crossorigin="" href="../assets/tools-page-WmFj1Czb.css">
+  <link rel="stylesheet" crossorigin="" href="../assets/black-friday-strip-D702EzG9.css">
+  <link rel="stylesheet" crossorigin="" href="../assets/tool-css-grid-generator-BYN6_XWM.css">
+  <link rel="stylesheet" crossorigin="" href="../assets/footer-D15NCDW2.css">
+  <link rel="stylesheet" crossorigin="" href="../assets/fonts-Wp9x-aTJ.css">
+<meta property="og:locale" content="en_US">
+    <link rel="alternate" hreflang="en" href="https://phcode.dev/tools/css-grid-generator.html">
+    <link rel="alternate" hreflang="es" href="https://phcode.dev/tools/es/css-grid-generator.html">
+    <link rel="alternate" hreflang="pt-BR" href="https://phcode.dev/tools/pt-br/css-grid-generator.html">
+    <link rel="alternate" hreflang="de" href="https://phcode.dev/tools/de/css-grid-generator.html">
+    <link rel="alternate" hreflang="fr" href="https://phcode.dev/tools/fr/css-grid-generator.html">
+    <link rel="alternate" hreflang="x-default" href="https://phcode.dev/tools/css-grid-generator.html">
+</head>
+<body class="tools-page-body grid-page">
+<!--
+THESIS: Make a real layout, then take its working HTML and CSS into a project.
+OWN-WORLD: Inherit the Phoenix Workbench: charcoal surfaces, warm actions, precise controls.
+STORY: Choose a starting layout, adjust tracks and items, test at another width, export.
+FIRST VIEWPORT: Compact heading, controls on the left, generous live canvas on the right, read-only CM6 code directly below it.
+FORM: Established workbench extension; approved CSS Grid task, code-led implementation.
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, and DESIGN.md
+-->
+<a class="skip-link" href="#mainContent" data-i18n="SKIP_TO_CONTENT">Skip to content</a>
+    <!-- Christmas 2026 strip, site-wide (css/black-friday-strip.css, js/black-friday-strip.js); the whole bar links to pricing -->
+    <a class="bf-strip xmas-strip" id="bfStrip" href="../pricing.html">
+        <span class="bf-strip-text"><b data-i18n="BF_STRIP_TITLE">Merry Christmas!</b> 🎁 <span data-i18n="BF_STRIP_TEXT">Save $40 every year on Phoenix Pro</span></span>
+        <span class="xmas-strip-ends" data-i18n="BF_STRIP_ENDS">Ends 6 January</span>
+        <span class="bf-strip-arrow" aria-hidden="true">→</span>
+    </a>
+    <nav class="navbar navbar-expand-lg" id="mainNav" data-navbar-mode="floating">
+        <a class="navbar-brand" href="../">
+            <img src="../assets/nav-logo-Buel7EpO.svg" alt="">
+            <span class="navFixed-text">Phoenix Code</span>
+        </a>
+        <div class="language-selector language-selector-mobile" id="languageSelectorMobile">
+            <button class="language-selector-btn" aria-label="Select language" aria-expanded="false">
+                <span class="current-lang">EN</span>
+                <svg class="chevron-icon" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2 3.5 5 6.5l3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+            </button>
+            <div class="language-dropdown">
+                <div class="language-dropdown-header" data-i18n="SELECT_LANGUAGE">Select Language</div>
+                <div class="language-list"><a class="language-option active" href="/tools/css-grid-generator.html" hreflang="en" lang="en" aria-current="page"><span class="lang-native">English</span> <span class="lang-code">en</span></a><a class="language-option" href="/tools/es/css-grid-generator.html" hreflang="es" lang="es"><span class="lang-native">Español</span> <span class="lang-code">es</span></a><a class="language-option" href="/tools/pt-br/css-grid-generator.html" hreflang="pt-BR" lang="pt-BR"><span class="lang-native">Português (Brasil)</span> <span class="lang-code">pt-br</span></a><a class="language-option" href="/tools/de/css-grid-generator.html" hreflang="de" lang="de"><span class="lang-native">Deutsch</span> <span class="lang-code">de</span></a><a class="language-option" href="/tools/fr/css-grid-generator.html" hreflang="fr" lang="fr"><span class="lang-native">Français</span> <span class="lang-code">fr</span></a></div>
+            </div>
+        </div>
+        <button class="navbar-toggler" type="button" id="navbarToggle" aria-label="Toggle navigation">
+            <svg class="nav-toggle-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>
+        </button>
+
+        <div class="navbar-collapse" id="navbarSupportedContent">
+            <ul class="navbar-nav mr-auto"></ul>
+            <div class="div-inline my-2 my-lg-0">
+                <div class="language-selector language-selector-desktop" id="languageSelectorDesktop">
+                    <button class="language-selector-btn" aria-label="Select language" aria-expanded="false">
+                        <span class="current-lang">EN</span>
+                        <svg class="chevron-icon" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2 3.5 5 6.5l3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                    </button>
+                    <div class="language-dropdown">
+                        <div class="language-dropdown-header" data-i18n="SELECT_LANGUAGE">Select Language</div>
+                        <div class="language-list"><a class="language-option active" href="/tools/css-grid-generator.html" hreflang="en" lang="en" aria-current="page"><span class="lang-native">English</span> <span class="lang-code">en</span></a><a class="language-option" href="/tools/es/css-grid-generator.html" hreflang="es" lang="es"><span class="lang-native">Español</span> <span class="lang-code">es</span></a><a class="language-option" href="/tools/pt-br/css-grid-generator.html" hreflang="pt-BR" lang="pt-BR"><span class="lang-native">Português (Brasil)</span> <span class="lang-code">pt-br</span></a><a class="language-option" href="/tools/de/css-grid-generator.html" hreflang="de" lang="de"><span class="lang-native">Deutsch</span> <span class="lang-code">de</span></a><a class="language-option" href="/tools/fr/css-grid-generator.html" hreflang="fr" lang="fr"><span class="lang-native">Français</span> <span class="lang-code">fr</span></a></div>
+                    </div>
+                </div>
+                <ul class="navbar-nav mr-auto">
+                    <li class="nav-item active">
+                        <a class="nav-link" href="../" data-i18n="NAV_PRODUCT">Product</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" href="../pricing.html" data-i18n="NAV_PRICING">Pricing</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" href="./" data-i18n="NAV_TOOLS">Tools</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" target="_blank" rel="noopener" href="https://docs.phcode.dev/" data-i18n="NAV_DOCS">Docs</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" target="_blank" rel="noopener" href="https://account.phcode.dev/" data-i18n="NAV_ACCOUNT">Account</a>
+                    </li>
+                </ul>
+                <ul class="social-icons-group">
+                    <li>
+                        <a class="nav-link icon" href="https://github.com/phcode-dev/phoenix" target="_blank" rel="noopener" aria-label="GitHub">
+                            <img class="navbar-nav-svg" src="../assets/social-github-CCrP7rCh.svg" alt="GitHub">
+                        </a>
+                    </li>
+                    <li>
+                        <a class="nav-link icon" href="https://www.youtube.com/channel/UCNK2a8DKqPQQe3GlfTk-RHg" target="_blank" rel="noopener" aria-label="YouTube">
+                            <img class="navbar-nav-svg" src="../assets/social-youtube-D-aorQBB.svg" alt="YouTube">
+                        </a>
+                    </li>
+                    <li data-hide-on-scroll-past-hero="">
+                        <a class="nav-link icon" href="https://discord.com/invite/rBpTBPttca" target="_blank" rel="noopener" aria-label="Discord">
+                            <img class="navbar-nav-svg" src="../assets/social-discord-B-cX2zA9.svg" alt="Discord">
+                        </a>
+                    </li>
+                    <li data-hide-on-scroll-past-hero="">
+                        <a class="nav-link icon" href="https://x.com/phcodedev" target="_blank" rel="noopener" aria-label="X">
+                            <img class="navbar-nav-svg" src="../assets/social-twitter-DT2l_gC7.svg" alt="Twitter">
+                        </a>
+                    </li>
+                    <li class="nav-download-li">
+                        <a class="nav-download-btn primary-button" href="../" id="navDownloadBtn" aria-label="Download Phoenix Code">
+                            <svg class="bi-download" viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true"><path class="bi-download-tray" d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5"></path><path class="bi-download-arrow" d="M7.646 11.854a.5.5 0 0 0 .708 0l3-3a.5.5 0 0 0-.708-.708L8.5 10.293V1.5a.5.5 0 0 0-1 0v8.793L5.354 8.146a.5.5 0 1 0-.708.708z"></path></svg>
+                            <span data-i18n="DOWNLOAD">Download</span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+<main id="mainContent" tabindex="-1">
+        <section class="tools-hero">
+            <div class="container">
+                <a href="./" class="tools-hero-back"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span data-i18n="TOOLS_ALL_TOOLS">All tools</span></a>
+                <h1 class="tools-hero-title" data-i18n="TOOL_CSS_GRID">CSS Grid Generator</h1>
+                <p class="tools-hero-subtitle" data-i18n="GRID_INTRO">Arrange rows, columns and items visually. Preview your layout at any size, then export clean HTML and CSS.</p>
+                <div class="privacy-badge" tabindex="0" aria-describedby="privacyTip"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i><span data-i18n="GRID_LOCAL">Privacy first — your layout never leaves your device</span><span class="privacy-badge-tip" id="privacyTip" role="tooltip" data-i18n="GRID_PRIVACY_TIP">Your layout is built directly in your browser, not on our servers. It’s never sent anywhere.</span></div>
+            </div>
+        </section>
+<section class="tool-workspace grid-workspace" aria-labelledby="gridWorkspaceTitle">
+<div class="container grid-container">
+<h2 id="gridWorkspaceTitle" class="tool-sr-only" data-i18n="GRID_WORKSPACE">CSS Grid layout builder</h2>
+<noscript><p data-i18n="GRID_NO_JS">Enable JavaScript to use the grid builder. The guide below is available without it.</p></noscript>
+<fieldset class="grid-workbench" data-mobile-panel="preview" aria-labelledby="gridWorkspaceTitle" disabled="">
+<div class="grid-command-bar">
+<div class="grid-presets" role="group" aria-label="Starting layout" data-i18n-aria-label="GRID_PRESETS" data-grid-presets-label="">
+<button type="button" data-preset="cards" aria-pressed="true"><i class="fa-solid fa-table-cells" aria-hidden="true"></i><span data-i18n="GRID_CARDS">Cards</span></button>
+<button type="button" data-preset="sidebar" aria-pressed="false"><i class="fa-solid fa-table-columns" aria-hidden="true"></i><span data-i18n="GRID_SIDEBAR">Sidebar</span></button>
+<button type="button" data-preset="dashboard" aria-pressed="false"><i class="fa-solid fa-border-all" aria-hidden="true"></i><span data-i18n="GRID_DASHBOARD">Dashboard</span></button>
+</div>
+<div class="grid-history" role="group" aria-label="Layout history">
+<button id="gridUndo" class="tool-btn-secondary" type="button" disabled=""><i class="fa-solid fa-rotate-left" aria-hidden="true"></i><span data-i18n="GRID_UNDO">Undo</span></button>
+<button id="gridReset" class="tool-btn-secondary" type="button"><span data-i18n="GRID_RESET">Reset</span></button>
+</div>
+</div>
+<div class="grid-mobile-switch" role="group" aria-label="Workspace panels">
+<button id="gridControlsToggle" type="button" aria-pressed="false" aria-controls="gridInspector" data-i18n="GRID_CONTROLS">Layout controls</button>
+<button id="gridPreviewToggle" type="button" aria-pressed="true" aria-controls="gridResult" data-i18n="GRID_PREVIEW_CODE">Preview &amp; code</button>
+</div>
+<div class="grid-editor-layout">
+<aside id="gridInspector" class="grid-inspector" aria-label="Layout controls">
+<section class="grid-control-section">
+<h3 data-i18n="GRID_LAYOUT">Layout</h3>
+<div class="grid-field-pair"><label for="gridColumns"><span data-i18n="GRID_COLUMNS">Columns</span><input id="gridColumns" type="number" min="1" max="12" step="1" value="3" inputmode="numeric" aria-describedby="gridError"></label><label for="gridRows"><span data-i18n="GRID_ROWS">Rows</span><input id="gridRows" type="number" min="1" max="12" step="1" value="2" inputmode="numeric" aria-describedby="gridError"></label></div>
+<p class="grid-help" data-i18n="GRID_REFLOW_HINT">Changing tracks repacks items. Undo restores your previous layout.</p>
+<div class="grid-field-pair"><label for="gridColumnGap"><span data-i18n="GRID_COLUMN_GAP">Column gap (px)</span><input id="gridColumnGap" type="number" min="0" max="80" step="1" value="20" inputmode="numeric" aria-describedby="gridError"></label><label for="gridRowGap"><span data-i18n="GRID_ROW_GAP">Row gap (px)</span><input id="gridRowGap" type="number" min="0" max="80" step="1" value="20" inputmode="numeric" aria-describedby="gridError"></label></div>
+<label for="gridRowHeight"><span data-i18n="GRID_ROW_HEIGHT">Minimum row height (px)</span><input id="gridRowHeight" type="number" min="60" max="240" step="1" value="120" inputmode="numeric" aria-describedby="gridError"></label>
+<label class="grid-checkbox" for="gridResponsive"><input id="gridResponsive" type="checkbox" checked=""><span data-i18n="GRID_RESPONSIVE">Stack on small screens</span></label>
+<p class="grid-help" data-i18n="GRID_BREAKPOINT">At 640px or narrower, items stack in HTML order.</p>
+</section>
+<section class="grid-control-section" aria-labelledby="gridSelectedTitle">
+<div class="grid-section-heading"><h3 id="gridSelectedTitle" data-i18n="GRID_SELECTED">Selected item</h3><span id="gridSelectedNumber" data-clarity-mask="true"></span></div>
+<label for="gridItemSelect"><span class="tool-sr-only" data-i18n="GRID_SELECT_ITEM">Select an item</span><select id="gridItemSelect" data-clarity-mask="true"></select></label>
+<label for="gridItemLabel"><span data-i18n="GRID_LABEL">Label</span><input id="gridItemLabel" type="text" maxlength="40" data-clarity-mask="true" autocomplete="off" spellcheck="false"></label>
+<div class="grid-field-pair"><label for="gridItemColumn"><span data-i18n="GRID_START_COLUMN">Start column</span><input id="gridItemColumn" type="number" min="1" max="12" step="1" value="1" inputmode="numeric" aria-describedby="gridError"></label><label for="gridItemRow"><span data-i18n="GRID_START_ROW">Start row</span><input id="gridItemRow" type="number" min="1" max="12" step="1" value="1" inputmode="numeric" aria-describedby="gridError"></label></div>
+<div class="grid-field-pair"><label for="gridItemColumnSpan"><span data-i18n="GRID_COLUMN_SPAN">Column span</span><input id="gridItemColumnSpan" type="number" min="1" max="12" step="1" value="1" inputmode="numeric" aria-describedby="gridError"></label><label for="gridItemRowSpan"><span data-i18n="GRID_ROW_SPAN">Row span</span><input id="gridItemRowSpan" type="number" min="1" max="12" step="1" value="1" inputmode="numeric" aria-describedby="gridError"></label></div>
+<div class="grid-item-actions"><button id="gridAdd" class="tool-btn-secondary" type="button"><i class="fa-solid fa-plus" aria-hidden="true"></i><span data-i18n="GRID_ADD">Add item</span></button><button id="gridRemove" class="tool-btn-secondary" type="button"><span data-i18n="GRID_REMOVE">Remove</span></button></div>
+<p class="grid-help" data-i18n="GRID_ITEM_HINT">Select an item in the preview. Use the position and span controls to arrange it.</p>
+</section>
+</aside>
+<div id="gridResult" class="grid-result">
+<div class="grid-preview-toolbar"><h3 data-i18n="GRID_PREVIEW">Live preview</h3>
+<label class="grid-viewport-control" for="gridViewport"><span class="tool-sr-only" data-i18n="GRID_VIEWPORT">Preview width</span><select id="gridViewport"><option value="fit" data-i18n="GRID_FIT">Fit to workspace</option><option value="960" data-i18n="GRID_DESKTOP">Desktop · 960px</option><option value="768" data-i18n="GRID_TABLET">Tablet · 768px</option><option value="375" data-i18n="GRID_MOBILE">Mobile · 375px</option></select></label>
+</div>
+<div id="gridPreviewStage" class="grid-preview-stage" data-clarity-mask="true">
+<div id="gridPreviewSizer"><iframe id="gridPreview" title="Generated CSS Grid layout" data-i18n-title="GRID_FRAME_TITLE" sandbox="allow-same-origin allow-scripts" data-clarity-mask="true"></iframe></div>
+</div>
+<div class="grid-preview-caption"><span id="gridPreviewSize" data-clarity-mask="true"></span><span id="gridPreviewMode"></span></div>
+<div class="grid-code-header"><div role="tablist" aria-label="Generated code" class="grid-code-tabs"><button id="gridCssTab" role="tab" aria-selected="true" aria-controls="gridCodePanel" type="button">CSS</button><button id="gridHtmlTab" role="tab" aria-selected="false" aria-controls="gridCodePanel" tabindex="-1" type="button">HTML</button></div><button id="gridCopy" class="tool-btn-secondary" type="button"><i class="fa-regular fa-copy" aria-hidden="true"></i><span data-i18n="GRID_COPY">Copy code</span></button></div>
+<div id="gridCodePanel" role="tabpanel" aria-labelledby="gridCssTab" tabindex="0" aria-describedby="gridCodeHint"><div id="gridCodeEditor" data-tool-editor="codemirror" data-clarity-mask="true" dir="ltr" hidden=""></div><pre id="gridCode" data-clarity-mask="true"><code></code></pre></div>
+<p id="gridCodeHint" class="grid-code-hint" data-i18n="GRID_CODE_HINT">Read-only code. Use the layout controls to update the code and live preview.</p>
+<div class="grid-export-bar"><p data-i18n="GRID_EXPORT_HINT">CSS is layout-only. Download HTML includes both code and example styling.</p><button id="gridDownload" class="tool-btn grid-primary" type="button"><i class="fa-solid fa-download" aria-hidden="true"></i><span data-i18n="GRID_DOWNLOAD">Download HTML</span></button></div>
+</div>
+</div>
+<div class="grid-feedback"><p id="gridError" role="alert"></p><p id="gridStatus" role="status" aria-live="polite"></p></div>
+</fieldset>
+<aside id="gridHandoff" class="grid-handoff" hidden="" aria-labelledby="gridHandoffTitle">
+<div><h2 id="gridHandoffTitle" data-i18n="GRID_HANDOFF_TITLE">Your layout is a starting point. Build the rest.</h2><p data-i18n="GRID_HANDOFF_DESC">Download your HTML, open it in Phoenix Code, and add your content with Live Preview.</p></div>
+<div class="grid-handoff-actions"><a href="../" class="tool-btn grid-track-handoff" data-destination="downloads" data-surface="result" data-i18n="DOWNLOAD">Download</a><a href="https://web.phcode.dev/?utm_source=phcode.dev&amp;utm_medium=tools&amp;utm_campaign=css-grid-generator&amp;utm_content=result" target="_blank" rel="noopener" class="tool-btn-secondary grid-track-handoff" data-destination="phcode_dev" data-surface="result"><span data-i18n="TOOLS_CTA_WEB">Open in web</span><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a></div>
+</aside>
+</div>
+</section>
+        <section class="tool-help grid-guide">
+            <div class="container">
+                <div class="tool-guide-row tool-guide">
+                    <div class="tool-guide-head">
+                        <p class="tool-guide-title" data-i18n="TOOLS_GUIDE_TITLE">About this tool</p>
+                        <button type="button" class="tool-accordion-toggle" title="Expand all" aria-label="Expand all" data-i18n-title="PRICING_FAQ_EXPAND_ALL" data-i18n-aria-label="PRICING_FAQ_EXPAND_ALL"><i class="fa-solid fa-angles-down" aria-hidden="true"></i></button>
+                    </div>
+                    <div class="tool-accordion">
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="GRID_GUIDE_TITLE">From an idea to a CSS Grid layout</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n="GRID_GUIDE_DESC">CSS Grid arranges content in rows and columns. This visual CSS grid generator lets you build card galleries, sidebar layouts and dashboards without writing every grid rule by hand. The preview uses the same layout CSS as your export.</p>
+                                <h3 data-i18n="GRID_HOW_TITLE">How to generate your grid</h3>
+                                <ol><li data-i18n="GRID_STEP_ONE">Choose Cards, Sidebar or Dashboard as your starting layout.</li><li data-i18n="GRID_STEP_TWO">Set the columns, rows and gaps. Select an item to change its position or span.</li><li data-i18n="GRID_STEP_THREE">Test a smaller preview width, then copy the CSS or download a complete HTML example.</li></ol>
+                            </div>
+                        </details>
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="GRID_RESPONSIVE_TITLE">Responsive by design</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n="GRID_RESPONSIVE_DESC">Enable “Stack on small screens” to generate a 640px media query. On smaller screens, items return to one column in HTML order. Desktop and tablet previews are scaled to fit your workspace; the displayed pixel width is the actual preview viewport.</p>
+                                <h3 data-i18n="GRID_LIMITS_TITLE">What the builder supports</h3>
+                                <p data-i18n="GRID_LIMITS_DESC">Use up to 12 equal-width columns, 12 rows and 48 items. Rows grow with their content. Items cannot overlap. Changing the track count repacks your items; if they cannot fit, your last valid layout is preserved. For custom track sizes, nested grids or additional breakpoints, edit the exported CSS in Phoenix Code.</p>
+                            </div>
+                        </details>
+                    </div>
+                </div>
+                <div class="tool-guide-row tool-faq">
+                    <div class="tool-guide-head">
+                        <h2 class="tool-guide-title" data-i18n="FAQ_TITLE">Frequently Asked Questions</h2>
+                        <button type="button" class="tool-accordion-toggle" title="Expand all" aria-label="Expand all" data-i18n-title="PRICING_FAQ_EXPAND_ALL" data-i18n-aria-label="PRICING_FAQ_EXPAND_ALL"><i class="fa-solid fa-angles-down" aria-hidden="true"></i></button>
+                    </div>
+                    <div class="tool-accordion">
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="GRID_FAQ_Q1">Can I generate both HTML and CSS for my grid?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="GRID_FAQ_A1">Yes. Choose Download HTML to save a complete page with the grid styles built in. It uses native HTML and CSS Grid and works offline without a library. Download before refreshing to keep your work.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="GRID_FAQ_Q2">What is the difference between CSS Grid and Flexbox?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="GRID_FAQ_A2">Grid controls rows and columns together, making it useful for page layouts and card collections. Flexbox lays items out along one axis, making it useful for toolbars and navigation. A page can use both.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="GRID_FAQ_Q3">How do I make a responsive CSS grid?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="GRID_FAQ_A3">Turn on Stack on small screens. At 640px or narrower, the items form a single column in HTML order. Above 640px, the grid uses your chosen rows and columns. Compare the mobile and desktop previews before downloading.</p>
+                        </details>
+                    </div>
+                </div>
+            <p class="tool-last-updated">Last updated: <time datetime="2026-12-29">December 29, 2026</time></p>
+</div>
+        </section>
+
+        <section class="tools-cta">
+            <div class="container">
+                <img class="tools-cta-logo" src="../assets/nav-logo-Buel7EpO.svg" alt="" width="56" height="56">
+                <h2 data-i18n="TOOLS_CTA_TITLE">Build with Phoenix Code</h2>
+                <p data-i18n="TOOLS_CTA_DESC_CSS_GRID_GENERATOR">Open your exported layout and keep shaping it: edit the grid CSS and watch the page update with Live Preview, with inline editors for the CSS behind each element.</p>
+                <div class="tools-cta-actions">
+                    <a href="../" class="primary-button" data-i18n="DOWNLOAD">Download</a>
+                    <a href="https://web.phcode.dev/" class="tool-text-link" target="_blank" rel="noopener" data-i18n="TOOLS_CTA_WEB">Open in web</a>
+                </div>
+            </div>
+        </section>
+
+        <section class="related-tools">
+            <div class="container">
+                <h2 data-i18n="RELATED_TOOLS">Related Tools</h2>
+                <div class="related-tools-grid">
+                    <a href="px-to-rem.html" class="tool-card" data-tool-locales="en es pt-br de fr">
+                        <div class="tool-card-icon" aria-hidden="true"><i class="fa-solid fa-text-height"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_PX_TO_REM">PX to REM Converter</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_PX_TO_REM_DESC">Type in either field to convert pixels to rem or rem to pixels.</p>
+                    </a>
+                    <a href="box-shadow-generator.html" class="tool-card" data-tool-locales="en es pt-br de fr">
+                        <div class="tool-card-icon" aria-hidden="true"><i class="fa-solid fa-clone"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_BOX_SHADOW_GENERATOR">CSS Box Shadow Generator</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_BOX_SHADOW_GENERATOR_DESC">Adjust a shadow on a live card, add layers and copy the CSS.</p>
+                    </a>
+                    <a href="flexbox-generator.html" class="tool-card" data-tool-locales="en es pt-br de fr">
+                        <div class="tool-card-icon"><i class="fa-solid fa-align-justify" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_FLEXBOX_GENERATOR">CSS Flexbox Generator</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_FLEXBOX_GENERATOR_DESC">Arrange items in a row or column, see how they wrap and copy the CSS.</p>
+                    </a>
+                    <a href="html-editor.html" class="tool-card">
+                        <div class="tool-card-icon"><i class="fa-brands fa-html5" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_HTML_EDITOR">HTML Editor</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_HTML_EDITOR_DESC">Write HTML, CSS and JavaScript with a live preview</p>
+                    </a>
+                    <a href="html-viewer.html" class="tool-card">
+                        <div class="tool-card-icon"><i class="fa-solid fa-eye" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_HTML_VIEWER">HTML Viewer</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_HTML_VIEWER_DESC">Paste HTML or open a file to see its rendered output</p>
+                    </a>
+                    <a href="html-formatter.html" class="tool-card" data-tool-locales="en es pt-br de fr">
+                        <div class="tool-card-icon"><i class="fa-solid fa-indent" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_HTML_FORMATTER">HTML Formatter</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_HTML_FORMATTER_DESC">Format, beautify, and minify valid or broken HTML</p>
+                    </a>
+                    <a href="color-palette-generator.html" class="tool-card">
+                        <div class="tool-card-icon"><i class="fa-solid fa-palette" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_COLOR_PALETTE_GENERATOR">Color Palette Generator</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_COLOR_PALETTE_GENERATOR_DESC">Generate harmonies and export CSS, Tailwind values, or design tokens</p>
+                    </a>
+                    <a href="react-playground.html" class="tool-card">
+                        <div class="tool-card-icon"><i class="fa-brands fa-react" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_REACT_PLAYGROUND">React Playground</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_REACT_PLAYGROUND_DESC">Write JSX and preview React components instantly</p>
+                    </a>
+                    <a href="color-picker.html" class="tool-card">
+                        <div class="tool-card-icon"><i class="fa-solid fa-eye-dropper" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_COLOR_PICKER">Color Picker</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_COLOR_PICKER_DESC">Pick colors visually and get HEX, RGB, HSL, contrast, and CSS</p>
+                    </a>
+                    <a href="./" class="tool-card tool-card-all">
+                        <div class="tool-card-icon"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOLS_ALL_TOOLS">All tools</h3>
+                        <p class="tool-card-description" data-i18n="TOOLS_ALL_TOOLS_DESC">Browse every free tool in one place</p>
+                    </a>
+                </div>
+            </div>
+        </section>
+<div id="gridMessages" hidden="">
+<span id="GRID_CODE_CSS" data-i18n="GRID_CODE_CSS">Generated CSS (read-only)</span>
+<span id="GRID_CODE_HTML" data-i18n="GRID_CODE_HTML">Generated HTML (read-only)</span>
+<span id="GRID_ITEM" data-i18n="GRID_ITEM">Item</span>
+<span id="GRID_FRAME_TITLE" data-i18n="GRID_FRAME_TITLE">Generated CSS Grid layout</span>
+<span id="GRID_EMPTY_SPACE" data-i18n="GRID_EMPTY_SPACE">Add rows or remove an item to make room.</span>
+<span id="GRID_TOO_SMALL" data-i18n="GRID_TOO_SMALL">These tracks cannot fit all your items. Add rows or remove items first.</span>
+<span id="GRID_COLLISION" data-i18n="GRID_COLLISION">That position overlaps another item or extends outside the grid. Choose a free position or a smaller span.</span>
+<span id="GRID_INVALID" data-i18n="GRID_INVALID">Enter a whole number within the range shown by this control.</span>
+<span id="GRID_UPDATED" data-i18n="GRID_UPDATED">Layout updated.</span>
+<span id="GRID_UNDONE" data-i18n="GRID_UNDONE">Previous layout restored.</span>
+<span id="GRID_COPIED" data-i18n="GRID_COPIED">Code copied.</span>
+<span id="GRID_COPY_FAILED" data-i18n="GRID_COPY_FAILED">Could not access the clipboard. Select the code and copy it manually.</span>
+<span id="GRID_DOWNLOADED" data-i18n="GRID_DOWNLOADED">HTML downloaded. Open the file in Phoenix Code to keep building.</span>
+<span id="GRID_DOWNLOAD_FAILED" data-i18n="GRID_DOWNLOAD_FAILED">Could not create the download. Copy the HTML and CSS instead.</span>
+<span id="GRID_STACKED" data-i18n="GRID_STACKED">Stacked layout</span>
+<span id="GRID_DESKTOP_LAYOUT" data-i18n="GRID_DESKTOP_LAYOUT">Grid layout</span>
+<span id="GRID_ITEM_SELECTED" data-i18n="GRID_ITEM_SELECTED">Item selected.</span>
+<span id="GRID_KEYBOARD" data-i18n="GRID_KEYBOARD">Use arrow keys to move this item. Hold Shift to change its span.</span>
+<span id="GRID_PRESET_CHANGED" data-i18n="GRID_PRESET_CHANGED">Starting layout loaded. Undo restores your previous work.</span>
+<span id="GRID_PRESET_UNCHANGED" data-i18n="GRID_PRESET_UNCHANGED">Starting layout loaded.</span>
+<span id="GRID_MAX_ITEMS" data-i18n="GRID_MAX_ITEMS">This builder supports up to 48 items.</span>
+<span id="GRID_RESET_DONE" data-i18n="GRID_RESET_DONE">Default layout restored. Undo is available.</span>
+<span id="GRID_RESET_UNCHANGED" data-i18n="GRID_RESET_UNCHANGED">Default layout restored.</span>
+</div>
+</main>
+    <footer class="site-footer" id="site-footer">
+        <div class="footer-inner">
+            <div class="footer-grid">
+                <div class="footer-about">
+                    <a href="../" class="footer-brand-link"><img src="../assets/nav-logo-Buel7EpO.svg" alt="" width="28" height="28" class="footer-brand-logo"><span data-i18n="BRAND_NAME">Phoenix Code</span></a>
+                    <p class="footer-about-text" data-i18n-html="BRAND_TAGLINE">A <strong>visual editor</strong> for websites, web apps, and Markdown.</p>
+                </div>
+                <nav class="footer-nav" aria-labelledby="footer-heading-product">
+                    <h2 class="footer-nav-title" id="footer-heading-product" data-i18n="NAV_PRODUCT">Product</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="../downloads.html" data-i18n="DOWNLOAD">Download</a></li>
+                        <li><a href="../pricing.html" data-i18n="NAV_PRICING">Pricing</a></li>
+                        <li><a href="../markdown-editor.html" data-i18n="RD_LANG_LABEL">Markdown Editor</a></li>
+                        <li><a href="./" data-i18n="NAV_TOOLS">Tools</a></li>
+                        <li><a href="https://account.phcode.dev" target="_blank" rel="noopener"><span data-i18n="NAV_ACCOUNT">Account</span><span class="footer-external" aria-hidden="true">↗</span></a></li>
+                    </ul>
+                </nav>
+                <nav class="footer-nav" aria-labelledby="footer-heading-resources">
+                    <h2 class="footer-nav-title" id="footer-heading-resources" data-i18n="FOOTER_RESOURCES">Resources</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="https://docs.phcode.dev/" target="_blank" rel="noopener"><span data-i18n="DOCUMENTATION">Documentation</span><span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://account.phcode.dev?returnUrl=https%3A%2F%2Faccount.phcode.dev%2F%23support" target="_blank" rel="noopener"><span data-i18n="SUPPORT">Support</span><span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="../brackets-text-editor.html" data-i18n="MIGRATE_FROM_BRACKETS">Migrate from Brackets editor</a></li>
+                    </ul>
+                </nav>
+                <nav class="footer-nav" aria-labelledby="footer-heading-company">
+                    <h2 class="footer-nav-title" id="footer-heading-company" data-i18n="FOOTER_COMPANY">Company</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="../about.html" data-i18n="ABOUT">About</a></li>
+                        <li><a href="../privacy.html" data-i18n="PRIVACY_POLICY">Privacy Policy</a></li>
+                        <li><a href="../terms-of-service.html" data-i18n="TERMS_OF_SERVICE">Terms of Service</a></li>
+                        <li><a href="../terms.html" data-i18n="LICENSES_TERMS">Licenses &amp; Terms</a></li>
+                    </ul>
+                </nav>
+                <nav class="footer-nav" aria-labelledby="footer-heading-community">
+                    <h2 class="footer-nav-title" id="footer-heading-community" data-i18n="RD_FT_COMMUNITY">Community</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="https://github.com/phcode-dev/phoenix" target="_blank" rel="noopener">GitHub<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://www.youtube.com/channel/UCNK2a8DKqPQQe3GlfTk-RHg" target="_blank" rel="noopener">YouTube<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://discord.com/invite/rBpTBPttca" target="_blank" rel="noopener">Discord<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://x.com/phcodedev" target="_blank" rel="noopener">X<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                    </ul>
+                </nav>
+            </div>
+            <div class="footer-legal">
+                <p>© <span id="currentYear">2026</span> core.ai</p>
+                <p data-i18n-html="MADE_WITH_LOVE">Made with <span class="heart-icon">❤︎</span> and JavaScript in Phoenix Code</p>
+                <p data-i18n-html="BUILT_BY_BRACKETS">Built for you by the <a href="https://brackets.io" target="_blank" rel="noopener">brackets.io</a> development team</p>
+            </div>
+        </div>
+    </footer>
+
+
+    <!--
+      GA is ONLY loaded when the page is served from phcode.dev itself. Any
+      other host (localhost, LAN IPs, preview/staging deploys, file://) skips
+      it, so development and test runs never pollute production analytics.
+      To enable it anywhere else, run this in the devtools console and reload:
+          localStorage.setItem('enable_ga', 'true')
+      and localStorage.removeItem('enable_ga') to turn it back off.
+      The gtag() stub below is always defined, so tracking calls elsewhere on
+      the page stay harmless no-ops (queued in dataLayer, never sent) when the
+      GA library is not loaded.
+    -->
+    <script>
+        (function () {
+            var isProductionHost = location.hostname === 'phcode.dev';
+            var forceEnabled = false;
+            try {
+                forceEnabled = !!localStorage.getItem('enable_ga');
+            } catch (e) { /* storage blocked, treat as not enabled */ }
+            if (!isProductionHost && !forceEnabled) {
+                return;
+            }
+            var gaScript = document.createElement('script');
+            gaScript.async = true;
+            gaScript.src = 'https://www.googletagmanager.com/gtag/js?id=G-BC29335838';
+            document.head.appendChild(gaScript);
+        })();
+    </script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+        gtag('config', 'G-BC29335838', {
+            page_location: window.location.origin + window.location.pathname
+        });
+    </script>
+
+    <!-- Microsoft Clarity -->
+    <script type="text/javascript">
+        (function(c,l,a,r,i,t,y){
+            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "l7tf5yjp2p");
+    </script>
+
+
+
+</body></html>

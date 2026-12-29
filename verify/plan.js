@@ -1,81 +1,81 @@
-export const slug = "word-counter";
+export const slug = "css-grid-generator";
 export const pages = [
     {
         "lang": "en",
-        "path": "/tools/word-counter.html",
+        "path": "/tools/css-grid-generator.html",
         "workers": [],
         "delays": [
-            "/assets/tool-word-counter-BAbCYNL7.js"
+            "/assets/tool-css-grid-generator-s5RSqPkK.js",
+            {
+                "missing": "/assets/grid-code-viewer-BsZ0I7RW.js"
+            }
         ]
     },
     {
         "lang": "es",
-        "path": "/tools/es/word-counter.html",
+        "path": "/tools/es/css-grid-generator.html",
         "workers": []
     },
     {
         "lang": "pt-br",
-        "path": "/tools/pt-br/word-counter.html",
+        "path": "/tools/pt-br/css-grid-generator.html",
         "workers": []
     },
     {
         "lang": "de",
-        "path": "/tools/de/word-counter.html",
+        "path": "/tools/de/css-grid-generator.html",
         "workers": []
     },
     {
         "lang": "fr",
-        "path": "/tools/fr/word-counter.html",
+        "path": "/tools/fr/css-grid-generator.html",
         "workers": []
     }
 ];
 export const cases = [
     {
-        "id": "first-draft"
+        "id": "launch"
     },
     {
-        "id": "note-de",
-        "text": "note",
-        "lang": "de"
+        "id": "readable"
     },
     {
-        "id": "empty-lines-de",
-        "text": "empty-lines",
-        "lang": "de"
-    },
-    {
-        "id": "mixed-de",
-        "text": "mixed",
-        "lang": "de"
-    },
-    {
-        "id": "note-ar",
-        "text": "note",
+        "id": "tiles-ar",
+        "mode": "tiles",
         "lang": "ar"
     },
     {
-        "id": "empty-lines-ar",
-        "text": "empty-lines",
+        "id": "tiles-de",
+        "mode": "tiles",
+        "lang": "de"
+    },
+    {
+        "id": "width-ar",
+        "mode": "width",
         "lang": "ar"
     },
     {
-        "id": "mixed-ar",
-        "text": "mixed",
+        "id": "width-de",
+        "mode": "width",
+        "lang": "de"
+    },
+    {
+        "id": "rejected-ar",
+        "mode": "rejected",
         "lang": "ar"
     },
     {
-        "id": "two-menus"
+        "id": "rejected-de",
+        "mode": "rejected",
+        "lang": "de"
     },
     {
-        "id": "start-over"
+        "id": "initial"
     },
     {
-        "id": "pace"
+        "id": "save-twice"
     },
     {
-        "id": "local"
-    },
-    {
-        "id": "replace-note"
+        "id": "history"
     }
 ];

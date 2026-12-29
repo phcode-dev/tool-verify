@@ -1,58 +1,100 @@
 import {start} from './entry.js';
-import {check,same,fire,set,click} from './controls.js';
+import {check,same,until,click,set,save,visible,paint} from './controls.js';
+import {waitForHold} from './navigation.js';
 
-const samples={
-    note:['Best tea.\nTwo cups?',[4,19,16,2,2,'1 min']],
-    'empty-lines':['\n \t\n ',[0,5,0,0,0,'0 min']],
-    mixed:['春 β ط',[3,5,3,1,1,'1 min']]
-};
-const blank=[0,0,0,0,0,'0 min'];
-export async function run(frame,{id,text,lang}){
-    const early=id==='first-draft'?doc=>{
-        check(doc.querySelector('#clearBtn:disabled'),'initial');
-        const el=doc.querySelector('#wordCounterInput');
-        el.value='Tiny list';fire(el,'input');
+let plain;
+export async function run(frame,{id,lang,mode}){
+    // The initial page demonstrates both early input and recovery without the viewer.
+    const early=id==='launch'?doc=>{
+        const fields=[...doc.querySelectorAll('.grid-workbench :is(button,input,select)')];
+        check(fields.length>9 && fields.every(e=>e.matches(':disabled')),'initial');
     }:undefined;
-    const {get,doc,language,win}=await start(frame,'#wordCounterInput',{early});
-    const field=get('wordCounterInput'),clear=get('clearBtn');
-    const stats=()=>['Words','Characters','CharsNoSpaces','Sentences','Paragraphs','ReadingTime'].map(k=>get('stat'+k).textContent);
-    function expect(value,counts){
-        same(field.value,value,'selection');
-        same(stats(),counts.map(String));
+    const missing=early && waitForHold(1,15000).then(async()=>{
+        check((await fetch('/resume/1')).status===204,'recovery');
+    });
+    const app=id==='readable'?plain:await start(frame,'#gridReset',{early,width:id==='initial'?320:386});
+    const {doc,language}=app;
+    const get=name=>app.get('grid'+name);
+    const undo=get('Undo'),label=get('ItemLabel'),gap=get('ColumnGap');
+    const tile=()=>get('Preview').contentDocument?.querySelector('.grid-item');
+    const code=()=>get('Code').textContent;
+    await until(()=>tile()&&!get('Reset').matches(':disabled'),'preview');
+    function panel(to) {
+        const toggle=get(to+'Toggle');
+        if(visible(toggle)&&toggle.getAttribute('aria-pressed')!=='true')click(toggle);
     }
+    const edit=async()=>{
+        panel('Controls');
+        const item=get('ItemSelect').getBoundingClientRect();
+        check(item.width>=44&&item.height>=44,'bounds');
+        set(gap,'32');set(label,'Trail maps');
+        panel('Preview');
+        const dimensions=get('Viewport').getBoundingClientRect();
+        check(dimensions.width>=44&&dimensions.height>=44,'bounds');
+        await until(()=>tile()?.textContent==='Trail maps' && code().includes('column-gap: 32px;'),'preview');
+    };
     if(early){
-        expect('Tiny list',[2,9,8,1,1,'1 min']);click(clear);expect('',blank);return;
+        await missing;
+        check(visible(get('Code')) && !visible(get('CodeEditor')),'recovery');
+        const preset=doc.querySelector('[data-preset=sidebar]');
+        click(preset);
+        check(preset.getAttribute('aria-pressed')==='true'&&!undo.disabled);
+        click(undo);
+        plain=app;return;
     }
-    expect('',blank);
-    if(text){
-        const [value,counts]=samples[text];
-        set(field,value);expect(value,counts);await language(lang);expect(value,counts);
-    }else if(id==='two-menus'){
-        set(field,'Cat dog');field.setSelectionRange(1,5);
-        for(const name of ['ar','de']){
-            await language(name);expect('Cat dog',[2,7,6,1,1,'1 min']);
-            same([field.selectionStart,field.selectionEnd],[1,5],'selection');
-        }
-    }else if(id==='start-over'){
-        set(field,'A draft');click(clear);expect('',blank);
+    if(id==='readable'){
+        await edit();await language('fr');
+        check(visible(get('Code')) && code().includes('column-gap: 32px;'),'recovery');
+        same(tile().textContent,'Trail maps','preview');plain=null;return;
+    }
+    await until(()=>visible(get('CodeEditor')),'load-timeout');
+    if(id==='initial'){
         const next=await language('de',true);
-        same(next.getElementById('wordCounterInput').value,'','reset');
-    }else if(id==='pace'){
-        for(const [n,m] of [[2,1],[225,1],[226,2],[450,2],[451,3]]){
-            const value='a '.repeat(n);set(field,value);expect(value,[n,n*2,n,1,1,m+' min']);
+        await until(()=>next.getElementById('gridPreview').contentDocument?.querySelector('.grid-item'),'preview');
+        await next.fonts.ready;
+        const action=next.getElementById('gridCopy');
+        const body=action.closest('.grid-code-header').getBoundingClientRect();
+        const bounds=action.getBoundingClientRect();
+        check(bounds.height>=44 && bounds.left>=body.left-1 && bounds.right<=body.right+1,'layout');
+        const french=await start(frame,'#gridReset',{lang:'fr',width:320});
+        await until(()=>visible(french.get('gridCodeEditor')),'load-timeout');
+        function containsButton(id,group){
+            const button=french.get(id),rect=button.getBoundingClientRect();
+            const row=button.closest(group).getBoundingClientRect();
+            check(rect.height>=44&&rect.left>=row.left-1&&rect.right<=row.right+1,'layout');
         }
-    }else if(id==='local'){
-        // Skip network-dependent actions. All counter updates must be synchronous.
-        let fetches=0;const original=win.fetch;
-        win.fetch=()=>{fetches++;return Promise.reject(Error('offline'));};
-        try{
-            set(field,'7 🐳');expect('7 🐳',[2,4,3,1,1,'1 min']);
-            set(field,'Now?\n\nGo.');expect('Now?\n\nGo.',[2,9,7,2,2,'1 min']);
-            check(fetches===0,'events');
-        }finally{win.fetch=original;}
-    }else if(id==='replace-note'){
-        check(field.dataset.clarityMask==='true','initial');
-        set(field,'A');set(field,samples.note[0]);expect(...samples.note);
-        check(doc.location.search==='','navigation');set(field,'');expect('',blank);
+        containsButton('gridCopy','.grid-code-header');
+        frame.width=768;
+        await until(()=>french.win.innerWidth>=755&&visible(french.get('gridRemove')),'layout');
+        await paint();
+        containsButton('gridRemove','.grid-item-actions');
+    }else if(id==='save-twice'){
+        await edit();
+        const read=async()=>new TextDecoder().decode(await save(get('Download'),'phoenix-grid.html'));
+        const html=await read();
+        check(html.includes('column-gap: 32px;')&&html.includes('>Trail maps</div>'),'css');
+        await language('de');const translated=await read();
+        check(translated.includes('column-gap: 32px;')&&translated.includes('>Trail maps</div>'),'active-language');
+        same([label.value,gap.value,tile().textContent,undo.disabled],['Trail maps','32','Trail maps',false]);
+    }else if(id==='history'){
+        await edit();click(get('Reset'));await language('es');click(undo);
+        same(tile().textContent,'Trail maps');click(undo);same([label.value,gap.value],['','32']);
+        click(undo);check(undo.disabled&&gap.value==='20','reset');
+    }else if(mode==='tiles'){
+        await edit();await language(lang);
+        check(code().includes('column-gap: 32px;')&&!undo.disabled,'css');
+        same([tile().textContent,label.value],['Trail maps','Trail maps']);
+    }else if(mode==='width'){
+        set(get('Viewport'),'375');click(get('HtmlTab'));await language(lang);await paint();
+        same([get('Viewport').value,get('HtmlTab').getAttribute('aria-selected')],['375','true']);
+        check(code().includes('<div class="grid">')&&get('PreviewSize').textContent.includes('375px'),'layout');
+    }else if(mode==='rejected'){
+        panel('Controls');const columns=get('Columns'),error=get('Error');
+        set(columns,'1');const previous=error.textContent;check(previous);
+        await language(lang);
+        check(columns.value==='1'&&columns.getAttribute('aria-invalid')==='true'&&visible(columns));
+        check(error.textContent!==previous&&error.textContent===app.get('GRID_TOO_SMALL').textContent,'translation');
+        check(code().includes('repeat(3,'),'css');
+        set(columns,'4');check(!error.textContent&&code().includes('repeat(4,'),'recovery');
     }else throw Error('controls');
 }
