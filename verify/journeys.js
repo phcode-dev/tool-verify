@@ -406,6 +406,8 @@ export async function run(frame,item){
         return;
     }
     if(id==='local'){
+        // Finish loading the language menu before checking the offline action.
+        await until(()=>doc.querySelector('.language-list button[data-lang]'),'language-menu');
         let count=0;
         win.fetch=async()=>{count++;throw Error('offline');};
         await type(app,simple);
