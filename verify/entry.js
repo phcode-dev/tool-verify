@@ -1,71 +1,83 @@
 import { pages } from './plan.js';
-import { until, requireThat as ok } from './controls.js';
+import { loadState } from './navigation.js';
+import { controls, expect, pause, until } from './controls.js';
+import { translated } from './locales.js';
 
-const DRAFT = 'phcode.htmlEditor.draft.v1';
-const RUNNING = 'phcode.htmlEditor.running';
+// The case deadline also covers cold navigation. Poll until the server
+// confirms the exact request, or stop when the case ends.
+async function hold(slot, signal, observed, action) {
+    while (true) {
+        const response = await fetch('/waiting/' + slot, { signal });
+        observed();
+        if (response.status === 204) break;
+        expect(response.status === 409, 'navigation');
+        await pause(50);
+    }
+    try {
+        await action();
+    } finally {
+        expect((await fetch('/resume/' + slot)).status === 204, 'navigation');
+    }
+}
 
-export async function visit(frame, item, keep = false) {
-    // Unload before clearing a previous draft. The editor saves again on pagehide.
-    await new Promise(resolve => {
-        frame.onload = resolve;
-        frame.src = 'about:blank';
-    });
-    frame.onload = null;
+export async function entry(frame, {action,slot}, signal, timing) {
     localStorage.removeItem('phcode-language');
-    localStorage.setItem('ab_htmleditor_handoff_v1','edit');
-    if (!keep) localStorage.removeItem(DRAFT);
-    sessionStorage.removeItem(RUNNING);
-    const interrupted = item.id === 'unfinished-run';
-    if (interrupted) sessionStorage.setItem(RUNNING,'1');
-    const phone = ['small-panels','result-page','pocket-width','scroll-result','live-button','keep-width','download-fit'];
-    frame.width = phone.includes(item.id) ? 390 : 1280;
-    frame.height = item.id === 'suggest' ? 720 : 844;
-    frame.src = pages[0].path;
-    await until(() => frame.contentDocument?.getElementById('htmlEditorStatus') &&
-        frame.contentDocument.querySelector('#htmlEditorEditorHost .cm-content'), 'initial');
-    const doc = frame.contentDocument;
-    const win = doc.defaultView;
-    const get = key => doc.getElementById('htmlEditor'+key);
-    const click = key => {
-        const el = get(key);
-        ok(el && !el.disabled, 'controls');
-        el.click();
-    };
-    const phase = state => until(() => get('Status').dataset.state === state, 'preview');
-    const pane = () => doc.querySelector('.html-editor-preview-frame.is-visible');
-    const input = () => get('EditorHost').querySelector('.cm-content');
-    const read = () => [...input().querySelectorAll('.cm-line')].map(line => line.textContent).join('\n');
-    const logs = () => get('ConsoleList').textContent;
-    const tab = key => { if (get(key+'Tab').getClientRects().length) click(key+'Tab'); };
-    const pulse = key => {
-        const mac = /Mac|iPhone|iPad/.test(win.navigator.platform);
-        const code = key === ' ' ? 'Space' : 'Key' + key.toUpperCase();
-        input().dispatchEvent(new win.KeyboardEvent('keydown',{
-            key, code, metaKey:mac, ctrlKey:!mac, bubbles:true, cancelable:true, keyCode:key.toUpperCase().charCodeAt(0)
-        }));
-    };
-    function paste(part, text, append = false) {
-        tab('Code');
-        click(({page:'Html',theme:'Css',code:'Js'})[part]+'Tab');
-        const target = input();
-        target.focus();
-        if (!append) pulse('a');
-        const data = new win.DataTransfer();
-        data.setData('text/plain',text);
-        const event = new win.ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:data});
-        if (!event.clipboardData?.getData('text/plain')) event.clipboardData?.setData('text/plain',text);
-        ok(event.clipboardData?.getData('text/plain') === text && !target.dispatchEvent(event), 'events');
+    const loaded = new Promise(resolve => frame.addEventListener('load',resolve,{once:true}));
+    const page = action === 'counts' ? pages[4] : pages[0];
+    const before = frame.contentDocument;
+    const start = performance.now();
+    let last = start;
+    function observed() {
+        const now = performance.now();
+        timing.ms = Math.round(now - start);
+        timing.gap = Math.max(timing.gap || 0, Math.round(now - last));
+        timing.state = loadState(frame.contentDocument, before, page.path, '#findBreak:enabled');
+        last = now;
     }
-    function edit(part,text,append=false) {
-        paste(part,text,append);
-        if (!append) ok(read() === text,'selection');
+    frame.width = 390;
+    frame.height = 760;
+    frame.src = page.path;
+    let ui;
+    await hold(slot,signal,observed,async () => {
+        await until(() => frame.contentDocument !== before &&
+            frame.contentDocument?.getElementById('replaceOutput') &&
+            Array.from(frame.contentDocument.querySelectorAll('link[rel=stylesheet]')).every(link => link.sheet), 'navigation');
+        ui = controls(frame);
+        if (action === 'counts') {
+            await until(() => !ui.get('replaceExample').disabled, 'controls');
+            ui.pick(new Uint8Array([0xff]));
+            await until(() => ui.status().includes('UTF-8'),'recovery');
+            ui.edit(ui.source,'lake lake');
+            ui.terms('lake','sea');
+            expect(ui.output.value === 'sea sea', 'preview');
+        } else {
+            expect(ui.get('replaceExample').disabled && ui.copy.disabled && ui.download.disabled,'controls');
+            ui.pick('harbor,bay');
+            expect(ui.file.files.length === 1,'selection');
+            if (action === 'typing') {
+                ui.edit(ui.source,'lake,bay');
+                ui.terms('lake','sea');
+                expect(!ui.file.files.length,'selection');
+            }
+        }
+    });
+    await loaded;
+    expect(frame.contentDocument === ui.doc, 'navigation');
+    observed();
+    expect(timing.state === 'ready', 'controls');
+    await translated(ui,page.lang);
+    if (action === 'counts') {
+        expect(ui.count.textContent === ui.words.FIND_COUNT.replace('{0}','2').replace('{1}','2'),'translation');
+        const requests = ui.win.performance.getEntriesByType('resource');
+        expect(!requests.some(r => /^\/strings\/translated\/(?!languages\.json)[a-z-]+\.json$/i.test(new URL(r.name).pathname)), 'events');
+        return ui.both('sea sea');
     }
-    const resizing = width => {
-        get('Viewport').value = String(width);
-        get('Viewport').dispatchEvent(new win.Event('change', { bubbles:true }));
-    };
-    await phase(interrupted ? 'paused' : 'success');
-    if (!interrupted) await until(pane,'preview');
-    ok(doc.documentElement.lang === 'en' && doc.querySelector('[rel=canonical]').href === 'https://phcode.dev'+pages[0].path, 'page-language');
-    return { get,click,phase,pane,input,read,logs,tab,pulse,edit,paste,resizing,frame,doc,win };
+    if (action === 'picker') {
+        await until(() => ui.source.value === 'harbor,bay' && !ui.file.files.length, 'selection');
+        ui.terms(',', ' / ');
+        expect(ui.output.value === 'harbor / bay', 'preview');
+        return ui.both('harbor / bay','tide.log_replaced.txt');
+    }
+    expect(ui.source.value === 'lake,bay' && ui.output.value === 'sea,bay', 'preview');
+    await ui.both('sea,bay');
 }

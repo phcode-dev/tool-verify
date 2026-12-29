@@ -1,488 +1,295 @@
-import { until, requireThat as ok, bounds, resize } from './controls.js';
-import { visit } from './entry.js';
-import { change, inspect } from './locales.js';
+import { entry } from './entry.js';
 import { pages } from './plan.js';
+import { changeLanguage, openPage } from './locales.js';
+import { expect, pause, until, sweep } from './controls.js';
 
-export const base = '<h1>Oaks</h1><script>addEventListener("load",()=>{const n=document.querySelector("h1");console.log("Tree="+n.textContent+" "+getComputedStyle(n).color)})</script>';
-export const theme = 'h1{color:rgb(42, 68, 81)!important}';
-export const code = 'document.querySelector("h1").textContent="Birch";';
-
-export async function setup(ui) {
-    ui.click('AutoRun');
-    ui.edit('page',base);
-    ui.edit('theme','h1{color:#010203!important}');
-    ui.edit('code','// Ready');
-    ui.click('Run');
-    await ui.phase('success');
-    await until(() => ui.logs().includes('Tree=Oaks rgb(1, 2, 3)'), 'preview');
+const result = (ui, text) => expect(ui.output.value === text, 'preview');
+function use(ui, entry, from, to, after) {
+    ui.edit(ui.source, entry);
+    ui.terms(from, to);
+    result(ui, after);
 }
+const starter = 'Studio A\nStudio B\nStudio C\nGallery\nWorkshop';
 
-export async function checkFile(ui, { source, target, auto }) {
-    await setup(ui);
-    if (auto) ui.click('AutoRun');
-    const text = { page:base.replace('Oaks','Pine'), theme, code }[source];
-    const stamp = {page:'Tree=Pine',theme:'Tree=Oaks rgb(42, 68, 81)',code:'Tree=Birch'}[source];
-    const before = ui.pane();
-    ui.edit(source,text);
-    await ui.phase(auto ? 'success' : 'paused');
-    if (auto) await until(() => ui.logs().includes(stamp), 'preview');
-    const prior = ui.pane();
-    await change(ui,target);
-    const active = ui.doc.querySelector('[data-editor-file][aria-selected=true]');
-    ok(active?.dataset.editorFile === {page:'index.html',theme:'style.css',code:'script.js'}[source], 'controls');
-    ok(ui.read() === text && ui.get('AutoRun').checked === auto, 'selection');
-    ok(prior === ui.pane(), 'preview');
-    if (!auto) {
-        ok(before === ui.pane() && ui.logs().includes('Tree=Oaks rgb(1, 2, 3)') && !ui.logs().includes(stamp),'preview');
-        ui.click('Run');
+export const journeys = {
+    async starter(ui) {
+        ui.get('replaceExample').click();
+        result(ui,starter);
+        ui.once.click();
+        expect(ui.source.value === starter.replaceAll('\n',',') && ui.find.value === ',' &&
+            ui.value.value === '\n' && !ui.exact.checked, 'sync');
+        result(ui,'Studio A\nStudio B,Studio C,Gallery,Workshop');
+        ui.clear.click();
+        ui.empty();
+        expect(ui.doc.activeElement === ui.source, 'controls');
+    },
+    async punctuation(ui) {
+        for (const test of [['bbbbb','bb','!','!!b'], ['[x].[x]','[x]','$&','$&.$&'],
+            ['🚤Łódź, łódź','łódź','Port','🚤Port, Port'], ['\\n\n','\\n','!','!\n'],
+            ['a\tb\nX','\tb\n',':','a:X']]) use(ui,...test);
+        await ui.both('a:X');
+    },
+    async separators(ui) {
+        ui.pick('blue\r\nlight wind\r\nbay');
+        await until(() => ui.source.value === 'blue\nlight wind\nbay','selection');
+        ui.get('findBreak').click();
+        expect(!ui.get('findTextHint').hidden && ui.find.value === '\n','controls');
+        ui.edit(ui.value, ', ');
+        result(ui,'blue, light wind, bay');
+        ui.terms('light wind','new day');
+        ui.value.setSelectionRange(3,4);
+        ui.get('replaceBreak').click();
+        result(ui,'blue\nnew\nday\nbay');
+        await ui.saved('blue\r\nnew\r\nday\r\nbay','tide.log_replaced.txt');
+    },
+    async erase(ui) {
+        use(ui,'bbb','b','','');
+        expect(ui.copy.disabled && !ui.download.disabled,'controls');
+        await ui.saved('');
+        ui.terms('a','c');
+        expect(ui.status().includes('No matches') && ui.download.disabled,'labels');
+        ui.terms('b','b');
+        expect(ui.status().includes('unchanged') && ui.download.disabled,'labels');
+        ui.terms('', 'a');
+        result(ui,'');
+    },
+    async languages(ui) {
+        ui.pick('Port port port');
+        await until(() => ui.source.value === 'Port port port','selection');
+        ui.terms('port','pier');
+        ui.exact.click();
+        ui.once.click();
+        for (const lang of ['hi','es']) {
+            await changeLanguage(ui,lang);
+            expect(ui.source.value === 'Port port port' && ui.find.value === 'port' && ui.value.value === 'pier' &&
+                ui.exact.checked && ui.once.checked,'sync');
+            result(ui,'Port pier port');
+            await ui.both('Port pier port','tide.log_replaced.txt');
+        }
+        ui.clear.click();
+        ui.empty();
+    },
+    async race(ui) {
+        const base = ui.win.File.prototype.arrayBuffer;
+        let resume;
+        ui.win.File.prototype.arrayBuffer = async function () {
+            if (this.name === 'later.txt') await new Promise(resolve => { resume = resolve; });
+            return base.call(this);
+        };
+        for (const choice of ['edit','file','clear']) {
+            use(ui,'bay','bay','town','town');
+            resume = null;
+            ui.pick('bay bay','later.txt');
+            await until(() => resume,'selection');
+            expect(ui.download.disabled && ui.copy.disabled,'controls');
+            if (choice === 'clear') ui.clear.click();
+            else if (choice === 'file') ui.pick('new bay','new.txt');
+            else ui.edit(ui.source,'new bay');
+            resume();
+            await until(() => choice === 'clear' || ui.output.value === 'new town','sync');
+            await pause(50);
+            if (choice === 'clear') ui.empty();
+            else {
+                expect(ui.source.value === 'new bay','sync');
+                await ui.saved('new town',choice === 'file' ? 'new_replaced.txt' : undefined);
+                ui.clear.click();
+            }
+        }
+    },
+    async invalid(ui) {
+        ui.pick('dock:bay');
+        await until(() => ui.source.value === 'dock:bay','selection');
+        ui.terms(':','/');
+        for (const sample of ['', 'A\0B', new Uint8Array([194])]) {
+            ui.pick(sample, 'failed.txt');
+            await until(() => ui.status().includes(sample === '' ? 'empty' : 'UTF-8'),'recovery');
+            result(ui,'dock/bay');
+            expect(ui.source.value === 'dock:bay', 'sync');
+            await ui.saved('dock/bay','tide.log_replaced.txt');
+        }
+    },
+    async size(ui) {
+        const full = 'ø'.repeat(524288);
+        ui.pick(full);
+        await until(() => ui.source.value === full,'selection');
+        ui.pick(full + 'a');
+        expect(ui.status().includes('1 MiB') && ui.source.value === full,'recovery');
+    },
+    async answers(ui) {
+        use(ui,'Red bus, red bike','red','blue','blue bus, blue bike');
+        ui.once.click();
+        result(ui,'blue bus, red bike');
+        use(ui,'AB-12','-','','AB12');
+        for (const code of ['en','ml']) {
+            if (code === 'ml') await changeLanguage(ui,code);
+            const entries = section => [...ui.doc.querySelectorAll('.tool-' + section + ' details')];
+            const toggle = section => ui.doc.querySelector('.tool-' + section + ' .tool-accordion-toggle').click();
+            const questions = entries('faq');
+            expect(questions.length === 6 && questions.every(q => q.querySelector('summary').textContent.trim() &&
+                q.querySelector('p').textContent.trim()),'labels');
+            questions[0].querySelector('summary').click();
+            toggle('guide');
+            expect(questions.filter(q => q.open).length === 1 && entries('guide').filter(q => q.open).length === 4,'events');
+            toggle('guide');
+            toggle('faq');
+            expect(questions.every(q => q.open),'events');
+            toggle('faq');
+            expect(questions.every(q => !q.open) && entries('guide').every(q => !q.open),'events');
+        }
+    },
+    async retry(ui) {
+        use(ui,'April','April','May','May');
+        ui.clipboard(async () => { throw Error('denied'); });
+        ui.doc.execCommand = () => false;
+        ui.copy.click();
+        await until(() => ui.status().includes('blocked'), 'copy');
+        result(ui,'May');
+        const create = ui.win.URL.createObjectURL;
+        ui.win.URL.createObjectURL = () => { throw Error('blocked'); };
+        try { ui.download.click(); }
+        finally { ui.win.URL.createObjectURL = create; }
+        expect(ui.status().includes('could not start'),'recovery');
+        result(ui,'May');
+        ui.clipboard();
+        await ui.both('May');
+    },
+    async capacity(ui) {
+        ui.enter('a'.repeat(5000));
+        ui.terms('a', 'z'.repeat(900));
+        expect(ui.status().includes('too large') && ui.download.disabled && ui.copy.disabled,'recovery');
+        ui.once.click();
+        result(ui,'z'.repeat(900) + 'a'.repeat(4999));
+        const word = '🚲'.repeat(4096);
+        ui.edit(ui.source,word);
+        ui.terms(word + 'a','ok');
+        expect(ui.status().includes('shorter') && ui.download.disabled,'recovery');
+        ui.terms(word, 'ok');
+        result(ui,'ok');
+        await ui.saved('ok');
+    },
+    async drag(ui) {
+        use(ui,'Oak street','Oak','Main','Main street');
+        expect(!ui.drop(['a'],ui.doc.querySelector('h1')) && ui.drop([]),'events');
+        expect(!ui.drop(['a','b'],ui.find) && ui.status().includes('one file'),'recovery');
+        result(ui,'Main street');
+        expect(ui.source.value === 'Oak street','sync');
+    },
+    async labels(ui,checkpoint) {
+        for (const page of pages) {
+            if (page.lang !== 'en') ui = await openPage(ui.frame,page);
+            ui.get('replaceExample').click();
+            await ui.doc.fonts.ready;
+            result(ui,starter);
+            for (const size of [320,720,721,844,1280]) {
+                ui.frame.width = size;
+                ui.frame.height = size === 844 ? 390 : 800;
+                await pause(45);
+                const width = ui.doc.documentElement.clientWidth;
+                expect(width > 290 && ui.doc.documentElement.scrollWidth <= width+1,'layout');
+                for (const target of ui.doc.querySelectorAll('.replace-panel :is(button,.tool-checkbox-label,.tool-file-action)')) {
+                    if (!target.hidden) expect(Math.min(target.offsetHeight,target.offsetWidth) >= 44,'controls');
+                }
+                for (const [a,b] of [[ui.source,ui.output],[ui.find,ui.value]]) {
+                    const gap = b.getBoundingClientRect().top - a.getBoundingClientRect().top;
+                    expect(ui.win.matchMedia('(min-width: 721px)').matches ? Math.abs(gap)<1.1 : gap>30,'alignment');
+                }
+            }
+            checkpoint();
+        }
+    },
+    async bidi(ui) {
+        use(ui,'ليل نهار ليل','ليل','صباح','صباح نهار صباح');
+        await changeLanguage(ui,'ar');
+        expect(ui.doc.documentElement.dir === 'rtl', 'language');
+        await ui.both('صباح نهار صباح');
+    },
+    async snippet(ui) {
+        use(ui,'<b>A,B</b>,"C,D"',',','|','<b>A|B</b>|"C|D"');
+        expect(!ui.doc.querySelector('.replace-panel b'),'preview');
+        await ui.saved('<b>A|B</b>|"C|D"');
+    },
+    async local(ui) {
+        const before = ui.win.performance.getEntriesByType('resource').length;
+        const deny = () => { throw Error('offline'); };
+        ui.win.fetch = deny;
+        ui.win.XMLHttpRequest.prototype.send = deny;
+        ui.pick('low high');
+        await until(() => ui.source.value === 'low high','selection');
+        ui.terms('high','low');
+        result(ui,'low low');
+        await ui.both('low low','tide.log_replaced.txt');
+        expect(ui.win.performance.getEntriesByType('resource').slice(before).every(r =>
+            !['fetch','xmlhttprequest','beacon'].includes(r.initiatorType)),'events');
     }
-    await ui.phase('success');
-    await until(() => ui.logs().includes(stamp),'preview');
-}
+};
 
-async function sendClick(ui, count) {
-    ui.pane().contentWindow.postMessage('garden-demo','*');
-    await until(() => ui.logs().includes('Output=Hello! You clicked ' + count + ' time'), 'events');
-}
 
-async function garden(ui) {
-    ui.edit('page', ui.read() + '<script>addEventListener("message",e=>{' +
-        'if(e.data!=="garden-demo")return;' +
-        'document.getElementById("greet").click();' +
-        'console.log("Output="+document.getElementById("message").textContent);' +
-        'const h=document.querySelector("h1");console.log(h.textContent,getComputedStyle(h).color)' +
-        '})</script>');
-    await ui.phase('success');
-    ui.tab('Preview');
-    await sendClick(ui,1);
-    await until(() => ui.logs().includes('rgb(194, 86, 12)') && ui.logs().includes('Hello, world!'), 'css');
-}
-
-async function savedDocument({click,win}) {
-    const blobs = new Map();
-    const create = win.URL.createObjectURL;
-    const proto = win.HTMLAnchorElement.prototype;
-    const original = proto.click;
-    let result;
+// Visit only the first part of the published form. No module has started yet.
+// The last edit may intentionally leave an empty draft.
+async function immediateInput(page, filename) {
+    const response = await fetch(page.path);
+    if (!response.ok) throw Error('initial');
+    const raw = (await response.text()).split(/<main\b/i).at(1);
+    const file = /<input\b[^>]*\btype="file"[^>]*>/i.exec(raw);
+    const draft = /<textarea\b(?![^>]*\breadonly\b)[^>]*>[\s\S]*?<\/textarea>/i.exec(raw);
+    if (!draft || !file) throw Error('controls');
+    const last = token => token.index + token[0].length;
+    const fragment = raw.slice(Math.min(draft.index, file.index), Math.max(last(draft), last(file)));
+    if (/<(?:img|iframe|object|embed|link)\b|<script[^>]*\bsrc=/i.test(fragment)) throw Error('initial');
+    const target = document.createElement('iframe');
+    target.hidden = true;
+    document.body.append(target);
     try {
-        win.URL.createObjectURL = value => {
-            const key = create.call(win.URL,value);
-            blobs.set(key, value);
-            return key;
+        const d = target.contentDocument, w = target.contentWindow;
+        d.open();
+        d.write('<!doctype html><body>' + fragment);
+        const box = d.querySelector('textarea:not([readonly])');
+        const open = d.querySelector('input[type=file]');
+        const pick = name => {
+            const selection = new w.DataTransfer();
+            selection.items.add(new w.File(['Orange'], name));
+            open.files = selection.files;
+            open.dispatchEvent(new w.Event('change', { bubbles: true }));
+            if (open.files[0]?.name !== name) throw Error('selection');
         };
-        proto.click = function () {
-            if (this.download === 'index.html') result = blobs.get(this.href);
-        };
-        click('Download');
+        box.value = 'Apple';
+        for (const value of ['Pear', '']) {
+            pick(filename);
+            box.value = value;
+            box.dispatchEvent(new w.Event('input', { bubbles: true }));
+            if (open.files.length || box.value !== value) throw Error('selection');
+        }
+        pick(filename);
+        d.close();
     } finally {
-        proto.click = original;
-        win.URL.createObjectURL = create;
+        target.remove();
     }
-    ok(result, 'labels');
-    return result.text();
 }
 
-async function exportPage(ui) {
-    const { click, edit, win, pane } = ui;
-    const before = pane();
-    click('AutoRun');
-    const first = '<h1>Lake</h1>';
-    // Gecko can return an empty computed value even at load, before the first layout.
-    const last = code + 'addEventListener("load",()=>requestAnimationFrame(()=>{' +
-        'const h=document.querySelector("h1");parent.postMessage([h.textContent,getComputedStyle(h).color],"*")}));';
-    edit('page',first);
-    edit('theme',theme);
-    edit('code',last);
-    await change(ui,'de');
-    await ui.phase('paused');
-    const html = await savedDocument(ui);
-    ok(html.includes(first) && html.includes(theme) && html.includes(last), 'selection');
-    const preview = document.createElement('iframe');
-    preview.setAttribute('sandbox','allow-scripts');
-    let content;
-    function report(e) {
-        if (e.source === preview.contentWindow && e.origin === 'null') content = e.data;
-    }
-    addEventListener('message', report);
+
+
+let sample;
+export async function run(frame, item) {
+    const visit = new AbortController();
+    const deadline = setTimeout(() => visit.abort(), 30000);
     try {
-        // Cross-origin frames below the viewport can stop receiving animation
-        // frames. Keep the exported page visible while checking its first paint.
-        preview.style.cssText = 'position:fixed;top:0;left:0';
-        preview.srcdoc = html;
-        document.body.append(preview);
-        await until(() => content, 'load-timeout');
-        ok(content[0] === 'Birch' && content[1] === 'rgb(42, 68, 81)', 'css');
-    } finally {
-        preview.remove();
-        removeEventListener('message',report);
-    }
-    ok(before === pane() && !ui.get('AutoRun').checked, 'sync');
-}
-
-export async function checkTask(ui,id) {
-    const {get,phase,tab,pane,click,doc,win,frame,read,edit,resizing,logs,input,pulse} = ui;
-    const editPage = async text => {
-        edit('page',text);
-        await phase('success');
-        ok(pane().srcdoc.includes(text), 'preview');
-    };
-    if (id === 'download-document') return exportPage(ui);
-    if (id === 'switch-first') {
-        const selector = '.language-option[data-lang=es]';
-        await until(() => doc.querySelector(selector));
-        doc.querySelector(selector).click();
-        return until(() => frame.contentDocument !== doc && frame.contentDocument?.location.pathname === pages[3].path &&
-            frame.contentDocument.getElementById('htmlEditorStatus')?.dataset.state === 'success', 'navigation');
-    }
-    if (id === 'unfinished-run') {
-        ok(!get('AutoRun').checked && get('NoticeText').textContent.includes("didn't finish"));
-        await change(ui,'es');
-        await phase('paused');
-        ok(!get('AutoRun').checked);
-        click('Run');
-        return phase('success');
-    }
-    if (id === 'hold-code') {
-        await setup(ui);
-        resizing(390);
-        edit('code',code);
-        const previous = pane();
-        for (const lang of ['ar','es','en']) {
-            await change(ui,lang);
-            await phase('paused');
-            ok(pane() === previous && !get('AutoRun').checked && read() === code);
-            ok(get('Viewport').value === '390' && get('JsTab').getAttribute('aria-selected') === 'true');
+        if (item.action === 'typing') {
+            for (const route of pages) await immediateInput(route, 'draft.txt');
         }
-        click('Run');
-        return until(() => logs().includes('Tree=Birch'), 'preview');
-    }
-    if (id === 'keep-width') {
-        await editPage('<h1>Shore</h1>');
-        tab('Preview');
-        resizing(1280);
-        const live = pane();
-        await resize(ui,844);
-        await change(ui,'ar');
-        await resize(ui,320);
-        bounds(get('Viewport'),doc);
-        ok(doc.documentElement.dir === 'rtl' && get('Viewport').value === '1280');
-        ok(live === pane() && live.srcdoc.includes('Shore'));
-        return;
-    }
-    if (['intro','live-button','result-page','scroll-result'].includes(id)) {
-        const ref = pane();
-        ok(ref.getAttribute('sandbox') === 'allow-scripts allow-forms' &&
-            ref.referrerPolicy === 'no-referrer' && ref.hasAttribute('credentialless'),'layer');
-        await garden(ui);
-        if (id === 'intro') return ok(logs().includes('Button clicked 1'));
-        if (id === 'scroll-result') {
-            resizing(1280);
-            const wrap = get('PreviewCanvas');
-            await until(() => wrap.scrollWidth > wrap.clientWidth);
-            wrap.scrollLeft = 53;
-            return until(() => Math.abs(wrap.scrollLeft - 53) < 2, 'events');
-        }
-        if (id === 'live-button') tab('Code');
-        const live = pane();
-        await change(ui, id === 'result-page' ? 'fr' : 'pt-br');
-        const key = id === 'result-page' ? 'PreviewTab' : 'CodeTab';
-        ok(live === pane() && get(key).getAttribute('aria-selected') === 'true');
-        tab('Preview');
-        return sendClick(ui,2);
-    }
-    if (id === 'reload' || id === 'history') {
-        const original = '<h1>Garden</h1>';
-        await editPage(original);
-        if (id === 'reload') {
-            await until(() => localStorage.getItem('phcode.htmlEditor.draft.v1')?.includes('Garden'));
-            ui = await visit(frame,{},true);
-            ok(ui.read() === original && ui.pane().srcdoc.includes(original));
-        } else {
-            await change(ui,'ar');
-            edit('page','More',true);
-            ok(read().includes('More'));
-            pulse('z');
-            await until(() => read() === original, 'events');
-        }
-        ui.click('Reset');
-        await until(() => ui.pane()?.srcdoc.includes('Hello, world!'), 'reset');
-        if (id === 'history') await change(ui,'fr');
-        ok(!ui.get('Undo').hidden, 'reset');
-        ui.click('Undo');
-        return until(() => ui.pane()?.srcdoc.includes(original), 'reset');
-    }
-    if (id === 'on-demand') {
-        click('AutoRun');
-        const old = pane();
-        edit('page','<h1>Flowers</h1>');
-        await phase('paused');
-        ok(pane() === old && !old.srcdoc.includes('Flowers'));
-        click('Run');
-        await phase('success');
-        ok(pane().srcdoc.includes('Flowers'));
-        const next = '<h1>Jasmine</h1>';
-        edit('page', next);
-        await phase('paused');
-        const editor = input();
-        editor.focus();
-        const apple = /Mac|iPhone|iPad|iPod/.test(win.navigator.platform);
-        const shortcut = new win.KeyboardEvent('keydown', {
-            key:'Enter', code:'Enter', keyCode:13, bubbles:true, cancelable:true,
-            ctrlKey:!apple, metaKey:apple
-        });
-        ok(!editor.dispatchEvent(shortcut),'events');
-        await phase('success');
-        ok(pane().srcdoc.includes(next), 'preview');
-        ok(read() === next && editor.querySelectorAll('.cm-line').length === 1, 'selection');
-        return;
-    }
-    if (['parse','line-number','time-limit'].includes(id)) {
-        const scripts = {
-            parse:'function pick() {\n  const price = 1;',
-            'line-number':'const fruit = null;\nfruit.grow();',
-            'time-limit':'const stop = Date.now()+1900;\nwhile(Date.now()<stop) { Math.sqrt(17); }\nconsole.log("resumed");'
-        };
-        click('AutoRun');
-        edit('page','<p>Harvest</p>');
-        edit('code',scripts[id]);
-        click('Run');
-        await phase('error');
-        const location = () => doc.querySelector('.html-editor-console-location');
-        await until(() => location()?.textContent.includes('script.js:'), 'labels');
-        const address = location().textContent.trim();
-        ok(pane().srcdoc.includes('Harvest'), 'preview');
-        if (id === 'parse') return ok(/^script\.js:[23]$/.test(address), 'labels');
-        ok(address === 'script.js:2', 'labels');
-        if (id === 'time-limit') {
-            ok(logs().includes('Stopped a loop') && logs().includes('resumed'), 'events');
-            click('CssTab');
-            return ok(get('CssTab').getAttribute('aria-selected') === 'true');
-        }
-        ok(logs().includes('grow'));
-        click('HtmlTab');
-        location().click();
-        await until(() => get('JsTab').getAttribute('aria-selected') === 'true' &&
-            doc.querySelector('.cm-lineNumbers .cm-activeLineGutter')?.textContent === '2','selection');
-        return;
-    }
-    if (id === 'reveal-log') {
-        win.scrollTo(0,0);
-        click('ConsoleToggle');
-        return until(() => {
-            const area = get('Console').getBoundingClientRect();
-            return area.height > 0 && area.top < win.innerHeight && area.bottom > 0;
-        }, 'layout');
-    }
-    if (id === 'suggest') {
-        edit('page',' '.repeat(33)+'<');
-        pulse(' ');
-        await until(() => doc.querySelector('.cm-tooltip-autocomplete'), 'controls');
-        const menu = doc.querySelector('.cm-tooltip-autocomplete');
-        ok(menu.closest('[data-clarity-mask=true]'), 'layer');
-        await until(() => {
-            const panel = get('EditorShell').getBoundingClientRect();
-            const list = menu.getBoundingClientRect();
-            const option = menu.querySelector('li')?.getBoundingClientRect();
-            return option && option.height > 0 && option.bottom <= list.bottom + 1 &&
-                list.top >= panel.top - 1 && list.bottom <= Math.min(panel.bottom, win.innerHeight) + 1;
-        }, 'bounds');
-        const target = get('JsTab'), box = target.getBoundingClientRect();
-        ok(target.contains(doc.elementFromPoint(box.x+box.width/2,box.y+box.height/2)), 'layer');
-        click('JsTab');
-        ok(target.getAttribute('aria-selected') === 'true','controls');
-        return;
-    }
-    if (['download-fit','continue-editing','short-source'].includes(id)) {
-        if (id === 'download-fit') await resize(ui,320);
-        if (id === 'continue-editing') ok(!get('Handoff').getClientRects().length && !get('CommandCta').getClientRects().length,'initial');
-        await editPage('<h1>Willow</h1>');
-        if (id === 'short-source') {
-            const scroller = doc.querySelector('#htmlEditorEditorHost .cm-scroller');
-            const range = hasMore => until(() => (scroller.scrollHeight > scroller.clientHeight) === hasMore &&
-                win.getComputedStyle(scroller).overscrollBehaviorY === (hasMore ? 'contain' : 'auto'), 'events');
-            await range(false);
-            // CodeMirror renders only a viewport. Check the complete preview and export.
-            const source = Array.from({length:140},(_,i) => '<p>Cloud-' + i + '</p>').join('\n');
-            ui.paste('page',source);
-            await until(() => pane()?.srcdoc.includes(source),'preview');
-            await phase('success');
-            ok((await savedDocument(ui)).includes(source),'preview');
-            await range(true);
-            await editPage('<h1>Pine</h1>');
-            await range(false);
+        if (item.slot !== undefined) return await entry(frame, item, visit.signal, {});
+        if (item.action === 'sample') {
+            sample ??= await openPage(frame, pages[0]);
+            sample.empty();
+            await sweep(sample, item);
+            sample.clear.click();
+            sample.empty();
             return;
         }
-        if (id === 'download-fit') await change(ui,'de');
-        await until(() => get('Handoff').dataset.state === 'cta','controls');
-        for (const key of ['CommandCta','HandoffDownload']) {
-            const link = get(key);
-            ok(link.target === '_blank' && link.href === win.location.origin+'/', 'labels');
-            bounds(link,doc);
-        }
-        return;
+        sample = undefined;
+        const ui = await openPage(frame, pages[0]);
+        await journeys[item.action](ui, () => visit.signal.throwIfAborted());
+    } finally {
+        clearTimeout(deadline);
+        visit.abort();
     }
-    if (id.startsWith('bar-')) {
-        await resize(ui,{'bar-s':320,'bar-m':360,'bar-l':375}[id]);
-        ok(get('Run').hidden);
-        click('AutoRun');
-        const area = get('').getBoundingClientRect();
-        for (const key of ['Reset','Copy','Download','Run','AutoRun']) {
-            const el = get(key);
-            const box = el.getBoundingClientRect();
-            ok(box.width && box.left>=area.left && box.right <= area.right+1, 'bounds');
-        }
-        return;
-    }
-    if (id === 'small-panels') {
-        ok(win.getComputedStyle(get('CodePane')).visibility === 'visible' &&
-            win.getComputedStyle(get('PreviewPane')).visibility === 'hidden');
-        tab('Preview');
-        await until(() => win.getComputedStyle(get('PreviewPane')).visibility === 'visible' &&
-            win.getComputedStyle(get('CodePane')).visibility === 'hidden', 'controls');
-        ok(pane().srcdoc.includes('Hello, world!') && doc.documentElement.scrollWidth <= win.innerWidth,'layout');
-        return;
-    }
-    if (id === 'desktop-width' || id === 'pocket-width') {
-        const width = win.innerWidth;
-        await garden(ui);
-        const canvas = get('PreviewCanvas');
-        for (const device of [1280,768,390]) {
-            resizing(device);
-            await until(() => Math.abs(pane().getBoundingClientRect().width - device) <= 1, 'layout');
-            ok(pane().clientWidth === device && doc.documentElement.scrollWidth <= win.innerWidth,'layout');
-            if (device <= canvas.clientWidth) continue;
-            await until(() => Math.abs(canvas.scrollLeft - (device - canvas.clientWidth)/2) <= 1, 'alignment');
-            ok(Math.abs(canvas.scrollWidth - device) <= 1 && Math.abs(canvas.clientHeight - pane().clientHeight) <= 1, 'bounds');
-            if (device === 1280) {
-                canvas.scrollLeft = 41;
-                await resize(ui,width+20);
-                ok(Math.abs(canvas.scrollLeft - 41) <= 1,'events');
-                const old = pane();
-                click('AutoRun');
-                click('Run');
-                await until(() => pane() && pane() !== old, 'preview');
-                ok(Math.abs(canvas.scrollLeft - 41) <= 1,'events');
-            }
-        }
-        return;
-    }
-    if (id === 'quick-repeat') {
-        const first = pane();
-        click('AutoRun');
-        edit('page','<p>Sketch two</p>');
-        edit('code','onmessage = ({data}) => { if (data === "next-page") location.assign("about:blank") }');
-        click('Run');
-        await phase('success');
-        const active = pane();
-        ok(active !== first && active.srcdoc.includes('Sketch two'), 'preview');
-        let rollback, retried = false;
-        const watch = new win.MutationObserver(() => {
-            if (get('Status').dataset.state !== 'error' || get('Notice').hidden) return;
-            watch.disconnect();
-            rollback = pane();
-            get('Run').click();
-            retried = true;
-        });
-        watch.observe(get('Status'), { attributes:true, attributeFilter:['data-state'] });
-        try {
-            active.contentWindow.postMessage('next-page','*');
-            await until(() => retried, 'navigation');
-        } finally {
-            watch.disconnect();
-        }
-        ok(rollback === first, 'preview');
-        await phase('success');
-        const fresh = pane();
-        ok(fresh !== first && fresh.srcdoc.includes('Sketch two') && get('Notice').hidden, 'preview');
-        ok(doc.querySelectorAll('.html-editor-preview-frame.is-visible').length === 1, 'preview');
-        fresh.contentWindow.postMessage('next-page','*');
-        await phase('error');
-        ok(!get('Notice').hidden && pane() === first, 'navigation');
-        return;
-    }
-    if (id === 'stay') {
-        await editPage('<p>Staying</p>');
-        const prior = pane();
-        const restored = async () => {
-            await until(() => !get('Notice').hidden && get('NoticeText').textContent.includes('Navigation is blocked'), 'navigation');
-            ok(get('Status').dataset.state === 'error', 'navigation');
-            ok(doc.querySelectorAll('.html-editor-preview-frame.is-visible').length === 1, 'preview');
-            ok(pane() === prior && pane().srcdoc.includes('Staying'), 'preview');
-        };
-        click('AutoRun');
-        edit('code','setTimeout(()=>{ location.href="about:blank" },400)');
-        edit('page','<p>Leaving</p>');
-        click('Run');
-        // Navigation can finish between two observations of the status.
-        await restored();
-
-        // Exercise the committed preview as well. Trigger its navigation
-        // only after observing the new content and the successful render.
-        edit('code','addEventListener("message", e => { if (e.data === "leave-preview") location.href="about:blank" })');
-        click('Run');
-        await phase('success');
-        const next = pane();
-        ok(next && next !== prior && next.srcdoc.includes('<p>Leaving</p>'), 'preview');
-        ok(get('Notice').hidden, 'navigation');
-        next.contentWindow.postMessage('leave-preview','*');
-        return restored();
-    }
-    if (['inline-button','local-form','notice','restrictions','keep-focus','field'].includes(id)) {
-        click('AutoRun');
-        const form = '<form><button>Join</button></form>';
-        const start = 'addEventListener("load",()=>{';
-        const inputDemo = '<label>Song<input id="song"></label>';
-        const [html,script,stamp] = {
-            'inline-button': ['<button onclick="joinGroup()">Join</button>',
-                'function joinGroup(){console.log("Member");}'+start+'document.querySelector("button").click()})','Member'],
-            'local-form': [form,'document.forms[0].onsubmit = e=>{ e.preventDefault(); console.log("In list"); };'+
-                start+'document.querySelector("button").click()})','In list'],
-            notice: ['<p>Notice</p>','alert("Welcome back")','Welcome back'],
-            restrictions: ['<a href="https://example.invalid/">Go</a>'+form,
-                start+'fetch("https://example.invalid/").catch(()=>console.log("request-rejected"));'+
-                'console.log("window-null",window.open("https://example.invalid/")===null);'+
-                'document.querySelector("a").click();document.querySelector("button").click()})','request-rejected'],
-            'keep-focus': [inputDemo, 'document.querySelector("input").focus()',''],
-            field: [inputDemo, 'addEventListener("message",e=>{if(e.data==="note"){const f=document.querySelector("input");'+
-                'f.focus();f.value+="do";console.log("Song="+f.value)}});','']
-        }[id];
-        edit('code',script);
-        edit('page',html);
-        click('Run');
-        await phase('success');
-        if (stamp) await until(() => logs().includes(stamp),'events');
-        if (id === 'notice') ok(!get('Dialog').hidden && get('DialogMessage').textContent === stamp,'layer');
-        if (id === 'restrictions') {
-            ok(logs().includes('window-null true') && logs().includes("Links don't open") && logs().includes('Form submission is blocked'),'layer');
-        }
-        if (id === 'keep-focus') {
-            await until(() => doc.activeElement === input(),'selection');
-            edit('page','More',true);
-            ok(read() === html + 'More','selection');
-        }
-        if (id === 'field') {
-            for (const message of ['Song=do','Song=dodo']) {
-                pane().contentWindow.postMessage('note','*');
-                await until(() => logs().includes(message),'events');
-                if (message === 'Song=do') click('CssTab');
-            }
-            click('HtmlTab');
-            ok(read() === html);
-        }
-        return;
-    }
-    throw Error('initial');
-}
-
-let active;
-export async function run(frame, item) {
-    if (active) {
-        const fresh = document.createElement('iframe');
-        active.replaceWith(fresh);
-        active = fresh;
-    } else active = frame;
-    const ui = await visit(active, item);
-    if (item.source) return checkFile(ui, item);
-    if (item.language) return inspect(ui, item.language);
-    return checkTask(ui, item.id);
 }

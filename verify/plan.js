@@ -1,348 +1,398 @@
-export const slug = "html-editor";
+export const slug = "find-and-replace";
 export const pages = [
     {
-        "path": "/tools/html-editor.html",
-        "embeddedScripts": true,
-        "lang": "en"
+        "lang": "en",
+        "path": "/tools/find-and-replace.html",
+        "delays": [
+            "/assets/builder-tool-find-and-replace-C50hkbRz.js",
+            "/assets/builder-tool-find-and-replace-C50hkbRz.js",
+            "/strings/translated/pages/tools/find-and-replace/fr.json"
+        ]
     },
     {
-        "path": "/tools/fr/html-editor.html",
-        "embeddedScripts": true,
-        "lang": "fr"
+        "lang": "es",
+        "path": "/tools/es/find-and-replace.html"
     },
     {
-        "path": "/tools/de/html-editor.html",
-        "embeddedScripts": true,
-        "lang": "de"
+        "lang": "pt-br",
+        "path": "/tools/pt-br/find-and-replace.html"
     },
     {
-        "path": "/tools/es/html-editor.html",
-        "embeddedScripts": true,
-        "lang": "es"
+        "lang": "de",
+        "path": "/tools/de/find-and-replace.html"
     },
     {
-        "path": "/tools/pt-br/html-editor.html",
-        "embeddedScripts": true,
-        "lang": "pt-br"
+        "lang": "fr",
+        "path": "/tools/fr/find-and-replace.html"
     }
 ];
 export const cases = [
     {
-        "id": "live-page-es",
-        "auto": true,
-        "source": "page",
-        "target": "es"
+        "id": "r01",
+        "action": "picker",
+        "slot": 0
     },
     {
-        "id": "live-page-ar",
-        "auto": true,
-        "source": "page",
-        "target": "ar"
+        "id": "r02",
+        "action": "typing",
+        "slot": 1
     },
     {
-        "id": "live-theme-es",
-        "auto": true,
-        "source": "theme",
-        "target": "es"
+        "id": "r03",
+        "action": "counts",
+        "slot": 2
     },
     {
-        "id": "live-theme-ar",
-        "auto": true,
-        "source": "theme",
-        "target": "ar"
+        "id": "r04",
+        "action": "sample",
+        "via": "paste",
+        "exact": true,
+        "once": true,
+        "change": "symbol"
     },
     {
-        "id": "live-code-es",
-        "auto": true,
-        "source": "code",
-        "target": "es"
+        "id": "r05",
+        "action": "sample",
+        "via": "paste",
+        "exact": true,
+        "once": true,
+        "change": "delete"
     },
     {
-        "id": "live-code-ar",
-        "auto": true,
-        "source": "code",
-        "target": "ar"
+        "id": "r06",
+        "action": "sample",
+        "via": "paste",
+        "exact": true,
+        "once": true,
+        "change": "split"
     },
     {
-        "id": "button-page-es",
-        "auto": false,
-        "source": "page",
-        "target": "es"
+        "id": "r07",
+        "action": "sample",
+        "via": "paste",
+        "exact": true,
+        "once": false,
+        "change": "symbol"
     },
     {
-        "id": "button-page-ar",
-        "auto": false,
-        "source": "page",
-        "target": "ar"
+        "id": "r08",
+        "action": "sample",
+        "via": "paste",
+        "exact": true,
+        "once": false,
+        "change": "delete"
     },
     {
-        "id": "button-theme-es",
-        "auto": false,
-        "source": "theme",
-        "target": "es"
+        "id": "r09",
+        "action": "sample",
+        "via": "paste",
+        "exact": true,
+        "once": false,
+        "change": "split"
     },
     {
-        "id": "button-theme-ar",
-        "auto": false,
-        "source": "theme",
-        "target": "ar"
+        "id": "r10",
+        "action": "sample",
+        "via": "paste",
+        "exact": false,
+        "once": true,
+        "change": "symbol"
     },
     {
-        "id": "button-code-es",
-        "auto": false,
-        "source": "code",
-        "target": "es"
+        "id": "r11",
+        "action": "sample",
+        "via": "paste",
+        "exact": false,
+        "once": true,
+        "change": "delete"
     },
     {
-        "id": "button-code-ar",
-        "auto": false,
-        "source": "code",
-        "target": "ar"
+        "id": "r12",
+        "action": "sample",
+        "via": "paste",
+        "exact": false,
+        "once": true,
+        "change": "split"
     },
     {
-        "id": "switch-first"
+        "id": "r13",
+        "action": "sample",
+        "via": "paste",
+        "exact": false,
+        "once": false,
+        "change": "symbol"
     },
     {
-        "id": "hold-code"
+        "id": "r14",
+        "action": "sample",
+        "via": "paste",
+        "exact": false,
+        "once": false,
+        "change": "delete"
     },
     {
-        "id": "result-page"
+        "id": "r15",
+        "action": "sample",
+        "via": "paste",
+        "exact": false,
+        "once": false,
+        "change": "split"
     },
     {
-        "id": "download-fit"
+        "id": "r16",
+        "action": "sample",
+        "via": "file",
+        "exact": true,
+        "once": true,
+        "change": "symbol"
     },
     {
-        "id": "intro"
+        "id": "r17",
+        "action": "sample",
+        "via": "file",
+        "exact": true,
+        "once": true,
+        "change": "delete"
     },
     {
-        "id": "continue-editing"
+        "id": "r18",
+        "action": "sample",
+        "via": "file",
+        "exact": true,
+        "once": true,
+        "change": "split"
     },
     {
-        "id": "short-source"
+        "id": "r19",
+        "action": "sample",
+        "via": "file",
+        "exact": true,
+        "once": false,
+        "change": "symbol"
     },
     {
-        "id": "on-demand"
+        "id": "r20",
+        "action": "sample",
+        "via": "file",
+        "exact": true,
+        "once": false,
+        "change": "delete"
     },
     {
-        "id": "line-number"
+        "id": "r21",
+        "action": "sample",
+        "via": "file",
+        "exact": true,
+        "once": false,
+        "change": "split"
     },
     {
-        "id": "inline-button"
+        "id": "r22",
+        "action": "sample",
+        "via": "file",
+        "exact": false,
+        "once": true,
+        "change": "symbol"
     },
     {
-        "id": "restrictions"
+        "id": "r23",
+        "action": "sample",
+        "via": "file",
+        "exact": false,
+        "once": true,
+        "change": "delete"
     },
     {
-        "id": "local-form"
+        "id": "r24",
+        "action": "sample",
+        "via": "file",
+        "exact": false,
+        "once": true,
+        "change": "split"
     },
     {
-        "id": "notice"
+        "id": "r25",
+        "action": "sample",
+        "via": "file",
+        "exact": false,
+        "once": false,
+        "change": "symbol"
     },
     {
-        "id": "time-limit"
+        "id": "r26",
+        "action": "sample",
+        "via": "file",
+        "exact": false,
+        "once": false,
+        "change": "delete"
     },
     {
-        "id": "stay"
+        "id": "r27",
+        "action": "sample",
+        "via": "file",
+        "exact": false,
+        "once": false,
+        "change": "split"
     },
     {
-        "id": "quick-repeat"
+        "id": "r28",
+        "action": "sample",
+        "via": "drop",
+        "exact": true,
+        "once": true,
+        "change": "symbol"
     },
     {
-        "id": "reload"
+        "id": "r29",
+        "action": "sample",
+        "via": "drop",
+        "exact": true,
+        "once": true,
+        "change": "delete"
     },
     {
-        "id": "keep-focus"
+        "id": "r30",
+        "action": "sample",
+        "via": "drop",
+        "exact": true,
+        "once": true,
+        "change": "split"
     },
     {
-        "id": "field"
+        "id": "r31",
+        "action": "sample",
+        "via": "drop",
+        "exact": true,
+        "once": false,
+        "change": "symbol"
     },
     {
-        "id": "bar-s"
+        "id": "r32",
+        "action": "sample",
+        "via": "drop",
+        "exact": true,
+        "once": false,
+        "change": "delete"
     },
     {
-        "id": "bar-m"
+        "id": "r33",
+        "action": "sample",
+        "via": "drop",
+        "exact": true,
+        "once": false,
+        "change": "split"
     },
     {
-        "id": "bar-l"
+        "id": "r34",
+        "action": "sample",
+        "via": "drop",
+        "exact": false,
+        "once": true,
+        "change": "symbol"
     },
     {
-        "id": "reveal-log"
+        "id": "r35",
+        "action": "sample",
+        "via": "drop",
+        "exact": false,
+        "once": true,
+        "change": "delete"
     },
     {
-        "id": "parse"
+        "id": "r36",
+        "action": "sample",
+        "via": "drop",
+        "exact": false,
+        "once": true,
+        "change": "split"
     },
     {
-        "id": "unfinished-run"
+        "id": "r37",
+        "action": "sample",
+        "via": "drop",
+        "exact": false,
+        "once": false,
+        "change": "symbol"
     },
     {
-        "id": "suggest"
+        "id": "r38",
+        "action": "sample",
+        "via": "drop",
+        "exact": false,
+        "once": false,
+        "change": "delete"
     },
     {
-        "id": "small-panels"
+        "id": "r39",
+        "action": "sample",
+        "via": "drop",
+        "exact": false,
+        "once": false,
+        "change": "split"
     },
     {
-        "id": "desktop-width"
+        "id": "r40",
+        "action": "starter"
     },
     {
-        "id": "pocket-width"
+        "id": "r41",
+        "action": "punctuation"
     },
     {
-        "id": "scroll-result"
+        "id": "r42",
+        "action": "separators"
     },
     {
-        "id": "live-button"
+        "id": "r43",
+        "action": "erase"
     },
     {
-        "id": "keep-width"
+        "id": "r44",
+        "action": "languages"
     },
     {
-        "id": "history"
+        "id": "r45",
+        "action": "race"
     },
     {
-        "id": "download-document"
+        "id": "r46",
+        "action": "invalid"
     },
     {
-        "id": "draft-ar",
-        "language": "ar"
+        "id": "r47",
+        "action": "size"
     },
     {
-        "id": "draft-bg",
-        "language": "bg"
+        "id": "r48",
+        "action": "answers"
     },
     {
-        "id": "draft-cs",
-        "language": "cs"
+        "id": "r49",
+        "action": "retry"
     },
     {
-        "id": "draft-da",
-        "language": "da"
+        "id": "r50",
+        "action": "capacity"
     },
     {
-        "id": "draft-de",
-        "language": "de"
+        "id": "r51",
+        "action": "drag"
     },
     {
-        "id": "draft-el",
-        "language": "el"
+        "id": "r52",
+        "action": "labels"
     },
     {
-        "id": "draft-en-gb",
-        "language": "en-gb"
+        "id": "r53",
+        "action": "bidi"
     },
     {
-        "id": "draft-es",
-        "language": "es"
+        "id": "r54",
+        "action": "snippet"
     },
     {
-        "id": "draft-fa-ir",
-        "language": "fa-ir"
-    },
-    {
-        "id": "draft-fi",
-        "language": "fi"
-    },
-    {
-        "id": "draft-fr",
-        "language": "fr"
-    },
-    {
-        "id": "draft-gl",
-        "language": "gl"
-    },
-    {
-        "id": "draft-hi",
-        "language": "hi"
-    },
-    {
-        "id": "draft-hr",
-        "language": "hr"
-    },
-    {
-        "id": "draft-hu",
-        "language": "hu"
-    },
-    {
-        "id": "draft-id",
-        "language": "id"
-    },
-    {
-        "id": "draft-it",
-        "language": "it"
-    },
-    {
-        "id": "draft-ja",
-        "language": "ja"
-    },
-    {
-        "id": "draft-ko",
-        "language": "ko"
-    },
-    {
-        "id": "draft-lv",
-        "language": "lv"
-    },
-    {
-        "id": "draft-ml",
-        "language": "ml"
-    },
-    {
-        "id": "draft-nb",
-        "language": "nb"
-    },
-    {
-        "id": "draft-nl",
-        "language": "nl"
-    },
-    {
-        "id": "draft-pl",
-        "language": "pl"
-    },
-    {
-        "id": "draft-pt-br",
-        "language": "pt-br"
-    },
-    {
-        "id": "draft-pt-pt",
-        "language": "pt-pt"
-    },
-    {
-        "id": "draft-ro",
-        "language": "ro"
-    },
-    {
-        "id": "draft-ru",
-        "language": "ru"
-    },
-    {
-        "id": "draft-sk",
-        "language": "sk"
-    },
-    {
-        "id": "draft-sr",
-        "language": "sr"
-    },
-    {
-        "id": "draft-sv",
-        "language": "sv"
-    },
-    {
-        "id": "draft-tr",
-        "language": "tr"
-    },
-    {
-        "id": "draft-uk",
-        "language": "uk"
-    },
-    {
-        "id": "draft-ur",
-        "language": "ur"
-    },
-    {
-        "id": "draft-zh-cn",
-        "language": "zh-cn"
-    },
-    {
-        "id": "draft-zh-tw",
-        "language": "zh-tw"
+        "id": "r55",
+        "action": "local"
     }
 ];
+export const bundles = "/strings/translated/pages/tools/find-and-replace/";

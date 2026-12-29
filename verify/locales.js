@@ -1,45 +1,48 @@
-import { slug } from './plan.js';
-import { bounds, resize, requireThat, until } from './controls.js';
+import { bundles } from './plan.js';
+import { controls, expect, until } from './controls.js';
 
-export async function change(ui, code) {
-    const root = ui.doc.documentElement;
-    const item = '.language-option[data-lang="' + code + '"]';
-    await until(() => ui.doc.querySelector(item), 'language-menu');
-    ui.doc.querySelector(item).click();
-    const r = await fetch('/strings/translated/pages/tools/'+slug+'/'+code+'.json');
-    requireThat(r.ok, 'translation');
-    const { strings, dir } = await r.json();
-    const title = ui.doc.querySelector('main h1');
-    await until(() => root.lang.toLowerCase() === code && root.dir === dir &&
-        title.textContent.trim() === strings[title.dataset.i18n], 'active-language');
-    requireThat(ui.frame.contentDocument === ui.doc, 'navigation');
-    return strings;
+const option = (doc, code) => doc.querySelector('button.language-option[data-lang="' + code + '"]');
+const heading = doc => doc.querySelector('main h1').textContent.trim();
+
+export async function translated(ui, code) {
+    const { win, doc } = ui;
+    const response = await fetch(bundles + code + '.json');
+    expect(response.ok, 'translation');
+    const { lang, dir, strings } = await response.json();
+    expect(lang.toLowerCase() === code && strings.TOOL_FIND_AND_REPLACE, 'translation');
+    await until(() => doc.documentElement.lang.toLowerCase() === code &&
+        option(doc, code)?.classList.contains('active') && heading(doc) === strings.TOOL_FIND_AND_REPLACE, 'language');
+    expect(win.document === doc && doc.documentElement.dir === dir, 'language');
+    ui.words = strings;
 }
 
-export async function inspect(ui, code) {
-    const { get,click,edit,phase,pane,read,doc } = ui;
-    const original = pane(), title = '<h1>Ginkgo</h1>';
-    click('AutoRun');
-    edit('page', title);
-    await phase('paused');
-    const tr = await change(ui, code);
-    requireThat(get('Run').textContent.trim() === tr.REACT_PLAYGROUND_RUN, 'labels');
-    const q = doc.querySelector('.tool-faq [data-i18n="TOOL_HTML_EDITOR_FAQ_FILE_Q"]');
-    requireThat(q?.textContent.trim() === tr.TOOL_HTML_EDITOR_FAQ_FILE_Q, 'translation');
-    requireThat(get('Download').getAttribute('aria-label') === tr.HTML_EDITOR_DOWNLOAD, 'labels');
-    for (const width of [320,768,1101,1280]) {
-        await resize(ui, width);
-        for (const key of ['Run','Download','Reset','Copy']) bounds(get(key),doc);
-        if (width === 320) {
-            click('ConsoleTab');
-            await until(() => get('Console').getClientRects().length, 'controls');
-            bounds(get('ConsoleClose'),doc);
-            click('ConsoleClose');
-            requireThat(get('CodeTab').getAttribute('aria-selected') === 'true','controls');
-        }
-    }
-    requireThat(!get('AutoRun').checked && pane() === original && read() === title, 'selection');
-    click('Run');
-    await phase('success');
-    await until(() => pane().srcdoc.includes(title), 'preview');
+export async function openPage(frame, page) {
+    localStorage.removeItem('phcode-language');
+    frame.width = 390;
+    frame.height = 844;
+    const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
+    frame.src = page.path;
+    await loaded;
+    const ui = controls(frame);
+    const { doc, win } = ui;
+    expect(win.location.pathname === page.path && doc.title &&
+        doc.title === doc.querySelector('meta[property="og:title"]').content &&
+        doc.querySelector('link[rel="canonical"]').href.endsWith(page.path), 'navigation');
+    await translated(ui, page.lang);
+    ui.empty();
+    ui.masks();
+    return ui;
+}
+
+export async function changeLanguage(ui, code) {
+    const { win, doc } = ui;
+    const path = win.location.pathname;
+    const toggle = [...doc.querySelectorAll('button.language-selector-btn')].find(el => el.getClientRects().length);
+    expect(toggle, 'controls');
+    toggle.click();
+    const target = doc.querySelector('.language-selector.open button.language-option[data-lang="' + code + '"]');
+    expect(target && target.getClientRects().length, 'language');
+    target.click();
+    await translated(ui, code);
+    expect(win.document === doc && win.location.pathname === path, 'navigation');
 }
