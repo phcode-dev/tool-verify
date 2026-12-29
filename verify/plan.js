@@ -1,10 +1,19 @@
-export const slug = "pdf-to-png";
+export const slug = "pdf-to-jpg";
 export const pages = [
     {
         "lang": "en",
-        "path": "/tools/pdf-to-png.html",
+        "path": "/tools/pdf-to-jpg.html",
+        "workerImports": {
+            "/assets/pdf-raster-encode-worker-B9WBmhv8.js": [
+                "/assets/encode-Bzg3-iJR.js",
+                "/assets/canvas-png-pixels-BAGr2tGD.js"
+            ]
+        },
         "workers": [
-            "/assets/pdf.worker.min-B5Yc7dP4.mjs"
+            "/assets/pdf.worker.min-B5Yc7dP4.mjs",
+            "/assets/pdf-raster-encode-worker-B9WBmhv8.js",
+            "/assets/encode-Bzg3-iJR.js",
+            "/assets/canvas-png-pixels-BAGr2tGD.js"
         ],
         "delays": [
             {
@@ -15,30 +24,42 @@ export const pages = [
     },
     {
         "lang": "de",
-        "path": "/tools/de/pdf-to-png.html",
+        "path": "/tools/de/pdf-to-jpg.html",
         "workers": [
-            "/assets/pdf.worker.min-B5Yc7dP4.mjs"
+            "/assets/pdf.worker.min-B5Yc7dP4.mjs",
+            "/assets/pdf-raster-encode-worker-B9WBmhv8.js",
+            "/assets/encode-Bzg3-iJR.js",
+            "/assets/canvas-png-pixels-BAGr2tGD.js"
         ]
     },
     {
         "lang": "es",
-        "path": "/tools/es/pdf-to-png.html",
+        "path": "/tools/es/pdf-to-jpg.html",
         "workers": [
-            "/assets/pdf.worker.min-B5Yc7dP4.mjs"
+            "/assets/pdf.worker.min-B5Yc7dP4.mjs",
+            "/assets/pdf-raster-encode-worker-B9WBmhv8.js",
+            "/assets/encode-Bzg3-iJR.js",
+            "/assets/canvas-png-pixels-BAGr2tGD.js"
         ]
     },
     {
         "lang": "pt-br",
-        "path": "/tools/pt-br/pdf-to-png.html",
+        "path": "/tools/pt-br/pdf-to-jpg.html",
         "workers": [
-            "/assets/pdf.worker.min-B5Yc7dP4.mjs"
+            "/assets/pdf.worker.min-B5Yc7dP4.mjs",
+            "/assets/pdf-raster-encode-worker-B9WBmhv8.js",
+            "/assets/encode-Bzg3-iJR.js",
+            "/assets/canvas-png-pixels-BAGr2tGD.js"
         ]
     },
     {
         "lang": "fr",
-        "path": "/tools/fr/pdf-to-png.html",
+        "path": "/tools/fr/pdf-to-jpg.html",
         "workers": [
-            "/assets/pdf.worker.min-B5Yc7dP4.mjs"
+            "/assets/pdf.worker.min-B5Yc7dP4.mjs",
+            "/assets/pdf-raster-encode-worker-B9WBmhv8.js",
+            "/assets/encode-Bzg3-iJR.js",
+            "/assets/canvas-png-pixels-BAGr2tGD.js"
         ]
     }
 ];
@@ -128,10 +149,22 @@ export const cases = [
         "id": "typing"
     },
     {
+        "id": "detail"
+    },
+    {
+        "id": "paper"
+    },
+    {
+        "id": "encoder"
+    },
+    {
         "id": "retain"
     },
     {
         "id": "again"
+    },
+    {
+        "id": "tiny"
     },
     {
         "id": "print-72-first",
