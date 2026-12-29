@@ -340,13 +340,36 @@ export async function run(frame,item) {
         return;
     }
     if(task==='leaving'||task==='next'){
-        const time=task==='leaving'?360:975;
-        await run("setTimeout(()=>location.assign('about:blank'),"+time+");"+tea);
+        // A timer can fire before the driver observes the first commit.
+        // Trigger the navigation from the committed preview's own code.
+        await run("window.addEventListener('message',e=>{if(e.data==='leave')location.assign('about:blank')});"+tea);
+        const active=screen();
+        check(active&&active!==visibleAtStart,'preview');
+        const leave=()=>active.contentWindow.postMessage('leave','*');
         if(task==='leaving'){
-            await wait('error');check(screen()===visibleAtStart&&issue().includes('navigation is blocked'),'recovery');
+            leave();
+            await wait('error');
+            check(screen()===visibleAtStart&&issue().includes('navigation is blocked'),'recovery');
         }else{
-            await run("import {lazy} from 'react';export default lazy(()=>new Promise(resolve=>setTimeout(()=>resolve({default:()=>{console.log('Landing');return <main>Ok</main>}}),1550)))");
-            check(log().includes('Landing')&&el('ProblemCount').textContent==='0'&&!!el('Problems').querySelector('.react-playground-empty-log'),'recovery');
+            // Verify the overlap, then let the actual lazy component finish.
+            let pending;
+            const staged=event=>{
+                const other=doc.querySelector('.react-playground-preview-frame.is-staging');
+                if(event.data==='waiting'&&other?.contentWindow===event.source)pending=other;
+            };
+            win.addEventListener('message',staged);
+            try{
+                await edit("import {lazy} from 'react';export default lazy(()=>new Promise(resolve=>{window.addEventListener('message',e=>{if(e.data==='land')resolve({default:()=>{console.log('Landing');return <main>Ok</main>}})});parent.postMessage('waiting','*')}))");
+                await until(()=>!el('Run').disabled);
+                click(el('Run'));
+                await until(()=>pending,'preview');
+                check(active===screen()&&pending!==active,'preview');
+                leave();
+                await until(()=>!screen()&&issue().includes('navigation is blocked'),'recovery');
+                pending.contentWindow.postMessage('land','*');
+                await wait('success');
+                check(screen()===pending&&log().includes('Landing')&&el('ProblemCount').textContent==='0'&&!!el('Problems').querySelector('.react-playground-empty-log'),'recovery');
+            }finally{win.removeEventListener('message',staged);}
         }
         return;
     }
