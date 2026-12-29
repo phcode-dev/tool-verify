@@ -46,77 +46,65 @@ async function cancelLoad(app) {
 }
 const widths=async bytes=>(await readPdf(bytes)).boxes.map(a=>a[0]);
 
-export async function run(frame,item){
-    const {id,quality}=item;
-    const initial=id==='opening';
-    const app=await start(frame, initial ? {early:async current=>{
-        await held(1);
-        try {
-            requireThat(current.get('Example').disabled && current.get('Choose').disabled,'initial');
-        } finally {await release(1);}
-    }} : {});
-    const {get,click,ready,select,set,doc}=app;
-    if(id==='search-card'){
-        const blocks=[...doc.querySelectorAll('script[type="application/ld+json"]')].flatMap(el=>{
-            const data=JSON.parse(el.textContent);
-            return data['@graph'] || data;
-        });
-        requireThat(blocks.some(b=>b['@type']==='WebPage') && doc.title.length<=70,'labels');
-        return;
-    }
-    if(id==='recover') {
-        select([['plain.pdf',sheets([317])]]);
-        await until(()=>visible(get('FileName')) && get('FileName').textContent==='plain.pdf' && !get('Choose').disabled);
-        requireThat(get('Submit').disabled,'controls');
-        noDownload(app);
-        select([['broken.pdf',new Blob(['not-a-document'])]]);
-        await until(()=>visible(get('Feedback')),'recovery');
-        noDownload(app);
-    }
+export async function run(frame,item) {
+    const {id, count=2, swap=false}=item;
+    const app=await start(frame);
+    const {click,get,select,ready}=app;
+    const rows=()=>Array.from(get('List').children);
+    const names=()=>rows().map(el=>el.querySelector('.merge-file-name').textContent);
+    const sample=id==='sample'||id==='cancel';
     if(id==='cancel')await cancelLoad(app);
-    const synthetic=['opening','pixels','privacy','keep','recover','phone'].includes(id);
-    const name=synthetic?'Orchard':'Sample photo';
-    const file=synthetic?await photoSheet():null;
-    if(file)select([[name+'.pdf',file]]);
-    else click('Example');
-    await ready();
-    if(id==='thumb'){
-        await until(()=>visible(get('Preview').querySelector('canvas')),'preview');
-        const canvas=get('Preview').querySelector('canvas');
-        requireThat(canvas.width>1 && canvas.height>1,'preview');
-        click('Clear');
-        await until(()=>!visible(canvas) && visible(get('Example')),'reset');
+    if(sample){
+        click('Example');
+        const bytes=await save(app,'merged.pdf');
+        equal((await readPdf(bytes)).boxes,[[612,792,0],[792,612,0],[612,792,0]]);
+        requireThat(visible(get('ExampleLabel')) && !visible(get('Handoff')),'labels');
+        select([['Garden.pdf',sheets([273])]]);
+        await until(()=>!get('Choose').disabled);
+        equal(names(),['Garden.pdf'],'reset');
+        noDownload(app);
         return;
     }
-    if(!synthetic)requireThat(visible(get('ExampleLabel')),'labels');
-    if(quality)set('Quality',quality);
-    else if(id==='keep'||id==='pixels')set('Quality','43');
-    if(quality)requireThat(get('Quality').value===quality,'controls');
-    const target=name+'-compressed.pdf';
-    click('Submit');
-    await until(()=>visible(get('Download'))||(!get('Submit').hidden && /did not get smaller/.test(get('Status').textContent)));
-    if(!visible(get('Download'))){
-        requireThat(quality==='90','preview');
-        noDownload(app);
-        set('Quality','60');
+    const inputs=Array.from({length:Number(count)},(_,i)=>['Row-'+(i+1)+'.pdf',sheets([220+8*i,221+8*i])]);
+    const order=inputs.map((_,i)=>i);
+    select(inputs,id==='from-folder');
+    await ready();
+    equal(names(),inputs.map(pair=>pair[0]),'selection');
+    if(id==='bad-file'){
+        select([['Empty.pdf',new Blob(['bad input'])]]);
+        await until(()=>visible(get('Feedback')) && !get('Choose').disabled,'recovery');
+        equal(names(),inputs.map(pair=>pair[0]),'recovery');
+    }
+    if(id==='interrupt'){
         click('Submit');
-    }
-    const result=await app.output(target);
-    const {boxes,images}=await readPdf(result);
-    equal(boxes,file?[[272,360,0]]:[[600,800,0]]);
-    requireThat(result.length<(file?.size||item.sampleBytes) && images.length>0,'preview');
-    if(id==='pixels')requireThat(images.some(([w,h])=>w>1 && h>1 && w<720 && h<480),'preview');
-    if(id==='keep')await retained(app,target,()=>[get('Quality').value,get('FileName').textContent]);
-    if(id==='phone')await fit(app);
-    if(id==='recompute'){
-        set('Quality','38');
+        click('Stop');
+        await ready();
         noDownload(app);
-        await save(app,target);
+        equal(names(),inputs.map(pair=>pair[0]),'recovery');
     }
-    if(id==='privacy'){
-        requireThat(get('FileName').textContent==='Orchard.pdf' && get('FileName').closest('[data-clarity-mask]'),'labels');
-        click('Clear');noDownload(app);
-        await until(()=>!visible(get('FileName')),'reset');
+    if(id==='from-folder'){
+        const row=rows()[0];
+        const key=k=>row.dispatchEvent(new app.win.KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true}));
+        row.focus();
+        for (const k of ['Enter','End','Escape']) key(k);
+        equal(names(),inputs.map(pair=>pair[0]),'reset');
+        for(const k of ['Enter','End','Enter'])key(k);
+        order.push(order.shift());
+    }else if(swap||['keep','arrange','phone'].includes(id)){
+        click(rows()[1].querySelector('[data-action="up"]'));
+        order.splice(0,2,1,0);
     }
-    if(!file)requireThat(!visible(get('Handoff')),'controls');
+    equal(names(),order.map(i=>inputs[i][0]),'controls');
+    const bytes=await save(app,'merged.pdf');
+    equal(await widths(bytes),order.flatMap(i=>[220+i*8,221+i*8]));
+    if(id==='keep')await retained(app,'merged.pdf',names);
+    if(id==='phone')await fit(app);
+    if(id==='privacy')requireThat(get('List').hasAttribute('data-clarity-mask'),'labels');
+    if(id==='arrange'){
+        click(rows()[1].querySelector('[data-action="remove"]'));
+        noDownload(app);
+        requireThat(rows().length===1 && get('Submit').disabled,'reset');
+        click('Clear');
+        requireThat(!rows().length,'reset');
+    }
 }

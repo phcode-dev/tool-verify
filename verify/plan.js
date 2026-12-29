@@ -1,130 +1,116 @@
-export const slug = "compress-pdf";
+export const slug = "merge-pdf";
 export const pages = [
     {
         "lang": "en",
-        "path": "/tools/compress-pdf.html",
+        "path": "/tools/merge-pdf.html",
         "workerImports": {
-            "/assets/compress-pdf-worker-wnrCpPhy.js": [
-                "/assets/png-pdf-contract-CLZUbE8D.js",
-                "/assets/index-xtsIO0n1.js",
-                "/assets/compress-pdf-software-DmIMDLtp.js"
+            "/assets/merge-pdf-worker-DmxK87AS.js": [
+                "/assets/index-xtsIO0n1.js"
             ]
         },
         "workers": [
-            "/assets/compress-pdf-worker-wnrCpPhy.js",
-            "/assets/pdf.worker.min-B5Yc7dP4.mjs",
-            "/assets/png-pdf-contract-CLZUbE8D.js",
-            "/assets/index-xtsIO0n1.js",
-            "/assets/compress-pdf-software-DmIMDLtp.js"
+            "/assets/merge-pdf-worker-DmxK87AS.js",
+            "/assets/index-xtsIO0n1.js"
         ],
         "delays": [
-            "/assets/samples/compress-pdf-example.pdf",
-            "/assets/tool-compress-pdf-CEhnXO4x.js"
+            "/assets/samples/merge-pdf-brief.pdf"
         ]
     },
     {
         "lang": "es",
-        "path": "/tools/es/compress-pdf.html",
+        "path": "/tools/es/merge-pdf.html",
         "workers": [
-            "/assets/compress-pdf-worker-wnrCpPhy.js",
-            "/assets/pdf.worker.min-B5Yc7dP4.mjs",
-            "/assets/png-pdf-contract-CLZUbE8D.js",
-            "/assets/index-xtsIO0n1.js",
-            "/assets/compress-pdf-software-DmIMDLtp.js"
+            "/assets/merge-pdf-worker-DmxK87AS.js",
+            "/assets/index-xtsIO0n1.js"
         ]
     },
     {
         "lang": "pt-br",
-        "path": "/tools/pt-br/compress-pdf.html",
+        "path": "/tools/pt-br/merge-pdf.html",
         "workers": [
-            "/assets/compress-pdf-worker-wnrCpPhy.js",
-            "/assets/pdf.worker.min-B5Yc7dP4.mjs",
-            "/assets/png-pdf-contract-CLZUbE8D.js",
-            "/assets/index-xtsIO0n1.js",
-            "/assets/compress-pdf-software-DmIMDLtp.js"
+            "/assets/merge-pdf-worker-DmxK87AS.js",
+            "/assets/index-xtsIO0n1.js"
         ]
     },
     {
         "lang": "de",
-        "path": "/tools/de/compress-pdf.html",
+        "path": "/tools/de/merge-pdf.html",
         "workers": [
-            "/assets/compress-pdf-worker-wnrCpPhy.js",
-            "/assets/pdf.worker.min-B5Yc7dP4.mjs",
-            "/assets/png-pdf-contract-CLZUbE8D.js",
-            "/assets/index-xtsIO0n1.js",
-            "/assets/compress-pdf-software-DmIMDLtp.js"
+            "/assets/merge-pdf-worker-DmxK87AS.js",
+            "/assets/index-xtsIO0n1.js"
         ]
     },
     {
         "lang": "fr",
-        "path": "/tools/fr/compress-pdf.html",
+        "path": "/tools/fr/merge-pdf.html",
         "workers": [
-            "/assets/compress-pdf-worker-wnrCpPhy.js",
-            "/assets/pdf.worker.min-B5Yc7dP4.mjs",
-            "/assets/png-pdf-contract-CLZUbE8D.js",
-            "/assets/index-xtsIO0n1.js",
-            "/assets/compress-pdf-software-DmIMDLtp.js"
+            "/assets/merge-pdf-worker-DmxK87AS.js",
+            "/assets/index-xtsIO0n1.js"
+        ]
+    },
+    {
+        "lang": "it",
+        "path": "/tools/it/merge-pdf.html",
+        "workers": [
+            "/assets/merge-pdf-worker-DmxK87AS.js",
+            "/assets/index-xtsIO0n1.js"
+        ]
+    },
+    {
+        "lang": "ja",
+        "path": "/tools/ja/merge-pdf.html",
+        "workers": [
+            "/assets/merge-pdf-worker-DmxK87AS.js",
+            "/assets/index-xtsIO0n1.js"
         ]
     }
 ];
 export const cases = [
     {
-        "id": "opening",
-        "sampleBytes": 232409
+        "id": "cancel"
     },
     {
-        "id": "cancel",
-        "sampleBytes": 232409
+        "id": "arrange"
     },
     {
-        "id": "sample",
-        "sampleBytes": 232409
+        "id": "sample"
     },
     {
-        "id": "thumb",
-        "sampleBytes": 232409
+        "id": "bad-file"
     },
     {
-        "id": "privacy",
-        "sampleBytes": 232409
+        "id": "privacy"
     },
     {
-        "id": "recover",
-        "sampleBytes": 232409
+        "id": "phone"
     },
     {
-        "id": "recompute",
-        "sampleBytes": 232409
+        "id": "from-folder"
     },
     {
-        "id": "pixels",
-        "sampleBytes": 232409
+        "id": "interrupt"
     },
     {
-        "id": "phone",
-        "sampleBytes": 232409
+        "id": "keep"
     },
     {
-        "id": "search-card",
-        "sampleBytes": 232409
+        "id": "choose-2-initial",
+        "count": 2,
+        "swap": false
     },
     {
-        "id": "keep",
-        "sampleBytes": 232409
+        "id": "choose-2-swap",
+        "count": 2,
+        "swap": true
     },
     {
-        "id": "choose-30",
-        "quality": "30",
-        "sampleBytes": 232409
+        "id": "choose-3-initial",
+        "count": 3,
+        "swap": false
     },
     {
-        "id": "choose-60",
-        "quality": "60",
-        "sampleBytes": 232409
-    },
-    {
-        "id": "choose-90",
-        "quality": "90",
-        "sampleBytes": 232409
+        "id": "choose-3-swap",
+        "count": 3,
+        "swap": true
     }
 ];
