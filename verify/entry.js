@@ -39,7 +39,7 @@ export async function start(frame, options={}) {
     function select(files){
         const input=get('File'),drag=new win.DataTransfer();
         for(const [filename,body] of files){
-            drag.items.add(new win.File([body],filename,{type:'text/css'}));
+            drag.items.add(new win.File([body],filename,{type:'text/javascript'}));
         }
         input.files=drag.files;
         input.dispatchEvent(new win.Event('change',{bubbles:true}));

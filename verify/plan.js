@@ -1,66 +1,53 @@
-export const slug = "css-formatter";
+export const slug = "javascript-formatter";
 export const pages = [
     {
         "lang": "en",
-        "path": "/tools/css-formatter.html",
+        "path": "/tools/javascript-formatter.html",
         "workers": [
-            "/assets/css-formatter-worker-B8uwmYR-.js"
+            "/assets/javascript-formatter-worker-Bo04WPBK.js"
         ],
         "delays": [
             {
-                "missing": "/assets/analytics-2VLnNBXP.js"
-            },
-            "/assets/analytics-2VLnNBXP.js",
-            "/assets/builder-tool-css-formatter-BPNoslvb.js",
-            "/assets/builder-tool-css-formatter-BPNoslvb.js",
-            "/assets/markdown-code-editor-Duo6RoTM.js",
-            "/assets/markdown-code-editor-Duo6RoTM.js",
-            {
                 "missing": "/assets/markdown-code-editor-Duo6RoTM.js"
             },
-            "/assets/builder-tool-css-formatter-BPNoslvb.js",
-            "/assets/builder-tool-css-formatter-BPNoslvb.js",
-            "/assets/builder-tool-css-formatter-BPNoslvb.js",
-            "/assets/builder-tool-css-formatter-BPNoslvb.js",
-            "/strings/translated/pages/tools/css-formatter/fr.json"
-        ]
-    },
-    {
-        "lang": "es",
-        "path": "/tools/es/css-formatter.html",
-        "workers": [
-            "/assets/css-formatter-worker-B8uwmYR-.js"
-        ]
-    },
-    {
-        "lang": "pt-br",
-        "path": "/tools/pt-br/css-formatter.html",
-        "workers": [
-            "/assets/css-formatter-worker-B8uwmYR-.js"
+            "/assets/builder-tool-javascript-formatter-eId5gtCs.js",
+            "/assets/builder-tool-javascript-formatter-eId5gtCs.js",
+            "/assets/builder-tool-javascript-formatter-eId5gtCs.js",
+            "/assets/builder-tool-javascript-formatter-eId5gtCs.js",
+            "/strings/translated/pages/tools/javascript-formatter/de.json",
+            "/strings/translated/pages/tools/javascript-formatter/fr.json"
         ]
     },
     {
         "lang": "de",
-        "path": "/tools/de/css-formatter.html",
+        "path": "/tools/de/javascript-formatter.html",
         "workers": [
-            "/assets/css-formatter-worker-B8uwmYR-.js"
+            "/assets/javascript-formatter-worker-Bo04WPBK.js"
+        ]
+    },
+    {
+        "lang": "es",
+        "path": "/tools/es/javascript-formatter.html",
+        "workers": [
+            "/assets/javascript-formatter-worker-Bo04WPBK.js"
         ]
     },
     {
         "lang": "fr",
-        "path": "/tools/fr/css-formatter.html",
+        "path": "/tools/fr/javascript-formatter.html",
         "workers": [
-            "/assets/css-formatter-worker-B8uwmYR-.js"
+            "/assets/javascript-formatter-worker-Bo04WPBK.js"
+        ]
+    },
+    {
+        "lang": "pt-br",
+        "path": "/tools/pt-br/javascript-formatter.html",
+        "workers": [
+            "/assets/javascript-formatter-worker-Bo04WPBK.js"
         ]
     }
 ];
 export const cases = [
-    {
-        "id": "optional-no"
-    },
-    {
-        "id": "optional-wait"
-    },
     {
         "id": "plain"
     },
@@ -74,19 +61,28 @@ export const cases = [
         "id": "controls"
     },
     {
+        "id": "menu"
+    },
+    {
         "id": "guide"
     },
     {
         "id": "demo"
     },
     {
+        "id": "style"
+    },
+    {
         "id": "retain"
     },
     {
-        "id": "before"
+        "id": "active"
     },
     {
-        "id": "style"
+        "id": "localize"
+    },
+    {
+        "id": "dismiss"
     },
     {
         "id": "late"
@@ -95,7 +91,16 @@ export const cases = [
         "id": "reject"
     },
     {
+        "id": "recopy"
+    },
+    {
         "id": "discard"
+    },
+    {
+        "id": "before"
+    },
+    {
+        "id": "try-edit"
     },
     {
         "id": "manual"
@@ -110,16 +115,22 @@ export const cases = [
         "id": "local"
     },
     {
-        "id": "dismiss"
+        "id": "behind"
     },
     {
-        "id": "newest"
+        "id": "rotate"
     },
     {
         "id": "tap"
     },
     {
-        "id": "rotate"
+        "id": "wide"
+    },
+    {
+        "id": "names"
+    },
+    {
+        "id": "lines"
     },
     {
         "id": "signature"
@@ -128,49 +139,64 @@ export const cases = [
         "id": "encoding"
     },
     {
+        "id": "blank"
+    },
+    {
+        "id": "space"
+    },
+    {
         "id": "large"
-    },
-    {
-        "id": "import"
-    },
-    {
-        "id": "names"
-    },
-    {
-        "id": "dense"
-    },
-    {
-        "id": "learn"
-    },
-    {
-        "id": "twice"
-    },
-    {
-        "id": "editor"
-    },
-    {
-        "id": "restyle"
-    },
-    {
-        "id": "wide"
-    },
-    {
-        "id": "correct"
-    },
-    {
-        "id": "fallback"
-    },
-    {
-        "id": "reference"
-    },
-    {
-        "id": "optional-yes"
     },
     {
         "id": "boundary"
     },
     {
-        "id": "file-indent"
+        "id": "correct"
+    },
+    {
+        "id": "label"
+    },
+    {
+        "id": "json"
+    },
+    {
+        "id": "html"
+    },
+    {
+        "id": "template"
+    },
+    {
+        "id": "inert"
+    },
+    {
+        "id": "repeat"
+    },
+    {
+        "id": "notes"
+    },
+    {
+        "id": "invisible"
+    },
+    {
+        "id": "chain"
+    },
+    {
+        "id": "executable"
+    },
+    {
+        "id": "unicode"
+    },
+    {
+        "id": "edit-file"
+    },
+    {
+        "id": "editor"
+    },
+    {
+        "id": "old-error"
+    },
+    {
+        "id": "old-output"
     },
     {
         "id": "locale-ar",
@@ -321,423 +347,423 @@ export const cases = [
         "lang": "zh-tw"
     },
     {
-        "id": "input-2-rule-download",
+        "id": "input-2-function-copy",
         "source": "input",
         "indent": "2",
-        "syntax": "rule",
-        "export": "download"
+        "syntax": "function",
+        "export": "copy"
     },
     {
-        "id": "input-2-rule-copy",
+        "id": "input-2-function-download",
         "source": "input",
         "indent": "2",
-        "syntax": "rule",
-        "export": "copy"
+        "syntax": "function",
+        "export": "download"
     },
     {
-        "id": "input-2-screen-download",
+        "id": "input-2-object-copy",
         "source": "input",
         "indent": "2",
-        "syntax": "screen",
-        "export": "download"
+        "syntax": "object",
+        "export": "copy"
     },
     {
-        "id": "input-2-screen-copy",
+        "id": "input-2-object-download",
         "source": "input",
         "indent": "2",
-        "syntax": "screen",
-        "export": "copy"
+        "syntax": "object",
+        "export": "download"
     },
     {
-        "id": "input-2-custom-download",
+        "id": "input-2-jsx-copy",
         "source": "input",
         "indent": "2",
-        "syntax": "custom",
-        "export": "download"
+        "syntax": "jsx",
+        "export": "copy"
     },
     {
-        "id": "input-2-custom-copy",
+        "id": "input-2-jsx-download",
         "source": "input",
         "indent": "2",
-        "syntax": "custom",
-        "export": "copy"
+        "syntax": "jsx",
+        "export": "download"
     },
     {
-        "id": "input-2-path-download",
+        "id": "input-2-module-copy",
         "source": "input",
         "indent": "2",
-        "syntax": "path",
-        "export": "download"
+        "syntax": "module",
+        "export": "copy"
     },
     {
-        "id": "input-2-path-copy",
+        "id": "input-2-module-download",
         "source": "input",
         "indent": "2",
-        "syntax": "path",
-        "export": "copy"
+        "syntax": "module",
+        "export": "download"
     },
     {
-        "id": "input-2-feature-download",
+        "id": "input-2-object-multiline-copy",
         "source": "input",
         "indent": "2",
-        "syntax": "feature",
-        "export": "download"
+        "syntax": "object-multiline",
+        "export": "copy"
     },
     {
-        "id": "input-2-feature-copy",
+        "id": "input-2-object-multiline-download",
         "source": "input",
         "indent": "2",
-        "syntax": "feature",
-        "export": "copy"
-    },
-    {
-        "id": "input-4-rule-download",
-        "source": "input",
-        "indent": "4",
-        "syntax": "rule",
+        "syntax": "object-multiline",
         "export": "download"
     },
     {
-        "id": "input-4-rule-copy",
+        "id": "input-4-function-copy",
         "source": "input",
         "indent": "4",
-        "syntax": "rule",
+        "syntax": "function",
         "export": "copy"
     },
     {
-        "id": "input-4-screen-download",
+        "id": "input-4-function-download",
         "source": "input",
         "indent": "4",
-        "syntax": "screen",
+        "syntax": "function",
         "export": "download"
     },
     {
-        "id": "input-4-screen-copy",
+        "id": "input-4-object-copy",
         "source": "input",
         "indent": "4",
-        "syntax": "screen",
+        "syntax": "object",
         "export": "copy"
     },
     {
-        "id": "input-4-custom-download",
+        "id": "input-4-object-download",
         "source": "input",
         "indent": "4",
-        "syntax": "custom",
+        "syntax": "object",
         "export": "download"
     },
     {
-        "id": "input-4-custom-copy",
+        "id": "input-4-jsx-copy",
         "source": "input",
         "indent": "4",
-        "syntax": "custom",
+        "syntax": "jsx",
         "export": "copy"
     },
     {
-        "id": "input-4-path-download",
+        "id": "input-4-jsx-download",
         "source": "input",
         "indent": "4",
-        "syntax": "path",
+        "syntax": "jsx",
         "export": "download"
     },
     {
-        "id": "input-4-path-copy",
+        "id": "input-4-module-copy",
         "source": "input",
         "indent": "4",
-        "syntax": "path",
+        "syntax": "module",
         "export": "copy"
     },
     {
-        "id": "input-4-feature-download",
+        "id": "input-4-module-download",
         "source": "input",
         "indent": "4",
-        "syntax": "feature",
+        "syntax": "module",
         "export": "download"
     },
     {
-        "id": "input-4-feature-copy",
+        "id": "input-4-object-multiline-copy",
         "source": "input",
         "indent": "4",
-        "syntax": "feature",
+        "syntax": "object-multiline",
         "export": "copy"
     },
     {
-        "id": "input-tab-rule-download",
+        "id": "input-4-object-multiline-download",
         "source": "input",
-        "indent": "tab",
-        "syntax": "rule",
+        "indent": "4",
+        "syntax": "object-multiline",
         "export": "download"
     },
     {
-        "id": "input-tab-rule-copy",
+        "id": "input-tab-function-copy",
         "source": "input",
         "indent": "tab",
-        "syntax": "rule",
+        "syntax": "function",
         "export": "copy"
     },
     {
-        "id": "input-tab-screen-download",
+        "id": "input-tab-function-download",
         "source": "input",
         "indent": "tab",
-        "syntax": "screen",
+        "syntax": "function",
         "export": "download"
     },
     {
-        "id": "input-tab-screen-copy",
+        "id": "input-tab-object-copy",
         "source": "input",
         "indent": "tab",
-        "syntax": "screen",
+        "syntax": "object",
         "export": "copy"
     },
     {
-        "id": "input-tab-custom-download",
+        "id": "input-tab-object-download",
         "source": "input",
         "indent": "tab",
-        "syntax": "custom",
+        "syntax": "object",
         "export": "download"
     },
     {
-        "id": "input-tab-custom-copy",
+        "id": "input-tab-jsx-copy",
         "source": "input",
         "indent": "tab",
-        "syntax": "custom",
+        "syntax": "jsx",
         "export": "copy"
     },
     {
-        "id": "input-tab-path-download",
+        "id": "input-tab-jsx-download",
         "source": "input",
         "indent": "tab",
-        "syntax": "path",
+        "syntax": "jsx",
         "export": "download"
     },
     {
-        "id": "input-tab-path-copy",
+        "id": "input-tab-module-copy",
         "source": "input",
         "indent": "tab",
-        "syntax": "path",
+        "syntax": "module",
         "export": "copy"
     },
     {
-        "id": "input-tab-feature-download",
+        "id": "input-tab-module-download",
         "source": "input",
         "indent": "tab",
-        "syntax": "feature",
+        "syntax": "module",
         "export": "download"
     },
     {
-        "id": "input-tab-feature-copy",
+        "id": "input-tab-object-multiline-copy",
         "source": "input",
         "indent": "tab",
-        "syntax": "feature",
+        "syntax": "object-multiline",
         "export": "copy"
     },
     {
-        "id": "file-2-rule-download",
+        "id": "input-tab-object-multiline-download",
+        "source": "input",
+        "indent": "tab",
+        "syntax": "object-multiline",
+        "export": "download"
+    },
+    {
+        "id": "file-2-function-copy",
         "source": "file",
         "indent": "2",
-        "syntax": "rule",
-        "export": "download"
+        "syntax": "function",
+        "export": "copy"
     },
     {
-        "id": "file-2-rule-copy",
+        "id": "file-2-function-download",
         "source": "file",
         "indent": "2",
-        "syntax": "rule",
-        "export": "copy"
+        "syntax": "function",
+        "export": "download"
     },
     {
-        "id": "file-2-screen-download",
+        "id": "file-2-object-copy",
         "source": "file",
         "indent": "2",
-        "syntax": "screen",
-        "export": "download"
+        "syntax": "object",
+        "export": "copy"
     },
     {
-        "id": "file-2-screen-copy",
+        "id": "file-2-object-download",
         "source": "file",
         "indent": "2",
-        "syntax": "screen",
-        "export": "copy"
+        "syntax": "object",
+        "export": "download"
     },
     {
-        "id": "file-2-custom-download",
+        "id": "file-2-jsx-copy",
         "source": "file",
         "indent": "2",
-        "syntax": "custom",
-        "export": "download"
+        "syntax": "jsx",
+        "export": "copy"
     },
     {
-        "id": "file-2-custom-copy",
+        "id": "file-2-jsx-download",
         "source": "file",
         "indent": "2",
-        "syntax": "custom",
-        "export": "copy"
+        "syntax": "jsx",
+        "export": "download"
     },
     {
-        "id": "file-2-path-download",
+        "id": "file-2-module-copy",
         "source": "file",
         "indent": "2",
-        "syntax": "path",
-        "export": "download"
+        "syntax": "module",
+        "export": "copy"
     },
     {
-        "id": "file-2-path-copy",
+        "id": "file-2-module-download",
         "source": "file",
         "indent": "2",
-        "syntax": "path",
-        "export": "copy"
+        "syntax": "module",
+        "export": "download"
     },
     {
-        "id": "file-2-feature-download",
+        "id": "file-2-object-multiline-copy",
         "source": "file",
         "indent": "2",
-        "syntax": "feature",
-        "export": "download"
+        "syntax": "object-multiline",
+        "export": "copy"
     },
     {
-        "id": "file-2-feature-copy",
+        "id": "file-2-object-multiline-download",
         "source": "file",
         "indent": "2",
-        "syntax": "feature",
-        "export": "copy"
-    },
-    {
-        "id": "file-4-rule-download",
-        "source": "file",
-        "indent": "4",
-        "syntax": "rule",
+        "syntax": "object-multiline",
         "export": "download"
     },
     {
-        "id": "file-4-rule-copy",
+        "id": "file-4-function-copy",
         "source": "file",
         "indent": "4",
-        "syntax": "rule",
+        "syntax": "function",
         "export": "copy"
     },
     {
-        "id": "file-4-screen-download",
+        "id": "file-4-function-download",
         "source": "file",
         "indent": "4",
-        "syntax": "screen",
+        "syntax": "function",
         "export": "download"
     },
     {
-        "id": "file-4-screen-copy",
+        "id": "file-4-object-copy",
         "source": "file",
         "indent": "4",
-        "syntax": "screen",
+        "syntax": "object",
         "export": "copy"
     },
     {
-        "id": "file-4-custom-download",
+        "id": "file-4-object-download",
         "source": "file",
         "indent": "4",
-        "syntax": "custom",
+        "syntax": "object",
         "export": "download"
     },
     {
-        "id": "file-4-custom-copy",
+        "id": "file-4-jsx-copy",
         "source": "file",
         "indent": "4",
-        "syntax": "custom",
+        "syntax": "jsx",
         "export": "copy"
     },
     {
-        "id": "file-4-path-download",
+        "id": "file-4-jsx-download",
         "source": "file",
         "indent": "4",
-        "syntax": "path",
+        "syntax": "jsx",
         "export": "download"
     },
     {
-        "id": "file-4-path-copy",
+        "id": "file-4-module-copy",
         "source": "file",
         "indent": "4",
-        "syntax": "path",
+        "syntax": "module",
         "export": "copy"
     },
     {
-        "id": "file-4-feature-download",
+        "id": "file-4-module-download",
         "source": "file",
         "indent": "4",
-        "syntax": "feature",
+        "syntax": "module",
         "export": "download"
     },
     {
-        "id": "file-4-feature-copy",
+        "id": "file-4-object-multiline-copy",
         "source": "file",
         "indent": "4",
-        "syntax": "feature",
+        "syntax": "object-multiline",
         "export": "copy"
     },
     {
-        "id": "file-tab-rule-download",
+        "id": "file-4-object-multiline-download",
         "source": "file",
-        "indent": "tab",
-        "syntax": "rule",
+        "indent": "4",
+        "syntax": "object-multiline",
         "export": "download"
     },
     {
-        "id": "file-tab-rule-copy",
+        "id": "file-tab-function-copy",
         "source": "file",
         "indent": "tab",
-        "syntax": "rule",
+        "syntax": "function",
         "export": "copy"
     },
     {
-        "id": "file-tab-screen-download",
+        "id": "file-tab-function-download",
         "source": "file",
         "indent": "tab",
-        "syntax": "screen",
+        "syntax": "function",
         "export": "download"
     },
     {
-        "id": "file-tab-screen-copy",
+        "id": "file-tab-object-copy",
         "source": "file",
         "indent": "tab",
-        "syntax": "screen",
+        "syntax": "object",
         "export": "copy"
     },
     {
-        "id": "file-tab-custom-download",
+        "id": "file-tab-object-download",
         "source": "file",
         "indent": "tab",
-        "syntax": "custom",
+        "syntax": "object",
         "export": "download"
     },
     {
-        "id": "file-tab-custom-copy",
+        "id": "file-tab-jsx-copy",
         "source": "file",
         "indent": "tab",
-        "syntax": "custom",
+        "syntax": "jsx",
         "export": "copy"
     },
     {
-        "id": "file-tab-path-download",
+        "id": "file-tab-jsx-download",
         "source": "file",
         "indent": "tab",
-        "syntax": "path",
+        "syntax": "jsx",
         "export": "download"
     },
     {
-        "id": "file-tab-path-copy",
+        "id": "file-tab-module-copy",
         "source": "file",
         "indent": "tab",
-        "syntax": "path",
+        "syntax": "module",
         "export": "copy"
     },
     {
-        "id": "file-tab-feature-download",
+        "id": "file-tab-module-download",
         "source": "file",
         "indent": "tab",
-        "syntax": "feature",
+        "syntax": "module",
         "export": "download"
     },
     {
-        "id": "file-tab-feature-copy",
+        "id": "file-tab-object-multiline-copy",
         "source": "file",
         "indent": "tab",
-        "syntax": "feature",
+        "syntax": "object-multiline",
         "export": "copy"
+    },
+    {
+        "id": "file-tab-object-multiline-download",
+        "source": "file",
+        "indent": "tab",
+        "syntax": "object-multiline",
+        "export": "download"
     }
 ];
