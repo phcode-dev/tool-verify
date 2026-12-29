@@ -23,7 +23,7 @@ export async function start(frame, options={}) {
     frame.width=options.width || 390;
     frame.height=840;
     frame.src=target.path;
-    const prefix=slug.startsWith('jpg')?'jpgPdf':'pngPdf';
+    const prefix=slug.endsWith('jpg')?'pdfJpg':'pdfPng';
     await until(()=>{
         const doc=frame.contentDocument;
         return doc && doc!==old && doc.location.pathname===target.path &&
@@ -36,17 +36,12 @@ export async function start(frame, options={}) {
         requireThat(visible(el) && !el.disabled,'controls');
         el.click();
     };
-    function select(files,mode) {
+    function select(files,drop=false) {
         const transfer=new win.DataTransfer();
         for (const [name,blob] of files) {
-            transfer.items.add(new win.File([blob],name,{type:blob.type}));
+            transfer.items.add(new win.File([blob],name,{type:'application/pdf'}));
         }
-        if(mode==='paste'){
-            const event=new win.Event('paste',{bubbles:true,cancelable:true});
-            Object.defineProperty(event,'clipboardData',{value:transfer});
-            doc.dispatchEvent(event);
-            requireThat(event.defaultPrevented,'selection');
-        }else if(mode==='drop'){
+        if(drop){
             const event=new win.Event('drop',{bubbles:true,cancelable:true});
             Object.defineProperty(event,'dataTransfer',{value:transfer});
             get('Workbench').dispatchEvent(event);
@@ -66,7 +61,6 @@ export async function start(frame, options={}) {
     }
     async function language(code){
         const menu=[...doc.querySelectorAll('.language-selector-btn')].find(visible);
-        await until(()=>menu.closest('.language-selector').querySelector('button[data-lang="'+code+'"]'),'language-menu');
         click(menu);
         const option=doc.querySelector('.language-selector.open [data-lang="'+code+'"]');
         click(option);
@@ -75,7 +69,7 @@ export async function start(frame, options={}) {
         await layout();
         requireThat(frame.contentDocument===doc,'active-language');
     }
-    const ready=()=>until(()=>!['loading','building'].includes(get('Workbench').dataset.state));
+    const ready=()=>until(()=>get('Workbench').dataset.state==='populated' && !get('Workbench').dataset.busy);
     async function output(key) {
         let url,name;
         function watch(event){

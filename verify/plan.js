@@ -1,178 +1,166 @@
-export const slug = "jpg-to-pdf";
+export const slug = "pdf-to-png";
 export const pages = [
     {
         "lang": "en",
-        "path": "/tools/jpg-to-pdf.html",
-        "encoderTrial": "/assets/jpg-pdf-worker-gjM9JhZU.js",
-        "workerImports": {
-            "/assets/jpg-pdf-worker-gjM9JhZU.js": [
-                "/assets/image-converter-contract-CzL4jBrJ.js",
-                "/assets/png-pdf-contract-BU9WXurQ.js",
-                "/assets/jpg-pdf-software-BVx08LCO.js",
-                "/assets/index-CScjglNb.js"
-            ]
-        },
+        "path": "/tools/pdf-to-png.html",
         "workers": [
-            "/assets/jpg-pdf-worker-gjM9JhZU.js",
-            "/assets/image-converter-contract-CzL4jBrJ.js",
-            "/assets/png-pdf-contract-BU9WXurQ.js",
-            "/assets/jpg-pdf-software-BVx08LCO.js",
-            "/assets/index-CScjglNb.js"
+            "/assets/pdf.worker.min-B5Yc7dP4.mjs"
+        ],
+        "delays": [
+            {
+                "missing": "/assets/pdf-png-engine-Cg2GMK4h.js"
+            },
+            "/assets/pdf-png-engine-Cg2GMK4h.js"
         ]
     },
     {
         "lang": "de",
-        "path": "/tools/de/jpg-to-pdf.html",
+        "path": "/tools/de/pdf-to-png.html",
         "workers": [
-            "/assets/jpg-pdf-worker-gjM9JhZU.js",
-            "/assets/image-converter-contract-CzL4jBrJ.js",
-            "/assets/png-pdf-contract-BU9WXurQ.js",
-            "/assets/jpg-pdf-software-BVx08LCO.js",
-            "/assets/index-CScjglNb.js"
+            "/assets/pdf.worker.min-B5Yc7dP4.mjs"
         ]
     },
     {
         "lang": "es",
-        "path": "/tools/es/jpg-to-pdf.html",
+        "path": "/tools/es/pdf-to-png.html",
         "workers": [
-            "/assets/jpg-pdf-worker-gjM9JhZU.js",
-            "/assets/image-converter-contract-CzL4jBrJ.js",
-            "/assets/png-pdf-contract-BU9WXurQ.js",
-            "/assets/jpg-pdf-software-BVx08LCO.js",
-            "/assets/index-CScjglNb.js"
-        ]
-    },
-    {
-        "lang": "fr",
-        "path": "/tools/fr/jpg-to-pdf.html",
-        "workers": [
-            "/assets/jpg-pdf-worker-gjM9JhZU.js",
-            "/assets/image-converter-contract-CzL4jBrJ.js",
-            "/assets/png-pdf-contract-BU9WXurQ.js",
-            "/assets/jpg-pdf-software-BVx08LCO.js",
-            "/assets/index-CScjglNb.js"
+            "/assets/pdf.worker.min-B5Yc7dP4.mjs"
         ]
     },
     {
         "lang": "pt-br",
-        "path": "/tools/pt-br/jpg-to-pdf.html",
+        "path": "/tools/pt-br/pdf-to-png.html",
         "workers": [
-            "/assets/jpg-pdf-worker-gjM9JhZU.js",
-            "/assets/image-converter-contract-CzL4jBrJ.js",
-            "/assets/png-pdf-contract-BU9WXurQ.js",
-            "/assets/jpg-pdf-software-BVx08LCO.js",
-            "/assets/index-CScjglNb.js"
+            "/assets/pdf.worker.min-B5Yc7dP4.mjs"
         ]
     },
     {
-        "lang": "it",
-        "path": "/tools/it/jpg-to-pdf.html",
+        "lang": "fr",
+        "path": "/tools/fr/pdf-to-png.html",
         "workers": [
-            "/assets/jpg-pdf-worker-gjM9JhZU.js",
-            "/assets/image-converter-contract-CzL4jBrJ.js",
-            "/assets/png-pdf-contract-BU9WXurQ.js",
-            "/assets/jpg-pdf-software-BVx08LCO.js",
-            "/assets/index-CScjglNb.js"
-        ]
-    },
-    {
-        "lang": "ja",
-        "path": "/tools/ja/jpg-to-pdf.html",
-        "workers": [
-            "/assets/jpg-pdf-worker-gjM9JhZU.js",
-            "/assets/image-converter-contract-CzL4jBrJ.js",
-            "/assets/png-pdf-contract-BU9WXurQ.js",
-            "/assets/jpg-pdf-software-BVx08LCO.js",
-            "/assets/index-CScjglNb.js"
+            "/assets/pdf.worker.min-B5Yc7dP4.mjs"
         ]
     }
 ];
 export const cases = [
     {
-        "id": "folder"
-    },
-    {
-        "id": "clipboard"
-    },
-    {
-        "id": "rotate"
-    },
-    {
-        "id": "german"
-    },
-    {
-        "id": "malayalam"
-    },
-    {
-        "id": "next"
-    },
-    {
-        "id": "declined"
-    },
-    {
-        "id": "resize"
-    },
-    {
-        "id": "pocket"
-    },
-    {
-        "id": "tour"
-    },
-    {
-        "id": "arabic"
-    },
-    {
-        "id": "keep"
-    },
-    {
-        "id": "system"
-    },
-    {
-        "id": "portable"
+        "id": "unavailable"
     },
     {
         "id": "interrupt"
     },
     {
-        "id": "volume"
+        "id": "welcome"
     },
     {
-        "id": "regional"
+        "id": "focus"
     },
     {
-        "id": "print-letter-auto",
-        "paper": "letter",
-        "orientation": "auto",
-        "background": null
+        "id": "orientations"
     },
     {
-        "id": "print-letter-portrait",
-        "paper": "letter",
-        "orientation": "portrait",
-        "background": null
+        "id": "numbers"
     },
     {
-        "id": "print-letter-landscape",
-        "paper": "letter",
-        "orientation": "landscape",
-        "background": null
+        "id": "choose"
     },
     {
-        "id": "print-a4-auto",
-        "paper": "a4",
-        "orientation": "auto",
-        "background": null
+        "id": "scale"
     },
     {
-        "id": "print-a4-portrait",
-        "paper": "a4",
-        "orientation": "portrait",
-        "background": null
+        "id": "width"
     },
     {
-        "id": "print-a4-landscape",
-        "paper": "a4",
-        "orientation": "landscape",
-        "background": null
+        "id": "box"
+    },
+    {
+        "id": "density"
+    },
+    {
+        "id": "bounds"
+    },
+    {
+        "id": "zoom"
+    },
+    {
+        "id": "routes"
+    },
+    {
+        "id": "keep"
+    },
+    {
+        "id": "locked"
+    },
+    {
+        "id": "damaged"
+    },
+    {
+        "id": "form"
+    },
+    {
+        "id": "count"
+    },
+    {
+        "id": "oversize"
+    },
+    {
+        "id": "cancel"
+    },
+    {
+        "id": "resume"
+    },
+    {
+        "id": "local"
+    },
+    {
+        "id": "glyph"
+    },
+    {
+        "id": "wrap"
+    },
+    {
+        "id": "discard"
+    },
+    {
+        "id": "from-folder"
+    },
+    {
+        "id": "typing"
+    },
+    {
+        "id": "retain"
+    },
+    {
+        "id": "again"
+    },
+    {
+        "id": "print-72-first",
+        "dpi": 72,
+        "selection": "1"
+    },
+    {
+        "id": "print-72-both",
+        "dpi": 72,
+        "selection": "1-2"
+    },
+    {
+        "id": "print-150-first",
+        "dpi": 150,
+        "selection": "1"
+    },
+    {
+        "id": "print-150-both",
+        "dpi": 150,
+        "selection": "1-2"
+    },
+    {
+        "id": "print-300-first",
+        "dpi": 300,
+        "selection": "1"
+    },
+    {
+        "id": "print-300-both",
+        "dpi": 300,
+        "selection": "1-2"
     }
 ];
