@@ -1,349 +1,245 @@
 import {start} from './entry.js';
-import {check,same,until,set,click,visible,paint} from './controls.js';
-import {pages} from './plan.js';
+import {samples} from './locales.js';
+import {check,same,visible,click,set,fire,until,paint} from './controls.js';
 
-const tea='export default function App(){return <p>Tea house</p>}';
-const sample="import {useEffect} from 'react';export default function App(){useEffect(()=>console.log('Brew',getComputedStyle(document.querySelector('main')).color),[]);return <main>Afternoon</main>}";
-const style='main{color:rgb(12,34,56)}';
-const sleep=t=>new Promise(done=>setTimeout(done,t));
-const idPrefix='reactPlayground';
-const key=(node,k,mod=false)=>{
-    node.focus();
-    const w=node.ownerDocument.defaultView;
-    const apple=/Mac|iPad|iPhone|iPod/.test(w.navigator.platform);
-    node.dispatchEvent(new w.KeyboardEvent('keydown',{key:k,code:k==='a'?'KeyA':k,
-        keyCode:k==='a'?65:k==='Enter'?13:0,metaKey:mod&&apple,ctrlKey:mod&&!apple,bubbles:true,cancelable:true}));
-};
-async function open(frame,{id,slot,width=1240,lang}={}){
-    const meter={count:0};
-    function intercept(doc) {
-        const w=doc.defaultView;
-        check(doc.querySelector('#reactPlaygroundRun:disabled'),'initial');
-        if(id==='simple-editor'){
-            doc.getElementById(idPrefix+'EditorHost').appendChild=()=>{throw Error('unavailable');};
-        }else if(id==='no-observer'){
-            Object.defineProperty(w,'ResizeObserver',{configurable:true,value:undefined});
-        }else{
-            const Native=w.Worker;
-            w.Worker=class extends Native{
-                constructor(url,opts){
-                    const compiler=String(url).includes('react-playground-compiler-');
-                    if(compiler&&id==='compiler-unavailable')throw Error('unsupported');
-                    super(url,opts);
-                    if(compiler){
-                        meter.count++;
-                        if(id==='reload'&&meter.count===1){
-                            // Withhold the first completed compilation to exercise the timeout.
-                            this.addEventListener('message',e=>{
-                                if(e.data?.type==='compile-result')e.stopImmediatePropagation();
-                            });
-                        }
-                    }
-                }
-            };
+const unpack=key=>Uint8Array.from(atob(samples[key]),c=>c.charCodeAt(0));
+const jpg='image/jpeg',png='image/png',webp='image/webp';
+function picture(w,h){
+    const board=document.createElement('canvas');
+    board.width=w;board.height=h;
+    const c=board.getContext('2d',{willReadFrequently:true});
+    return {board,c};
+}
+async function render(blob) {
+    const img=new Image(),src=URL.createObjectURL(blob);
+    try{
+        img.src=src;
+        await img.decode();
+        const w=img.naturalWidth,h=img.naturalHeight,{board,c}=picture(w,h);
+        c.drawImage(img,0,0);
+        return {w,h,board,p:c.getImageData(0,0,w,h).data};
+    }finally{URL.revokeObjectURL(src);}
+}
+function bytes(board,type,q){
+    return new Promise((done,reject)=>board.toBlob(b=>b?done(b):reject(Error('preview')),type,q));
+}
+async function fixture(key){
+    if(key==='png'||key==='dimensions'){
+        const {board,c}=key==='png'?picture(216,128):picture(16384,1);
+        for(let x=0;x<6;x++){
+            c.fillStyle='rgba('+x*32+',120,180,'+x/5+')';
+            c.fillRect(36*x,0,36,128);
         }
+        return bytes(board,png);
     }
-    const {get,doc,win,language}=await start(frame,'#reactPlaygroundRun',{
-        lang,width,slot,early:slot===undefined?null:intercept
-    });
-    const el=k=>get(idPrefix+k), state=()=>el('Status').dataset.state;
-    const screen=()=>doc.querySelector('.react-playground-preview-frame.is-visible');
-    const wait=status=>until(()=>state()===status,'load-timeout',18000);
-    const pane=k=>{
-        const btn=el(k+'Tab');
-        if(visible(btn)&&btn.getAttribute('aria-selected')!=='true')click(btn);
+    if(key==='jpg'){
+        // A detailed pattern at high quality leaves room to shrink at every setting.
+        const {board,c}=picture(240,164);
+        const data=c.createImageData(board.width,board.height);
+        for(let i=0;i<data.data.length;i+=4){
+            const point=i/4,x=point%board.width,y=Math.floor(point/board.width);
+            const v=24+((x*33+y*53+x*y)%157);
+            data.data.set([v,v+21,v+52,255],i);
+        }
+        c.putImageData(data,0,0);
+        return bytes(board,jpg,0.99);
+    }
+    if(key==='broken')return new Blob(['not a photograph'],{type:jpg});
+    const type=['webp','twist','moving'].includes(key)?webp:jpg;
+    return new Blob([unpack(key==='webp'?'web':key)],{type});
+}
+function compare(source,target,format){
+    same([target.w,target.h],[source.w,source.h],'bounds');
+    let gap=0;
+    for(let i=0;i<source.p.length;i++){
+        const diff=Math.abs(source.p[i]-target.p[i]);
+        if(i%4===3||format===png)check(diff===0,'preview');
+        else gap+=diff;
+    }
+    check(gap/(source.w*source.h*3)<16,'preview');
+}
+function deliver(win,el,blob,label,drop=false){
+    const dt=new win.DataTransfer();
+    dt.items.add(new win.File([blob],label,{type:blob.type}));
+    if(drop){
+        const evt=new win.Event('drop',{bubbles:true,cancelable:true});
+        Object.defineProperty(evt,'dataTransfer',{value:dt});
+        el('Bench').dispatchEvent(evt);check(evt.defaultPrevented,'controls');
+    }else{
+        el('Input').files=dt.files;
+        fire(el('Input'),'change');
+    }
+}
+import {waitForHold} from './navigation.js';
+
+export async function run(frame,{id,format,via,setting}) {
+    const early=id==='launch'?d=>{
+        for(const key of ['Choose','Sample'])check(d.getElementById('compress'+key).disabled,'initial');
+    }:undefined;
+    const {doc,win,get,language}=await start(frame,'#compressChoose',{early,width:id==='narrow'?320:381});
+    const el=k=>get('compress'+k),message=key=>!doc.querySelector('[data-message="'+key+'"]').hidden;
+    const save=el('Save'),max=el('Max'),mode=el('Mode'),preview=el('Preview');
+    const noDownload=()=>check(save.hidden&&!save.hasAttribute('href')&&!save.hasAttribute('download'),'reset');
+    const show=async key=>{
+        await until(()=>message(key)||visible(el('Error'))||!save.hidden,'action-timeout',20000);
+        check(message(key),'preview');
+        if(key!=='ready')noDownload();
     };
-    const file=k=>{pane('Code');click(el(k+'Tab'));};
-    const source=()=>doc.querySelector('.cm-content')||el('Fallback');
-    const value=()=>source().value??Array.from(source().querySelectorAll('.cm-line')).map(x=>x.textContent).join('\n');
-    async function edit(text){
-        pane('Code');
-        const field=source();check(visible(field),'selection');
-        if(field===el('Fallback'))set(field,text);
-        else{
-            key(field,'a',true);
-            const data=new win.DataTransfer();
-            data.setData('text/plain',text);
-            const event=new win.Event('paste',{bubbles:true,cancelable:true});
-            Object.defineProperty(event,'clipboardData',{value:data});
-            field.dispatchEvent(event);
+    async function collect(label,source,cap=Infinity){
+        await show('ready');
+        check(visible(save)&&save.download===label&&save.href===preview.src&&save.href.startsWith('blob:'),'labels');
+        const response=await fetch(save.href);
+        check(response.ok,'preview');
+        const blob=await response.blob();
+        check(blob.size>0&&blob.size<source.size&&blob.size<=cap&&blob.type===source.type,'bounds');
+        same(el('Size').textContent,(blob.size/1000)+' KB','labels');
+        same(el('Before').textContent,(source.size/1000)+' KB','labels');
+        return blob;
+    }
+    const send=(blob,label='sail.jpg',drop=false)=>deliver(win,el,blob,label,drop);
+    await until(()=>!el('Sample').disabled&&!el('Choose').disabled,'initial');
+    if(id==='launch'){
+        click(el('Sample'));await show('ready');
+        const photo=await fetch(save.href).then(r=>r.blob());
+        check(photo.type===jpg&&photo.size<=50000&&save.download==='garden_compressed.jpg','preview');
+        check(max.value==='50'&&mode.checked&&!visible(el('Handoff')),'initial');
+        send(await fixture('jpg'));await show('ready');
+        check(!mode.checked&&el('Quality').value==='78','reset');return;
+    }
+    if(id==='retry'){
+        const f=await fixture('png');
+        send(f,'check.png');await waitForHold(1,10000);
+        check((await fetch('/resume/1')).status===204,'recovery');
+        await show('encode');same(el('Name').textContent,'check.png');
+        click(el('Resume'));
+        compare(await render(f),await render(await collect('check_compressed.png',f)),png);return;
+    }
+    if(format){
+        const f=await fixture(format);
+        send(f,'pond.map.'+format,via==='drop');
+        await show('ready');
+        check(visible(el('Quality'))===(format!=='png'),'controls');
+        if(setting==='limit'){
+            click(mode);set(max,'80');noDownload();
         }
-        await until(()=>value().includes(text.slice(0,16)),'selection');
-        check(value().trim().startsWith(text.slice(0,16)),'selection');
+        const dest=await collect('pond.map_compressed.'+format,f,setting==='limit'?80000:Infinity);
+        compare(await render(f),await render(dest),f.type);
+        click(el('Clear'));noDownload();
+        check(visible(el('Sample'))&&!preview.hasAttribute('src'),'reset');return;
     }
-    function pause(){
-        if(el('AutoRun').checked)click(el('AutoRun'));
-        check(!el('AutoRun').checked);
+    if(id==='motion'||id==='dimensions'||id==='broken'){
+        const [key,status]=id==='motion'?['moving','animated']:id==='dimensions'?['dimensions','dimensions']:['broken','type'];
+        send(await fixture(key));await show(status);
+        send(await fixture('jpg'));await show('ready');return;
     }
-    async function run(text,status='success'){
-        if(text!==undefined)await edit(text);
-        await until(()=>!el('Run').disabled);
-        click(el('Run'));await wait(status);
+    if(id==='no-gain'){
+        send(await fixture('tiny'));await show('unchanged');return;
     }
-    const log=()=>el('Console').textContent;
-    const issue=()=>el('Problems').textContent;
-    const view=el('Viewport'),scale=()=>Number(el('PreviewCanvas').dataset.scale);
-    const choose=async width=>{
-        pane('Preview');set(view,String(width));await paint();
-        await until(()=>el('PreviewCanvas').dataset.requestedWidth===String(width),'layout');
-    };
-    if(id!=='compiler-unavailable'&&id!=='reload'){
-        await wait('success');
-        check(screen()&&screen().getAttribute('sandbox')==='allow-scripts','initial');
-    }
-    return {el,doc,win,state,screen,wait,pane,file,edit,source,value,pause,run,log,issue,language,choose,scale,view,meter};
-}
-
-async function pair(app){
-    app.pause();await app.edit(sample);
-    app.file('Styles');await app.edit(style);
-    await app.run();await until(()=>app.log().includes('rgb(12, 34, 56)'),'css');
-}
-async function translated(app,item) {
-    const {pause,pane,file,el,screen,language,edit,value,log,state}=app;
-    const pending='export default function App(){return <main>Tomorrows menu</main>}';
-    if(item.what==='pause')pause();
-    else{
-        await pair(app);
-        if(item.what==='unrun'){
-            file('App');await edit(pending);same(state(),'dirty');
-        }
-    }
-    const first=screen(),before=first.srcdoc;
-    await language(item.lang);
-    check(!el('AutoRun').checked && screen()===first&&first.srcdoc===before,'active-language');
-    if(item.what==='pause')return;
-    check(log().includes('rgb(12, 34, 56)'),'preview');
-    pane('Code');file('App');same(value(),item.what==='unrun'?pending:sample,'selection');
-    file('Styles');same(value(),style,'css');
-}
-function practicalWidth(frame,width){frame.setAttribute('width',String(width));}
-async function fits(app){
-    await paint();
-    const root=app.doc.documentElement;
-    check(root.scrollWidth<=root.clientWidth+1,'overflow');
-}
-export async function run(frame,item) {
-    const {id,task,what}=item;
-    const app=await open(frame,{...item,lang:undefined,width:what||id==='touch'||id==='measure'?383:item.width});
-    const {doc,win,el,screen,language,state,wait,log,issue,edit,run,file,source,value,pause,pane,choose,scale,view,meter}=app;
-    if(what)return translated(app,item);
-    const visibleAtStart=screen();
-    if(id==='compiler-unavailable'){
-        await wait('error');check(el('Run').disabled&&visible(el('PreviewOverlay')),'recovery');
-        click(el('Reset'));check(el('Run').disabled&&state()==='error','recovery');return;
-    }
-    if(id==='reload'){
-        await wait('error');await until(()=>!el('Run').disabled && meter.count===2,'recovery');
-        check(issue().includes('did not respond'),'recovery');await run(tea);return;
-    }
-    if(id==='blank'){
-        const next=await language('de',true);
-        await until(()=>next.getElementById(idPrefix+'Status').dataset.state==='success');return;
-    }
-    if(id==='device'){
-        await choose(390);await language('es');same(view.value,'390');check(screen()===visibleAtStart);return;
-    }
-
-    if(id==='languages'){
-        const labels=[];
-        for(const p of pages){
-            const local=p.lang==='en'?app:await open(frame,{lang:p.lang});
-            const {source,file,el}=local,first=source().getAttribute('aria-label');
-            file('Styles');
-            const second=source().getAttribute('aria-label');
-            check(first.includes('App.jsx')&&second.includes('styles.css'),'translation');
-            const status=el('StatusLabel').textContent;
-            check(status.length>1,'translation');labels.push(status);
-        }
-        check(new Set(labels).size>=3,'translation');return;
-    }
-    if(id==='measure'){
-        const jsx="import {useLayoutEffect} from 'react';export default function App(){useLayoutEffect(()=>console.log('Initial box',window.innerWidth,getComputedStyle(document.querySelector('article')).color),[]);return <article style={{color:'rgb(14, 28, 42)'}}>Morning</article>}";
-        const expectBox=width=>until(()=>log().includes('Initial box '+width+' rgb(14, 28, 42)'),'css');
-        check(el('AutoRun').checked && visible(el('CodePane'))&&!visible(el('PreviewPane')),'layout');
-        await edit(jsx);
-        await until(()=>state()==='success' && screen()!==visibleAtStart,'preview');
-        check(!visible(screen())&&!visible(view),'layout');
-        const first=screen();pane('Preview');await paint();
-        check(screen()===first&&visible(first)&&first.clientWidth>0,'layout');
-        await expectBox(first.clientWidth);
-        const fresh=await open(frame,{width:383});
-        await fresh.choose(1280);
-        fresh.pause();await fresh.run(jsx.replace('Morning','Evening'));
-        await until(()=>fresh.log().includes('Initial box 1280 rgb(14, 28, 42)'),'css');
-        return;
-    }
-    if(id==='counter'){
-        // Observe component state through normal console output in the isolated preview.
-        const jsx="import {useEffect, useRef, useState} from 'react';export default function App(){const [n,setN]=useState(0);const b=useRef(null);useEffect(()=>{const timer=setTimeout(()=>b.current.click(),225);return ()=>clearTimeout(timer)},[]);useEffect(()=>{console.log('Coffee '+n)},[n]);return <button ref={b} onClick={()=>setN(1)}>Cup {n}</button>}";
-        await run(jsx);await until(()=>log().includes('Coffee 1'),'preview');
-        const first=screen();let reloaded=false;
-        first.addEventListener('load',()=>{reloaded=true;});
-        for(const code of ['de','ar']){
-            await language(code);check(!reloaded&&screen()===first && log().includes('Coffee 1'),'active-language');
+    if(id==='turn'||id==='inks'||id==='translucency'||id==='portable'){
+        const targets={turn:['turning','twist'],inks:['wide','print'],translucency:['png','webp'],portable:['webp']};
+        if(id==='portable')delete win.HTMLCanvasElement.prototype.toBlob;
+        for(const key of targets[id]){
+            const original=await fixture(key);
+            const ext=original.type===jpg?'jpg':original.type===webp?'webp':'png';
+            send(original,'colors.'+ext);
+            const b=await collect('colors_compressed.'+ext,original);
+            const out=await render(b);
+            if(id==='turn')same([out.w,out.h],[32,64],'bounds');
+            if(id==='inks'){
+                same([out.w,out.h],[64,32],'bounds');
+                const dot=(x,ch)=>out.p[4*(16*64+x)+ch];
+                check(dot(14,0)>dot(14,2)+90&&dot(46,2)>dot(46,0)+90,'preview');
+                check(dot(14,1)<110&&dot(46,1)>64,'preview');
+            }else if(id==='turn'){
+                const red=4*(12*32+13),blue=4*(46*32+13);
+                check(out.p[red]>out.p[red+2]+95&&out.p[blue+2]>out.p[blue]+95,'preview');
+            }else compare(await render(original),out,original.type);
         }
         return;
     }
-    if(id==='responsive'||id==='zoom'||id==='touch'){
-        if(id==='zoom')doc.documentElement.style.fontSize='200%';
-        const widths=id==='touch'?[383]:id==='zoom'?[1200,420]:[320,419,768,769,1010,1110,1440];
-        for(const size of widths){
-            practicalWidth(frame,size);await fits(app);
-            const small=win.innerWidth<=768;
-            check(small===visible(el('CodeTab')),'layout');
-            if(small){
-                pane('Code');check(visible(el('CodePane'))&&!visible(el('PreviewPane')),'layout');
-                pane('Preview');check(visible(el('PreviewPane'))&&!visible(el('CodePane')),'layout');pane('Code');
+    const src=await fixture('jpg');
+    if(id==='outdated'){
+        click(el('Sample'));
+        send(src);await collect('sail_compressed.jpg',src);
+        await paint();
+        check(el('Name').textContent==='sail.jpg'&&save.download==='sail_compressed.jpg','reset');
+        return;
+    }
+    if(id==='main-thread'){
+        delete win.Worker;
+        const plain=await render(src);
+        const native=await bytes(plain.board,jpg,0.78);
+        send(src);
+        await show(native.size<src.size?'ready':'unchanged');
+        set(el('Quality'),'68');
+        compare(plain,await render(await collect('sail_compressed.jpg',src)),jpg);
+        send(await fixture('png'),'other.png');await show('unsupported');return;
+    }
+    const label='docknotes_compressed.jpg';
+    send(src,'docknotes.jpg');
+    const first=await collect(label,src);
+    const prior=save.href;
+    if(id==='project'){
+        for(const k of ['Name','Input','Preview','Meta','Max','Before','Size','Savings','Save'])
+            check(el(k).closest('[data-clarity-mask="true"]'),'controls');
+        check(!el('Choose').closest('[data-clarity-mask]')&&!visible(el('Handoff')),'initial');
+        save.addEventListener('click',evt=>evt.preventDefault(),{once:true});
+        click(save);
+        check(visible(el('Handoff'))&&el('Phoenix').href.endsWith('/downloads.html'),'events');
+        check(!JSON.stringify(win.dataLayer||[]).includes('docknotes'),'events');
+        click(el('Clear'));check(!visible(el('Handoff')),'reset');return;
+    }
+    if(id==='levels'){
+        set(el('Quality'),'38');noDownload();
+        const b=await collect(label,src);
+        check(save.href!==prior&&b.size!==first.size,'sync');
+        same(el('Name').textContent,'docknotes.jpg');
+        same([preview.naturalWidth,preview.naturalHeight],[240,164]);return;
+    }
+    click(mode);
+    if(id==='miss'||id==='bytes'){
+        set(max,'1');noDownload();await show('over');check(visible(el('Resize')),'controls');
+        for(const lim of ['0','1.1','50001','']){
+            set(max,lim);await show('budget');noDownload();
+        }
+    }
+    set(max,'60');noDownload();
+    if(id==='interrupt'){
+        click(el('Stop'));await show('stopped');
+        click(el('Resume'));
+    }
+    const before=await collect(label,src,60000);
+    if(id==='localize'){
+        const url=save.href;
+        for(const locale of ['es','ar']){
+            await language(locale);
+            same([mode.checked,max.value,save.href,preview.src,el('Name').textContent],
+                [true,'60',url,url,'docknotes.jpg'],'active-language');
+            const next=await collect(label,src,60000);
+            same(Array.from(new Uint8Array(await next.arrayBuffer())),
+                Array.from(new Uint8Array(await before.arrayBuffer())),'sync');
+        }
+    }
+    if(id==='swap'||id==='narrow'){
+        if(id==='narrow'){
+            await paint();
+            for(const k of ['Save','Max','Choose','Clear']){
+                const box=el(k).getBoundingClientRect();
+                check(visible(el(k))&&Math.min(box.height,box.width)>=44&&box.left>=-1&&box.right<=321,'bounds');
             }
+            check(doc.documentElement.scrollWidth<=321,'overflow');
         }
-        if(id==='touch'){
-            for(const name of ['CodeTab','PreviewTab','Run','Reset']){
-                const rect=el(name).getBoundingClientRect();check(rect.width>=44&&rect.height>=44,'bounds');
-            }
-            await run(tea);check(visible(el('PreviewPane')),'preview');pane('Code');same(value(),tea);
-        }
-        return;
+        const other=await fixture('webp');send(other,'bay.webp');noDownload();
+        await collect('bay_compressed.webp',other,60000);
+        same([mode.checked,max.value,el('Name').textContent],[true,'60','bay.webp']);
+        click(el('Clear'));noDownload();send(src);
+        await collect('sail_compressed.jpg',src);
+        same([mode.checked,max.value,el('Quality').value],[false,'100','78'],'reset');
     }
-    if(id==='arrows'){
-        key(el('AppTab'),'ArrowRight');same(el('StylesTab').getAttribute('aria-selected'),'true','selection');
-        click(el('ConsoleToggle'));check(visible(el('ConsolePanel')),'layout');
-        key(el('ConsoleTab'),'Escape');check(!visible(el('ConsolePanel')),'layout');return;
+    check(['swap','narrow','localize','miss','bytes','interrupt'].includes(id));
+    if(id==='bytes'){
+        check(prior!==save.href);
+        same(el('Name').textContent,'docknotes.jpg');
+        same([preview.naturalWidth,preview.naturalHeight],[240,164]);
     }
-    if(id==='sizes'||id==='no-observer'){
-        for(const n of [390,768,1280]){
-            await choose(n);check(screen()===visibleAtStart&&scale()>0&&scale()<=1,'layout');
-        }
-        if(id==='no-observer'){
-            practicalWidth(frame,413);await paint();pane('Preview');await paint();
-            await until(()=>scale()<0.5,'layout');
-        }
-        set(view,'fit');await paint();check(scale()===1,'layout');return;
-    }
-    if(id==='one-to-one'||id==='open-wide'||task==='scale'){
-        await choose(1280);
-        await until(()=>scale()<1,'layout');
-        if(id!=='open-wide'){
-            click(el('ActualSize'));await until(()=>scale()===1,'layout');
-            check(el('PreviewShell').scrollWidth>el('PreviewShell').clientWidth,'layout');
-        }
-        if(id!=='one-to-one'){
-            click(el('ExpandPreview'));await paint();
-            check(screen()===visibleAtStart && el('ExpandPreview').getAttribute('aria-pressed')==='true','preview');
-            click(el('ExpandPreview'));await paint();
-            check(screen()===visibleAtStart && el('ExpandPreview').getAttribute('aria-pressed')==='false','preview');
-        }
-        set(view,'fit');await paint();check(scale()===1,'layout');return;
-    }
-    pause();
-    if(id==='restore'||id==='both-files'||id==='last-reset'){
-        await pair(app);
-        if(id==='last-reset'){
-            file('App');await run(tea);click(el('Reset'));await wait('success');
-            await run(tea.replace('Tea house','Tea garden'));click(el('Reset'));await wait('success');
-            click(el('Undo'));await wait('success');file('App');check(value().includes('Tea garden'),'reset');return;
-        }
-        click(el('Reset'));await wait('success');check(visible(el('Undo')),'reset');
-        if(id==='restore')await language('fr');
-        click(el('Undo'));await wait('success');file('App');same(value(),sample,'reset');file('Styles');same(value(),style,'reset');
-        check(log().includes('rgb(12, 34, 56)'),'css');return;
-    }
-
-    if(id==='simple-editor'||id==='shortcut'){
-        check((source()===el('Fallback'))===(id==='simple-editor'),'initial');
-        if(id==='simple-editor'){
-            await run('export default <article>','error');
-            click(el('Reset'));await wait('success');
-            click(el('Undo'));await wait('error');check(source().value.includes('<article>'),'reset');
-        }
-        const current=screen(),next='console.log("New kettle");'+tea;
-        await edit(next);key(source(),'Enter',true);await wait('success');
-        same(value(),next);check(screen()!==current&&log().includes('New kettle'),'preview');return;
-    }
-    if(id==='single-worker'){
-        await run(tea);await run(sample);check(meter.count===1,'events');return;
-    }
-    if(id==='stale'||id==='latest'){
-        await edit(tea);click(el('Run'));
-        await edit(sample);await wait('dirty');
-        if(id==='stale'){
-            await sleep(380);check(screen()===visibleAtStart&&state()==='dirty','preview');
-        }
-        await run();check(log().includes('Brew'),'preview');return;
-    }
-    if(id==='module'){
-        for(const code of ["import icon from 'illustrations';"+tea,"import('./part');"+tea,'console.log(import.meta.url);'+tea]){
-            await run(code,'error');check(+el('ProblemCount').textContent>0&&screen()===visibleAtStart,'preview');
-        }
-        await edit(tea);file('Styles');await run('main{background:url("./sample.png")}','error');
-        check(+el('ProblemCount').textContent>0&&screen()===visibleAtStart,'preview');return;
-    }
-    if(id==='exports'){
-        for(const src of [
-            'export default class View extends React.Component{render(){return <b>Page</b>}}',
-            'export function App(){return <b>A</b>}',
-            'export default React.memo(()=> <b>Page</b>)',
-            'export default React.forwardRef((p,ref)=> <b ref={ref}>Page</b>)',
-            'export default React.lazy(async()=>({default:()=> <p>Page</p>}))'
-        ])await run('import React from "react";'+src);
-        return;
-    }
-    if(id==='international'){
-        await run('console.log("Fuß 千 🌱");'+tea);check(log().includes('Fuß 千 🌱'),'preview');return;
-    }
-    if(id==='objects'){
-        await run('const node={a:3};node.first=node;console.log("widget",47n,node);throw new Error("four");'+tea,'error');
-        check(log().includes('widget')&&log().includes('47')&&issue().includes('four'),'events');return;
-    }
-
-    if(id==='many-lines'){
-        await run('for(let n=0;n<180;n++)console.log("row",n);'+tea);
-        const n=Number(el('ConsoleCount').textContent);
-        check(n>1&&n<=120&&log().length<410000,'bounds');return;
-    }
-    if(id==='new-log'){
-        await run('setInterval(()=>console.log("yesterday"),60);'+tea);
-        await run('console.log("today");'+tea);await sleep(120);
-        check(log().includes('today')&&!log().includes('yesterday'),'events');return;
-    }
-    if(id==='no-commit'){
-        await run("import {lazy} from 'react';export default lazy(()=>new Promise(()=>{}))",'error');
-        check(screen()===visibleAtStart&&issue().includes('did not become ready'),'recovery');return;
-    }
-    if(id==='last-preview'){
-        await choose(1280);const width=scale();
-        await run('export default function (){','error');
-        check(screen()===visibleAtStart&&scale()===width&&width<1,'layout');return;
-    }
-
-    if(id==='later'||id==='retired'){
-        const fall='setTimeout(()=>Promise.reject(new Error("lost cup")),';
-        if(id==='retired')await run(fall+'1400);'+tea);
-        const previous=screen();
-        await run(fall+'400);'+tea);await wait('error');
-        check(screen()===previous&&issue().includes('lost cup'),'recovery');
-        if(id==='retired'){
-            await until(()=>!screen(),'recovery',4500);
-            await run(tea);check(screen(),'recovery');
-        }
-        return;
-    }
-    if(task==='leaving'||task==='next'){
-        const time=task==='leaving'?360:975;
-        await run("setTimeout(()=>location.assign('about:blank'),"+time+");"+tea);
-        if(task==='leaving'){
-            await wait('error');check(screen()===visibleAtStart&&issue().includes('navigation is blocked'),'recovery');
-        }else{
-            await run("import {lazy} from 'react';export default lazy(()=>new Promise(resolve=>setTimeout(()=>resolve({default:()=>{console.log('Landing');return <main>Ok</main>}}),1550)))");
-            check(log().includes('Landing')&&el('ProblemCount').textContent==='0'&&!!el('Problems').querySelector('.react-playground-empty-log'),'recovery');
-        }
-        return;
-    }
-    if(task==='private'){
-        const restricted=["fetch('/local-only').catch(()=>{})","new XMLHttpRequest()","navigator.sendBeacon('/local-only','sample')"];
-        const sampleCase=restricted[[1120,1296,1440].indexOf(item.width)];
-        await run(sampleCase+';'+tea,'error');
-        check(issue().includes('network requests are blocked')&&screen()===visibleAtStart,'events');return;
-    }
-    throw Error('controls');
 }
