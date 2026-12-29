@@ -1,45 +1,94 @@
-import {pages} from './plan.js';
-import {check, visible, click, until, paint} from './controls.js';
-import {waitForHold, loadState} from './navigation.js';
+import { pages } from './plan.js';
+import { expect, wait, keys, same, visible } from './controls.js';
+import { waitForHold } from './navigation.js';
 
-export async function start(frame, first, opts={}) {
+export async function pauseFor(slot, action) {
+    await waitForHold(slot, 8000);
+    try { if (action) await action(); }
+    finally { expect((await fetch('/resume/' + slot)).status === 204, 'startup-timeout'); }
+}
+
+export async function visit(frame, width) {
     localStorage.removeItem('phcode-language');
-    const page=pages.find(p=>p.lang===(opts.lang||'en'));
-    const previous=frame.contentDocument;
-    frame.width=opts.width||386;frame.height=830;
-    frame.src=page.path+(opts.query||'');
-    if(opts.early){
-        await waitForHold(opts.slot||0,12000);
-        try{
-            await until(()=>frame.contentDocument!==previous && frame.contentDocument?.readyState==='interactive' &&
-                frame.contentDocument.querySelector(first),'startup-timeout');
-            await opts.early(frame.contentDocument);
-        } finally{check((await fetch('/resume/'+(opts.slot||0))).status===204,'recovery');}
+    const previous = frame.contentDocument;
+    const path = pages[0].path;
+    frame.width = width;
+    frame.height = 860;
+    frame.src = path;
+    await wait(() => {
+        const next = frame.contentDocument;
+        return next && next !== previous && next.location.pathname === path &&
+            next.getElementById('tcOriginal') && next.querySelector('footer');
+    }, 'navigation');
+    const win = frame.contentWindow, doc = frame.contentDocument;
+    const get = suffix => doc.getElementById('tc' + suffix);
+    const side = (i, suffix = '') => get(keys[i] + suffix);
+    const content = i => get('Pane' + keys[i])?.querySelector('.cm-content');
+    const status = () => get('Summary').textContent;
+    function click(action) {
+        const button = typeof action === 'string' ? get(action) : action;
+        expect(visible(button) && !button.disabled);
+        button.click();
     }
-    const ready=(doc,route)=>loadState(frame.contentDocument,doc,route,first)==='ready';
-    await until(()=>ready(previous,page.path),'navigation');
-    const doc=frame.contentDocument, win=doc.defaultView;
-    const get=id=>doc.getElementById(id);
-    const lang=()=>doc.documentElement.lang.toLowerCase();
-    await until(()=>lang()===page.lang,'page-language');
-    check(doc.querySelector('link[rel=canonical]').href==='https://phcode.dev'+page.path,'page-language');
-    await doc.fonts.ready;
-    await paint();
-    async function language(to,leave=false){
-        const menu=[...doc.querySelectorAll('.language-selector-btn')].find(visible);
-        await until(()=>menu?.closest('.language-selector').querySelector('button[data-lang="'+to+'"]'),'language-menu');
-        click(menu);
-        click(doc.querySelector('.language-selector.open button[data-lang="'+to+'"]'));
-        if(leave) {
-            const next=pages.find(p=>p.lang===to);
-            await until(()=>ready(doc,next.path) && frame.contentDocument.documentElement.lang.toLowerCase()===to,'navigation');
-            return frame.contentDocument;
+    function show(i) {
+        const tab = get('Tab' + (keys[i] || 'Changes'));
+        if (visible(tab)) click(tab);
+    }
+    function choose(i, data, file = keys[i] + '.txt', dropped = false) {
+        const dt = new win.DataTransfer();
+        dt.items.add(new win.File([data], file, { type: 'text/plain' }));
+        if (dropped) {
+            const drop = new win.Event('drop', { bubbles: true, cancelable: true });
+            Object.defineProperty(drop, 'dataTransfer', { value: dt });
+            expect(!content(i).dispatchEvent(drop), 'selection');
+        } else {
+            const field = side(i, 'File');
+            field.files = dt.files;
+            field.dispatchEvent(new win.Event('change', { bubbles: true }));
         }
-        await until(()=>frame.contentDocument!==doc||lang()===to,'language');
-        check(frame.contentDocument===doc,'active-language');
-        await doc.fonts.ready;await paint();
-        check(doc.documentElement.scrollWidth<=doc.documentElement.clientWidth+1,'overflow');
-        return doc;
     }
-    return {get,doc,win,language};
+    function type(i, text, select = false) {
+        show(i);
+        const el = content(i);
+        expect(visible(el));
+        el.focus();
+        if (select) {
+            const system = /iPhone|iPad|iPod|Mac/.test(win.navigator.userAgent);
+            el.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'a', code: 'KeyA', ctrlKey: !system, metaKey: system, bubbles: true, cancelable: true }));
+        }
+        const dt = new win.DataTransfer();
+        dt.setData('text/plain', text);
+        const paste = new win.Event('paste', { bubbles: true, cancelable: true });
+        Object.defineProperty(paste, 'clipboardData', { value: dt });
+        el.dispatchEvent(paste);
+    }
+    function native(i, text) {
+        const area = side(i);
+        expect(visible(area));
+        area.value = text;
+        area.dispatchEvent(new win.Event('input', { bubbles: true }));
+    }
+    const texts = () => keys.map((_, i) => side(i).value);
+    const names = () => keys.map((_, i) => side(i, 'Name').textContent);
+    const snapshot = () => [texts(), names(), keys.map((_, i) => side(i, 'Copy').disabled),
+        [...get('Merge').querySelectorAll('.cm-changedLine')].map(node => node.textContent)];
+    async function ready() {
+        await wait(() => content(0) && content(1) && !get('TabChanges').disabled, 'load-timeout');
+        expect(frame.contentDocument === doc, 'navigation');
+    }
+    async function finish() {
+        await wait(() => doc.readyState === 'complete' && doc.querySelector('button.language-option'), 'load-timeout');
+    }
+    async function language() {
+        const original = snapshot(), pane = get('Panel').dataset.pane;
+        click([...doc.querySelectorAll('.language-selector-btn')].find(visible));
+        click(doc.querySelector('.language-selector.open [data-lang="de"]'));
+        await wait(() => doc.documentElement.lang.toLowerCase() === 'de', 'language');
+        await doc.fonts.ready;
+        expect(frame.contentDocument === doc, 'active-language');
+        same(get('Panel').dataset.pane, pane);
+        same(snapshot(), original, 'active-language');
+    }
+    return { win, doc, get, side, content, status, click, show, choose, type, native, ready,
+        texts, names, snapshot, language, finish };
 }

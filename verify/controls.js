@@ -1,51 +1,45 @@
-export function check(value, code='controls') {
-    if (!value) throw Error(code);
+export function expect(condition, code = 'controls') {
+    if (!condition) throw Error(code);
 }
-export function same(actual, expected, code='sync') {
-    check(JSON.stringify(actual)===JSON.stringify(expected),code);
-}
-export const visible = e => !!e?.getClientRects().length && e.getBoundingClientRect().height>0;
-export async function until(read, code='action-timeout', max=12000) {
-    const end=performance.now()+max;
-    while(!await read()){
-        check(performance.now()<end,code);
-        await new Promise(done=>setTimeout(done,30));
+
+export const delay = ms => new Promise(done => setTimeout(done, ms));
+export async function wait(test, code = 'action-timeout') {
+    const until = performance.now() + 8000;
+    while (!test()) {
+        expect(performance.now() < until, code);
+        await delay(25);
     }
 }
-export const paint = () => new Promise(f=>requestAnimationFrame(()=>requestAnimationFrame(f)));
-export function fire(el,type) {
-    const view=el.ownerDocument.defaultView;
-    el.dispatchEvent(new view.Event(type,{bubbles:true}));
+
+export const visible = node => !!node?.getClientRects().length;
+export const same = (a, b, issue = 'sync') => expect(JSON.stringify(a) === JSON.stringify(b), issue);
+export const keys = ['Original', 'Revised'];
+export function pair(pattern) {
+    const original = 'north\ncenter\nsouth';
+    return ({
+        swap: [original, 'north\ncentre\nsouth'],
+        extra: [original, 'north\ncenter\neast\nsouth'],
+        less: [original, 'north\nsouth'],
+        space: [original, 'north\n center\nsouth'],
+        equal: [original, original],
+        eol: [original, original + '\n'],
+        accent: ['São Paulo\nकिताब', 'São Paulo\nकिताबें']
+    })[pattern];
 }
-export function click(el){
-    check(visible(el)&&!el.matches(':disabled'),'controls');
-    el.click();
-}
-export function set(el,value){
-    check(visible(el)&&!el.matches(':disabled'),'selection');
-    el.focus();
-    el.value=value;
-    fire(el,'input');
-    fire(el,'change');
-    el.blur();
-}
-export async function save(button, expected){
-    // Record the actual file produced by the app without invoking the OS save dialog.
-    const win=button.ownerDocument.defaultView;
-    const proto=win.HTMLAnchorElement.prototype, send=proto.click;
-    let file;
-    proto.click=function(){
-        if(!this.download)return send.call(this);
-        check(this.download===expected && this.href.startsWith('blob:'),'labels');
-        file=fetch(this.href).then(async r=>{
-            check(r.ok,'preview');return new Uint8Array(await r.arrayBuffer());
-        });
+
+export function watchCopies({ win, doc }, denied = false) {
+    const values = [];
+    Object.defineProperty(win.navigator, 'clipboard', { configurable: true, value: {
+        async writeText(data) {
+            if (denied) throw new win.DOMException('Denied', 'NotAllowedError');
+            values.push(data);
+        }
+    } });
+    if (denied) doc.execCommand = action => {
+        expect(action === 'copy' && doc.activeElement.hasAttribute('data-clarity-mask'), 'copy');
+        const field = doc.activeElement;
+        values.push(field.value.slice(field.selectionStart, field.selectionEnd));
+        return true;
     };
-    try {
-        click(button);
-        await until(()=>file,'preview');
-        const bytes=await file;
-        check(bytes.length,'preview');
-        return bytes;
-    } finally {proto.click=send;}
+    return values;
 }
