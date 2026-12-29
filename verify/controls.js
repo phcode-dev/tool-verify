@@ -4,7 +4,8 @@ export function check(value, code='controls') {
 export function same(actual, expected, code='sync') {
     check(JSON.stringify(actual)===JSON.stringify(expected),code);
 }
-export const visible = e => !!e?.getClientRects().length && e.getBoundingClientRect().height>0;
+export const visible = e => !!e?.getClientRects().length && e.getBoundingClientRect().height>0 &&
+    e.ownerDocument.defaultView.getComputedStyle(e).visibility==='visible';
 export async function until(read, code='action-timeout', max=12000) {
     const end=performance.now()+max;
     while(!await read()){
