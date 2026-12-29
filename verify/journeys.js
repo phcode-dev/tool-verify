@@ -95,10 +95,34 @@ async function race(ui, id) {
     }
 }
 
+// Load a new page for startup, layout, language and browser API checks.
+// Between consecutive comparisons use Clear and verify both editors before
+// entering the next pair. Each case still checks its own result.
+let previous;
+const repeatable = new Set([
+    'try', 'flip', 'startover', 'edit', 'retry', 'unreadable', 'separate',
+    'empty', 'zero', 'literal', 'limit', 'too-big', 'history', 'wide',
+    'lines', 'receive', 'newline', 'wrap'
+]);
+
 export async function run(frame, item) {
     const { id } = item;
     const small = ['small','tabs','tall','translate','jump'].includes(id);
-    const ui = await visit(frame, small ? 352 : 1120, id === 'plain');
+    const ordinary = Boolean(item.pattern) || repeatable.has(id);
+    let ui = ordinary && previous;
+    if (ui) {
+        expect(frame.contentDocument === ui.doc, 'navigation');
+        if (!ui.get('Clear').disabled) ui.click('Clear');
+        same(ui.texts(), ['', ''], 'reset');
+        same(ui.names(), ['', ''], 'reset');
+        expect(ui.get('Next').disabled && ui.get('Previous').disabled &&
+            ui.get('Clear').disabled && visible(ui.get('Example')), 'reset');
+        for (const i of [0, 1]) expect(ui.side(i, 'Copy').disabled &&
+            ui.content(i).querySelector('.cm-placeholder') && !visible(ui.side(i, 'Error')), 'reset');
+    } else {
+        ui = await visit(frame, small ? 352 : 1120, id === 'plain');
+    }
+    previous = ordinary ? ui : null;
     const { win, doc, get, click, choose, texts, names, side, show, status, snapshot, content } = ui;
     if (cases.indexOf(item) < 10) return interruption(ui, id);
     await ui.ready();
