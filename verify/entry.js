@@ -23,11 +23,11 @@ export async function start(frame, options={}) {
     frame.width=options.width || 390;
     frame.height=840;
     frame.src=target.path;
-    const prefix='imageColor';
+    const prefix=slug.startsWith('jpg')?'jpgPdf':'pngPdf';
     await until(()=>{
         const doc=frame.contentDocument;
         return doc && doc!==old && doc.location.pathname===target.path &&
-            doc.getElementById(prefix+'ChooseBtn') && doc.querySelector('footer');
+            doc.getElementById(prefix+'Choose') && doc.querySelector('footer');
     },'navigation');
     const doc=frame.contentDocument, win=doc.defaultView;
     const get=key=>doc.getElementById(prefix+key);
@@ -44,15 +44,15 @@ export async function start(frame, options={}) {
         if(mode==='paste'){
             const event=new win.Event('paste',{bubbles:true,cancelable:true});
             Object.defineProperty(event,'clipboardData',{value:transfer});
-            win.dispatchEvent(event);
+            doc.dispatchEvent(event);
             requireThat(event.defaultPrevented,'selection');
         }else if(mode==='drop'){
             const event=new win.Event('drop',{bubbles:true,cancelable:true});
             Object.defineProperty(event,'dataTransfer',{value:transfer});
-            get('Panel').dispatchEvent(event);
+            get('Workbench').dispatchEvent(event);
             requireThat(event.defaultPrevented,'selection');
         }else{
-            const input=get('FileInput');
+            const input=get('Files');
             requireThat(!input.disabled,'selection');
             input.files=transfer.files;
             input.dispatchEvent(new win.Event('change',{bubbles:true}));
@@ -75,28 +75,27 @@ export async function start(frame, options={}) {
         await layout();
         requireThat(frame.contentDocument===doc,'active-language');
     }
-    const ready=()=>until(()=>get('Panel').getAttribute('aria-busy')==='false');
+    const ready=()=>until(()=>!['loading','building'].includes(get('Workbench').dataset.state));
     async function output(key) {
         let url,name;
-        // Detached download links never bubble through the document.
-        const proto=win.HTMLAnchorElement.prototype;
-        const native=proto.click;
-        proto.click=function(){
-            if(!this.download)return native.call(this);
-            url=this.href;
-            name=this.download;
-        };
+        function watch(event){
+            const link=event.target.closest('a[download]');
+            if (!link) return;
+            event.preventDefault();
+            url=link.href;name=link.download;
+        }
+        doc.addEventListener('click',watch,true);
         try{
             click(key);
-            requireThat(url && url.startsWith('blob:'),'preview');
-        }finally{proto.click=native;}
+            await until(()=>url && url.startsWith('blob:'),'preview');
+        }finally{doc.removeEventListener('click',watch,true);}
         const response=await fetch(url);
         requireThat(response.ok,'preview');
         return {bytes:new Uint8Array(await response.arrayBuffer()),name};
     }
     const app={frame,doc,win,get,click,select,set,language,ready,output};
     if(options.early)await options.early(app);
-    await until(()=>doc.readyState==='complete' && !get('ChooseBtn').disabled,'load-timeout');
+    await until(()=>doc.readyState==='complete' && !get('Choose').disabled,'load-timeout');
     requireThat(doc.documentElement.lang.toLowerCase()===target.lang &&
         doc.querySelector('link[rel="canonical"]').href==='https://phcode.dev'+(target.canonical||target.path),'page-language');
     return app;

@@ -1,384 +1,292 @@
-export const slug = "image-color-picker";
+export const slug = "png-to-pdf";
 export const pages = [
     {
         "lang": "en",
-        "path": "/tools/image-color-picker.html",
+        "path": "/tools/png-to-pdf.html",
         "workerImports": {
-            "/assets/image-color-worker-DJSOB6vF.js": [
-                "/assets/__vite-browser-external-B9Vix4NB.js"
+            "/assets/png-pdf-worker-BcNuJHgG.js": [
+                "/assets/png-pdf-contract-D9jCWTYA.js",
+                "/assets/index-DOvgwCnS.js",
+                "/assets/canvas-png-pixels-DnVyFUfM.js",
+                "/assets/png-pdf-metadata-cg5kYAcr.js",
+                "/assets/index-zBJP_ejr.js",
+                "/assets/png-pdf-preserve-Co8yhZJT.js"
             ]
         },
         "workers": [
-            "/assets/image-color-worker-DJSOB6vF.js",
-            "/assets/__vite-browser-external-B9Vix4NB.js"
+            "/assets/png-pdf-worker-BcNuJHgG.js",
+            "/assets/png-pdf-contract-D9jCWTYA.js",
+            "/assets/index-DOvgwCnS.js",
+            "/assets/canvas-png-pixels-DnVyFUfM.js",
+            "/assets/png-pdf-metadata-cg5kYAcr.js",
+            "/assets/index-zBJP_ejr.js",
+            "/assets/png-pdf-preserve-Co8yhZJT.js"
         ],
         "delays": [
-            "/assets/tool-image-color-picker-B5ZBHksh.js",
-            "/assets/tool-image-color-picker-B5ZBHksh.js",
-            "/assets/tool-image-color-picker-B5ZBHksh.js",
-            "/assets/tool-image-color-picker-B5ZBHksh.js",
-            "/assets/tool-image-color-picker-B5ZBHksh.js"
+            "/strings/translated/pages/tools/png-to-pdf/en.json",
+            "/strings/translated/pages/tools/png-to-pdf/fr.json",
+            "/assets/png-pdf-1-Bl-NIRvw.png"
         ]
     },
     {
         "lang": "de",
-        "path": "/tools/de/image-color-picker.html",
+        "path": "/tools/de/png-to-pdf.html",
         "workers": [
-            "/assets/image-color-worker-DJSOB6vF.js",
-            "/assets/__vite-browser-external-B9Vix4NB.js"
-        ]
-    },
-    {
-        "lang": "fr",
-        "path": "/tools/fr/image-color-picker.html",
-        "workers": [
-            "/assets/image-color-worker-DJSOB6vF.js",
-            "/assets/__vite-browser-external-B9Vix4NB.js"
+            "/assets/png-pdf-worker-BcNuJHgG.js",
+            "/assets/png-pdf-contract-D9jCWTYA.js",
+            "/assets/index-DOvgwCnS.js",
+            "/assets/canvas-png-pixels-DnVyFUfM.js",
+            "/assets/png-pdf-metadata-cg5kYAcr.js",
+            "/assets/index-zBJP_ejr.js",
+            "/assets/png-pdf-preserve-Co8yhZJT.js"
         ]
     },
     {
         "lang": "es",
-        "path": "/tools/es/image-color-picker.html",
+        "path": "/tools/es/png-to-pdf.html",
         "workers": [
-            "/assets/image-color-worker-DJSOB6vF.js",
-            "/assets/__vite-browser-external-B9Vix4NB.js"
+            "/assets/png-pdf-worker-BcNuJHgG.js",
+            "/assets/png-pdf-contract-D9jCWTYA.js",
+            "/assets/index-DOvgwCnS.js",
+            "/assets/canvas-png-pixels-DnVyFUfM.js",
+            "/assets/png-pdf-metadata-cg5kYAcr.js",
+            "/assets/index-zBJP_ejr.js",
+            "/assets/png-pdf-preserve-Co8yhZJT.js"
+        ]
+    },
+    {
+        "lang": "fr",
+        "path": "/tools/fr/png-to-pdf.html",
+        "workers": [
+            "/assets/png-pdf-worker-BcNuJHgG.js",
+            "/assets/png-pdf-contract-D9jCWTYA.js",
+            "/assets/index-DOvgwCnS.js",
+            "/assets/canvas-png-pixels-DnVyFUfM.js",
+            "/assets/png-pdf-metadata-cg5kYAcr.js",
+            "/assets/index-zBJP_ejr.js",
+            "/assets/png-pdf-preserve-Co8yhZJT.js"
         ]
     },
     {
         "lang": "pt-br",
-        "path": "/tools/pt-br/image-color-picker.html",
+        "path": "/tools/pt-br/png-to-pdf.html",
         "workers": [
-            "/assets/image-color-worker-DJSOB6vF.js",
-            "/assets/__vite-browser-external-B9Vix4NB.js"
+            "/assets/png-pdf-worker-BcNuJHgG.js",
+            "/assets/png-pdf-contract-D9jCWTYA.js",
+            "/assets/index-DOvgwCnS.js",
+            "/assets/canvas-png-pixels-DnVyFUfM.js",
+            "/assets/png-pdf-metadata-cg5kYAcr.js",
+            "/assets/index-zBJP_ejr.js",
+            "/assets/png-pdf-preserve-Co8yhZJT.js"
         ]
     }
 ];
 export const cases = [
     {
-        "id": "guide"
+        "id": "waiting"
     },
     {
-        "id": "loading"
+        "id": "early"
     },
     {
-        "id": "absent"
+        "id": "cancel-demo"
+    },
+    {
+        "id": "slide"
+    },
+    {
+        "id": "abandon"
+    },
+    {
+        "id": "return"
+    },
+    {
+        "id": "place"
+    },
+    {
+        "id": "edge"
+    },
+    {
+        "id": "edit"
+    },
+    {
+        "id": "title"
+    },
+    {
+        "id": "status"
+    },
+    {
+        "id": "card"
+    },
+    {
+        "id": "buttons"
+    },
+    {
+        "id": "hold"
+    },
+    {
+        "id": "swipe"
+    },
+    {
+        "id": "welcome"
+    },
+    {
+        "id": "single"
+    },
+    {
+        "id": "isolation"
+    },
+    {
+        "id": "sniff"
+    },
+    {
+        "id": "folder"
     },
     {
         "id": "clipboard"
     },
     {
-        "id": "denied"
+        "id": "names"
     },
     {
-        "id": "initial"
+        "id": "keys"
     },
     {
-        "id": "keep"
+        "id": "remove"
     },
     {
-        "id": "rtl"
+        "id": "reset"
     },
     {
-        "id": "outside"
+        "id": "demo"
     },
     {
-        "id": "typing"
+        "id": "tall"
     },
     {
-        "id": "paint"
+        "id": "wide"
     },
     {
-        "id": "syntax"
+        "id": "either"
     },
     {
-        "id": "invalid"
+        "id": "nominal"
     },
     {
-        "id": "replace"
-    },
-    {
-        "id": "choices"
-    },
-    {
-        "id": "fresh"
-    },
-    {
-        "id": "late"
-    },
-    {
-        "id": "error"
-    },
-    {
-        "id": "decode"
-    },
-    {
-        "id": "complete"
-    },
-    {
-        "id": "settled"
-    },
-    {
-        "id": "restart"
-    },
-    {
-        "id": "missing"
-    },
-    {
-        "id": "rotate"
-    },
-    {
-        "id": "languages"
-    },
-    {
-        "id": "partial"
+        "id": "paper"
     },
     {
         "id": "clear"
     },
     {
-        "id": "manual"
+        "id": "rotate"
+    },
+    {
+        "id": "color"
+    },
+    {
+        "id": "mask"
+    },
+    {
+        "id": "damaged"
+    },
+    {
+        "id": "depth"
+    },
+    {
+        "id": "pictures"
+    },
+    {
+        "id": "volume"
+    },
+    {
+        "id": "oversize"
+    },
+    {
+        "id": "capacity"
+    },
+    {
+        "id": "area"
+    },
+    {
+        "id": "boundary"
+    },
+    {
+        "id": "interrupt"
+    },
+    {
+        "id": "discard"
+    },
+    {
+        "id": "skip"
+    },
+    {
+        "id": "again"
+    },
+    {
+        "id": "append"
+    },
+    {
+        "id": "tap"
+    },
+    {
+        "id": "compact"
+    },
+    {
+        "id": "phone"
+    },
+    {
+        "id": "tablet"
+    },
+    {
+        "id": "desktop"
+    },
+    {
+        "id": "zoom"
     },
     {
         "id": "local"
     },
     {
-        "id": "dominant-4-css",
-        "size": "4",
-        "mode": "dominant",
-        "format": "css"
+        "id": "surface"
     },
     {
-        "id": "dominant-4-json",
-        "size": "4",
-        "mode": "dominant",
-        "format": "json"
+        "id": "german"
     },
     {
-        "id": "vibrant-4-css",
-        "size": "4",
-        "mode": "vibrant",
-        "format": "css"
+        "id": "bulgarian"
     },
     {
-        "id": "vibrant-4-json",
-        "size": "4",
-        "mode": "vibrant",
-        "format": "json"
+        "id": "malayalam"
     },
     {
-        "id": "muted-4-css",
-        "size": "4",
-        "mode": "muted",
-        "format": "css"
+        "id": "keep"
     },
     {
-        "id": "muted-4-json",
-        "size": "4",
-        "mode": "muted",
-        "format": "json"
+        "id": "next"
     },
     {
-        "id": "light-4-css",
-        "size": "4",
-        "mode": "light",
-        "format": "css"
+        "id": "print-a4-portrait-white",
+        "paper": "a4",
+        "orientation": "portrait",
+        "background": "white"
     },
     {
-        "id": "light-4-json",
-        "size": "4",
-        "mode": "light",
-        "format": "json"
+        "id": "print-a4-portrait-transparent",
+        "paper": "a4",
+        "orientation": "portrait",
+        "background": "transparent"
     },
     {
-        "id": "dark-4-css",
-        "size": "4",
-        "mode": "dark",
-        "format": "css"
+        "id": "print-a4-landscape-white",
+        "paper": "a4",
+        "orientation": "landscape",
+        "background": "white"
     },
     {
-        "id": "dark-4-json",
-        "size": "4",
-        "mode": "dark",
-        "format": "json"
-    },
-    {
-        "id": "dominant-6-css",
-        "size": "6",
-        "mode": "dominant",
-        "format": "css"
-    },
-    {
-        "id": "dominant-6-json",
-        "size": "6",
-        "mode": "dominant",
-        "format": "json"
-    },
-    {
-        "id": "vibrant-6-css",
-        "size": "6",
-        "mode": "vibrant",
-        "format": "css"
-    },
-    {
-        "id": "vibrant-6-json",
-        "size": "6",
-        "mode": "vibrant",
-        "format": "json"
-    },
-    {
-        "id": "muted-6-css",
-        "size": "6",
-        "mode": "muted",
-        "format": "css"
-    },
-    {
-        "id": "muted-6-json",
-        "size": "6",
-        "mode": "muted",
-        "format": "json"
-    },
-    {
-        "id": "light-6-css",
-        "size": "6",
-        "mode": "light",
-        "format": "css"
-    },
-    {
-        "id": "light-6-json",
-        "size": "6",
-        "mode": "light",
-        "format": "json"
-    },
-    {
-        "id": "dark-6-css",
-        "size": "6",
-        "mode": "dark",
-        "format": "css"
-    },
-    {
-        "id": "dark-6-json",
-        "size": "6",
-        "mode": "dark",
-        "format": "json"
-    },
-    {
-        "id": "dominant-8-css",
-        "size": "8",
-        "mode": "dominant",
-        "format": "css"
-    },
-    {
-        "id": "dominant-8-json",
-        "size": "8",
-        "mode": "dominant",
-        "format": "json"
-    },
-    {
-        "id": "vibrant-8-css",
-        "size": "8",
-        "mode": "vibrant",
-        "format": "css"
-    },
-    {
-        "id": "vibrant-8-json",
-        "size": "8",
-        "mode": "vibrant",
-        "format": "json"
-    },
-    {
-        "id": "muted-8-css",
-        "size": "8",
-        "mode": "muted",
-        "format": "css"
-    },
-    {
-        "id": "muted-8-json",
-        "size": "8",
-        "mode": "muted",
-        "format": "json"
-    },
-    {
-        "id": "light-8-css",
-        "size": "8",
-        "mode": "light",
-        "format": "css"
-    },
-    {
-        "id": "light-8-json",
-        "size": "8",
-        "mode": "light",
-        "format": "json"
-    },
-    {
-        "id": "dark-8-css",
-        "size": "8",
-        "mode": "dark",
-        "format": "css"
-    },
-    {
-        "id": "dark-8-json",
-        "size": "8",
-        "mode": "dark",
-        "format": "json"
-    },
-    {
-        "id": "dominant-12-css",
-        "size": "12",
-        "mode": "dominant",
-        "format": "css"
-    },
-    {
-        "id": "dominant-12-json",
-        "size": "12",
-        "mode": "dominant",
-        "format": "json"
-    },
-    {
-        "id": "vibrant-12-css",
-        "size": "12",
-        "mode": "vibrant",
-        "format": "css"
-    },
-    {
-        "id": "vibrant-12-json",
-        "size": "12",
-        "mode": "vibrant",
-        "format": "json"
-    },
-    {
-        "id": "muted-12-css",
-        "size": "12",
-        "mode": "muted",
-        "format": "css"
-    },
-    {
-        "id": "muted-12-json",
-        "size": "12",
-        "mode": "muted",
-        "format": "json"
-    },
-    {
-        "id": "light-12-css",
-        "size": "12",
-        "mode": "light",
-        "format": "css"
-    },
-    {
-        "id": "light-12-json",
-        "size": "12",
-        "mode": "light",
-        "format": "json"
-    },
-    {
-        "id": "dark-12-css",
-        "size": "12",
-        "mode": "dark",
-        "format": "css"
-    },
-    {
-        "id": "dark-12-json",
-        "size": "12",
-        "mode": "dark",
-        "format": "json"
+        "id": "print-a4-landscape-transparent",
+        "paper": "a4",
+        "orientation": "landscape",
+        "background": "transparent"
     }
 ];
