@@ -1,71 +1,88 @@
-export const slug = "favicon-generator";
+export const slug = "color-contrast-checker";
 export const pages = [
     {
         "lang": "en",
-        "path": "/tools/favicon-generator.html",
+        "path": "/tools/color-contrast-checker.html",
         "workers": [],
         "delays": [
-            "/assets/tool-favicon-generator-CooikvxA.js"
+            "/assets/tool-color-contrast-checker-CebhkQzY.js"
         ]
     },
     {
         "lang": "es",
-        "path": "/tools/es/favicon-generator.html",
+        "path": "/tools/es/color-contrast-checker.html",
         "workers": []
     },
     {
         "lang": "pt-br",
-        "path": "/tools/pt-br/favicon-generator.html",
+        "path": "/tools/pt-br/color-contrast-checker.html",
         "workers": []
     },
     {
         "lang": "de",
-        "path": "/tools/de/favicon-generator.html",
+        "path": "/tools/de/color-contrast-checker.html",
         "workers": []
     },
     {
         "lang": "fr",
-        "path": "/tools/fr/favicon-generator.html",
+        "path": "/tools/fr/color-contrast-checker.html",
         "workers": []
     }
 ];
 export const cases = [
     {
-        "id": "first-example"
+        "id": "open"
     },
     {
-        "id": "file-de",
-        "kind": "file",
-        "lang": "de"
-    },
-    {
-        "id": "sample-de",
-        "kind": "sample",
-        "lang": "de"
-    },
-    {
-        "id": "file-ar",
-        "kind": "file",
+        "id": "custom-ar",
+        "kind": "custom",
         "lang": "ar"
     },
     {
-        "id": "sample-ar",
-        "kind": "sample",
+        "id": "custom-de",
+        "kind": "custom",
+        "lang": "de"
+    },
+    {
+        "id": "goal-ar",
+        "kind": "goal",
         "lang": "ar"
     },
     {
-        "id": "original"
+        "id": "goal-de",
+        "kind": "goal",
+        "lang": "de"
     },
     {
-        "id": "discard"
+        "id": "unfinished-ar",
+        "kind": "unfinished",
+        "lang": "ar"
     },
     {
-        "id": "bad-file"
+        "id": "unfinished-de",
+        "kind": "unfinished",
+        "lang": "de"
     },
     {
-        "id": "generating"
+        "id": "link-ar",
+        "kind": "link",
+        "lang": "ar"
     },
     {
-        "id": "two-translations"
+        "id": "link-de",
+        "kind": "link",
+        "lang": "de"
+    },
+    {
+        "id": "plain"
+    },
+    {
+        "id": "restart"
+    },
+    {
+        "id": "layers"
+    },
+    {
+        "id": "amend"
     }
 ];
