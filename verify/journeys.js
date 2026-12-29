@@ -320,12 +320,20 @@ export async function run(frame,item) {
     }
 
     if(id==='later'||id==='retired'){
-        const fall='setTimeout(()=>Promise.reject(new Error("lost cup")),';
-        if(id==='retired')await run(fall+'1400);'+tea);
+        // Trigger real promise rejections only after each expected frame commits.
+        // The browser can pause longer than a short timer between two observations.
+        const fall=token=>"window.addEventListener('message', event => { if (event.data === '"+token+"') Promise.reject(new Error('lost cup')); });"+tea;
+        const reject=(frame,token)=>frame.contentWindow.postMessage(token,'*');
+        if(id==='retired')await run(fall('first'));
         const previous=screen();
-        await run(fall+'400);'+tea);await wait('error');
+        await run(fall('second'));
+        const active=screen();
+        check(active&&active!==previous,'recovery');
+        reject(active,'second');
+        await wait('error');
         check(screen()===previous&&issue().includes('lost cup'),'recovery');
         if(id==='retired'){
+            reject(previous,'first');
             await until(()=>!screen(),'recovery',4500);
             await run(tea);check(screen(),'recovery');
         }

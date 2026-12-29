@@ -2,6 +2,9 @@ import {pages} from './plan.js';
 import {check, visible, click, until, paint} from './controls.js';
 import {waitForHold, loadState} from './navigation.js';
 
+// Retain timing categories alone so a failed visit can be diagnosed without page data.
+export let lastNavigation;
+
 export async function start(frame, first, opts={}) {
     localStorage.removeItem('phcode-language');
     const page=pages.find(p=>p.lang===(opts.lang||'en'));
@@ -17,7 +20,17 @@ export async function start(frame, first, opts={}) {
         } finally{check((await fetch('/resume/'+(opts.slot||0))).status===204,'recovery');}
     }
     const ready=(doc,route)=>loadState(frame.contentDocument,doc,route,first)==='ready';
-    await until(()=>ready(previous,page.path),'navigation');
+    const started=performance.now();
+    let last=started;
+    lastNavigation={state:'previous',ms:0,gap:0};
+    await until(()=>{
+        const now=performance.now();
+        lastNavigation.gap=Math.max(lastNavigation.gap,Math.round(now-last));
+        lastNavigation.ms=Math.round(now-started);
+        lastNavigation.state=loadState(frame.contentDocument,previous,page.path,first);
+        last=now;
+        return lastNavigation.state==='ready';
+    },'navigation');
     const doc=frame.contentDocument, win=doc.defaultView;
     const get=id=>doc.getElementById(id);
     const lang=()=>doc.documentElement.lang.toLowerCase();

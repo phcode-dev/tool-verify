@@ -1,5 +1,6 @@
 import { cases } from './plan.js';
 import { run } from './journeys.js';
+import { lastNavigation } from './entry.js';
 const frame=document.querySelector('iframe');
 const results = [];
 for (const item of cases) {
@@ -13,7 +14,7 @@ for (const item of cases) {
     } finally {
         clearTimeout(timer);
     }
-    results.push({ id: item.id, status });
+    results.push({ id: item.id, status, timing: lastNavigation });
     // A failed case can leave a resource held. Report that failure before later checks wait on it.
     if (status !== 'pass') break;
     if (results.length === 1 || results.length % 8 === 0 || results.length === cases.length) {
