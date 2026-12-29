@@ -1,89 +1,45 @@
-import {requireThat} from './controls.js';
-import {pages, slug} from './plan.js';
-import {waitForHold} from './navigation.js';
+import {pages} from './plan.js';
+import {check, visible, click, until, paint} from './controls.js';
+import {waitForHold, loadState} from './navigation.js';
 
-export async function until(test, code='action-timeout') {
-    const end=Date.now()+17300;
-    while(!await test()) {
-        requireThat(Date.now()<end,code);
-        await new Promise(resolve=>setTimeout(resolve,40));
-    }
-}
-export async function release(slot) {
-    requireThat((await fetch('/resume/'+slot)).status===204,'recovery');
-}
-export const held = slot=>waitForHold(slot,12500);
-export const layout = () => new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-export const visible = el => !!(el && el.getClientRects().length && el.getBoundingClientRect().height);
-export const equal = (actual,expected,code='preview') => requireThat(JSON.stringify(actual)===JSON.stringify(expected),code);
-
-export async function start(frame, options={}) {
+export async function start(frame, first, opts={}) {
     localStorage.removeItem('phcode-language');
-    const target=options.target || pages[0], old=frame.contentDocument;
-    frame.width=options.width || 390;
-    frame.height=840;
-    frame.src=target.path;
-    const prefix=slug.split('-')[0]+'Pdf';
-    await until(()=>{
-        const doc=frame.contentDocument;
-        return doc && doc!==old && doc.location.pathname===target.path &&
-            doc.getElementById(prefix+'Choose') && doc.querySelector('footer');
-    },'navigation');
+    const page=pages.find(p=>p.lang===(opts.lang||'en'));
+    const previous=frame.contentDocument;
+    frame.width=opts.width||386;frame.height=830;
+    frame.src=page.path+(opts.query||'');
+    if(opts.early){
+        await waitForHold(opts.slot||0,12000);
+        try{
+            await until(()=>frame.contentDocument!==previous && frame.contentDocument?.readyState==='interactive' &&
+                frame.contentDocument.querySelector(first),'startup-timeout');
+            await opts.early(frame.contentDocument);
+        } finally{check((await fetch('/resume/'+(opts.slot||0))).status===204,'recovery');}
+    }
+    const ready=(doc,route)=>loadState(frame.contentDocument,doc,route,first)==='ready';
+    await until(()=>ready(previous,page.path),'navigation');
     const doc=frame.contentDocument, win=doc.defaultView;
-    const get=key=>doc.getElementById(prefix+key);
-    const click=node=>{
-        const el=typeof node==='string'?get(node):node;
-        requireThat(visible(el) && !el.disabled,'controls');
-        el.click();
-    };
-    function select(files,drop=false) {
-        const transfer=new win.DataTransfer();
-        for (const [name,blob] of files) {
-            transfer.items.add(new win.File([blob],name,{type:'application/pdf'}));
-        }
-        if(drop){
-            const event=new win.Event('drop',{bubbles:true,cancelable:true});
-            Object.defineProperty(event,'dataTransfer',{value:transfer});
-            get('Workbench').dispatchEvent(event);
-            requireThat(event.defaultPrevented,'selection');
-        }else{
-            const input=get('Input');
-            requireThat(!input.disabled,'selection');
-            input.files=transfer.files;
-            input.dispatchEvent(new win.Event('change',{bubbles:true}));
-        }
-    }
-    function set(key,value) {
-        const input=get(key);
-        requireThat(visible(input) && !input.disabled,'controls');
-        input.value=value;
-        input.dispatchEvent(new win.Event('input',{bubbles:true}));
-    }
-    async function language(code){
+    const get=id=>doc.getElementById(id);
+    const lang=()=>doc.documentElement.lang.toLowerCase();
+    await until(()=>lang()===page.lang,'page-language');
+    check(doc.querySelector('link[rel=canonical]').href==='https://phcode.dev'+page.path,'page-language');
+    await doc.fonts.ready;
+    await paint();
+    async function language(to,leave=false){
         const menu=[...doc.querySelectorAll('.language-selector-btn')].find(visible);
+        await until(()=>menu?.closest('.language-selector').querySelector('button[data-lang="'+to+'"]'),'language-menu');
         click(menu);
-        const option=doc.querySelector('.language-selector.open [data-lang="'+code+'"]');
-        click(option);
-        await until(()=>doc.documentElement.lang.toLowerCase()===code,'language');
-        await doc.fonts.ready;
-        await layout();
-        requireThat(frame.contentDocument===doc,'active-language');
+        click(doc.querySelector('.language-selector.open button[data-lang="'+to+'"]'));
+        if(leave) {
+            const next=pages.find(p=>p.lang===to);
+            await until(()=>ready(doc,next.path) && frame.contentDocument.documentElement.lang.toLowerCase()===to,'navigation');
+            return frame.contentDocument;
+        }
+        await until(()=>frame.contentDocument!==doc||lang()===to,'language');
+        check(frame.contentDocument===doc,'active-language');
+        await doc.fonts.ready;await paint();
+        check(doc.documentElement.scrollWidth<=doc.documentElement.clientWidth+1,'overflow');
+        return doc;
     }
-    const ready=()=>until(()=>visible(get('Submit')) && !get('Submit').disabled);
-    async function output(name){
-        const a=get('Download');
-        await until(()=>visible(a) && a.href.startsWith('blob:'),'preview');
-        requireThat(a.download===name,'labels');
-        const response=await fetch(a.href);
-        requireThat(response.ok,'preview');
-        const bytes=new Uint8Array(await response.arrayBuffer());
-        requireThat(bytes.length>64,'preview');
-        return bytes;
-    }
-    const app={frame,doc,win,get,click,select,set,language,ready,output};
-    if(options.early)await options.early(app);
-    await until(()=>doc.readyState==='complete' && !get('Choose').disabled,'load-timeout');
-    requireThat(doc.documentElement.lang.toLowerCase()===target.lang &&
-        doc.querySelector('link[rel="canonical"]').href==='https://phcode.dev'+target.path,'page-language');
-    return app;
+    return {get,doc,win,language};
 }

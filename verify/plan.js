@@ -1,129 +1,81 @@
-export const slug = "split-pdf";
+export const slug = "word-counter";
 export const pages = [
     {
         "lang": "en",
-        "path": "/tools/split-pdf.html",
-        "workerImports": {
-            "/assets/split-pdf-worker-CUZBF2io.js": [
-                "/assets/index-xtsIO0n1.js",
-                "/assets/browser-BN8ZTE6e.js"
-            ]
-        },
-        "workers": [
-            "/assets/split-pdf-worker-CUZBF2io.js",
-            "/assets/pdf.worker.min-B5Yc7dP4.mjs",
-            "/assets/index-xtsIO0n1.js",
-            "/assets/browser-BN8ZTE6e.js"
-        ],
+        "path": "/tools/word-counter.html",
+        "workers": [],
         "delays": [
-            "/assets/samples/split-pdf-example.pdf"
+            "/assets/tool-word-counter-BXgViC8s.js"
         ]
     },
     {
         "lang": "es",
-        "path": "/tools/es/split-pdf.html",
-        "workers": [
-            "/assets/split-pdf-worker-CUZBF2io.js",
-            "/assets/pdf.worker.min-B5Yc7dP4.mjs",
-            "/assets/index-xtsIO0n1.js",
-            "/assets/browser-BN8ZTE6e.js"
-        ]
+        "path": "/tools/es/word-counter.html",
+        "workers": []
     },
     {
         "lang": "pt-br",
-        "path": "/tools/pt-br/split-pdf.html",
-        "workers": [
-            "/assets/split-pdf-worker-CUZBF2io.js",
-            "/assets/pdf.worker.min-B5Yc7dP4.mjs",
-            "/assets/index-xtsIO0n1.js",
-            "/assets/browser-BN8ZTE6e.js"
-        ]
+        "path": "/tools/pt-br/word-counter.html",
+        "workers": []
     },
     {
         "lang": "de",
-        "path": "/tools/de/split-pdf.html",
-        "workers": [
-            "/assets/split-pdf-worker-CUZBF2io.js",
-            "/assets/pdf.worker.min-B5Yc7dP4.mjs",
-            "/assets/index-xtsIO0n1.js",
-            "/assets/browser-BN8ZTE6e.js"
-        ]
+        "path": "/tools/de/word-counter.html",
+        "workers": []
     },
     {
         "lang": "fr",
-        "path": "/tools/fr/split-pdf.html",
-        "workers": [
-            "/assets/split-pdf-worker-CUZBF2io.js",
-            "/assets/pdf.worker.min-B5Yc7dP4.mjs",
-            "/assets/index-xtsIO0n1.js",
-            "/assets/browser-BN8ZTE6e.js"
-        ]
-    },
-    {
-        "lang": "it",
-        "path": "/tools/it/split-pdf.html",
-        "workers": [
-            "/assets/split-pdf-worker-CUZBF2io.js",
-            "/assets/pdf.worker.min-B5Yc7dP4.mjs",
-            "/assets/index-xtsIO0n1.js",
-            "/assets/browser-BN8ZTE6e.js"
-        ]
-    },
-    {
-        "lang": "ja",
-        "path": "/tools/ja/split-pdf.html",
-        "workers": [
-            "/assets/split-pdf-worker-CUZBF2io.js",
-            "/assets/pdf.worker.min-B5Yc7dP4.mjs",
-            "/assets/index-xtsIO0n1.js",
-            "/assets/browser-BN8ZTE6e.js"
-        ]
+        "path": "/tools/fr/word-counter.html",
+        "workers": []
     }
 ];
 export const cases = [
     {
-        "id": "cancel"
+        "id": "first-draft"
     },
     {
-        "id": "pages"
+        "id": "note-de",
+        "text": "note",
+        "lang": "de"
     },
     {
-        "id": "joined"
+        "id": "empty-lines-de",
+        "text": "empty-lines",
+        "lang": "de"
     },
     {
-        "id": "chapters"
+        "id": "mixed-de",
+        "text": "mixed",
+        "lang": "de"
     },
     {
-        "id": "bad-range"
+        "id": "note-ar",
+        "text": "note",
+        "lang": "ar"
     },
     {
-        "id": "privacy"
+        "id": "empty-lines-ar",
+        "text": "empty-lines",
+        "lang": "ar"
     },
     {
-        "id": "phone"
+        "id": "mixed-ar",
+        "text": "mixed",
+        "lang": "ar"
     },
     {
-        "id": "arrival"
+        "id": "two-menus"
     },
     {
-        "id": "controls"
+        "id": "start-over"
     },
     {
-        "id": "tour"
+        "id": "pace"
     },
     {
-        "id": "keep"
+        "id": "local"
     },
     {
-        "id": "choose-2",
-        "end": "2"
-    },
-    {
-        "id": "choose-5",
-        "end": "5"
-    },
-    {
-        "id": "choose-8",
-        "end": "8"
+        "id": "replace-note"
     }
 ];
