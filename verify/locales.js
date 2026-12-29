@@ -1,43 +1,55 @@
-import { slug } from './plan.js';
-import { requireThat, until } from './controls.js';
-
-export async function change(ui, code) {
-    const root = ui.doc.documentElement;
-    const item = '.language-option[data-lang="' + code + '"]';
-    await until(() => ui.doc.querySelector(item), 'language-menu');
-    ui.doc.querySelector(item).click();
-    const r = await fetch('/strings/translated/pages/tools/'+slug+'/'+code+'.json');
-    requireThat(r.ok, 'translation');
-    const { strings, dir } = await r.json();
-    const title = ui.doc.querySelector('main h1');
-    await until(() => root.lang.toLowerCase() === code && root.dir === dir &&
-        title.textContent.trim() === strings[title.dataset.i18n], 'active-language');
-    requireThat(ui.frame.contentDocument === ui.doc, 'navigation');
-    return strings;
+import { pages } from './plan.js';
+import { good, until } from './controls.js';
+import { open } from './entry.js';
+const translations = async code => {
+    const response = await fetch('/strings/translated/pages/tools/css-gradient-generator/'+code+'.json');
+    good(response.ok,'translation');
+    return response.json();
+};
+export async function tour(frame) {
+    for (const page of pages.filter(p => p.locale)) {
+        const {doc,get} = await open(frame,page);
+        const { strings } = await translations(page.locale);
+        const headings = [...doc.querySelectorAll('.tool-help summary [data-i18n]')];
+        good(headings.length === 11,'labels');
+        for (const heading of headings) {
+            const item = heading.closest('details');
+            if (!item.open) heading.closest('summary').click();
+            const text = item.querySelector('p[data-i18n]');
+            good(item.open && heading.textContent.trim() === strings[heading.dataset.i18n] &&
+                text.textContent.trim() === strings[text.dataset.i18n],'translation');
+        }
+        good(get('Preview').offsetHeight > 100 && get('Copy').offsetHeight >= 44,'bounds');
+    }
 }
-
-export async function inspect(ui, code) {
-    const { input, name, doc, frame, get } = ui;
-    const original = input.value, before = get('hdResult').value;
-    const dictionary = await change(ui, code);
-    await doc.fonts.ready;
-    for (const width of [320,768,961,1230]) {
-        frame.width = width;
-        await until(() => Math.abs(doc.documentElement.clientWidth - width) < 27, 'layout');
-        const role = width > 960 ? 'region' : 'tabpanel';
-        await until(() => get('hdResultPane').getAttribute('role') === role, 'layout');
-        const size = doc.documentElement.clientWidth;
-        requireThat(doc.documentElement.scrollWidth <= size+1,'overflow');
-        for (const el of [ui.picker.labels[0],get('hdClear'),get('hdDecode').labels[0],get('hdEncode').labels[0],get('hdShowResult'),get('hdDownload')]) {
-            const r = el.getBoundingClientRect();
-            if (!r.width && (el.id === 'hdShowResult' ? width >= 961 : el.id === 'hdDownload' && width <= 960)) continue;
-            requireThat(r.width >= 43.9 && r.height >= 43.9 && r.left >= -1 && r.right <= size+1, 'bounds');
-            requireThat(el.scrollWidth <= el.clientWidth+1,'wrapping');
-            const label = el.querySelector('span[data-i18n]');
-            requireThat(label.textContent.trim() === dictionary[label.dataset.i18n],'labels');
+export async function languages(ui) {
+    const {get,doc,frame,input,enter,press,out} = ui;
+    press('Radial');
+    enter(get('Shape'),'ellipse');
+    enter(get('X'),24);
+    enter(input(2,'hex'),'#FFAA27');
+    const initial = out();
+    for (const lang of ['de','ml','ar','pt-br']) {
+        const {strings,dir}=await translations(lang);
+        enter(input(2,'at'),'1z');
+        doc.querySelector('button.language-option[data-lang="'+lang+'"]').click();
+        await until(() => doc.documentElement.lang.toLowerCase() === lang &&
+            get('Error').textContent === strings.GRADIENT_INVALID_POSITION,'active-language');
+        good(doc===frame.contentDocument && doc.documentElement.dir===dir,'navigation');
+        good(!out() && get('Copy').disabled && input(2,'at').value==='1z' &&
+            input(2,'hex').value==='#FFAA27' && get('Handle2').getAttribute('aria-pressed')==='true','selection');
+        enter(input(2,'at'),57);
+        good(out()===initial && get('X').value==='24','recovery');
+        for (const width of [320,620,1210]) {
+            frame.width=width;
+            await until(() => ui.win.innerWidth === width,'layout');
+            await doc.fonts.ready;
+            good(doc.documentElement.scrollWidth <= doc.documentElement.clientWidth+1,'overflow');
+            for (const button of get('Workbench').querySelectorAll('button,input,select')) {
+                const box = button.getBoundingClientRect();
+                if (!box.width && !box.height) continue;
+                good(box.width >= 43.9 && box.height >= 43.9 && box.left >= -1 && box.right <= width+1,'bounds');
+            }
         }
     }
-    frame.width = 390;
-    requireThat(original && input.value === original && name.textContent === 'orchard.htm');
-    requireThat(before && get('hdResult').value === before && get('hdResultName').textContent === 'orchard_decoded.txt');
 }

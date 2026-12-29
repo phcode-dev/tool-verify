@@ -1,72 +1,30 @@
-export function requireThat(value, reason = 'sync') {
-    if (!value) throw Error(reason);
+export function good(value, why = 'sync') {
+    if (!value) throw Error(why);
 }
-export async function until(condition, reason = 'action-timeout') {
-    const deadline = Date.now() + 15800;
-    while (!await condition()) {
-        requireThat(Date.now() < deadline, reason);
+export async function until(test, why = 'initial') {
+    const end = Date.now() + 14500;
+    while (!test()) {
+        good(Date.now() < end, why);
         await new Promise(resolve => setTimeout(resolve, 32));
     }
 }
-export function uiFor(frame) {
+export function at(frame) {
     const doc = frame.contentDocument;
     const win = doc.defaultView;
-    const get = id => doc.getElementById(id);
-    const input = get('hdSource');
-    const picker = get('hdFile');
-    const name = get('hdSourceName');
-    function click(id) {
-        const target = get(id);
-        requireThat(target && !target.disabled, 'controls');
-        target.click();
-    }
-    function data(body, fileName = 'yard.html') {
-        const transfer = new win.DataTransfer();
-        transfer.items.add(new win.File([body], fileName, { type: 'text/html' }));
-        return transfer;
-    }
-    function load(body, fileName) {
-        picker.files = data(body, fileName).files;
-        picker.dispatchEvent(new win.Event('change', { bubbles: true }));
-    }
-    function type(body) {
-        requireThat(!input.disabled && !input.readOnly && !input.hidden, 'controls');
-        input.value = body;
-        input.dispatchEvent(new win.Event('input', { bubbles: true }));
-    }
-    function paste(text) {
-        const editor = doc.querySelector('#hdSourceEditor .cm-content');
-        requireThat(editor, 'controls');
-        editor.focus();
-        const transfer = new win.DataTransfer();
-        transfer.setData('text/plain', text);
-        const event = new win.ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: transfer });
-        // Some engines make a new data store for a synthetic clipboard event.
-        if (!event.clipboardData?.getData('text/plain')) event.clipboardData?.setData('text/plain', text);
-        requireThat(event.clipboardData?.getData('text/plain') === text, 'events');
-        requireThat(!editor.dispatchEvent(event), 'events');
-    }
-    // Keep downloads in memory and capture the bytes linked by the generated anchor.
-    async function download(id, expectedName, contents) {
-        const urls = new Map();
-        const create = win.URL.createObjectURL, link = win.HTMLAnchorElement.prototype;
-        const previous = link.click;
-        let result;
-        win.URL.createObjectURL = blob => {
-            const key = create.call(win.URL, blob);
-            urls.set(key, blob);
-            return key;
-        };
-        link.click = function () {
-            if (this.download) result = { bytes: urls.get(this.href), name: this.download };
-        };
-        try { click(id); }
-        finally {
-            link.click = previous;
-            win.URL.createObjectURL = create;
-        }
-        requireThat(result?.name === expectedName, 'labels');
-        requireThat(result.bytes && await result.bytes.text() === contents);
-    }
-    return { frame, doc, win, get, input, picker, name, click, data, load, type, paste, download };
+    const get = key => doc.getElementById('gradient' + key);
+    const row = id => get('Rows').querySelector('[data-id="'+id+'"]');
+    const input = (id, field) => row(id).querySelector('[data-field="'+field+'"]');
+    const enter = (node, value) => {
+        good(!node.matches(':disabled'), 'controls');
+        node.focus();
+        node.value = String(value);
+        node.dispatchEvent(new win.Event(node.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+    };
+    const press = key => {
+        const button = typeof key === 'string' ? get(key) : key;
+        good(!button.matches(':disabled'), 'controls');
+        button.click();
+    };
+    const out = () => get('Code').textContent;
+    return { doc,win,frame,get,input,enter,press,out };
 }

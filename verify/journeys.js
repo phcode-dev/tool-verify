@@ -1,330 +1,270 @@
-import { requireThat as ok, until } from './controls.js';
-import { state, release, waitSlot } from './entry.js';
-import { change } from './locales.js';
+import { until, good } from './controls.js';
+import { open, first, example } from './entry.js';
+import { languages, tour } from './locales.js';
 
-const raw = 'Salt &amp; pepper &#169;';
-const cooked = 'Salt & pepper ©';
-const quoted = 'Salt &amp;amp; pepper &amp;#169;';
-function reveal(ui, side) {
-    if (ui.get('hdShow'+side).offsetWidth) ui.click('hdShow'+side);
-    ok(ui.get('hd'+side+'Pane').offsetHeight,'layout');
+function monitor(ui, writeText) {
+    Object.defineProperty(ui.win.navigator, 'clipboard', {configurable:true, value:writeText ? {writeText} : undefined});
+    ui.doc.execCommand = () => false;
 }
-function mode(ui, encode) {
-    const radio=ui.get(encode?'hdEncode':'hdDecode');
-    const button=radio.labels[0];
-    ok(button.offsetWidth>=44&&button.offsetHeight>=44,'bounds');
-    button.click();
-    ok(radio.checked,'controls');
+function same(ui, declaration) {
+    const ref = ui.doc.createElement('div');
+    ref.style.cssText = declaration;
+    good(ui.out() === declaration, 'sync');
+    good(ref.style.backgroundImage && ui.get('Preview').style.backgroundImage === ref.style.backgroundImage,'preview');
 }
-async function output(ui, value) {
-    await until(()=>ui.get('hdResult').value===value,'preview');
-    ok(!ui.get('hdDownload').disabled&&!ui.get('hdCopy').disabled,'controls');
-}
-function unavailable(ui) {
-    ok(!ui.get('hdResult').value&&ui.get('hdDownload').disabled&&ui.get('hdCopy').disabled,'controls');
-}
-async function save(ui, name, text) {
-    reveal(ui,'Result');
-    await ui.download('hdDownload',name,text);
-}
-async function read(ui, data, name='yard.html') {
-    ui.load(data,name);
-    await until(()=>ui.input.value===data.replace(/\r\n?/g,'\n')&&ui.name.textContent===name,'selection');
-}
-const pairs={
-    symbols:['&pound; &copy; &lt;&gt;', '£ © <>', '&amp;pound; &amp;copy; &amp;lt;&amp;gt;'],
-    codes:['&#90; &#x2600;', 'Z ☀', '&amp;#90; &amp;#x2600;'],
-    world:['£ € ©', '£ € ©', '&pound; &euro; &copy;'],
-    tag:['<i>"Tea" & water</i>', '<i>"Tea" & water</i>', '&lt;i&gt;&quot;Tea&quot; &amp; water&lt;/i&gt;']
-};
-async function transform(ui, item) {
-    const [text, plain, escaped]=pairs[item.style];
-    const suffix={note:'txt',page:'htm',source:'html'}[item.source];
-    const encode=item.direction==='write';
-    if(encode)mode(ui,true);
-    if(suffix)await read(ui,text,'mint.draft.'+suffix);
-    else ui.paste(text);
-    const value=encode?escaped:plain;
-    await output(ui,value);
-    ok(ui.input.value===text,'selection');
-    await save(ui,(suffix?'mint.draft_':'')+(encode?'encoded.txt':'decoded.txt'),value);
-}
-const reads={
-    boundary:['&pound &qxyz; &#78 &#xAF; &pound;', '&pound &qxyz; &#78 ¯ £'],
-    numbers:['&#xDFFF;&#x110042; &#x80; &#0;', '�� € �'],
-    twice:['&amp;quot;X&amp;quot;', '&quot;X&quot;'],
-    marks:['&quot;It&apos;s here&quot;', '"It\'s here"'],
-    spaces:['&#9;&nbsp;&#10;', '\t\u00a0\n'],
-    literal:['42% plus+minus %7E','42% plus+minus %7E'],
-    comments:['<!-- &#33; --><script type="text/plain">&gt;</script>', '<!-- ! --><script type="text/plain">></script>']
-};
-const errors={
-    suffix:['A','wrong.rtf','Type'],unknown:[new Uint8Array([0xf4,0x91,0x80,0x80]),'bad.htm','Encoding'],
-    empty:['','zero.txt','Empty'],binary:['x\0y','bits.htm','Encoding'],excess:['ø'.repeat(131072)+'a','many.txt','Large']
-};
-async function rejected(ui, bad) {
-    const [bytes,filename,reason]=bad;
-    ui.load(bytes,filename);
-    await until(()=>!ui.get('hdFileError').hidden&&ui.get('hdFileError').textContent===ui.get('hdText'+reason).textContent,'recovery');
-}
-async function interrupted(ui) {
-    const proto=ui.win.File.prototype, before=proto.arrayBuffer;
-    let resume,returned;
-    proto.arrayBuffer=async function() {
-        await new Promise(resolve=>{resume=resolve;});
-        const data=await before.call(this);
-        returned=true;
-        return data;
-    };
-    try {
-        ui.load(raw);
-        await until(()=>resume);
-        ui.paste('Day &amp; night');
-        await output(ui,'Day & night');
-        resume();
-        await until(()=>returned);
-        await output(ui,'Day & night');
-        ok(ui.name.textContent==='source.txt');
-    } finally {
-        resume?.();
-        proto.arrayBuffer=before;
+async function variety(ui, {style,count,fade,send}) {
+    const { get,enter,input,press } = ui;
+    let setup = 'linear-gradient(275deg';
+    if (style === 'angle') enter(get('Angle'),275);
+    else {
+        press('Radial');
+        enter(get('Shape'),style);
+        enter(get('X'),83);
+        enter(get('Y'),12);
+        setup = 'radial-gradient('+style+' at 83% 12%';
     }
+    if (count === 2) press(input(3,'remove'));
+    if (count === 5) { press('Add'); press('Add'); }
+    const stops = ['#FF5500','#274488','#EEEE77','#110033','#33BBBB'];
+    const locations = [4,96,63,28,40];
+    for (let n=1;n<=count;n++) {
+        enter(input(n,'hex'),stops[n-1]);
+        enter(input(n,'at'),locations[n-1]);
+    }
+    if (fade) enter(input(1,'opacity'),0);
+    const data = [fade ? '#FF550000 4%' : '#FF5500 4%'];
+    if (count===5) data.push('#110033 28%','#33BBBB 40%');
+    if (count>=3) data.push('#EEEE77 63%');
+    data.push('#274488 96%');
+    const css = 'background-image: '+setup+', '+data.join(', ')+');';
+    same(ui,css);
+    if (send) return example(ui,css);
+    let received;
+    monitor(ui, async value => { received = value; });
+    press('Copy');
+    await until(() => get('Status').dataset.state === 'success','clipboard');
+    good(received===css,'clipboard');
 }
-async function layout(ui,wide) {
-    const lines='&nbsp; Rain\n'.repeat(280);
-    await read(ui,lines);
-    mode(ui,true);
-    const target='&amp;nbsp; Rain\n'.repeat(280);
-    await output(ui,target);
-    reveal(ui,'Result');
-    if(wide) {
-        for(const size of [1024,768,320,1150]) {
-            ui.frame.width=size;
-            await until(()=>Math.abs(ui.doc.documentElement.clientWidth-size)<26,'layout');
-            // A new frame width is observable before its media query change is delivered.
-            const role=size>960?'region':'tabpanel';
-            await until(()=>['Source','Result'].every(side=>
-                ui.get('hd'+side+'Pane').getAttribute('role')===role),'layout');
-            reveal(ui,'Result');
-            const box=part=>ui.get('hd'+part+'Frame').getBoundingClientRect();
-            if(size>960) {
-                const a=box('Source'),b=box('Result');
-                ok(a.width>0&&Math.abs(a.top-b.top)<2&&Math.abs(a.height-b.height)<2,'alignment');
-            }
-            ok(ui.doc.documentElement.scrollWidth<=size+1,'overflow');
-            ok(ui.input.value===lines&&ui.name.textContent==='yard.html'&&ui.get('hdEncode').checked);
-            await output(ui,target);
-        }
+
+function drag(ui, outside) {
+    const {get,input,win} = ui;
+    const handle = get('Handle2');
+    const width = get('Rail').getBoundingClientRect().width;
+    let captured;
+    handle.setPointerCapture = id => { captured = id; };
+    const emit = (type,dx,id=6) => handle.dispatchEvent(new win.PointerEvent(type, {
+        pointerType:'touch', isPrimary:true, pointerId:id, button:0, clientX:151+dx*width, clientY:128, bubbles:true
+    }));
+    emit('pointerdown',0);
+    good(width>100 && captured===6,'selection');
+    emit('pointermove',-1,9);
+    good(input(2,'at').value==='57','selection');
+    emit('pointermove',outside ? 2 : -0.31);
+    const end = outside ? 100 : 26;
+    good(Number(input(2,'at').value)===end && ui.out().includes('#582456 '+end+'%'),'sync');
+    emit('lostpointercapture',0);
+    emit('pointermove',-2);
+    good(Number(input(2,'at').value)===end && handle.style.left===end+'%','selection');
+}
+
+async function delivery(ui, id) {
+    const {win,doc,get,press,enter,out} = ui;
+    const value = out();
+    if (id==='no-popup' || id==='no-session') {
+        let closed=false;
+        win.open = () => id==='no-popup' ? null : {
+            get sessionStorage() { throw Error(); }, close(){ closed=true; }
+        };
+        press('Editor');
+        good((closed === (id==='no-session')) && get('Status').textContent &&
+            get('Status').textContent===get('EditorError').textContent && out()===value,'recovery');
+    } else if (id==='saved-project' || id==='separate-tabs') {
+        const key='phcode.htmlEditor.draft.v1';
+        const previous = JSON.stringify({v:1,files:{'index.html':'<p>Garden</p>','style.css':'p{color:red}','script.js':''}});
+        localStorage.setItem(key, previous);
+        try {
+            await example(ui,value, async (box, active) => {
+                good(!active().srcdoc.includes('Garden'),'preview');
+                if (id==='separate-tabs') {
+                    enter(get('Dial'),319);
+                    const changed = out();
+                    good(changed!==value,'sync');
+                    await example(ui,changed);
+                    good(active().srcdoc.includes(value) && !active().srcdoc.includes(changed),'preview');
+                }
+            });
+            good(localStorage.getItem(key)===previous, 'storage');
+        } finally { localStorage.removeItem(key); }
+    } else if (id==='no-clipboard' || id==='write-fails') {
+        monitor(ui, id==='no-clipboard' ? null : async () => {throw Error();});
+        press('Copy');
+        await until(()=>get('Status').textContent && get('Status').textContent===get('Blocked').textContent,'feedback');
+        good(win.getSelection().toString()===value && out()===value, 'selection');
+    } else if (id==='interrupted-copy') {
+        let finish;
+        monitor(ui, () => new Promise(resolve=>{finish=resolve;}));
+        press('Copy');
+        enter(get('Angle'),222);
+        finish();
+        await new Promise(r=>setTimeout(r,60));
+        good(!get('Status').textContent && out().includes('222deg') && doc.activeElement===get('Angle'),'feedback');
     } else {
-        const pane=ui.get('hdResultEditor').querySelector('.cm-scroller');
-        await until(()=>pane.scrollHeight>pane.clientHeight+300,'layout');
-        pane.scrollTop=pane.scrollHeight;
-        await until(()=>pane.scrollTop>300,'layout');
-        reveal(ui,'Source');
-        mode(ui,false);
-        await output(ui,'\u00a0 Rain\n'.repeat(280));
-        ok(ui.input.value===lines);
+        good(id==='events'||id==='no-reporting','controls');
+        const events=[];
+        win.gtag=(kind,name,properties)=>{
+            if (id==='no-reporting') throw Error();
+            if (kind==='event' && properties?.tool_id==='css_gradient_generator') events.push([name,properties]);
+        };
+        const sent=[];
+        monitor(ui, async value=>{sent.push(value);});
+        for (const n of [72,168]) {
+            enter(get('Angle'),n);
+            press('Copy');
+            await until(()=>get('Status').dataset.state==='success','feedback');
+        }
+        good(sent.length===2 && sent[0].includes('72deg') && sent[1].includes('168deg'),'clipboard');
+        if (id==='events') {
+            good(events.map(e=>e[0]).join() === 'tool_engaged,tool_success','privacy');
+            good(events.every(([,p],i)=>Object.keys(p).sort().join()==='action,tool_id' && p.action===(i?'copy':'edit')),'privacy');
+        }
     }
 }
 
-async function checkKeyboard(ui) {
-    const {doc,get}=ui;
-    get('hdSourceTitle').click();
-    ok(doc.activeElement===doc.querySelector('#hdSourceEditor .cm-content'),'selection');
-    get('hdEncode').focus();
-    ok(doc.activeElement===get('hdEncode'),'selection');
-    mode(ui,true);
-    await output(ui,quoted);
-    const tabs=doc.querySelector('[role=tablist]');
-    ok(tabs?.querySelector('[aria-selected=true]')===get('hdShowSource'),'labels');
-    get('hdShowSource').focus();
-    for(const [key,side] of [['End','Result'],['ArrowLeft','Source'],['ArrowRight','Result'],['Home','Source']]){
-        doc.activeElement.dispatchEvent(new ui.win.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
-        const selected=tabs.querySelector('[aria-selected=true]');
-        ok(selected===get('hdShow'+side)&&doc.activeElement===selected&&selected.tabIndex===0,'selection');
-        const content=get(selected.getAttribute('aria-controls'));
-        ok(content.offsetHeight&&content.getAttribute('aria-labelledby')===selected.id&&
-            content.getAttribute('role')==='tabpanel','labels');
-    }
-    await output(ui,quoted);
-}
-async function translate(ui) {
-    const {doc,win,get}=ui;
-    mode(ui,true);
-    await output(ui,quoted);
-    await until(()=>doc.querySelector('.language-option[data-lang="ar"]'),'language-menu');
-    doc.querySelector('.language-option[data-lang="ar"]').click();
-    await waitSlot(6);
-    try { await change(ui,'es'); }
-    finally { await release(6); }
-    await until(()=>win.performance.getEntriesByType('resource').some(entry=>
-        entry.responseEnd>0&&new URL(entry.name).pathname.endsWith('/ar.json')),'translation');
-    await new Promise(resolve=>setTimeout(resolve,350));
-    ok(doc.documentElement.lang==='es'&&win.localStorage.getItem('phcode-language')==='es','active-language');
-    ok(ui.input.value===raw&&ui.name.textContent==='yard.html'&&get('hdEncode').checked);
-    await output(ui,quoted);
-    await save(ui,'yard_encoded.txt',quoted);
-}
-export async function task(ui,item) {
-    const {input,get,doc,load,click,paste,name}=ui;
-    const id=item.id;
-    if(item.source)return transform(ui,item);
-    if(id==='tour') {
-        click('hdExample');
-        await state(ui,'Changed');
-        const first=input.value,after=get('hdResult').value;
-        ok(first.includes('&amp;')&&after.includes('North & West · → ✓')&&after.includes('&lt;span&gt; &copy'));
-        mode(ui,true);
-        await until(()=>get('hdResult').value.includes('North &amp;amp; West'));
-        mode(ui,false);
-        ok(input.value===first);
-        await output(ui,after);
-        return save(ui,'decoded.txt',after);
-    }
-    if(id==='initial'){
-        unavailable(ui);
-        ok(get('hdClear').disabled&&!get('hdExample').disabled);
-        return;
-    }
-    if(reads[id]){
-        const [origin,target]=reads[id];
-        paste(origin);
-        await output(ui,target);
-        await state(ui,id==='spaces'?'Whitespace':origin===target?'Unchanged':'Changed');
-        return save(ui,'decoded.txt',target);
-    }
-    if(errors[id]){
-        await rejected(ui,errors[id]);
-        unavailable(ui);
-        await read(ui,raw);
-        await output(ui,cooked);
-        ok(get('hdFileError').hidden);
-        return;
-    }
-    if(id==='maximum'||id==='larger') {
-        const large=id==='larger';
-        const data=large?'&'.repeat(262144):'ø'.repeat(131072);
-        if(large)mode(ui,true);
-        await read(ui,data);
-        const result=large?'&amp;'.repeat(262144):data;
-        await output(ui,result);
-        await save(ui,large?'yard_encoded.txt':'yard_decoded.txt',result);
-        if(!large) {
-            reveal(ui,'Source');
-            paste('.');
-            await state(ui,'Large');
-            unavailable(ui);
+export async function run(frame, item) {
+    const id = item.id;
+    if (id==='startup') return first(frame);
+    if (id==='help-loading') return tour(frame);
+    const ui = await open(frame);
+    if (item.style) return variety(ui,item);
+    if (id==='languages') return languages(ui);
+    if (id==='pull'||id==='past-end') return drag(ui,id==='past-end');
+    const {get,press,input,enter,out,win,doc} = ui;
+    const orig = out();
+    const edit=(i,field,value)=>enter(input(i,field),value);
+    const checkBad = control => good(control.getAttribute('aria-invalid')==='true' && get('Error').textContent &&
+        !get('Error').hidden && !out() && get('Editor').disabled && get('Copy').disabled,'controls');
+    switch (id) {
+        case 'toggle': {
+            enter(get('Angle'),346);
+            edit(3,'pick','#349922');
+            const changed = out();
+            press('Radial');
+            enter(get('Y'),79);
+            good(out().includes('circle at 50% 79%') && out().includes('#349922'),'sync');
+            press('Linear');
+            good(out()===changed && get('Angle').value==='346','recovery');
+            press('Radial');
+            good(get('Y').value==='79' && out().includes('#349922'),'sync');
+            break;
         }
-        return;
-    }
-    if(id==='racing')return interrupted(ui);
-    if(id==='rotate'||id==='read')return layout(ui,id==='rotate');
-    if(id==='save') {
-        load('\ufeffQ\r\n&amp;\r\n&#x3a3;&#9;','pie.one.HTM');
-        await output(ui,'Q\n&\nΣ\t');
-        return save(ui,'pie.one_decoded.txt','Q\r\n&\r\nΣ\t');
-    }
-    if(id==='long'){
-        const data=Array.from({length:3600},(_,i)=>'Row '+i+'\n').join('');
-        load(raw+'\n'+data+'&#38;');
-        const target=cooked+'\n'+data+'&';
-        await output(ui,target);
-        return save(ui,'yard_decoded.txt',target);
-    }
-    if(id==='inert') {
-        const tag='<img src="/quiet-lamp.png"><script type="text/plain">Warm</script><iframe src="/quiet-room"></iframe>';
-        paste(tag.replaceAll('<','&lt;').replaceAll('>','&gt;'));
-        await output(ui,tag);
-        ok(!doc.querySelector('#hdPanel img, #hdPanel iframe, #hdPanel script'),'isolation');
-        ok(!ui.win.performance.getEntriesByType('resource').some(e=>e.name.includes('/quiet-')),'isolation');
-        return;
-    }
-    if(id==='outdated'){
-        await read(ui,'\u0099');
-        await output(ui,'\u0099');
-        mode(ui,true);
-        await state(ui,'Control');
-        unavailable(ui);
-        mode(ui,false);
-        await output(ui,'\u0099');
-        return save(ui,'yard_decoded.txt','\u0099');
-    }
-    await read(ui,raw);
-    await output(ui,cooked);
-    if(id==='focus')return checkKeyboard(ui);
-    if(id==='translate')return translate(ui);
-    if(id==='both-ways'){
-        mode(ui,true);
-        await output(ui,quoted);
-        ok(input.value===raw&&name.textContent==='yard.html');
-        await save(ui,'yard_encoded.txt',quoted);
-        mode(ui,false);
-        await output(ui,cooked);
-        ok(input.value===raw&&name.textContent==='yard.html');
-        return save(ui,'yard_decoded.txt',cooked);
-    }
-    if(id==='drop'){
-        await read(ui,'&#x41;');
-        await output(ui,'A');
-        const dispatch=target=>target.dispatchEvent(new ui.win.DragEvent('drop',{
-            bubbles:true,cancelable:true,dataTransfer:ui.data('&#x42;','bee.txt')
-        }));
-        dispatch(doc.querySelector('h1'));
-        await output(ui,'A');
-        dispatch(doc.querySelector('#hdSourceEditor .cm-content'));
-        await output(ui,'B');
-        ok(name.textContent==='bee.txt');
-        return save(ui,'bee_decoded.txt','B');
-    }
-    if(id==='discard'){
-        mode(ui,true);
-        for(const bad of [errors.unknown,errors.suffix,errors.empty,['\u0089','x.txt','Control']]) {
-            await rejected(ui,bad);
-            ok(input.value===raw&&name.textContent==='yard.html');
-            await output(ui,quoted);
+        case 'move-right':
+            edit(1,'at',84);
+            good(out().includes('#582456 57%, #082033 84%') &&
+                get('Handle1').style.left==='84%' && doc.activeElement===input(1,'at'),'selection');
+            break;
+        case 'cut':
+            edit(3,'at',57);
+            good(out().includes('#582456 57%, #601A34 57%'),'sync');
+            press('Reverse');
+            good(out().includes('#601A34 43%, #582456 43%'),'sync');
+            break;
+        case 'together':
+            for (const n of [1,2,3]) edit(n,'at',46);
+            for (const n of [2,1,3]) {
+                press('Handle'+n);
+                good(get('Handle'+n).getAttribute('aria-pressed')==='true','selection');
+            }
+            press('Add');
+            good(get('Rows').children.length===4 && input(4,'at').value==='73' && out().includes('#082033 46%, #582456 46%, #601A34 46%'),'sync');
+            break;
+        case 'vary-count':
+            press('Add');
+            good(input(4,'at').value==='29' && doc.activeElement===input(4,'hex'),'selection');
+            press('Add');
+            good(input(5,'at').value==='79' && get('Add').disabled,'controls');
+            for (const n of [1,4,2]) press(input(n,'remove'));
+            good(input(5,'remove').disabled && input(3,'remove').disabled &&
+                get('Handles').children.length===2 && !get('Add').disabled,'controls');
+            break;
+        case 'flip':
+            edit(2,'at',13);
+            edit(1,'opacity',30);
+            const before = out();
+            press('Reverse');
+            good(out().includes('#582456 87%, #0820334D 100%'),'sync');
+            press('Reverse');
+            good(out()===before,'recovery');
+            break;
+        case 'clean':
+            press('Radial');
+            press('Add');
+            edit(1,'hex','bad!');
+            enter(get('Y'),999);
+            press('Reset');
+            good(out()===orig && get('Rows').children.length===3 && !get('Copy').disabled &&
+                !get('Workbench').querySelector('[aria-invalid=true]'),'recovery');
+            break;
+        case 'alpha':
+            edit(1,'opacity','12,5');
+            edit(1,'pick','#1f1f1f');
+            good(out().includes('#1F1F1F20 0%'),'sync');
+            edit(1,'opacity',100);
+            good(out().includes('#1F1F1F 0%'),'sync');
+            break;
+        case 'shorthand':
+            edit(2,'hex','#9aC8');
+            good(out().includes('#99AACC88 57%'),'sync');
+            input(2,'hex').blur();
+            for (const value of ['#','#5','#52','#527','#5274','#52748','#527483']) edit(2,'hex',value);
+            good(out().includes('#52748388 57%') && input(2,'pick').value==='#527483','sync');
+            edit(2,'hex','dDeE1100');
+            good(out().includes('#DDEE1100 57%') && input(2,'opacity').value==='0','sync');
+            break;
+        case 'partial':
+            for (const [field,bad,ok] of [['hex','#52','#663377'],['opacity','..','100'],['at','','44']]) {
+                edit(2,field,bad);
+                checkBad(input(2,field));
+                edit(2,field,ok);
+                good(out().includes('#663377') && !get('Editor').disabled && get('Error').hidden,'recovery');
+            }
+            break;
+        case 'limits':
+            for (const [el,max] of [[get('Angle'),360],[input(1,'at'),100],[input(1,'opacity'),100]]) {
+                for (const val of [-1,max+1,'2e1']) {enter(el,val); checkBad(el);}
+                for (const val of [0,max]) {enter(el,val); good(out() && !get('Copy').disabled,'recovery');}
+            }
+            break;
+        case 'directions':
+            enter(get('Angle'),181);
+            good(get('Dial').value==='181' && out().includes('181deg'),'sync');
+            enter(get('Dial'),0);
+            good(get('Angle').value==='0' && out().includes('0deg'),'sync');
+            break;
+        case 'centering':
+            press('Radial');
+            enter(get('Shape'),'ellipse');
+            enter(get('X'),0);
+            enter(get('Y'),100);
+            good(out().includes('ellipse at 0% 100%'),'sync');
+            enter(get('X'),101);
+            checkBad(get('X'));
+            press('Linear');
+            good(out()===orig,'recovery');
+            press('Radial');
+            checkBad(get('X'));
+            enter(get('X'),27);
+            good(out().includes('ellipse at 27% 100%'),'recovery');
+            break;
+        case 'nudge': {
+            const button = get('Handle2');
+            button.focus();
+            for (const [key,shiftKey,value] of [['ArrowLeft',false,56],['ArrowUp',true,66],['End',false,100],['ArrowRight',true,100],['Home',false,0]]) {
+                const event = new win.KeyboardEvent('keydown',{key,shiftKey,cancelable:true,bubbles:true});
+                button.dispatchEvent(event);
+                good(event.defaultPrevented && input(2,'at').value===String(value) && button.style.left===value+'%','selection');
+            }
+            break;
         }
-        return save(ui,'yard_encoded.txt',quoted);
+        default: return delivery(ui,id);
     }
-    if(id==='remove'){
-        click('hdClear');
-        await state(ui,'Ready');
-        unavailable(ui);
-        ok(!input.value&&get('hdClear').disabled&&!get('hdExample').hidden);
-        return;
-    }
-    if(id==='denied'){
-        Object.defineProperty(ui.win.navigator,'clipboard',{value:undefined,configurable:true});
-        doc.execCommand=()=>false;
-        reveal(ui,'Result');
-        click('hdCopy');
-        const alert=()=>get('hdResultPane').querySelector('[role=alert]');
-        await until(alert,'copy');
-        await output(ui,cooked);
-        mode(ui,true);
-        await output(ui,quoted);
-        ok(!alert(),'copy');
-        return;
-    }
-    if(id==='answers'){
-        const list=Array.from(doc.querySelectorAll('#faq details'));
-        ok(list.length===5);
-        for(const row of list){
-            if(!row.open)row.querySelector('summary').click();
-            await until(()=>row.open&&row.querySelector('p').offsetHeight>0,'controls');
-        }
-        const table=doc.querySelector('.hd-symbols');
-        const parent=table.closest('details');
-        if(!parent.open)parent.querySelector('summary').click();
-        await until(()=>table.offsetWidth>0,'controls');
-        const rows=Array.from(table.querySelectorAll('tbody tr'));
-        ok(rows.length===6&&doc.querySelector('.related-tools a[href$="url-encode-decode.html"]'),'labels');
-        await output(ui,cooked);
-        for(const row of rows){
-            const cells=Array.from(row.cells,c=>c.textContent);
-            await read(ui,cells.slice(0,3).join('/'));
-            await output(ui,Array(3).fill(cells[3]).join('/'));
-        }
-        return;
-    }
-    throw Error('controls');
 }
