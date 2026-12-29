@@ -1,94 +1,89 @@
-import { pages } from './plan.js';
-import { expect, wait, keys, same, visible } from './controls.js';
-import { waitForHold } from './navigation.js';
+import {requireThat} from './controls.js';
+import {pages, slug} from './plan.js';
+import {waitForHold} from './navigation.js';
 
-export async function pauseFor(slot, action) {
-    await waitForHold(slot, 8000);
-    try { if (action) await action(); }
-    finally { expect((await fetch('/resume/' + slot)).status === 204, 'startup-timeout'); }
+export async function until(test, code='action-timeout') {
+    const end=Date.now()+17300;
+    while(!await test()) {
+        requireThat(Date.now()<end,code);
+        await new Promise(resolve=>setTimeout(resolve,40));
+    }
 }
+export async function release(slot) {
+    requireThat((await fetch('/resume/'+slot)).status===204,'recovery');
+}
+export const held = slot=>waitForHold(slot,12500);
+export const layout = () => new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+export const visible = el => !!(el && el.getClientRects().length && el.getBoundingClientRect().height);
+export const equal = (actual,expected,code='preview') => requireThat(JSON.stringify(actual)===JSON.stringify(expected),code);
 
-export async function visit(frame, width, outage) {
+export async function start(frame, options={}) {
     localStorage.removeItem('phcode-language');
-    const previous = frame.contentDocument;
-    const path = (outage ? '/outage' : '') + pages[0].path;
-    frame.width = width;
-    frame.height = 860;
-    frame.src = path;
-    await wait(() => {
-        const next = frame.contentDocument;
-        return next && next !== previous && next.location.pathname === path &&
-            next.getElementById('tcOriginal') && next.querySelector('footer');
-    }, 'navigation');
-    const win = frame.contentWindow, doc = frame.contentDocument;
-    const get = suffix => doc.getElementById('tc' + suffix);
-    const side = (i, suffix = '') => get(keys[i] + suffix);
-    const content = i => get('Pane' + keys[i])?.querySelector('.cm-content');
-    const status = () => get('Summary').textContent;
-    function click(action) {
-        const button = typeof action === 'string' ? get(action) : action;
-        expect(visible(button) && !button.disabled);
-        button.click();
-    }
-    function show(i) {
-        const tab = get('Tab' + (keys[i] || 'Changes'));
-        if (visible(tab)) click(tab);
-    }
-    function choose(i, data, file = keys[i] + '.txt', dropped = false) {
-        const dt = new win.DataTransfer();
-        dt.items.add(new win.File([data], file, { type: 'text/plain' }));
-        if (dropped) {
-            const drop = new win.Event('drop', { bubbles: true, cancelable: true });
-            Object.defineProperty(drop, 'dataTransfer', { value: dt });
-            expect(!content(i).dispatchEvent(drop), 'selection');
-        } else {
-            const field = side(i, 'File');
-            field.files = dt.files;
-            field.dispatchEvent(new win.Event('change', { bubbles: true }));
+    const target=options.target || pages[0], old=frame.contentDocument;
+    frame.width=options.width || 390;
+    frame.height=840;
+    frame.src=target.path;
+    const prefix='jf';
+    await until(()=>{
+        const doc=frame.contentDocument;
+        return doc && doc!==old && doc.location.pathname===target.path &&
+            doc.getElementById(prefix+'Indent') && doc.querySelector('footer');
+    },'navigation');
+    const doc=frame.contentDocument, win=doc.defaultView;
+    const get=key=>doc.getElementById(prefix+key);
+    const click=node=>{
+        const el=typeof node==='string'?get(node):node;
+        requireThat(visible(el) && !el.disabled,'controls');
+        el.click();
+    };
+    function select(files){
+        const input=get('File'),drag=new win.DataTransfer();
+        for(const [filename,body] of files){
+            drag.items.add(new win.File([body],filename,{type:'text/css'}));
         }
+        input.files=drag.files;
+        input.dispatchEvent(new win.Event('change',{bubbles:true}));
     }
-    function type(i, text, select = false) {
-        show(i);
-        const el = content(i);
-        expect(visible(el));
-        el.focus();
-        if (select) {
-            const system = /iPhone|iPad|iPod|Mac/.test(win.navigator.userAgent);
-            el.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'a', code: 'KeyA', ctrlKey: !system, metaKey: system, bubbles: true, cancelable: true }));
-        }
-        const dt = new win.DataTransfer();
-        dt.setData('text/plain', text);
-        const paste = new win.Event('paste', { bubbles: true, cancelable: true });
-        Object.defineProperty(paste, 'clipboardData', { value: dt });
-        el.dispatchEvent(paste);
+    function set(key,value) {
+        const input=get(key);
+        requireThat(visible(input) && !input.disabled,'controls');
+        input.value=value;
+        input.dispatchEvent(new win.Event('input',{bubbles:true}));
     }
-    function native(i, text) {
-        const area = side(i);
-        expect(visible(area));
-        area.value = text;
-        area.dispatchEvent(new win.Event('input', { bubbles: true }));
-    }
-    const texts = () => keys.map((_, i) => side(i).value);
-    const names = () => keys.map((_, i) => side(i, 'Name').textContent);
-    const snapshot = () => [texts(), names(), keys.map((_, i) => side(i, 'Copy').disabled),
-        [...get('Merge').querySelectorAll('.cm-changedLine')].map(node => node.textContent)];
-    async function ready() {
-        await wait(() => content(0) && content(1) && !get('TabChanges').disabled, 'load-timeout');
-        expect(frame.contentDocument === doc, 'navigation');
-    }
-    async function finish() {
-        await wait(() => doc.readyState === 'complete' && doc.querySelector('button.language-option'), 'load-timeout');
-    }
-    async function language() {
-        const original = snapshot(), pane = get('Panel').dataset.pane;
-        click([...doc.querySelectorAll('.language-selector-btn')].find(visible));
-        click(doc.querySelector('.language-selector.open [data-lang="de"]'));
-        await wait(() => doc.documentElement.lang.toLowerCase() === 'de', 'language');
+    async function language(code){
+        const menu=[...doc.querySelectorAll('.language-selector-btn')].find(visible);
+        await until(()=>menu.closest('.language-selector').querySelector('button[data-lang="'+code+'"]'),'language-menu');
+        click(menu);
+        const option=doc.querySelector('.language-selector.open [data-lang="'+code+'"]');
+        click(option);
+        await until(()=>doc.documentElement.lang.toLowerCase()===code,'language');
         await doc.fonts.ready;
-        expect(frame.contentDocument === doc, 'active-language');
-        same(get('Panel').dataset.pane, pane);
-        same(snapshot(), original, 'active-language');
+        await layout();
+        requireThat(frame.contentDocument===doc,'active-language');
     }
-    return { win, doc, get, side, content, status, click, show, choose, type, native, ready,
-        texts, names, snapshot, language, finish };
+    const ready=()=>until(()=>!['Reading','Busy'].includes(get('Panel').dataset.state));
+    async function output(key) {
+        let url,name;
+        // Detached download links never bubble through the document.
+        const proto=win.HTMLAnchorElement.prototype;
+        const native=proto.click;
+        proto.click=function(){
+            if(!this.download)return native.call(this);
+            url=this.href;
+            name=this.download;
+        };
+        try{
+            click(key);
+            requireThat(url && url.startsWith('blob:'),'preview');
+        }finally{proto.click=native;}
+        const response=await fetch(url);
+        requireThat(response.ok,'preview');
+        return {bytes:new Uint8Array(await response.arrayBuffer()),name};
+    }
+    const app={frame,doc,win,get,click,select,set,language,ready,output};
+    if(options.early)await options.early(app);
+    await until(()=>doc.readyState==='complete' && !get('Indent').disabled,'load-timeout');
+    requireThat(doc.documentElement.lang.toLowerCase()===target.lang &&
+        doc.querySelector('link[rel="canonical"]').href==='https://phcode.dev'+(target.canonical||target.path),'page-language');
+    return app;
 }
