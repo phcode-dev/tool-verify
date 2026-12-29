@@ -1,72 +1,23 @@
-export function requireThat(value, reason = 'sync') {
-    if (!value) throw Error(reason);
-}
-export async function until(condition, reason = 'action-timeout') {
-    const deadline = Date.now() + 15800;
-    while (!await condition()) {
-        requireThat(Date.now() < deadline, reason);
-        await new Promise(resolve => setTimeout(resolve, 32));
-    }
-}
-export function uiFor(frame) {
-    const doc = frame.contentDocument;
-    const win = doc.defaultView;
-    const get = id => doc.getElementById(id);
-    const input = get('hdSource');
-    const picker = get('hdFile');
-    const name = get('hdSourceName');
-    function click(id) {
-        const target = get(id);
-        requireThat(target && !target.disabled, 'controls');
-        target.click();
-    }
-    function data(body, fileName = 'yard.html') {
-        const transfer = new win.DataTransfer();
-        transfer.items.add(new win.File([body], fileName, { type: 'text/html' }));
-        return transfer;
-    }
-    function load(body, fileName) {
-        picker.files = data(body, fileName).files;
-        picker.dispatchEvent(new win.Event('change', { bubbles: true }));
-    }
-    function type(body) {
-        requireThat(!input.disabled && !input.readOnly && !input.hidden, 'controls');
-        input.value = body;
-        input.dispatchEvent(new win.Event('input', { bubbles: true }));
-    }
-    function paste(text) {
-        const editor = doc.querySelector('#hdSourceEditor .cm-content');
-        requireThat(editor, 'controls');
-        editor.focus();
-        const transfer = new win.DataTransfer();
-        transfer.setData('text/plain', text);
-        const event = new win.ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: transfer });
-        // Some engines make a new data store for a synthetic clipboard event.
-        if (!event.clipboardData?.getData('text/plain')) event.clipboardData?.setData('text/plain', text);
-        requireThat(event.clipboardData?.getData('text/plain') === text, 'events');
-        requireThat(!editor.dispatchEvent(event), 'events');
-    }
-    // Keep downloads in memory and capture the bytes linked by the generated anchor.
-    async function download(id, expectedName, contents) {
-        const urls = new Map();
-        const create = win.URL.createObjectURL, link = win.HTMLAnchorElement.prototype;
-        const previous = link.click;
-        let result;
-        win.URL.createObjectURL = blob => {
-            const key = create.call(win.URL, blob);
-            urls.set(key, blob);
-            return key;
-        };
-        link.click = function () {
-            if (this.download) result = { bytes: urls.get(this.href), name: this.download };
-        };
-        try { click(id); }
-        finally {
-            link.click = previous;
-            win.URL.createObjectURL = create;
+export function requireThat(ok,code='controls'){if(!ok)throw Error(code);}
+export const delay=n=>new Promise(ok=>setTimeout(ok,n));
+export function clip(win,denied=false){
+    const captured=[];
+    Object.defineProperty(win.navigator,'clipboard',{configurable:true,value:{
+        writeText:async s=>{
+            if(denied)throw new win.DOMException('Denied','NotAllowedError');
+            captured.push(s);
         }
-        requireThat(result?.name === expectedName, 'labels');
-        requireThat(result.bytes && await result.bytes.text() === contents);
-    }
-    return { frame, doc, win, get, input, picker, name, click, data, load, type, paste, download };
+    }});
+    return captured;
+}
+export function pair(name,indent){
+    const tab=indent==='tab'?'\t':' '.repeat(+indent);
+    const examples={
+        function:['function mix(n){return n+3}', 'function mix(n) {\n'+tab+'return n + 3;\n}\n'],
+        object:['const van={type:"local",wheel:4}', 'const van = { type: "local", wheel: 4 };\n'],
+        jsx:['const Heading=()=> <h1 className = "label" >Map</h1>', 'const Heading = () => <h1 className="label">Map</h1>;\n'],
+        module:['export function minutes(h){return h*60}', 'export function minutes(h) {\n'+tab+'return h * 60;\n}\n'],
+        'object-multiline':['const sky={\nname:"day",code:2}', 'const sky = {\n'+tab+'name: "day",\n'+tab+'code: 2\n};\n']
+    };
+    return examples[name];
 }

@@ -1,4 +1,4 @@
-import { workerAsset, startupPaths, routePath, checkPage } from './preflight.mjs';
+import { encoderProbe, workerAsset, startupPaths, routePath, checkPage } from './preflight.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -367,4 +367,35 @@ test('later open attempts retain their deadlines after a slow rejection', async 
     }, () => false, async ms => { time += ms; }, () => time), /startup/);
     assert.deepEqual(limits, [120000, 40000, 40000]);
     assert.equal(time, 310000);
+});
+
+test('serve only fingerprinted module assets and require the pinned path for a worker', () => {
+    const ok = '/assets/shape.ink-D4_uQ-18.mjs';
+    const wrong = [
+        '/assets/shape.mjs', '/assets/shape-V.mjs', '/assets/.shape-12345678.mjs',
+        '/assets/foo..bar-12345678.mjs', '/assets/sub/shape-12345678.mjs',
+        '/assets/shape-12345678.mjs.map', '/assets/shape-12345678.mjs?test',
+        '/assets/../shape-12345678.mjs', '/files/shape-12345678.mjs',
+        '//assets/shape-12345678.mjs', 'https://example.invalid/assets/shape-12345678.mjs'
+    ];
+    const files = new Set([ok, ...wrong]);
+    assert.equal(contentType(ok), contentType('/assets/app.js'));
+    assert.equal(workerAsset(ok, files), true);
+    assert.equal(workerAsset(ok, new Set()), false);
+    for (const path of wrong) {
+        assert.equal(workerAsset(path, files), false, path);
+        assert.equal(contentType(path), undefined, path);
+    }
+});
+
+test('the encoder probe only imports a registered worker from the same pinned site', () => {
+    const file = '/assets/capture-Kh7E13PR.js';
+    const files = new Set([file, '/assets/extra.js', '/assets/page.html']);
+    assert.equal(encoderProbe({workers:[file]}, files), null);
+    assert.equal(encoderProbe({workers:[file], encoderTrial:file}, files),
+        'import "/locales.js";\nimport "/assets/capture-Kh7E13PR.js";\n');
+    for (const path of ['/assets/extra.js', '/assets/missing.js', '/assets/page.html', '//else.invalid/script.js', '/assets/*.js', {}, null]) {
+        assert.throws(() => encoderProbe({workers:[file], encoderTrial:path}, files), /invalid-encoder-trial/);
+    }
+    assert.throws(() => encoderProbe({encoderTrial:file}, files), /invalid-encoder-trial/);
 });

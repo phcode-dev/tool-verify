@@ -1,9 +1,10 @@
 import { maxSimulatorOpens } from './ios.mjs';
+import { moduleAsset } from './content-type.mjs';
 
 // Some bundlers retain periods inside a script name. Require a single
 // filename in the pinned inventory and reject subdirectories and URL patterns.
 export function workerAsset(path, files) {
-    return typeof path === 'string' && /^\/assets\/[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.js$/.test(path) && files.has(path);
+    return typeof path === 'string' && (moduleAsset(path) || /^\/assets\/[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.js$/.test(path)) && files.has(path);
 }
 
 // Only the pinned site can provide resources for the startup tests.
@@ -38,4 +39,15 @@ export function checkPage(engine, visit, driver) {
     }
     if (engine === 'ios' && visit > 1) return { status: 204 };
     return { status: 200, headers: { 'content-type': 'text/html' }, body: driver };
+}
+
+// Only the driver can launch this fixed, same-origin test worker. Its first import
+// supplies the browser boundary, then the second loads the unchanged site worker.
+export function encoderProbe(page, files) {
+    if (page.encoderTrial === undefined) return null;
+    const path = page.encoderTrial;
+    if (!workerAsset(path, files) || !Array.isArray(page.workers) || !page.workers.includes(path)) {
+        throw Error('invalid-encoder-trial');
+    }
+    return 'import "/locales.js";\nimport ' + JSON.stringify(path) + ';\n';
 }

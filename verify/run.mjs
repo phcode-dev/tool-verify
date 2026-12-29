@@ -1,4 +1,4 @@
-import { workerAsset, startupPaths, routePath, checkPage } from './preflight.mjs';
+import { encoderProbe, workerAsset, startupPaths, routePath, checkPage } from './preflight.mjs';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { execFile } from 'node:child_process';
@@ -59,6 +59,13 @@ for (const page of pages) {
         }
         workers.set(owner, imports);
     }
+}
+const trial = encoderProbe(pages[0], runtimePaths);
+if (trial) {
+    files.set('/encoder-check.js', Buffer.from(trial));
+    // Chromium applies the driver's worker policy to every static module import.
+    workers.set('/check', ['/encoder-check.js', '/locales.js', ...pages[0].workers]);
+    workers.set('/encoder-check.js', ['/locales.js', ...pages[0].workers]);
 }
 // Hold one response per planned interruption. Tests can resume it, but only
 // the checked-in plan can make a pinned asset unavailable for that request.
