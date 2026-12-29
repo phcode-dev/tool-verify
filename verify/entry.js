@@ -1,58 +1,71 @@
-import {pages} from './plan.js';
-import {check, visible, click, until, paint} from './controls.js';
-import {waitForHold, loadState} from './navigation.js';
+import { pages } from './plan.js';
+import { until, requireThat as ok } from './controls.js';
 
-// Retain timing categories alone so a failed visit can be diagnosed without page data.
-export let lastNavigation;
+const DRAFT = 'phcode.htmlEditor.draft.v1';
+const RUNNING = 'phcode.htmlEditor.running';
 
-export async function start(frame, first, opts={}) {
+export async function visit(frame, item, keep = false) {
+    // Unload before clearing a previous draft. The editor saves again on pagehide.
+    await new Promise(resolve => {
+        frame.onload = resolve;
+        frame.src = 'about:blank';
+    });
+    frame.onload = null;
     localStorage.removeItem('phcode-language');
-    const page=pages.find(p=>p.lang===(opts.lang||'en'));
-    const previous=frame.contentDocument;
-    frame.width=opts.width||386;frame.height=830;
-    frame.src=page.path+(opts.query||'');
-    if(opts.early){
-        await waitForHold(opts.slot||0,12000);
-        try{
-            await until(()=>frame.contentDocument!==previous && frame.contentDocument?.readyState==='interactive' &&
-                frame.contentDocument.querySelector(first),'startup-timeout');
-            await opts.early(frame.contentDocument);
-        } finally{check((await fetch('/resume/'+(opts.slot||0))).status===204,'recovery');}
+    localStorage.setItem('ab_htmleditor_handoff_v1','edit');
+    if (!keep) localStorage.removeItem(DRAFT);
+    sessionStorage.removeItem(RUNNING);
+    const interrupted = item.id === 'unfinished-run';
+    if (interrupted) sessionStorage.setItem(RUNNING,'1');
+    const phone = ['small-panels','result-page','pocket-width','scroll-result','live-button','keep-width','download-fit'];
+    frame.width = phone.includes(item.id) ? 390 : 1280;
+    frame.height = item.id === 'suggest' ? 720 : 844;
+    frame.src = pages[0].path;
+    await until(() => frame.contentDocument?.getElementById('htmlEditorStatus') &&
+        frame.contentDocument.querySelector('#htmlEditorEditorHost .cm-content'), 'initial');
+    const doc = frame.contentDocument;
+    const win = doc.defaultView;
+    const get = key => doc.getElementById('htmlEditor'+key);
+    const click = key => {
+        const el = get(key);
+        ok(el && !el.disabled, 'controls');
+        el.click();
+    };
+    const phase = state => until(() => get('Status').dataset.state === state, 'preview');
+    const pane = () => doc.querySelector('.html-editor-preview-frame.is-visible');
+    const input = () => get('EditorHost').querySelector('.cm-content');
+    const read = () => [...input().querySelectorAll('.cm-line')].map(line => line.textContent).join('\n');
+    const logs = () => get('ConsoleList').textContent;
+    const tab = key => { if (get(key+'Tab').getClientRects().length) click(key+'Tab'); };
+    const pulse = key => {
+        const mac = /Mac|iPhone|iPad/.test(win.navigator.platform);
+        const code = key === ' ' ? 'Space' : 'Key' + key.toUpperCase();
+        input().dispatchEvent(new win.KeyboardEvent('keydown',{
+            key, code, metaKey:mac, ctrlKey:!mac, bubbles:true, cancelable:true, keyCode:key.toUpperCase().charCodeAt(0)
+        }));
+    };
+    function paste(part, text, append = false) {
+        tab('Code');
+        click(({page:'Html',theme:'Css',code:'Js'})[part]+'Tab');
+        const target = input();
+        target.focus();
+        if (!append) pulse('a');
+        const data = new win.DataTransfer();
+        data.setData('text/plain',text);
+        const event = new win.ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:data});
+        if (!event.clipboardData?.getData('text/plain')) event.clipboardData?.setData('text/plain',text);
+        ok(event.clipboardData?.getData('text/plain') === text && !target.dispatchEvent(event), 'events');
     }
-    const ready=(doc,route)=>loadState(frame.contentDocument,doc,route,first)==='ready';
-    const started=performance.now();
-    let last=started;
-    lastNavigation={state:'previous',ms:0,gap:0};
-    await until(()=>{
-        const now=performance.now();
-        lastNavigation.gap=Math.max(lastNavigation.gap,Math.round(now-last));
-        lastNavigation.ms=Math.round(now-started);
-        lastNavigation.state=loadState(frame.contentDocument,previous,page.path,first);
-        last=now;
-        return lastNavigation.state==='ready';
-    },'navigation');
-    const doc=frame.contentDocument, win=doc.defaultView;
-    const get=id=>doc.getElementById(id);
-    const lang=()=>doc.documentElement.lang.toLowerCase();
-    await until(()=>lang()===page.lang,'page-language');
-    check(doc.querySelector('link[rel=canonical]').href==='https://phcode.dev'+page.path,'page-language');
-    await doc.fonts.ready;
-    await paint();
-    async function language(to,leave=false){
-        const menu=[...doc.querySelectorAll('.language-selector-btn')].find(visible);
-        await until(()=>menu?.closest('.language-selector').querySelector('button[data-lang="'+to+'"]'),'language-menu');
-        click(menu);
-        click(doc.querySelector('.language-selector.open button[data-lang="'+to+'"]'));
-        if(leave) {
-            const next=pages.find(p=>p.lang===to);
-            await until(()=>ready(doc,next.path) && frame.contentDocument.documentElement.lang.toLowerCase()===to,'navigation');
-            return frame.contentDocument;
-        }
-        await until(()=>frame.contentDocument!==doc||lang()===to,'language');
-        check(frame.contentDocument===doc,'active-language');
-        await doc.fonts.ready;await paint();
-        check(doc.documentElement.scrollWidth<=doc.documentElement.clientWidth+1,'overflow');
-        return doc;
+    function edit(part,text,append=false) {
+        paste(part,text,append);
+        if (!append) ok(read() === text,'selection');
     }
-    return {get,doc,win,language};
+    const resizing = width => {
+        get('Viewport').value = String(width);
+        get('Viewport').dispatchEvent(new win.Event('change', { bubbles:true }));
+    };
+    await phase(interrupted ? 'paused' : 'success');
+    if (!interrupted) await until(pane,'preview');
+    ok(doc.documentElement.lang === 'en' && doc.querySelector('[rel=canonical]').href === 'https://phcode.dev'+pages[0].path, 'page-language');
+    return { get,click,phase,pane,input,read,logs,tab,pulse,edit,paste,resizing,frame,doc,win };
 }

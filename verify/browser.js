@@ -1,17 +1,8 @@
 import { cases } from './plan.js';
 import { run } from './journeys.js';
-import { lastNavigation } from './entry.js';
-let frame=document.querySelector('iframe');
+const frame=document.querySelector('iframe');
 const results = [];
 for (const item of cases) {
-    // A case may end with a page that has its own live preview frames.
-    // Do not navigate that tree again just to start an unrelated case.
-    if(results.length){
-        const fresh=document.createElement('iframe');
-        fresh.height=960;
-        frame.replaceWith(fresh);
-        frame=fresh;
-    }
     let timer, status = 'pass';
     try {
         await Promise.race([run(frame,item), new Promise((_, reject) => {
@@ -22,7 +13,7 @@ for (const item of cases) {
     } finally {
         clearTimeout(timer);
     }
-    results.push({ id: item.id, status, timing: lastNavigation });
+    results.push({ id: item.id, status });
     // A failed case can leave a resource held. Report that failure before later checks wait on it.
     if (status !== 'pass') break;
     if (results.length === 1 || results.length % 8 === 0 || results.length === cases.length) {

@@ -1,246 +1,348 @@
-export const slug = "react-playground";
+export const slug = "html-editor";
 export const pages = [
     {
-        "lang": "en",
-        "path": "/tools/react-playground.html",
-        "workers": [
-            "/assets/react-playground-compiler-DrfoN5QO.js",
-            "/assets/react-playground-language-worker-BxFwzmC9.js"
-        ],
-        "delays": [
-            "/assets/tool-react-playground-B8klhkBD.js",
-            "/assets/tool-react-playground-B8klhkBD.js",
-            "/assets/tool-react-playground-B8klhkBD.js",
-            "/assets/tool-react-playground-B8klhkBD.js",
-            "/assets/tool-react-playground-B8klhkBD.js"
-        ]
+        "path": "/tools/html-editor.html",
+        "embeddedScripts": true,
+        "lang": "en"
     },
     {
-        "lang": "es",
-        "path": "/tools/es/react-playground.html",
-        "workers": [
-            "/assets/react-playground-compiler-DrfoN5QO.js",
-            "/assets/react-playground-language-worker-BxFwzmC9.js"
-        ]
+        "path": "/tools/fr/html-editor.html",
+        "embeddedScripts": true,
+        "lang": "fr"
     },
     {
-        "lang": "pt-br",
-        "path": "/tools/pt-br/react-playground.html",
-        "workers": [
-            "/assets/react-playground-compiler-DrfoN5QO.js",
-            "/assets/react-playground-language-worker-BxFwzmC9.js"
-        ]
+        "path": "/tools/de/html-editor.html",
+        "embeddedScripts": true,
+        "lang": "de"
     },
     {
-        "lang": "de",
-        "path": "/tools/de/react-playground.html",
-        "workers": [
-            "/assets/react-playground-compiler-DrfoN5QO.js",
-            "/assets/react-playground-language-worker-BxFwzmC9.js"
-        ]
+        "path": "/tools/es/html-editor.html",
+        "embeddedScripts": true,
+        "lang": "es"
     },
     {
-        "lang": "fr",
-        "path": "/tools/fr/react-playground.html",
-        "workers": [
-            "/assets/react-playground-compiler-DrfoN5QO.js",
-            "/assets/react-playground-language-worker-BxFwzmC9.js"
-        ]
+        "path": "/tools/pt-br/html-editor.html",
+        "embeddedScripts": true,
+        "lang": "pt-br"
     }
 ];
 export const cases = [
     {
-        "id": "compiler-unavailable",
-        "slot": 0
+        "id": "live-page-es",
+        "auto": true,
+        "source": "page",
+        "target": "es"
     },
     {
-        "id": "reload",
-        "slot": 1
+        "id": "live-page-ar",
+        "auto": true,
+        "source": "page",
+        "target": "ar"
     },
     {
-        "id": "single-worker",
-        "slot": 2
+        "id": "live-theme-es",
+        "auto": true,
+        "source": "theme",
+        "target": "es"
     },
     {
-        "id": "simple-editor",
-        "slot": 3
+        "id": "live-theme-ar",
+        "auto": true,
+        "source": "theme",
+        "target": "ar"
     },
     {
-        "id": "no-observer",
-        "slot": 4
+        "id": "live-code-es",
+        "auto": true,
+        "source": "code",
+        "target": "es"
     },
     {
-        "id": "pause-de",
-        "what": "pause",
-        "lang": "de"
+        "id": "live-code-ar",
+        "auto": true,
+        "source": "code",
+        "target": "ar"
     },
     {
-        "id": "pause-ar",
-        "what": "pause",
-        "lang": "ar"
+        "id": "button-page-es",
+        "auto": false,
+        "source": "page",
+        "target": "es"
     },
     {
-        "id": "both-de",
-        "what": "both",
-        "lang": "de"
+        "id": "button-page-ar",
+        "auto": false,
+        "source": "page",
+        "target": "ar"
     },
     {
-        "id": "both-ar",
-        "what": "both",
-        "lang": "ar"
+        "id": "button-theme-es",
+        "auto": false,
+        "source": "theme",
+        "target": "es"
     },
     {
-        "id": "unrun-de",
-        "what": "unrun",
-        "lang": "de"
+        "id": "button-theme-ar",
+        "auto": false,
+        "source": "theme",
+        "target": "ar"
     },
     {
-        "id": "unrun-ar",
-        "what": "unrun",
-        "lang": "ar"
+        "id": "button-code-es",
+        "auto": false,
+        "source": "code",
+        "target": "es"
     },
     {
-        "id": "stale"
+        "id": "button-code-ar",
+        "auto": false,
+        "source": "code",
+        "target": "ar"
     },
     {
-        "id": "latest"
+        "id": "switch-first"
     },
     {
-        "id": "exports"
+        "id": "hold-code"
     },
     {
-        "id": "objects"
+        "id": "result-page"
     },
     {
-        "id": "later"
+        "id": "download-fit"
     },
     {
-        "id": "retired"
+        "id": "intro"
     },
     {
-        "id": "no-commit"
+        "id": "continue-editing"
     },
     {
-        "id": "shortcut"
+        "id": "short-source"
     },
     {
-        "id": "module"
+        "id": "on-demand"
     },
     {
-        "id": "international"
+        "id": "line-number"
     },
     {
-        "id": "many-lines"
+        "id": "inline-button"
     },
     {
-        "id": "new-log"
+        "id": "restrictions"
     },
     {
-        "id": "both-files"
+        "id": "local-form"
     },
     {
-        "id": "last-reset"
+        "id": "notice"
     },
     {
-        "id": "sizes"
+        "id": "time-limit"
     },
     {
-        "id": "one-to-one"
+        "id": "stay"
     },
     {
-        "id": "last-preview"
+        "id": "quick-repeat"
     },
     {
-        "id": "open-wide"
+        "id": "reload"
     },
     {
-        "id": "zoom"
+        "id": "keep-focus"
     },
     {
-        "id": "arrows"
+        "id": "field"
     },
     {
-        "id": "languages"
+        "id": "bar-s"
     },
     {
-        "id": "responsive"
+        "id": "bar-m"
     },
     {
-        "id": "touch"
+        "id": "bar-l"
     },
     {
-        "id": "blank"
+        "id": "reveal-log"
     },
     {
-        "id": "counter"
+        "id": "parse"
     },
     {
-        "id": "device"
+        "id": "unfinished-run"
     },
     {
-        "id": "restore"
+        "id": "suggest"
     },
     {
-        "id": "measure"
+        "id": "small-panels"
     },
     {
-        "id": "scale-1120",
-        "task": "scale",
-        "width": 1120
+        "id": "desktop-width"
     },
     {
-        "id": "leaving-1120",
-        "task": "leaving",
-        "width": 1120
+        "id": "pocket-width"
     },
     {
-        "id": "next-1120",
-        "task": "next",
-        "width": 1120
+        "id": "scroll-result"
     },
     {
-        "id": "private-1120",
-        "task": "private",
-        "width": 1120
+        "id": "live-button"
     },
     {
-        "id": "scale-1296",
-        "task": "scale",
-        "width": 1296
+        "id": "keep-width"
     },
     {
-        "id": "leaving-1296",
-        "task": "leaving",
-        "width": 1296
+        "id": "history"
     },
     {
-        "id": "next-1296",
-        "task": "next",
-        "width": 1296
+        "id": "download-document"
     },
     {
-        "id": "private-1296",
-        "task": "private",
-        "width": 1296
+        "id": "draft-ar",
+        "language": "ar"
     },
     {
-        "id": "scale-1440",
-        "task": "scale",
-        "width": 1440
+        "id": "draft-bg",
+        "language": "bg"
     },
     {
-        "id": "leaving-1440",
-        "task": "leaving",
-        "width": 1440
+        "id": "draft-cs",
+        "language": "cs"
     },
     {
-        "id": "next-1440",
-        "task": "next",
-        "width": 1440
+        "id": "draft-da",
+        "language": "da"
     },
     {
-        "id": "private-1440",
-        "task": "private",
-        "width": 1440
+        "id": "draft-de",
+        "language": "de"
+    },
+    {
+        "id": "draft-el",
+        "language": "el"
+    },
+    {
+        "id": "draft-en-gb",
+        "language": "en-gb"
+    },
+    {
+        "id": "draft-es",
+        "language": "es"
+    },
+    {
+        "id": "draft-fa-ir",
+        "language": "fa-ir"
+    },
+    {
+        "id": "draft-fi",
+        "language": "fi"
+    },
+    {
+        "id": "draft-fr",
+        "language": "fr"
+    },
+    {
+        "id": "draft-gl",
+        "language": "gl"
+    },
+    {
+        "id": "draft-hi",
+        "language": "hi"
+    },
+    {
+        "id": "draft-hr",
+        "language": "hr"
+    },
+    {
+        "id": "draft-hu",
+        "language": "hu"
+    },
+    {
+        "id": "draft-id",
+        "language": "id"
+    },
+    {
+        "id": "draft-it",
+        "language": "it"
+    },
+    {
+        "id": "draft-ja",
+        "language": "ja"
+    },
+    {
+        "id": "draft-ko",
+        "language": "ko"
+    },
+    {
+        "id": "draft-lv",
+        "language": "lv"
+    },
+    {
+        "id": "draft-ml",
+        "language": "ml"
+    },
+    {
+        "id": "draft-nb",
+        "language": "nb"
+    },
+    {
+        "id": "draft-nl",
+        "language": "nl"
+    },
+    {
+        "id": "draft-pl",
+        "language": "pl"
+    },
+    {
+        "id": "draft-pt-br",
+        "language": "pt-br"
+    },
+    {
+        "id": "draft-pt-pt",
+        "language": "pt-pt"
+    },
+    {
+        "id": "draft-ro",
+        "language": "ro"
+    },
+    {
+        "id": "draft-ru",
+        "language": "ru"
+    },
+    {
+        "id": "draft-sk",
+        "language": "sk"
+    },
+    {
+        "id": "draft-sr",
+        "language": "sr"
+    },
+    {
+        "id": "draft-sv",
+        "language": "sv"
+    },
+    {
+        "id": "draft-tr",
+        "language": "tr"
+    },
+    {
+        "id": "draft-uk",
+        "language": "uk"
+    },
+    {
+        "id": "draft-ur",
+        "language": "ur"
+    },
+    {
+        "id": "draft-zh-cn",
+        "language": "zh-cn"
+    },
+    {
+        "id": "draft-zh-tw",
+        "language": "zh-tw"
     }
 ];
