@@ -8,10 +8,10 @@ export async function pauseFor(slot, action) {
     finally { expect((await fetch('/resume/' + slot)).status === 204, 'startup-timeout'); }
 }
 
-export async function visit(frame, width) {
+export async function visit(frame, width, outage) {
     localStorage.removeItem('phcode-language');
     const previous = frame.contentDocument;
-    const path = pages[0].path;
+    const path = (outage ? '/outage' : '') + pages[0].path;
     frame.width = width;
     frame.height = 860;
     frame.src = path;

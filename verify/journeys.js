@@ -98,7 +98,7 @@ async function race(ui, id) {
 export async function run(frame, item) {
     const { id } = item;
     const small = ['small','tabs','tall','translate','jump'].includes(id);
-    const ui = await visit(frame, small ? 352 : 1120);
+    const ui = await visit(frame, small ? 352 : 1120, id === 'plain');
     const { win, doc, get, click, choose, texts, names, side, show, status, snapshot, content } = ui;
     if (cases.indexOf(item) < 10) return interruption(ui, id);
     await ui.ready();

@@ -37,7 +37,9 @@ export async function interruption(ui, id) {
     // Each filename has its own queue. Resume unrelated loads immediately.
     if (index < 4) await pauseFor(index);
     else if (index < 8) await pauseStartup(ui, index - 4, index);
-    if (index < 9) await pauseFor(8 + index, () => {
+    // The isolated unavailable view uses the embedded English copy.
+    // Exercise all nine real language loads on their canonical URLs.
+    if (index >= 1 && index <= 9) await pauseFor(7 + index, () => {
         if (id !== 'guide') return;
         guide = doc.querySelector('details:not([open])');
         expect(!!guide, 'initial');
