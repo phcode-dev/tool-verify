@@ -23,11 +23,11 @@ export async function start(frame, options={}) {
     frame.width=options.width || 390;
     frame.height=840;
     frame.src=target.path;
-    const prefix='jf';
+    const prefix='imageColor';
     await until(()=>{
         const doc=frame.contentDocument;
         return doc && doc!==old && doc.location.pathname===target.path &&
-            doc.getElementById(prefix+'Indent') && doc.querySelector('footer');
+            doc.getElementById(prefix+'ChooseBtn') && doc.querySelector('footer');
     },'navigation');
     const doc=frame.contentDocument, win=doc.defaultView;
     const get=key=>doc.getElementById(prefix+key);
@@ -36,13 +36,27 @@ export async function start(frame, options={}) {
         requireThat(visible(el) && !el.disabled,'controls');
         el.click();
     };
-    function select(files){
-        const input=get('File'),drag=new win.DataTransfer();
-        for(const [filename,body] of files){
-            drag.items.add(new win.File([body],filename,{type:'text/javascript'}));
+    function select(files,mode) {
+        const transfer=new win.DataTransfer();
+        for (const [name,blob] of files) {
+            transfer.items.add(new win.File([blob],name,{type:blob.type}));
         }
-        input.files=drag.files;
-        input.dispatchEvent(new win.Event('change',{bubbles:true}));
+        if(mode==='paste'){
+            const event=new win.Event('paste',{bubbles:true,cancelable:true});
+            Object.defineProperty(event,'clipboardData',{value:transfer});
+            win.dispatchEvent(event);
+            requireThat(event.defaultPrevented,'selection');
+        }else if(mode==='drop'){
+            const event=new win.Event('drop',{bubbles:true,cancelable:true});
+            Object.defineProperty(event,'dataTransfer',{value:transfer});
+            get('Panel').dispatchEvent(event);
+            requireThat(event.defaultPrevented,'selection');
+        }else{
+            const input=get('FileInput');
+            requireThat(!input.disabled,'selection');
+            input.files=transfer.files;
+            input.dispatchEvent(new win.Event('change',{bubbles:true}));
+        }
     }
     function set(key,value) {
         const input=get(key);
@@ -61,7 +75,7 @@ export async function start(frame, options={}) {
         await layout();
         requireThat(frame.contentDocument===doc,'active-language');
     }
-    const ready=()=>until(()=>!['Reading','Busy'].includes(get('Panel').dataset.state));
+    const ready=()=>until(()=>get('Panel').getAttribute('aria-busy')==='false');
     async function output(key) {
         let url,name;
         // Detached download links never bubble through the document.
@@ -82,7 +96,7 @@ export async function start(frame, options={}) {
     }
     const app={frame,doc,win,get,click,select,set,language,ready,output};
     if(options.early)await options.early(app);
-    await until(()=>doc.readyState==='complete' && !get('Indent').disabled,'load-timeout');
+    await until(()=>doc.readyState==='complete' && !get('ChooseBtn').disabled,'load-timeout');
     requireThat(doc.documentElement.lang.toLowerCase()===target.lang &&
         doc.querySelector('link[rel="canonical"]').href==='https://phcode.dev'+(target.canonical||target.path),'page-language');
     return app;

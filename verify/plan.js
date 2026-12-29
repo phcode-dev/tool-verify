@@ -1,769 +1,384 @@
-export const slug = "javascript-formatter";
+export const slug = "image-color-picker";
 export const pages = [
     {
         "lang": "en",
-        "path": "/tools/javascript-formatter.html",
+        "path": "/tools/image-color-picker.html",
+        "workerImports": {
+            "/assets/image-color-worker-DJSOB6vF.js": [
+                "/assets/__vite-browser-external-B9Vix4NB.js"
+            ]
+        },
         "workers": [
-            "/assets/javascript-formatter-worker-Bo04WPBK.js"
+            "/assets/image-color-worker-DJSOB6vF.js",
+            "/assets/__vite-browser-external-B9Vix4NB.js"
         ],
         "delays": [
-            {
-                "missing": "/assets/markdown-code-editor-DSWkTur_.js"
-            },
-            "/assets/builder-tool-javascript-formatter-DmcX1GKG.js",
-            "/assets/builder-tool-javascript-formatter-DmcX1GKG.js",
-            "/assets/builder-tool-javascript-formatter-DmcX1GKG.js",
-            "/assets/builder-tool-javascript-formatter-DmcX1GKG.js",
-            "/strings/translated/pages/tools/javascript-formatter/de.json",
-            "/strings/translated/pages/tools/javascript-formatter/fr.json"
+            "/assets/tool-image-color-picker-B5ZBHksh.js",
+            "/assets/tool-image-color-picker-B5ZBHksh.js",
+            "/assets/tool-image-color-picker-B5ZBHksh.js",
+            "/assets/tool-image-color-picker-B5ZBHksh.js",
+            "/assets/tool-image-color-picker-B5ZBHksh.js"
         ]
     },
     {
         "lang": "de",
-        "path": "/tools/de/javascript-formatter.html",
+        "path": "/tools/de/image-color-picker.html",
         "workers": [
-            "/assets/javascript-formatter-worker-Bo04WPBK.js"
-        ]
-    },
-    {
-        "lang": "es",
-        "path": "/tools/es/javascript-formatter.html",
-        "workers": [
-            "/assets/javascript-formatter-worker-Bo04WPBK.js"
+            "/assets/image-color-worker-DJSOB6vF.js",
+            "/assets/__vite-browser-external-B9Vix4NB.js"
         ]
     },
     {
         "lang": "fr",
-        "path": "/tools/fr/javascript-formatter.html",
+        "path": "/tools/fr/image-color-picker.html",
         "workers": [
-            "/assets/javascript-formatter-worker-Bo04WPBK.js"
+            "/assets/image-color-worker-DJSOB6vF.js",
+            "/assets/__vite-browser-external-B9Vix4NB.js"
+        ]
+    },
+    {
+        "lang": "es",
+        "path": "/tools/es/image-color-picker.html",
+        "workers": [
+            "/assets/image-color-worker-DJSOB6vF.js",
+            "/assets/__vite-browser-external-B9Vix4NB.js"
         ]
     },
     {
         "lang": "pt-br",
-        "path": "/tools/pt-br/javascript-formatter.html",
+        "path": "/tools/pt-br/image-color-picker.html",
         "workers": [
-            "/assets/javascript-formatter-worker-Bo04WPBK.js"
+            "/assets/image-color-worker-DJSOB6vF.js",
+            "/assets/__vite-browser-external-B9Vix4NB.js"
         ]
     }
 ];
 export const cases = [
     {
-        "id": "plain"
-    },
-    {
-        "id": "early"
-    },
-    {
-        "id": "chosen"
-    },
-    {
-        "id": "controls"
-    },
-    {
-        "id": "menu"
-    },
-    {
         "id": "guide"
     },
     {
-        "id": "demo"
+        "id": "loading"
     },
     {
-        "id": "style"
+        "id": "absent"
     },
     {
-        "id": "retain"
+        "id": "clipboard"
     },
     {
-        "id": "active"
+        "id": "denied"
     },
     {
-        "id": "localize"
+        "id": "initial"
     },
     {
-        "id": "dismiss"
+        "id": "keep"
+    },
+    {
+        "id": "rtl"
+    },
+    {
+        "id": "outside"
+    },
+    {
+        "id": "typing"
+    },
+    {
+        "id": "paint"
+    },
+    {
+        "id": "syntax"
+    },
+    {
+        "id": "invalid"
+    },
+    {
+        "id": "replace"
+    },
+    {
+        "id": "choices"
+    },
+    {
+        "id": "fresh"
     },
     {
         "id": "late"
     },
     {
-        "id": "reject"
+        "id": "error"
     },
     {
-        "id": "recopy"
+        "id": "decode"
     },
     {
-        "id": "discard"
+        "id": "complete"
     },
     {
-        "id": "before"
+        "id": "settled"
     },
     {
-        "id": "try-edit"
+        "id": "restart"
     },
     {
-        "id": "manual"
-    },
-    {
-        "id": "fail"
-    },
-    {
-        "id": "timeout"
-    },
-    {
-        "id": "local"
-    },
-    {
-        "id": "behind"
+        "id": "missing"
     },
     {
         "id": "rotate"
     },
     {
-        "id": "tap"
+        "id": "languages"
     },
     {
-        "id": "wide"
+        "id": "partial"
     },
     {
-        "id": "names"
+        "id": "clear"
     },
     {
-        "id": "lines"
+        "id": "manual"
     },
     {
-        "id": "signature"
+        "id": "local"
     },
     {
-        "id": "encoding"
+        "id": "dominant-4-css",
+        "size": "4",
+        "mode": "dominant",
+        "format": "css"
     },
     {
-        "id": "blank"
+        "id": "dominant-4-json",
+        "size": "4",
+        "mode": "dominant",
+        "format": "json"
     },
     {
-        "id": "space"
+        "id": "vibrant-4-css",
+        "size": "4",
+        "mode": "vibrant",
+        "format": "css"
     },
     {
-        "id": "large"
+        "id": "vibrant-4-json",
+        "size": "4",
+        "mode": "vibrant",
+        "format": "json"
     },
     {
-        "id": "boundary"
+        "id": "muted-4-css",
+        "size": "4",
+        "mode": "muted",
+        "format": "css"
     },
     {
-        "id": "correct"
+        "id": "muted-4-json",
+        "size": "4",
+        "mode": "muted",
+        "format": "json"
     },
     {
-        "id": "label"
+        "id": "light-4-css",
+        "size": "4",
+        "mode": "light",
+        "format": "css"
     },
     {
-        "id": "json"
+        "id": "light-4-json",
+        "size": "4",
+        "mode": "light",
+        "format": "json"
     },
     {
-        "id": "html"
+        "id": "dark-4-css",
+        "size": "4",
+        "mode": "dark",
+        "format": "css"
     },
     {
-        "id": "template"
+        "id": "dark-4-json",
+        "size": "4",
+        "mode": "dark",
+        "format": "json"
     },
     {
-        "id": "inert"
+        "id": "dominant-6-css",
+        "size": "6",
+        "mode": "dominant",
+        "format": "css"
     },
     {
-        "id": "repeat"
+        "id": "dominant-6-json",
+        "size": "6",
+        "mode": "dominant",
+        "format": "json"
     },
     {
-        "id": "notes"
+        "id": "vibrant-6-css",
+        "size": "6",
+        "mode": "vibrant",
+        "format": "css"
     },
     {
-        "id": "invisible"
+        "id": "vibrant-6-json",
+        "size": "6",
+        "mode": "vibrant",
+        "format": "json"
     },
     {
-        "id": "chain"
+        "id": "muted-6-css",
+        "size": "6",
+        "mode": "muted",
+        "format": "css"
     },
     {
-        "id": "executable"
+        "id": "muted-6-json",
+        "size": "6",
+        "mode": "muted",
+        "format": "json"
     },
     {
-        "id": "unicode"
+        "id": "light-6-css",
+        "size": "6",
+        "mode": "light",
+        "format": "css"
     },
     {
-        "id": "edit-file"
+        "id": "light-6-json",
+        "size": "6",
+        "mode": "light",
+        "format": "json"
     },
     {
-        "id": "editor"
+        "id": "dark-6-css",
+        "size": "6",
+        "mode": "dark",
+        "format": "css"
     },
     {
-        "id": "old-error"
+        "id": "dark-6-json",
+        "size": "6",
+        "mode": "dark",
+        "format": "json"
     },
     {
-        "id": "old-output"
+        "id": "dominant-8-css",
+        "size": "8",
+        "mode": "dominant",
+        "format": "css"
     },
     {
-        "id": "locale-ar",
-        "lang": "ar"
+        "id": "dominant-8-json",
+        "size": "8",
+        "mode": "dominant",
+        "format": "json"
     },
     {
-        "id": "locale-bg",
-        "lang": "bg"
+        "id": "vibrant-8-css",
+        "size": "8",
+        "mode": "vibrant",
+        "format": "css"
     },
     {
-        "id": "locale-cs",
-        "lang": "cs"
+        "id": "vibrant-8-json",
+        "size": "8",
+        "mode": "vibrant",
+        "format": "json"
     },
     {
-        "id": "locale-da",
-        "lang": "da"
+        "id": "muted-8-css",
+        "size": "8",
+        "mode": "muted",
+        "format": "css"
     },
     {
-        "id": "locale-de",
-        "lang": "de"
+        "id": "muted-8-json",
+        "size": "8",
+        "mode": "muted",
+        "format": "json"
     },
     {
-        "id": "locale-el",
-        "lang": "el"
+        "id": "light-8-css",
+        "size": "8",
+        "mode": "light",
+        "format": "css"
     },
     {
-        "id": "locale-en",
-        "lang": "en"
+        "id": "light-8-json",
+        "size": "8",
+        "mode": "light",
+        "format": "json"
     },
     {
-        "id": "locale-en-gb",
-        "lang": "en-gb"
+        "id": "dark-8-css",
+        "size": "8",
+        "mode": "dark",
+        "format": "css"
     },
     {
-        "id": "locale-es",
-        "lang": "es"
+        "id": "dark-8-json",
+        "size": "8",
+        "mode": "dark",
+        "format": "json"
     },
     {
-        "id": "locale-fa-ir",
-        "lang": "fa-ir"
+        "id": "dominant-12-css",
+        "size": "12",
+        "mode": "dominant",
+        "format": "css"
     },
     {
-        "id": "locale-fi",
-        "lang": "fi"
+        "id": "dominant-12-json",
+        "size": "12",
+        "mode": "dominant",
+        "format": "json"
     },
     {
-        "id": "locale-fr",
-        "lang": "fr"
+        "id": "vibrant-12-css",
+        "size": "12",
+        "mode": "vibrant",
+        "format": "css"
     },
     {
-        "id": "locale-gl",
-        "lang": "gl"
+        "id": "vibrant-12-json",
+        "size": "12",
+        "mode": "vibrant",
+        "format": "json"
     },
     {
-        "id": "locale-hi",
-        "lang": "hi"
+        "id": "muted-12-css",
+        "size": "12",
+        "mode": "muted",
+        "format": "css"
     },
     {
-        "id": "locale-hr",
-        "lang": "hr"
+        "id": "muted-12-json",
+        "size": "12",
+        "mode": "muted",
+        "format": "json"
     },
     {
-        "id": "locale-hu",
-        "lang": "hu"
+        "id": "light-12-css",
+        "size": "12",
+        "mode": "light",
+        "format": "css"
     },
     {
-        "id": "locale-id",
-        "lang": "id"
+        "id": "light-12-json",
+        "size": "12",
+        "mode": "light",
+        "format": "json"
     },
     {
-        "id": "locale-it",
-        "lang": "it"
+        "id": "dark-12-css",
+        "size": "12",
+        "mode": "dark",
+        "format": "css"
     },
     {
-        "id": "locale-ja",
-        "lang": "ja"
-    },
-    {
-        "id": "locale-ko",
-        "lang": "ko"
-    },
-    {
-        "id": "locale-lv",
-        "lang": "lv"
-    },
-    {
-        "id": "locale-ml",
-        "lang": "ml"
-    },
-    {
-        "id": "locale-nb",
-        "lang": "nb"
-    },
-    {
-        "id": "locale-nl",
-        "lang": "nl"
-    },
-    {
-        "id": "locale-pl",
-        "lang": "pl"
-    },
-    {
-        "id": "locale-pt-br",
-        "lang": "pt-br"
-    },
-    {
-        "id": "locale-pt-pt",
-        "lang": "pt-pt"
-    },
-    {
-        "id": "locale-ro",
-        "lang": "ro"
-    },
-    {
-        "id": "locale-ru",
-        "lang": "ru"
-    },
-    {
-        "id": "locale-sk",
-        "lang": "sk"
-    },
-    {
-        "id": "locale-sr",
-        "lang": "sr"
-    },
-    {
-        "id": "locale-sv",
-        "lang": "sv"
-    },
-    {
-        "id": "locale-tr",
-        "lang": "tr"
-    },
-    {
-        "id": "locale-uk",
-        "lang": "uk"
-    },
-    {
-        "id": "locale-ur",
-        "lang": "ur"
-    },
-    {
-        "id": "locale-zh-cn",
-        "lang": "zh-cn"
-    },
-    {
-        "id": "locale-zh-tw",
-        "lang": "zh-tw"
-    },
-    {
-        "id": "input-2-function-copy",
-        "source": "input",
-        "indent": "2",
-        "syntax": "function",
-        "export": "copy"
-    },
-    {
-        "id": "input-2-function-download",
-        "source": "input",
-        "indent": "2",
-        "syntax": "function",
-        "export": "download"
-    },
-    {
-        "id": "input-2-object-copy",
-        "source": "input",
-        "indent": "2",
-        "syntax": "object",
-        "export": "copy"
-    },
-    {
-        "id": "input-2-object-download",
-        "source": "input",
-        "indent": "2",
-        "syntax": "object",
-        "export": "download"
-    },
-    {
-        "id": "input-2-jsx-copy",
-        "source": "input",
-        "indent": "2",
-        "syntax": "jsx",
-        "export": "copy"
-    },
-    {
-        "id": "input-2-jsx-download",
-        "source": "input",
-        "indent": "2",
-        "syntax": "jsx",
-        "export": "download"
-    },
-    {
-        "id": "input-2-module-copy",
-        "source": "input",
-        "indent": "2",
-        "syntax": "module",
-        "export": "copy"
-    },
-    {
-        "id": "input-2-module-download",
-        "source": "input",
-        "indent": "2",
-        "syntax": "module",
-        "export": "download"
-    },
-    {
-        "id": "input-2-object-multiline-copy",
-        "source": "input",
-        "indent": "2",
-        "syntax": "object-multiline",
-        "export": "copy"
-    },
-    {
-        "id": "input-2-object-multiline-download",
-        "source": "input",
-        "indent": "2",
-        "syntax": "object-multiline",
-        "export": "download"
-    },
-    {
-        "id": "input-4-function-copy",
-        "source": "input",
-        "indent": "4",
-        "syntax": "function",
-        "export": "copy"
-    },
-    {
-        "id": "input-4-function-download",
-        "source": "input",
-        "indent": "4",
-        "syntax": "function",
-        "export": "download"
-    },
-    {
-        "id": "input-4-object-copy",
-        "source": "input",
-        "indent": "4",
-        "syntax": "object",
-        "export": "copy"
-    },
-    {
-        "id": "input-4-object-download",
-        "source": "input",
-        "indent": "4",
-        "syntax": "object",
-        "export": "download"
-    },
-    {
-        "id": "input-4-jsx-copy",
-        "source": "input",
-        "indent": "4",
-        "syntax": "jsx",
-        "export": "copy"
-    },
-    {
-        "id": "input-4-jsx-download",
-        "source": "input",
-        "indent": "4",
-        "syntax": "jsx",
-        "export": "download"
-    },
-    {
-        "id": "input-4-module-copy",
-        "source": "input",
-        "indent": "4",
-        "syntax": "module",
-        "export": "copy"
-    },
-    {
-        "id": "input-4-module-download",
-        "source": "input",
-        "indent": "4",
-        "syntax": "module",
-        "export": "download"
-    },
-    {
-        "id": "input-4-object-multiline-copy",
-        "source": "input",
-        "indent": "4",
-        "syntax": "object-multiline",
-        "export": "copy"
-    },
-    {
-        "id": "input-4-object-multiline-download",
-        "source": "input",
-        "indent": "4",
-        "syntax": "object-multiline",
-        "export": "download"
-    },
-    {
-        "id": "input-tab-function-copy",
-        "source": "input",
-        "indent": "tab",
-        "syntax": "function",
-        "export": "copy"
-    },
-    {
-        "id": "input-tab-function-download",
-        "source": "input",
-        "indent": "tab",
-        "syntax": "function",
-        "export": "download"
-    },
-    {
-        "id": "input-tab-object-copy",
-        "source": "input",
-        "indent": "tab",
-        "syntax": "object",
-        "export": "copy"
-    },
-    {
-        "id": "input-tab-object-download",
-        "source": "input",
-        "indent": "tab",
-        "syntax": "object",
-        "export": "download"
-    },
-    {
-        "id": "input-tab-jsx-copy",
-        "source": "input",
-        "indent": "tab",
-        "syntax": "jsx",
-        "export": "copy"
-    },
-    {
-        "id": "input-tab-jsx-download",
-        "source": "input",
-        "indent": "tab",
-        "syntax": "jsx",
-        "export": "download"
-    },
-    {
-        "id": "input-tab-module-copy",
-        "source": "input",
-        "indent": "tab",
-        "syntax": "module",
-        "export": "copy"
-    },
-    {
-        "id": "input-tab-module-download",
-        "source": "input",
-        "indent": "tab",
-        "syntax": "module",
-        "export": "download"
-    },
-    {
-        "id": "input-tab-object-multiline-copy",
-        "source": "input",
-        "indent": "tab",
-        "syntax": "object-multiline",
-        "export": "copy"
-    },
-    {
-        "id": "input-tab-object-multiline-download",
-        "source": "input",
-        "indent": "tab",
-        "syntax": "object-multiline",
-        "export": "download"
-    },
-    {
-        "id": "file-2-function-copy",
-        "source": "file",
-        "indent": "2",
-        "syntax": "function",
-        "export": "copy"
-    },
-    {
-        "id": "file-2-function-download",
-        "source": "file",
-        "indent": "2",
-        "syntax": "function",
-        "export": "download"
-    },
-    {
-        "id": "file-2-object-copy",
-        "source": "file",
-        "indent": "2",
-        "syntax": "object",
-        "export": "copy"
-    },
-    {
-        "id": "file-2-object-download",
-        "source": "file",
-        "indent": "2",
-        "syntax": "object",
-        "export": "download"
-    },
-    {
-        "id": "file-2-jsx-copy",
-        "source": "file",
-        "indent": "2",
-        "syntax": "jsx",
-        "export": "copy"
-    },
-    {
-        "id": "file-2-jsx-download",
-        "source": "file",
-        "indent": "2",
-        "syntax": "jsx",
-        "export": "download"
-    },
-    {
-        "id": "file-2-module-copy",
-        "source": "file",
-        "indent": "2",
-        "syntax": "module",
-        "export": "copy"
-    },
-    {
-        "id": "file-2-module-download",
-        "source": "file",
-        "indent": "2",
-        "syntax": "module",
-        "export": "download"
-    },
-    {
-        "id": "file-2-object-multiline-copy",
-        "source": "file",
-        "indent": "2",
-        "syntax": "object-multiline",
-        "export": "copy"
-    },
-    {
-        "id": "file-2-object-multiline-download",
-        "source": "file",
-        "indent": "2",
-        "syntax": "object-multiline",
-        "export": "download"
-    },
-    {
-        "id": "file-4-function-copy",
-        "source": "file",
-        "indent": "4",
-        "syntax": "function",
-        "export": "copy"
-    },
-    {
-        "id": "file-4-function-download",
-        "source": "file",
-        "indent": "4",
-        "syntax": "function",
-        "export": "download"
-    },
-    {
-        "id": "file-4-object-copy",
-        "source": "file",
-        "indent": "4",
-        "syntax": "object",
-        "export": "copy"
-    },
-    {
-        "id": "file-4-object-download",
-        "source": "file",
-        "indent": "4",
-        "syntax": "object",
-        "export": "download"
-    },
-    {
-        "id": "file-4-jsx-copy",
-        "source": "file",
-        "indent": "4",
-        "syntax": "jsx",
-        "export": "copy"
-    },
-    {
-        "id": "file-4-jsx-download",
-        "source": "file",
-        "indent": "4",
-        "syntax": "jsx",
-        "export": "download"
-    },
-    {
-        "id": "file-4-module-copy",
-        "source": "file",
-        "indent": "4",
-        "syntax": "module",
-        "export": "copy"
-    },
-    {
-        "id": "file-4-module-download",
-        "source": "file",
-        "indent": "4",
-        "syntax": "module",
-        "export": "download"
-    },
-    {
-        "id": "file-4-object-multiline-copy",
-        "source": "file",
-        "indent": "4",
-        "syntax": "object-multiline",
-        "export": "copy"
-    },
-    {
-        "id": "file-4-object-multiline-download",
-        "source": "file",
-        "indent": "4",
-        "syntax": "object-multiline",
-        "export": "download"
-    },
-    {
-        "id": "file-tab-function-copy",
-        "source": "file",
-        "indent": "tab",
-        "syntax": "function",
-        "export": "copy"
-    },
-    {
-        "id": "file-tab-function-download",
-        "source": "file",
-        "indent": "tab",
-        "syntax": "function",
-        "export": "download"
-    },
-    {
-        "id": "file-tab-object-copy",
-        "source": "file",
-        "indent": "tab",
-        "syntax": "object",
-        "export": "copy"
-    },
-    {
-        "id": "file-tab-object-download",
-        "source": "file",
-        "indent": "tab",
-        "syntax": "object",
-        "export": "download"
-    },
-    {
-        "id": "file-tab-jsx-copy",
-        "source": "file",
-        "indent": "tab",
-        "syntax": "jsx",
-        "export": "copy"
-    },
-    {
-        "id": "file-tab-jsx-download",
-        "source": "file",
-        "indent": "tab",
-        "syntax": "jsx",
-        "export": "download"
-    },
-    {
-        "id": "file-tab-module-copy",
-        "source": "file",
-        "indent": "tab",
-        "syntax": "module",
-        "export": "copy"
-    },
-    {
-        "id": "file-tab-module-download",
-        "source": "file",
-        "indent": "tab",
-        "syntax": "module",
-        "export": "download"
-    },
-    {
-        "id": "file-tab-object-multiline-copy",
-        "source": "file",
-        "indent": "tab",
-        "syntax": "object-multiline",
-        "export": "copy"
-    },
-    {
-        "id": "file-tab-object-multiline-download",
-        "source": "file",
-        "indent": "tab",
-        "syntax": "object-multiline",
-        "export": "download"
+        "id": "dark-12-json",
+        "size": "12",
+        "mode": "dark",
+        "format": "json"
     }
 ];

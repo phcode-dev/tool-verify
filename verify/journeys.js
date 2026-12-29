@@ -1,491 +1,342 @@
-import {pages} from './plan.js';
-import {requireThat as check,clip,pair,delay} from './controls.js';
-import {start,until,layout,equal,held,release,visible} from './entry.js';
-const simple='const seats=4';
-const cooked='const seats = 4;\n';
-const bytes=value=>new TextEncoder().encode(value);
-const savedName='trip_formatted.js';
-const filename='trip.js';
-const upload=(app,s=simple,name=filename)=>app.select([[name,s]]);
-const state=app=>app.get('Panel').dataset.state;
-const raw=app=>app.get('Source').value;
-const formatted=app=>app.get('Result').value;
-const busy=app=>['Reading','Busy'].includes(state(app));
-const button=app=>!app.get('Copy').disabled && !app.get('Download').disabled;
-const idle=async app=>until(()=>!busy(app),'action-timeout');
-const editor=app=>app.get('SourceEditor').querySelector('.cm-content');
-const snapshot=app=>[raw(app),app.get('SourceName').textContent,formatted(app),app.get('Indent').value,button(app)];
-async function result(app,expected){
-    await idle(app);
-    check(button(app) && formatted(app).length && !visible(app.get('Error')),'preview');
-    if(expected!==undefined)equal(formatted(app),expected);
-}
-function indent(app,value){
-    const field=app.get('Indent');
-    check(!field.disabled);
-    field.value=value;
-    field.dispatchEvent(new app.win.Event('change',{bubbles:true}));
-    check(field.value===value);
-}
-function pane(app,which){
-    if(!visible(app.get(which+'Pane')))app.click('Show'+which);
-    check(visible(app.get(which+'Pane')),'layout');
-}
-async function type(app,value){
-    pane(app,'Source');
-    await until(()=>editor(app),'load-timeout');
-    const target=editor(app);
-    target.focus();
-    const input=new app.win.DataTransfer();
-    input.setData('text/plain',value);
-    const event=new app.win.Event('paste',{bubbles:true,cancelable:true});
-    Object.defineProperty(event,'clipboardData',{value:input});
-    target.dispatchEvent(event);
-    await until(()=>raw(app).length>0 && raw(app).includes(value.slice(0,5)),'selection');
-}
-async function verifyFile(app,name,value=formatted(app)){
-    pane(app,'Result');
-    const file=await app.output('Download');
-    equal(file.name,name);
-    equal(new TextDecoder('utf-8',{fatal:true}).decode(file.bytes),value);
-    equal(file.bytes.length,bytes(value).length);
-}
-async function verifyCopy(app){
-    pane(app,'Result');
-    const values=clip(app.win);
-    app.click('Copy');
-    await until(()=>values.length,'copy');
-    equal(values,[formatted(app)],'copy');
-}
-async function matrix(app,item){
-    const [input,want]=pair(item.syntax,item.indent);
-    indent(app,item.indent);
-    if(item.source==='file')upload(app,input);
-    else await type(app,input);
-    await result(app,want);
-    equal(raw(app),input,'selection');
-    const expectName=item.source==='file'?savedName:'formatted.js';
-    if(item.export==='download')await verifyFile(app,expectName,want);
-    else await verifyCopy(app);
-}
-async function first(frame,id){
-    const slot=['plain','early','chosen','controls','menu','guide'].indexOf(id);
-    const target=pages[slot===4?1:slot===5?3:0];
-    let details;
-    const app=await start(frame,{target,early:async a=>{
-        const {get,set,doc}=a;
-        if(slot===0){
-            // Unblock the entry script first. Only that script imports the optional editor.
-            await held(1);
-            await release(1);
+import {pages,slug} from './plan.js';
+import {requireThat as check,chart,delay,clip,pause} from './controls.js';
+import {start,until,equal,release,held,visible,layout} from './entry.js';
+
+const sample='/assets/images/tools/image-color-picker-sample.svg';
+function picker(a){
+    const {get,win,output,click,set,select,ready}=a;
+    const buttons=()=>[...get('PaletteList').querySelectorAll('button[aria-pressed]')];
+    const colors=()=>buttons().map(el=>el.dataset.color);
+    const available=()=>get('Panel').getAttribute('aria-busy')==='false' &&
+        !get('DownloadBtn').disabled && colors().length>0;
+    const done=async total=>until(()=>available() && (!total||colors().length===total),'preview');
+    function change(key,value){
+        const control=get(key);
+        check(!control.disabled && visible(control));
+        control.value=value;
+        equal(control.value,String(value),'controls');
+        control.dispatchEvent(new win.Event('change',{bubbles:true}));
+    }
+    async function source(tone='blocks',via){
+        const blob=await chart(tone);
+        select([['tiles.png',blob]],via);
+        await ready();
+        if(tone!=='empty'){
+            await done();
+            equal(get('HexOutput').value,tone==='second'?'#0D3824':'#874C32','preview');
         }
-        const gate=slot===0?0:slot+1;
-        await held(gate);
-        if(slot===5){
-            details=doc.querySelectorAll('.tool-guide-item')[1];
-            check(!details.open,'initial');
-            details.querySelector('summary').click();
-            check(details.open,'controls');
+    }
+    function at(x,y){
+        set('XInput',x);
+        set('YInput',y);
+        click('SampleCoordinateBtn');
+    }
+    function choice(){
+        return [get('XInput').value,get('YInput').value,get('HexOutput').value,
+            get('Dimensions').textContent.replace(/[^0-9]/g,'')];
+    }
+    const record=()=>[...choice(),...['PaletteSize','PaletteMode','ExportFormat','ExportOutput'].map(k=>get(k).value),
+        ...['DownloadBtn','SampleCoordinateBtn','PaletteSize','ExportFormat'].map(k=>get(k).disabled)];
+    async function file(){
+        const fmt=get('ExportFormat').value;
+        const rows=colors();
+        check(rows.length>0 && rows.every(color=>/^#[\dA-F]{6}([\dA-F]{2})?$/.test(color)),'preview');
+        const value=get('ExportOutput').value;
+        if(fmt==='css'){
+            const css=rows.map((v,i)=>'  --palette-image-'+(i+1)+': '+v+';').join('\n');
+            equal(value,':root {\n'+css+'\n}');
+        }else{
+            const group={$type:'color'};
+            rows.forEach((hex,i)=>group['color-'+(i+1)]={$value:hex});
+            equal(JSON.parse(value),{'image-palette':group});
         }
-        if(slot===4){
-            await until(()=>!get('Indent').disabled);
-            upload(a);
-            await result(a,cooked);
-            upload(a,'','nothing.js');
-            await idle(a);
-            check(visible(get('FileError')),'recovery');
-        }
-        if(slot===3){
-            for(const key of ['Example','Clear','Copy','Download','Indent','ShowSource','ShowResult']){
+        const download=await output('DownloadBtn');
+        equal(download.name,'image-palette.'+fmt);
+        equal(new TextDecoder().decode(download.bytes),value+'\n');
+    }
+    return {...a,done,change,buttons,colors,available,source,at,choice,record,file};
+}
+function interceptSample(win,task){
+    const original=win.fetch.bind(win);
+    win.fetch=(resource,options)=>new URL(resource.url||resource,win.location.href).pathname===sample?
+        task():original(resource,options);
+}
+async function initial(frame,id){
+    const slot=['guide','loading','absent'].indexOf(id);
+    const a=await start(frame,{early:async app=>{
+        await held(slot);
+        const {get,doc,win}=app;
+        if(id==='guide'){
+            const item=doc.querySelectorAll('.tool-guide-item')[1];
+            const before=item.open;
+            item.querySelector('summary').click();
+            check(item.open!==before,'controls');
+        }else if(id==='absent'){
+            interceptSample(win,async()=>new win.Response('',{status:404}));
+        }else{
+            for(const key of ['ChooseBtn','PasteBtn','RestoreSampleBtn','DownloadBtn']){
                 check(get(key).disabled,'initial');
             }
-            check(!get('Source').disabled && !get('File').disabled && visible(get('Source')),'initial');
         }
-        if(slot===1){
-            check(!get('Source').disabled && !get('File').disabled && visible(get('Source')),'initial');
-            set('Source','const remove=1');
-            upload(a,'const unwanted=9','pending.js');
-            equal(get('File').files.length,1,'selection');
-            set('Source','');
-            equal([get('Source').value,get('File').files.length],['',0],'selection');
-            upload(a,'const prior=1','old.js');
-            equal(get('File').files.length,1,'selection');
-            set('Source',simple);
-            equal(get('File').files.length,0,'selection');
-        }
-        if(slot===2){
-            set('Source','const prior=2');
-            upload(a);
-        }
-        await release(gate);
+        await release(slot);
     }});
-    if(id==='plain'){
-        await delay(150);
-        check(visible(app.get('Source')) && !editor(app),'recovery');
-        app.set('Source',simple);
-        await until(()=>formatted(app)===cooked,'preview');
-        await verifyCopy(app);
-        await verifyFile(app,'formatted.js');
-        return;
-    }
-    if(id==='early'||id==='chosen'){
-        await result(app,cooked);
-        equal(raw(app),simple);
-        await verifyFile(app,id==='early'?'formatted.js':savedName);
-        if(id==='early'){
-            pane(app,'Source');
-            upload(app,'const more=9');
-            await result(app,'const more = 9;\n');
-            await verifyFile(app,savedName);
-        }
+    const p=picker(a);
+    if(id==='absent'){
+        check(visible(p.get('Error')) && p.get('DownloadBtn').disabled && !p.get('ChooseBtn').disabled,'recovery');
+        await p.source();
+        await p.file();
     }else{
-        await until(()=>app.doc.querySelector('.language-list button[data-lang=de]'),'language-menu');
-        if(id==='menu'){
-            check(visible(app.get('FileError')) && app.get('FileError').textContent.trim(),'translation');
-            equal([raw(app),formatted(app),button(app)],[simple,cooked,true]);
-        }
-        if(id==='guide')check(details.open,'reset');
-        if(id==='controls')check(!app.get('Example').disabled && !app.get('Indent').disabled,'controls');
+        await p.done(6);
+        check(!p.get('PaletteMode').disabled && !p.get('XInput').disabled,'controls');
+        if(id==='guide')check(p.doc.querySelectorAll('.tool-guide-item')[1].open,'reset');
     }
 }
-async function interruption(app,id){
-    const {win,get,click}=app;
-    if(id==='active')return activeFormatting(app);
-    const Real=win.Worker;
-    const held=[];
-    const retry=['old-error','old-output','try-edit'].includes(id);
-    win.Worker=class {
+// Hold the first real result until a newer extraction starts. Fire the queued
+// callback on either side of the second reply, even after a termination request.
+async function lateWorker(a,id){
+    const {win,source,change,done,colors,record,file}=a;
+    await source();
+    const Worker=win.Worker;
+    const jobs=[];
+    win.Worker=class extends win.EventTarget{
         constructor(...args){
-            if(held.length>=(retry?2:1))return new Real(...args);
-            held.push(this);
+            super();
+            this.real=new Worker(...args);
+            this.real.addEventListener('message',e=>{this.saved=e.data;});
+            jobs.push(this);
         }
-        postMessage(data){
-            this.request=data;
-            this.result=this.onmessage;
-            this.failure=this.onerror;
+        postMessage(message,...rest){
+            this.count=message.count;
+            this.real.postMessage(message,...rest);
         }
-        terminate(){this.stopped=true;}
-    };
-    try{
-        upload(app);
-        await until(()=>held[0]?.request,'events');
-        check(state(app)==='Busy' && !button(app),'controls');
-        if(id==='discard'){
-            click('Clear');
-            check(held[0].stopped,'reset');
-            held[0].result({data:{output:cooked}});
-            equal([raw(app),formatted(app),get('SourceName').textContent,button(app)],['','','source.js',false],'reset');
-            return;
+        terminate(){
+            this.stopped=true;
+            this.real.terminate();
         }
-        if(id!=='timeout')held[0].failure(new win.Event('error'));
-        await until(()=>visible(get('Retry')),'recovery');
-        equal(state(app),id==='timeout'?'Timeout':'Failed','recovery');
-        check(held[0].stopped && raw(app)===simple && !button(app),'recovery');
-        click('Retry');
-        if(retry){
-            await until(()=>held[1]?.request,'events');
-            equal(held[1].request.source,simple);
-            if(id==='try-edit')await type(app,'/* new */');
-            else upload(app,'const now=9','selected.js');
-            await result(app);
-            const current=snapshot(app);
-            check(held[1].stopped && (id==='try-edit'?formatted(app).includes('/* new */'):formatted(app)==='const now = 9;\n'),'recovery');
-            if(id==='old-error')held[1].failure(new win.Event('error'));
-            else held[1].result({data:{output:'old'}});
-            await delay(120);
-            equal(snapshot(app),current,'recovery');
-            check(!visible(get('Retry')),'reset');
-        }else{
-            await result(app,cooked);
-            await verifyFile(app,savedName,cooked);
-        }
-    }finally{win.Worker=Real;}
-}
-async function activeFormatting(app){
-    const {get,win}=app;
-    const Real=win.Worker;
-    let next,delayOutput=false;
-    win.Worker=class extends Real{
-        set onmessage(fn){
-            super.onmessage=event=>{
-                if(delayOutput)next=()=>fn(event);
-                else fn(event);
-            };
+        emit(type){
+            if(type==='message')this.dispatchEvent(new win.MessageEvent('message',{data:this.saved}));
+            else this.dispatchEvent(new win.Event(type));
         }
     };
     try{
-        upload(app,pair('function','4')[0]);
-        await result(app);
-        delayOutput=true;
-        indent(app,'tab');
-        await until(()=>next,'events');
-        const initial=snapshot(app);
-        await app.language('de');
-        equal(snapshot(app),initial,'active-language');
-        next();
-        await result(app,pair('function','tab')[1]);
-        await verifyFile(app,savedName);
-    }finally{win.Worker=Real;}
+        change('PaletteSize','4');
+        await until(()=>jobs[0]?.saved,'events');
+        change('PaletteSize','8');
+        await until(()=>jobs[1]?.saved,'events');
+        equal(jobs.map(j=>j.count),[4,8],'events');
+        check(jobs[0].stopped && !jobs[1].stopped,'events');
+        const previous=()=>jobs[0].emit(({error:'error',decode:'messageerror',settled:'error'})[id]||'message');
+        const after=id==='complete'||id==='settled';
+        if(!after){
+            previous();
+            await layout();
+            check(!jobs[1].stopped && a.get('DownloadBtn').disabled,'events');
+        }
+        jobs[1].emit('message');
+        await done(8);
+        const final=record();
+        if(after){
+            previous();
+            await layout();
+        }
+        equal(record(),final,'recovery');
+        check(colors().length===8 && jobs[1].stopped,'events');
+        await file();
+    }finally{
+        for(const job of jobs)job.terminate();
+        win.Worker=Worker;
+    }
 }
 export async function run(frame,item){
     const {id}=item;
-    if(['plain','early','chosen','menu','guide','controls'].includes(id))return first(frame,id);
-    const app=await start(frame,{width:item.source==='input'?1090:390});
-    const {get,doc,win,click,language}=app;
-    if(item.syntax)return matrix(app,item);
-    if(id==='demo'){
-        click('Example');
-        await result(app);
-        check(raw(app).includes('inventory') || raw(app).includes('item.inStock'),'example');
-        check(formatted(app).includes('return items') && formatted(app).endsWith('}\n'),'preview');
-        await verifyFile(app,'inventory_formatted.js');
+    if(['guide','loading','absent'].includes(id))return initial(frame,id);
+    const slot=['clipboard','denied'].indexOf(id);
+    const options=slot<0?{}:{early:async({win})=>{
+        await held(3+slot);
+        clip(win);
+        await release(3+slot);
+    }};
+    const a=picker(await start(frame,options));
+    const {get,doc,win,click,select,set,ready,done,source,change,buttons,colors,record,choice,file,at,language}=a;
+    await done(6);
+    const copied=clip(win);
+    if(item.mode){
+        await source();
+        at(5,5);
+        const point=choice();
+        change('PaletteSize',item.size);
+        await done(+item.size);
+        change('PaletteMode',item.mode);
+        await done(+item.size);
+        change('ExportFormat',item.format);
+        equal(choice(),point);
+        equal(get('HexOutput').value,'#1234AB');
+        const original=colors();
+        await file();
+        const worker=win.Worker;
+        try{
+            win.Worker=undefined;
+            change('PaletteMode',item.mode);
+            await done(+item.size);
+            equal(colors(),original,'preview');
+        }finally{win.Worker=worker;}
         return;
     }
-    if(['retain','style','before','dismiss','rotate','behind','editor'].includes(id)){
-        const [input,want]=pair('function','2');
-        if(id==='before')indent(app,'2');
-        upload(app,input);
-        await result(app,id==='before'?want:pair('function','4')[1]);
-        if(id==='style'){
-            await until(()=>editor(app)?.textContent.includes('mix'),'selection');
-            const range=doc.createRange();
-            const line=editor(app).querySelector('.cm-line');
-            range.selectNodeContents(line);
-            editor(app).focus();
-            const sel=win.getSelection();
-            sel.removeAllRanges();
-            sel.addRange(range);
+    if(id==='initial'){
+        check(!visible(get('PhoenixHandoff')) && !visible(get('Error')),'initial');
+        const menu=[...doc.querySelectorAll('.language-selector-btn')].find(visible);
+        await until(()=>menu.closest('.language-selector').querySelector('button[data-lang=de]'));
+        click(menu);
+        click(doc.querySelector('.language-selector.open button[data-lang=de]'));
+        await until(()=>frame.contentDocument!==doc && frame.contentDocument?.location.pathname===pages[1].path,'navigation');
+        return;
+    }
+    if(id==='fresh'){
+        change('PaletteSize','8');
+        await done(8);
+        change('PaletteMode','light');
+        await done(8);
+        change('ExportFormat','json');
+        await source();
+        equal([get('PaletteSize').value,get('PaletteMode').value,get('ExportFormat').value],['8','light','json']);
+        equal(choice().slice(0,3),['80','48','#874C32']);
+        await file();
+        return;
+    }
+    if(id==='syntax'||id==='typing'||id==='paint'||id==='outside'){
+        if(id==='typing')set('XInput','4');
+        if(id==='syntax')change('ExportFormat','json');
+        if(id==='outside'){
+            at(-1,2);
+            check(visible(get('Error')) && get('XInput').getAttribute('aria-invalid')==='true','controls');
+        }
+        if(id==='paint'){
+            const hex=colors()[2];
+            click(buttons()[2]);
+            await until(()=>copied.includes(hex),'copy');
+            equal(get('HexOutput').value,hex);
+        }
+        const before=record();
+        await language('de');
+        equal(record(),before,'active-language');
+        if(id==='outside')check(visible(get('Error')),'active-language');
+        if(id==='paint')check(buttons()[2].getAttribute('aria-pressed')==='true','selection');
+        return;
+    }
+    if(id==='partial'||id==='clear'){
+        await source(id==='clear'?'empty':'blocks');
+        if(id==='partial'){
+            at(1,1);
+            equal(get('HexOutput').value,'#0000FF80');
+            check(/0\.502/.test(get('RgbOutput').value) && get('SelectedHex').textContent==='#0000FF80','preview');
+        }else{
+            await until(()=>get('Status').dataset.state==='warning' || get('Status').classList.contains('is-warning'));
+            check(!colors().length && get('DownloadBtn').disabled && get('CopyPaletteBtn').disabled,'controls');
+            equal(get('HexOutput').value,'#00000000');
+        }
+        return;
+    }
+    if(id==='invalid'||id==='replace'){
+        await source();
+        at(5,5);
+        const previous=record();
+        if(id==='replace'){
+            await source('second');
+            equal(choice().slice(0,3),['80','48','#0D3824']);
+        }else{
+            select([['other.png',new win.Blob(['short'],{type:'image/png'})]]);
+            await until(()=>visible(get('Error')),'recovery');
+            await ready();
+            equal(record(),previous,'recovery');
+            await file();
+        }
+        return;
+    }
+    if(['keep','rtl','choices','rotate'].includes(id)){
+        await source();
+        at(5,5);
+        const point=choice();
+        change('PaletteSize','12');
+        await done(12);
+        change('PaletteMode','dark');
+        await done(12);
+        change('ExportFormat','json');
+        equal(choice(),point);
+        const before=record();
+        if(id==='rotate'){
+            frame.width=810;
+            frame.height=400;
             await layout();
-            const selection=sel.toString();
-            check(selection.includes('mix'),'selection');
-            indent(app,'2');
-            await result(app,want);
-            equal(raw(app),input);
-            equal(sel.toString(),selection,'selection');
-            equal(get('SourceName').textContent,filename);
-            await verifyFile(app,savedName);
-        }else if(id==='retain'){
-            const old=snapshot(app);
-            await language('de');
-            equal(snapshot(app),old,'active-language');
-            await verifyCopy(app);
-            await verifyFile(app,savedName);
-        }else if(id==='dismiss'){
-            const old=snapshot(app);
-            get('File').dispatchEvent(new win.Event('cancel',{bubbles:true}));
+            check(visible(get('Canvas')),'layout');
+            frame.width=360;
+            frame.height=760;
             await layout();
-            equal(snapshot(app),old,'selection');
-        }else if(id==='rotate'){
-            pane(app,'Result');
-            const old=snapshot(app);
-            for(const [w,h] of [[1100,440],[390,844]]){
-                frame.width=w;frame.height=h;
-                await layout();await layout();
-                equal(snapshot(app),old,'layout');
-                check(visible(get('ResultPane')),'layout');
-            }
-            await verifyFile(app,savedName);
-        }else if(id==='behind'){
-            check(!visible(get('ResultPane')) && visible(get('SourcePane')),'layout');
-            pane(app,'Result');
-            await until(()=>get('ResultEditor').querySelector('.cm-content')?.textContent.includes('return n + 3'),'preview');
-        }else if(id==='editor'){
-            const link=doc.querySelector('a[data-destination=docs]');
-            check(visible(link) && link.target==='_blank' && link.href==='https://docs.phcode.dev/docs/Features/beautify-code','navigation');
-        }else equal(get('Indent').value,'2','controls');
-        return;
-    }
-    if(id==='names'||id==='signature'||id==='lines'){
-        const name=id==='names'?'पृष्ठ_景.js':'desk.js';
-        const input=id==='lines'?'const seats=4\r\nconst plan=8\r\n':simple;
-        const content=id==='signature'?new Blob([new Uint8Array([239,187,191]),input]):input;
-        upload(app,content,name);
-        await result(app,id==='lines'?cooked+'const plan = 8;\n':cooked);
-        equal(raw(app),input.replaceAll('\r\n','\n'));
-        await verifyFile(app,name.slice(0,-3)+'_formatted.js');
-        return;
-    }
-    if(['encoding','blank','space','large','reject'].includes(id)){
-        upload(app);
-        await result(app,cooked);
-        const original=snapshot(app);
-        const examples={encoding:new Uint8Array([0x63,0xc3,0x28]),blank:'',space:' \t\n ',reject:'function (',large:'雪'.repeat(87382)};
-        upload(app,examples[id],'other.js');
-        await idle(app);
-        check(visible(get('FileError')) && get('FileError').textContent.trim(),'recovery');
-        equal(snapshot(app),original,'recovery');
-        await verifyFile(app,savedName,cooked);
-        return;
-    }
-    if(id==='wide'||id==='boundary'){
-        const prefix='const wall="',suffix='"';
-        const count=(id==='wide'?32000:262144)-prefix.length-suffix.length;
-        const content='x'.repeat(count);
-        upload(app,prefix+content+suffix);
-        await result(app,'const wall =\n    "'+content+'";\n');
-        check(doc.documentElement.scrollWidth<=doc.documentElement.clientWidth+1,'overflow');
-        await verifyFile(app,savedName);
-        if(id==='boundary'){
-            // Keep the editor responsive after a maximum-length line with many break points.
-            const padded = simple.padEnd(256*1024, ' ');
-            upload(app,padded,'spacing.js');
-            await result(app,cooked);
-            pane(app,'Source');
-            await layout();
-            const scroller=get('SourceEditor').querySelector('.cm-scroller');
-            check(scroller && scroller.scrollWidth>scroller.clientWidth,'overflow');
-            upload(app,padded+' ','oversize.js');
-            await idle(app);
-            check(visible(get('FileError')) && raw(app)===padded,'recovery');
-            await verifyFile(app,'spacing_formatted.js',cooked);
+        }else if(id!=='choices'){
+            await language(id==='rtl'?'ar':'de');
+            if(id==='rtl')equal(doc.documentElement.dir,'rtl','language');
         }
+        equal(record(),before,'active-language');
+        await file();
         return;
     }
-    if(id==='correct'||id==='html'){
-        const malformed=id==='correct'?'const test = ]':'<!doctype html><html><body></body></html>';
-        upload(app,malformed);
-        await idle(app);
-        check(!button(app) && raw(app)===malformed && visible(get('Error')) && !formatted(app),'controls');
-        upload(app,...(id==='correct'?[simple]:[pair('jsx','4')[0]]));
-        await result(app,id==='correct'?cooked:pair('jsx','4')[1]);
-        return;
-    }
-    if(id==='notes'||id==='chain'||id==='invisible'||id==='unicode'||id==='executable'||id==='label'||id==='inert'||id==='template'||id==='json'||id==='repeat'){
-        const examples={
-            notes:['// a short note\nconst seats=4','// a short note\n'+cooked],
-            chain:['const letter=box?.tag??"A"','const letter = box?.tag ?? "A";\n'],
-            invisible:['const key="a\u200bb"','const key = "a\u200bb";\n'],
-            unicode:['const 旅="🌿"','const 旅 = "🌿";\n'],
-            executable:['#!/usr/bin/env node\nconst seats=4','#!/usr/bin/env node\n'],
-            label:['({color:"blue",name:"bay"})','({ color: "blue", name: "bay" });\n'],
-            inert:['window.sampleTick=52','window.sampleTick = 52;\n'],
-            template:['const sheet=css`main{padding:5px}`','padding: 5px;'],
-            json:['{"active":true,"items":[1,2]}',null],
-            repeat:[simple,cooked]
-        };
-        const [input,expected]=examples[id];
-        upload(app,input);
-        await idle(app);
-        if(id==='json'){
-            check(!button(app) && visible(get('Error')) && !formatted(app),'preview');
-            return;
-        }
-        await result(app);
-        if(id==='template'||id==='executable')check(formatted(app).includes(expected),'preview');
-        else equal(formatted(app),expected);
-        if(id==='inert')check(win.sampleTick===undefined,'events');
-        if(id==='repeat'){
-            upload(app,cooked);
-            await result(app,cooked);
-            equal(state(app),'Unchanged');
-        }
-        return;
-    }
-    if(id==='tap'){
-        for(const key of ['Indent','Example','ShowSource','ShowResult']){
-            const rect=get(key).getBoundingClientRect();
-            check(rect.width>=44 && rect.height>=44 && rect.left>=-1 && rect.right<=doc.documentElement.clientWidth+1,'layout');
-        }
-        click('Example');
-        await result(app);
-        pane(app,'Result');
-        for(const key of ['Copy','Download']){
-            const rect=get(key).getBoundingClientRect();
-            check(rect.width>=44 && rect.height>=44,'layout');
-        }
-        await verifyCopy(app);
-        return;
-    }
-    if(id==='edit-file'){
-        upload(app);
-        await result(app,cooked);
-        await type(app,'/* note */');
-        await result(app);
-        check(formatted(app).includes('/* note */') && formatted(app).includes('const seats = 4;'),'selection');
-        await verifyFile(app,savedName);
-        return;
-    }
-    if(id==='local'){
-        // Finish loading the language menu before checking the offline action.
-        await until(()=>doc.querySelector('.language-list button[data-lang]'),'language-menu');
-        let count=0;
-        win.fetch=async()=>{count++;throw Error('offline');};
-        await type(app,simple);
-        await result(app,cooked);
-        await verifyFile(app,'formatted.js');
-        equal(count,0,'events');
-        return;
-    }
-    if(id==='recopy'){
-        upload(app);
-        await result(app,cooked);
-        await verifyCopy(app);
-        upload(app,'const seats=12','another.js');
-        await result(app,'const seats = 12;\n');
-        await verifyCopy(app);
-        await verifyFile(app,'another_formatted.js');
+    if(['late','error','decode','complete','settled'].includes(id))return lateWorker(a,id);
+    if(['clipboard','denied','restart','missing'].includes(id)){
+        const hold=pause();
+        const paste=id==='clipboard'||id==='denied';
+        let observed=false;
+        const stalled=()=>{observed=true;return hold.promise;};
+        if(paste)clip(win,{read:stalled});
+        else interceptSample(win,stalled);
+        if(!paste)await source();
+        click(paste?'PasteBtn':'RestoreSampleBtn');
+        await until(()=>observed,'events');
+        await source('second');
+        const chosen=record();
+        const replacement=await chart();
+        if(id==='denied')hold.reject(new win.DOMException('No clipboard','NotAllowedError'));
+        if(id==='clipboard')hold.resolve([{types:['image/png'],getType:async()=>replacement}]);
+        if(id==='restart')hold.resolve(new win.Response(replacement,{headers:{'Content-Type':'image/png'}}));
+        if(id==='missing')hold.resolve(new win.Response('',{status:404}));
+        await layout();
+        await delay(100);
+        equal(record(),chosen,'recovery');
+        check(!visible(get('Error')) && get('HexOutput').value==='#0D3824','recovery');
+        await file();
         return;
     }
     if(id==='manual'){
-        upload(app);
-        await result(app,cooked);
-        pane(app,'Result');
-        clip(win,true);
+        clip(win,{writeText:async()=>{throw Error('denied');}});
         const exec=doc.execCommand.bind(doc);
         doc.execCommand=(cmd,...args)=>cmd==='copy'?false:exec(cmd,...args);
-        click('Copy');
-        await until(()=>[...doc.querySelectorAll('[role="alert"]')].some(el=>visible(el) && el.textContent.trim()),'copy');
-        await verifyFile(app,savedName,cooked);
+        const before=record();
+        click('CopyPaletteBtn');
+        await until(()=>visible(get('Error')),'copy');
+        equal(record(),before,'copy');
+        await file();
         return;
     }
-    if(id==='late'){
-        upload(app);
-        await result(app,cooked);
-        const native=win.File.prototype.arrayBuffer;
-        let resume;
-        win.File.prototype.arrayBuffer=function(){
-            if(this.name!=='later.js')return native.call(this);
-            return new Promise(ok=>{resume=()=>ok(native.call(this));});
-        };
-        try{
-            upload(app,'const late=1','later.js');
-            check(state(app)==='Reading' && resume,'events');
-            upload(app,'const now=7','now.js');
-            await result(app,'const now = 7;\n');
-            const before=snapshot(app);
-            resume();
-            await delay(120);
-            equal(snapshot(app),before,'recovery');
-            await verifyFile(app,'now_formatted.js');
-        }finally{win.File.prototype.arrayBuffer=native;}
+    if(id==='local'){
+        let requests=0;
+        win.fetch=async()=>{requests++;throw Error('offline');};
+        await source('second','paste');
+        equal(requests,0,'events');
+        await file();
         return;
     }
-    if(['active','discard','try-edit','fail','timeout','old-error','old-output'].includes(id))return interruption(app,id);
-    if(id==='localize'){
-        upload(app,'let r = ]');
-        await idle(app);
-        const before=snapshot(app);
-        const msg=get('Error').textContent;
-        check(msg && !button(app) && visible(get('Error')),'controls');
-        await language('de');
-        equal(snapshot(app),before,'active-language');
-        check(visible(get('Error')) && get('Error').textContent && msg!==get('Error').textContent,'translation');
-        return;
-    }
-    if(item.lang){
-        upload(app);
-        await result(app,cooked);
-        const before=snapshot(app);
-        if(item.lang!=='en')await language(item.lang);
-        equal(snapshot(app),before,'active-language');
-        const copy=(await (await fetch('/strings/translated/pages/tools/javascript-formatter/'+item.lang+'.json')).json()).strings;
-        for(const name of ['Clear','Download','Copy']){
-            const target=get(name).querySelector('[data-i18n]')||get(name);
-            const value=copy[target.dataset.i18n];
-            check(value && target.textContent.trim()===value.trim(),'translation');
+    if(id==='languages'){
+        await source();
+        const states=record();
+        const menu=[...doc.querySelectorAll('.language-selector-btn')].find(visible).closest('.language-selector');
+        await until(()=>menu.querySelectorAll('button[data-lang]').length>=37,'language-menu');
+        const languages=[...menu.querySelectorAll('button[data-lang]')].map(el=>el.dataset.lang);
+        equal(new Set(languages).size,37,'language');
+        for(const code of languages){
+            if(doc.documentElement.lang.toLowerCase()!==code)await language(code);
+            equal(record(),states,'active-language');
+            check(doc.documentElement.scrollWidth<=doc.documentElement.clientWidth+1,'overflow');
+            const caption=get('SampleCoordinateBtn').textContent.trim();
+            check(caption && !caption.includes('IMAGE_COLOR_'),'translation');
         }
-        await verifyFile(app,savedName,cooked);
-        check(doc.documentElement.scrollWidth<=doc.documentElement.clientWidth+1,'overflow');
         return;
     }
     throw Error('initial');
