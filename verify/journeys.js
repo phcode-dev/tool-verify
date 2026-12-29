@@ -1,100 +1,89 @@
 import {start} from './entry.js';
-import {check,same,until,click,set,save,visible,paint} from './controls.js';
-import {waitForHold} from './navigation.js';
+import {check,same,until,fire,set,click,visible,save} from './controls.js';
 
-let plain;
-export async function run(frame,{id,lang,mode}){
-    // The initial page demonstrates both early input and recovery without the viewer.
-    const early=id==='launch'?doc=>{
-        const fields=[...doc.querySelectorAll('.grid-workbench :is(button,input,select)')];
-        check(fields.length>9 && fields.every(e=>e.matches(':disabled')),'initial');
+function entries(bytes){
+    // This ZIP writer emits stored entries with lengths in their local headers.
+    const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),files={};
+    let p=0;
+    while (view.getUint32(p,true)===0x04034b50) {
+        const length=view.getUint32(p+18,true),n=view.getUint16(p+26,true);
+        check(!view.getUint16(p+8,true)&&length>0&&length===view.getUint32(p+22,true),'preview');
+        const data=p+30+n+view.getUint16(p+28,true);
+        const name=new TextDecoder().decode(bytes.slice(p+30,p+30+n));
+        check(!Object.hasOwn(files,name)&&data+length<=bytes.length,'preview');
+        files[name]=bytes.slice(data,data+length);p=data+length;
+    }
+    same(Object.keys(files).sort(),['README.txt','apple-touch-icon.png','favicon-96x96.png','favicon.ico'],'labels');
+    same(Array.from(files['favicon.ico'].slice(0,6)),[0,0,1,0,3,0]);
+    for(const [key,size] of [['apple-touch-icon.png',180],['favicon-96x96.png',96]]){
+        const header=new DataView(files[key].buffer);
+        same([header.getUint32(0),header.getUint32(16),header.getUint32(20)],[0x89504e47,size,size]);
+    }
+    check(view.getUint32(p,true)===0x02014b50,'preview');
+}
+export async function run(frame,{id,lang,kind}){
+    const early=id==='first-example'?doc=>{
+        for(const key of ['Choose','Sample'])check(doc.getElementById('favicon'+key).matches(':disabled'),'initial');
     }:undefined;
-    const missing=early && waitForHold(1,15000).then(async()=>{
-        check((await fetch('/resume/1')).status===204,'recovery');
-    });
-    const app=id==='readable'?plain:await start(frame,'#gridReset',{early,width:id==='initial'?320:386});
-    const {doc,language}=app;
-    const get=name=>app.get('grid'+name);
-    const undo=get('Undo'),label=get('ItemLabel'),gap=get('ColumnGap');
-    const tile=()=>get('Preview').contentDocument?.querySelector('.grid-item');
-    const code=()=>get('Code').textContent;
-    await until(()=>tile()&&!get('Reset').matches(':disabled'),'preview');
-    function panel(to) {
-        const toggle=get(to+'Toggle');
-        if(visible(toggle)&&toggle.getAttribute('aria-pressed')!=='true')click(toggle);
+    const {doc,win,get,language}=await start(frame,'#faviconChoose',{early});
+    const el=k=>get('favicon'+k);
+    const button=el('Download'),pad=el('Padding'),background=el('Background');
+    const ready=()=>until(()=>!button.disabled && visible(el('Install')),'preview');
+    async function image(){
+        const c=doc.createElement('canvas');c.width=214;c.height=220;
+        const brush=c.getContext('2d');brush.fillStyle='#468220';brush.fillRect(0,0,c.width,c.height);
+        return new Promise(resolve=>c.toBlob(resolve,'image/png'));
     }
-    const edit=async()=>{
-        panel('Controls');
-        const item=get('ItemSelect').getBoundingClientRect();
-        check(item.width>=44&&item.height>=44,'bounds');
-        set(gap,'32');set(label,'Trail maps');
-        panel('Preview');
-        const dimensions=get('Viewport').getBoundingClientRect();
-        check(dimensions.width>=44&&dimensions.height>=44,'bounds');
-        await until(()=>tile()?.textContent==='Trail maps' && code().includes('column-gap: 32px;'),'preview');
-    };
-    if(early){
-        await missing;
-        check(visible(get('Code')) && !visible(get('CodeEditor')),'recovery');
-        const preset=doc.querySelector('[data-preset=sidebar]');
-        click(preset);
-        check(preset.getAttribute('aria-pressed')==='true'&&!undo.disabled);
-        click(undo);
-        plain=app;return;
+    function choose(blob) {
+        const files=new win.DataTransfer();
+        files.items.add(new win.File([blob],'new-leaf.png',{type:'image/png'}));
+        el('File').files=files.files;fire(el('File'),'change');
     }
-    if(id==='readable'){
-        await edit();await language('fr');
-        check(visible(get('Code')) && code().includes('column-gap: 32px;'),'recovery');
-        same(tile().textContent,'Trail maps','preview');plain=null;return;
+    await until(()=>!el('Choose').disabled);
+    if(id==='original'){
+        check(button.disabled);await language('de',true);return;
     }
-    await until(()=>visible(get('CodeEditor')),'load-timeout');
-    if(id==='initial'){
-        const next=await language('de',true);
-        await until(()=>next.getElementById('gridPreview').contentDocument?.querySelector('.grid-item'),'preview');
-        await next.fonts.ready;
-        const action=next.getElementById('gridCopy');
-        const body=action.closest('.grid-code-header').getBoundingClientRect();
-        const bounds=action.getBoundingClientRect();
-        check(bounds.height>=44 && bounds.left>=body.left-1 && bounds.right<=body.right+1,'layout');
-        const french=await start(frame,'#gridReset',{lang:'fr',width:320});
-        await until(()=>visible(french.get('gridCodeEditor')),'load-timeout');
-        function containsButton(id,group){
-            const button=french.get(id),rect=button.getBoundingClientRect();
-            const row=button.closest(group).getBoundingClientRect();
-            check(rect.height>=44&&rect.left>=row.left-1&&rect.right<=row.right+1,'layout');
-        }
-        containsButton('gridCopy','.grid-code-header');
-        frame.width=768;
-        await until(()=>french.win.innerWidth>=755&&visible(french.get('gridRemove')),'layout');
-        await paint();
-        containsButton('gridRemove','.grid-item-actions');
-    }else if(id==='save-twice'){
-        await edit();
-        const read=async()=>new TextDecoder().decode(await save(get('Download'),'phoenix-grid.html'));
-        const html=await read();
-        check(html.includes('column-gap: 32px;')&&html.includes('>Trail maps</div>'),'css');
-        await language('de');const translated=await read();
-        check(translated.includes('column-gap: 32px;')&&translated.includes('>Trail maps</div>'),'active-language');
-        same([label.value,gap.value,tile().textContent,undo.disabled],['Trail maps','32','Trail maps',false]);
-    }else if(id==='history'){
-        await edit();click(get('Reset'));await language('es');click(undo);
-        same(tile().textContent,'Trail maps');click(undo);same([label.value,gap.value],['','32']);
-        click(undo);check(undo.disabled&&gap.value==='20','reset');
-    }else if(mode==='tiles'){
-        await edit();await language(lang);
-        check(code().includes('column-gap: 32px;')&&!undo.disabled,'css');
-        same([tile().textContent,label.value],['Trail maps','Trail maps']);
-    }else if(mode==='width'){
-        set(get('Viewport'),'375');click(get('HtmlTab'));await language(lang);await paint();
-        same([get('Viewport').value,get('HtmlTab').getAttribute('aria-selected')],['375','true']);
-        check(code().includes('<div class="grid">')&&get('PreviewSize').textContent.includes('375px'),'layout');
-    }else if(mode==='rejected'){
-        panel('Controls');const columns=get('Columns'),error=get('Error');
-        set(columns,'1');const previous=error.textContent;check(previous);
-        await language(lang);
-        check(columns.value==='1'&&columns.getAttribute('aria-invalid')==='true'&&visible(columns));
-        check(error.textContent!==previous&&error.textContent===app.get('GRID_TOO_SMALL').textContent,'translation');
-        check(code().includes('repeat(3,'),'css');
-        set(columns,'4');check(!error.textContent&&code().includes('repeat(4,'),'recovery');
-    }else throw Error('controls');
+    if(id==='generating'){
+        const png=await image(),proto=win.HTMLCanvasElement.prototype,encode=proto.toBlob;
+        const held=[];
+        proto.toBlob=function(send,...rest){return encode.call(this,blob=>held.push(()=>send(blob)),...rest);};
+        try{
+            choose(png);
+            await until(()=>held.length>0);
+            check(button.disabled && el('Panel').dataset.state==='busy');
+            await language('de');
+        } finally {proto.toBlob=encode;for(const deliver of held)deliver();}
+        await ready();
+    }else if(kind==='sample'||early)click(el('Sample'));
+    else choose(await image());
+    await ready();
+    const selector=background.getBoundingClientRect();
+    check(selector.width>=44&&selector.height>=44,'bounds');
+    if(id==='discard'){
+        click(el('Reset'));check(button.disabled && !visible(el('Install')),'reset');
+        const fresh=await language('de',true);
+        check(fresh.querySelector('#faviconDownload:disabled'),'reset');return;
+    }
+    if(kind||id==='two-translations'){
+        set(background,'dark');await ready();
+        click(pad);await ready();check(pad.checked&&background.value==='dark');
+    }
+    const state=()=>[background.value,pad.checked,el('Html').value,Array.from(
+        el('32Preview').getContext('2d').getImageData(16,16,1,1).data)];
+    const prior=state(),bytes=await save(button,'favicon.zip');
+    entries(bytes);check(prior[2].includes('favicon.ico'));
+    if(kind!=='sample'&&!early)same(prior[3],[70,130,32,255],'preview');
+    if(early||id==='generating')return;
+    if(id==='bad-file'){
+        choose(new win.Blob([],{type:'image/png'}));
+        await until(()=>visible(el('Error')),'recovery');lang='es';
+    }
+    for(const code of lang?[lang]:['ar','fr']){
+        await language(code);await ready();
+        same(state(),prior,'active-language');
+        if(id==='bad-file')check(visible(el('Error')),'recovery');
+        const after=await save(button,'favicon.zip');
+        check(bytes.length===after.length && bytes.every((v,i)=>after[i]===v),'preview');
+        same(visible(el('Handoff')),kind!=='sample','preview');
+    }
 }

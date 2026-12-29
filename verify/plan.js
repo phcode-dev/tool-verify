@@ -1,81 +1,71 @@
-export const slug = "css-grid-generator";
+export const slug = "favicon-generator";
 export const pages = [
     {
         "lang": "en",
-        "path": "/tools/css-grid-generator.html",
+        "path": "/tools/favicon-generator.html",
         "workers": [],
         "delays": [
-            "/assets/tool-css-grid-generator-s5RSqPkK.js",
-            {
-                "missing": "/assets/grid-code-viewer-BsZ0I7RW.js"
-            }
+            "/assets/tool-favicon-generator-CooikvxA.js"
         ]
     },
     {
         "lang": "es",
-        "path": "/tools/es/css-grid-generator.html",
+        "path": "/tools/es/favicon-generator.html",
         "workers": []
     },
     {
         "lang": "pt-br",
-        "path": "/tools/pt-br/css-grid-generator.html",
+        "path": "/tools/pt-br/favicon-generator.html",
         "workers": []
     },
     {
         "lang": "de",
-        "path": "/tools/de/css-grid-generator.html",
+        "path": "/tools/de/favicon-generator.html",
         "workers": []
     },
     {
         "lang": "fr",
-        "path": "/tools/fr/css-grid-generator.html",
+        "path": "/tools/fr/favicon-generator.html",
         "workers": []
     }
 ];
 export const cases = [
     {
-        "id": "launch"
+        "id": "first-example"
     },
     {
-        "id": "readable"
-    },
-    {
-        "id": "tiles-ar",
-        "mode": "tiles",
-        "lang": "ar"
-    },
-    {
-        "id": "tiles-de",
-        "mode": "tiles",
+        "id": "file-de",
+        "kind": "file",
         "lang": "de"
     },
     {
-        "id": "width-ar",
-        "mode": "width",
-        "lang": "ar"
-    },
-    {
-        "id": "width-de",
-        "mode": "width",
+        "id": "sample-de",
+        "kind": "sample",
         "lang": "de"
     },
     {
-        "id": "rejected-ar",
-        "mode": "rejected",
+        "id": "file-ar",
+        "kind": "file",
         "lang": "ar"
     },
     {
-        "id": "rejected-de",
-        "mode": "rejected",
-        "lang": "de"
+        "id": "sample-ar",
+        "kind": "sample",
+        "lang": "ar"
     },
     {
-        "id": "initial"
+        "id": "original"
     },
     {
-        "id": "save-twice"
+        "id": "discard"
     },
     {
-        "id": "history"
+        "id": "bad-file"
+    },
+    {
+        "id": "generating"
+    },
+    {
+        "id": "two-translations"
     }
 ];
