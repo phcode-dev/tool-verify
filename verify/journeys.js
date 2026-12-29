@@ -46,65 +46,97 @@ async function cancelLoad(app) {
 }
 const widths=async bytes=>(await readPdf(bytes)).boxes.map(a=>a[0]);
 
-export async function run(frame,item) {
-    const {id, count=2, swap=false}=item;
-    const app=await start(frame);
-    const {click,get,select,ready}=app;
-    const rows=()=>Array.from(get('List').children);
-    const names=()=>rows().map(el=>el.querySelector('.merge-file-name').textContent);
-    const sample=id==='sample'||id==='cancel';
-    if(id==='cancel')await cancelLoad(app);
-    if(sample){
-        click('Example');
-        const bytes=await save(app,'merged.pdf');
-        equal((await readPdf(bytes)).boxes,[[612,792,0],[792,612,0],[612,792,0]]);
-        requireThat(visible(get('ExampleLabel')) && !visible(get('Handoff')),'labels');
-        select([['Garden.pdf',sheets([273])]]);
-        await until(()=>!get('Choose').disabled);
-        equal(names(),['Garden.pdf'],'reset');
-        noDownload(app);
+async function verifyLanguages() {
+    const prefix='/strings/translated/';
+    async function json(file){
+        const r=await fetch(prefix+file+'.json');
+        requireThat(r.ok,'language');
+        return r.json();
+    }
+    const {availableLanguages}=await json('languages');
+    const root='pages/tools/split-pdf/';
+    const baseline=(await json(root+'en')).strings;
+    const variables=s=>Array.from(s.matchAll(/\{[A-Za-z]+\}/g),m=>m[0]).sort();
+    const numbers=s=>s.replace(/[۰-۹٠-٩]/g,d=>String(d.charCodeAt(0)&15));
+    requireThat(availableLanguages.length===37,'language');
+    for(const {code,dir} of availableLanguages){
+        const dict=await json(root+code);
+        requireThat(dict.dir===dir,'language');
+        for(const k of Object.keys(baseline).filter(key=>key.startsWith('SPDF_'))){
+            requireThat(!!dict.strings[k]?.trim(),'translation');
+            equal(variables(dict.strings[k]),variables(baseline[k]),'translation');
+        }
+        const limits=numbers(dict.strings.SPDF_LIMITS);
+        requireThat(limits.includes('200')&&limits.includes('50')&&numbers(dict.strings.SPDF_GUIDE_SUPPORT_BODY).includes('128')&&
+            dict.strings.SPDF_ERR_RANGE.includes('1-3, 5'),'translation');
+    }
+}
+async function checkArchive(bytes, expected) {
+    const items=await unpack(bytes);
+    equal([...items.keys()].sort(), Object.keys(expected).sort());
+    for (const [name,w] of Object.entries(expected)) equal(await widths(items.get(name)),w);
+}
+export async function run(frame,item){
+    const {id,end}=item;
+    if(id==='controls')return verifyLanguages();
+    if(id==='tour'){
+        for(const target of pages){
+            const {doc,get}=await start(frame,{target});
+            requireThat(doc.title && visible(get('Choose')) &&
+                !doc.querySelector('meta[name="robots"]')?.content.includes('noindex'),'page-language');
+            for(const other of pages) {
+                const link=doc.querySelector('link[rel="alternate"][hreflang="'+other.lang+'" i]');
+                requireThat(link?.href==='https://phcode.dev'+other.path,'page-language');
+            }
+        }
         return;
     }
-    const inputs=Array.from({length:Number(count)},(_,i)=>['Row-'+(i+1)+'.pdf',sheets([220+8*i,221+8*i])]);
-    const order=inputs.map((_,i)=>i);
-    select(inputs,id==='from-folder');
-    await ready();
-    equal(names(),inputs.map(pair=>pair[0]),'selection');
-    if(id==='bad-file'){
-        select([['Empty.pdf',new Blob(['bad input'])]]);
-        await until(()=>visible(get('Feedback')) && !get('Choose').disabled,'recovery');
-        equal(names(),inputs.map(pair=>pair[0]),'recovery');
-    }
-    if(id==='interrupt'){
-        click('Submit');
-        click('Stop');
+    const app=await start(frame), {get,click,select,ready,set}=app;
+    const thumbs=()=>Array.from(get('Pages').children);
+    const mode=value=>click(app.doc.querySelector('label:has(input[value="'+value+'"])'));
+    if(id==='cancel')await cancelLoad(app);
+    if(id==='pages'||id==='cancel'||id==='joined'){
+        click('Example');
         await ready();
-        noDownload(app);
-        equal(names(),inputs.map(pair=>pair[0]),'recovery');
+        const expected=[[612,792,0],[792,612,0],[500,360,90]];
+        if(id==='joined'){
+            mode('together');
+            equal((await readPdf(await save(app,'Sample pages-pages.pdf'))).boxes,expected);
+        }else{
+            const files=await unpack(await save(app,'Sample pages-split.zip'));
+            requireThat(files.size===3);
+            for (let n=1;n<=3;n++)equal((await readPdf(files.get('page-'+n+'.pdf'))).boxes,[expected[n-1]]);
+        }
+        requireThat(!visible(get('Handoff')),'controls');
+        return;
     }
-    if(id==='from-folder'){
-        const row=rows()[0];
-        const key=k=>row.dispatchEvent(new app.win.KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true}));
-        row.focus();
-        for (const k of ['Enter','End','Escape']) key(k);
-        equal(names(),inputs.map(pair=>pair[0]),'reset');
-        for(const k of ['Enter','End','Enter'])key(k);
-        order.push(order.shift());
-    }else if(swap||['keep','arrange','phone'].includes(id)){
-        click(rows()[1].querySelector('[data-action="up"]'));
-        order.splice(0,2,1,0);
+    const values=Array.from({length:10},(_,i)=>280+i);
+    const base=id==='phone'?'Roses-'.repeat(14)+'April':'Grove';
+    select([[base+'.pdf',sheets(values)]]);
+    if(id==='arrival')requireThat(visible(get('Pending'))&&get('Pending').textContent.includes('Grove.pdf'),'selection');
+    await ready();
+    requireThat(thumbs().length===10,'controls');
+    if(id==='privacy')requireThat(get('FileName').hasAttribute('data-clarity-mask'),'labels');
+    if(id==='chapters'){
+        click(thumbs()[1]);
+        requireThat(thumbs()[1].getAttribute('aria-pressed')==='false','selection');
     }
-    equal(names(),order.map(i=>inputs[i][0]),'controls');
-    const bytes=await save(app,'merged.pdf');
-    equal(await widths(bytes),order.flatMap(i=>[220+i*8,221+i*8]));
-    if(id==='keep')await retained(app,'merged.pdf',names);
+    mode('ranges');
+    if(id==='bad-range'){
+        for(const invalid of ['1-4, 3-8','7-11']){
+            set('Ranges',invalid);
+            click('Submit');
+            await until(()=>visible(get('Feedback')),'recovery');
+            noDownload(app);
+        }
+    }
+    const n=end && Number(end);
+    set('Ranges',n?'1-'+n+', '+(n+1)+'-10':'1-3, 5');
+    const name=base+'-split.zip';
+    const bytes=await save(app,name);
+    if(n)await checkArchive(bytes,{['pages-1-'+n+'.pdf']:values.slice(0,n),['pages-'+(n+1)+'-10.pdf']:values.slice(n)});
+    else await checkArchive(bytes,{'pages-1-3.pdf':values.slice(0,3),'page-5.pdf':[284]});
     if(id==='phone')await fit(app);
-    if(id==='privacy')requireThat(get('List').hasAttribute('data-clarity-mask'),'labels');
-    if(id==='arrange'){
-        click(rows()[1].querySelector('[data-action="remove"]'));
-        noDownload(app);
-        requireThat(rows().length===1 && get('Submit').disabled,'reset');
-        click('Clear');
-        requireThat(!rows().length,'reset');
-    }
+    if(id==='keep')await retained(app,name,()=>[get('Ranges').value,app.doc.querySelector('[name="splitPdfMode"]:checked').value,
+        ...thumbs().map(el=>el.getAttribute('aria-pressed'))]);
 }

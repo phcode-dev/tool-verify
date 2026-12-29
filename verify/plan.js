@@ -1,67 +1,82 @@
-export const slug = "merge-pdf";
+export const slug = "split-pdf";
 export const pages = [
     {
         "lang": "en",
-        "path": "/tools/merge-pdf.html",
+        "path": "/tools/split-pdf.html",
         "workerImports": {
-            "/assets/merge-pdf-worker-DmxK87AS.js": [
-                "/assets/index-xtsIO0n1.js"
+            "/assets/split-pdf-worker-CUZBF2io.js": [
+                "/assets/index-xtsIO0n1.js",
+                "/assets/browser-BN8ZTE6e.js"
             ]
         },
         "workers": [
-            "/assets/merge-pdf-worker-DmxK87AS.js",
-            "/assets/index-xtsIO0n1.js"
+            "/assets/split-pdf-worker-CUZBF2io.js",
+            "/assets/pdf.worker.min-B5Yc7dP4.mjs",
+            "/assets/index-xtsIO0n1.js",
+            "/assets/browser-BN8ZTE6e.js"
         ],
         "delays": [
-            "/assets/samples/merge-pdf-brief.pdf"
+            "/assets/samples/split-pdf-example.pdf"
         ]
     },
     {
         "lang": "es",
-        "path": "/tools/es/merge-pdf.html",
+        "path": "/tools/es/split-pdf.html",
         "workers": [
-            "/assets/merge-pdf-worker-DmxK87AS.js",
-            "/assets/index-xtsIO0n1.js"
+            "/assets/split-pdf-worker-CUZBF2io.js",
+            "/assets/pdf.worker.min-B5Yc7dP4.mjs",
+            "/assets/index-xtsIO0n1.js",
+            "/assets/browser-BN8ZTE6e.js"
         ]
     },
     {
         "lang": "pt-br",
-        "path": "/tools/pt-br/merge-pdf.html",
+        "path": "/tools/pt-br/split-pdf.html",
         "workers": [
-            "/assets/merge-pdf-worker-DmxK87AS.js",
-            "/assets/index-xtsIO0n1.js"
+            "/assets/split-pdf-worker-CUZBF2io.js",
+            "/assets/pdf.worker.min-B5Yc7dP4.mjs",
+            "/assets/index-xtsIO0n1.js",
+            "/assets/browser-BN8ZTE6e.js"
         ]
     },
     {
         "lang": "de",
-        "path": "/tools/de/merge-pdf.html",
+        "path": "/tools/de/split-pdf.html",
         "workers": [
-            "/assets/merge-pdf-worker-DmxK87AS.js",
-            "/assets/index-xtsIO0n1.js"
+            "/assets/split-pdf-worker-CUZBF2io.js",
+            "/assets/pdf.worker.min-B5Yc7dP4.mjs",
+            "/assets/index-xtsIO0n1.js",
+            "/assets/browser-BN8ZTE6e.js"
         ]
     },
     {
         "lang": "fr",
-        "path": "/tools/fr/merge-pdf.html",
+        "path": "/tools/fr/split-pdf.html",
         "workers": [
-            "/assets/merge-pdf-worker-DmxK87AS.js",
-            "/assets/index-xtsIO0n1.js"
+            "/assets/split-pdf-worker-CUZBF2io.js",
+            "/assets/pdf.worker.min-B5Yc7dP4.mjs",
+            "/assets/index-xtsIO0n1.js",
+            "/assets/browser-BN8ZTE6e.js"
         ]
     },
     {
         "lang": "it",
-        "path": "/tools/it/merge-pdf.html",
+        "path": "/tools/it/split-pdf.html",
         "workers": [
-            "/assets/merge-pdf-worker-DmxK87AS.js",
-            "/assets/index-xtsIO0n1.js"
+            "/assets/split-pdf-worker-CUZBF2io.js",
+            "/assets/pdf.worker.min-B5Yc7dP4.mjs",
+            "/assets/index-xtsIO0n1.js",
+            "/assets/browser-BN8ZTE6e.js"
         ]
     },
     {
         "lang": "ja",
-        "path": "/tools/ja/merge-pdf.html",
+        "path": "/tools/ja/split-pdf.html",
         "workers": [
-            "/assets/merge-pdf-worker-DmxK87AS.js",
-            "/assets/index-xtsIO0n1.js"
+            "/assets/split-pdf-worker-CUZBF2io.js",
+            "/assets/pdf.worker.min-B5Yc7dP4.mjs",
+            "/assets/index-xtsIO0n1.js",
+            "/assets/browser-BN8ZTE6e.js"
         ]
     }
 ];
@@ -70,13 +85,16 @@ export const cases = [
         "id": "cancel"
     },
     {
-        "id": "arrange"
+        "id": "pages"
     },
     {
-        "id": "sample"
+        "id": "joined"
     },
     {
-        "id": "bad-file"
+        "id": "chapters"
+    },
+    {
+        "id": "bad-range"
     },
     {
         "id": "privacy"
@@ -85,32 +103,27 @@ export const cases = [
         "id": "phone"
     },
     {
-        "id": "from-folder"
+        "id": "arrival"
     },
     {
-        "id": "interrupt"
+        "id": "controls"
+    },
+    {
+        "id": "tour"
     },
     {
         "id": "keep"
     },
     {
-        "id": "choose-2-initial",
-        "count": 2,
-        "swap": false
+        "id": "choose-2",
+        "end": "2"
     },
     {
-        "id": "choose-2-swap",
-        "count": 2,
-        "swap": true
+        "id": "choose-5",
+        "end": "5"
     },
     {
-        "id": "choose-3-initial",
-        "count": 3,
-        "swap": false
-    },
-    {
-        "id": "choose-3-swap",
-        "count": 3,
-        "swap": true
+        "id": "choose-8",
+        "end": "8"
     }
 ];
