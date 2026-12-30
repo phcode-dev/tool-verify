@@ -1,331 +1,308 @@
-export const slug = "html-to-png";
+export const slug = 'markdown-to-pdf';
 export const pages = [
   {
     "lang": "en",
-    "path": "/tools/html-to-png.html",
+    "path": "/tools/markdown-to-pdf.html",
+    "workers": [
+      "/assets/markdown-print-photo-worker-DIq_VFKg.js",
+      "/assets/markdown-render-worker-B8nlClhF.js"
+    ],
+    "saveSlot": 6,
+    "dictionaries": [
+      "/strings/translated/pages/tools/markdown-to-pdf/en.json",
+      "/strings/translated/pages/tools/markdown-to-pdf/ar.json",
+      "/strings/translated/pages/tools/markdown-to-pdf/bg.json",
+      "/strings/translated/pages/tools/markdown-to-pdf/cs.json",
+      "/strings/translated/pages/tools/markdown-to-pdf/da.json",
+      "/strings/translated/pages/tools/markdown-to-pdf/de.json",
+      "/strings/translated/pages/tools/markdown-to-pdf/el.json",
+      "/strings/translated/pages/tools/markdown-to-pdf/en-gb.json",
+      "/strings/translated/pages/tools/markdown-to-pdf/es.json",
+      "/strings/translated/pages/tools/markdown-to-pdf/fa-ir.json",
+      "/strings/translated/pages/tools/markdown-to-pdf/fi.json",
+      "/strings/translated/pages/tools/markdown-to-pdf/fr.json",
+      "/strings/translated/pages/tools/markdown-to-pdf/gl.json",
+      "/strings/translated/pages/tools/markdown-to-pdf/hi.json",
+      "/strings/translated/pages/tools/markdown-to-pdf/hr.json",
+      "/strings/translated/pages/tools/markdown-to-pdf/hu.json",
+      "/strings/translated/pages/tools/markdown-to-pdf/id.json",
+      "/strings/translated/pages/tools/markdown-to-pdf/it.json",
+      "/strings/translated/pages/tools/markdown-to-pdf/ja.json",
+      "/strings/translated/pages/tools/markdown-to-pdf/ko.json",
+      "/strings/translated/pages/tools/markdown-to-pdf/lv.json",
+      "/strings/translated/pages/tools/markdown-to-pdf/ml.json",
+      "/strings/translated/pages/tools/markdown-to-pdf/nb.json",
+      "/strings/translated/pages/tools/markdown-to-pdf/nl.json",
+      "/strings/translated/pages/tools/markdown-to-pdf/pl.json",
+      "/strings/translated/pages/tools/markdown-to-pdf/pt-br.json",
+      "/strings/translated/pages/tools/markdown-to-pdf/pt-pt.json",
+      "/strings/translated/pages/tools/markdown-to-pdf/ro.json",
+      "/strings/translated/pages/tools/markdown-to-pdf/ru.json",
+      "/strings/translated/pages/tools/markdown-to-pdf/sk.json",
+      "/strings/translated/pages/tools/markdown-to-pdf/sr.json",
+      "/strings/translated/pages/tools/markdown-to-pdf/sv.json",
+      "/strings/translated/pages/tools/markdown-to-pdf/tr.json",
+      "/strings/translated/pages/tools/markdown-to-pdf/uk.json",
+      "/strings/translated/pages/tools/markdown-to-pdf/ur.json",
+      "/strings/translated/pages/tools/markdown-to-pdf/zh-cn.json",
+      "/strings/translated/pages/tools/markdown-to-pdf/zh-tw.json"
+    ],
+    "dictionarySlot": 7,
     "delays": [
-      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
-      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
-      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
-      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
-      {
-        "missing": "/assets/markdown-code-editor-Duo6RoTM.js"
-      },
-      "/strings/translated/pages/tools/html-to-png/de.json"
-    ]
-  },
-  {
-    "lang": "de",
-    "path": "/tools/de/html-to-png.html",
-    "delays": [
-      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
-      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
-      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
-      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
-      {
-        "missing": "/assets/markdown-code-editor-Duo6RoTM.js"
-      },
-      "/strings/translated/pages/tools/html-to-png/de.json"
-    ]
+      "/assets/tool-markdown-to-pdf-rZNLiiAm.js",
+      "/assets/tool-markdown-to-pdf-rZNLiiAm.js",
+      "/assets/tool-markdown-to-pdf-rZNLiiAm.js",
+      "/assets/tool-markdown-to-pdf-rZNLiiAm.js",
+      "/assets/tool-markdown-to-pdf-rZNLiiAm.js",
+      "/assets/tool-markdown-to-pdf-rZNLiiAm.js",
+      "/assets/markdown-pdf-file-C_M60GGG.js",
+      "/strings/translated/pages/tools/markdown-to-pdf/es.json"
+    ],
+    "documentSamples": true,
+    "imageSamples": true
   },
   {
     "lang": "es",
-    "path": "/tools/es/html-to-png.html",
-    "delays": [
-      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
-      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
-      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
-      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
-      {
-        "missing": "/assets/markdown-code-editor-Duo6RoTM.js"
-      },
-      "/strings/translated/pages/tools/html-to-png/de.json"
+    "path": "/tools/es/markdown-to-pdf.html",
+    "workers": [
+      "/assets/markdown-print-photo-worker-DIq_VFKg.js",
+      "/assets/markdown-render-worker-B8nlClhF.js"
     ]
   },
   {
     "lang": "fr",
-    "path": "/tools/fr/html-to-png.html",
-    "delays": [
-      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
-      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
-      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
-      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
-      {
-        "missing": "/assets/markdown-code-editor-Duo6RoTM.js"
-      },
-      "/strings/translated/pages/tools/html-to-png/de.json"
+    "path": "/tools/fr/markdown-to-pdf.html",
+    "workers": [
+      "/assets/markdown-print-photo-worker-DIq_VFKg.js",
+      "/assets/markdown-render-worker-B8nlClhF.js"
+    ]
+  },
+  {
+    "lang": "de",
+    "path": "/tools/de/markdown-to-pdf.html",
+    "workers": [
+      "/assets/markdown-print-photo-worker-DIq_VFKg.js",
+      "/assets/markdown-render-worker-B8nlClhF.js"
     ]
   },
   {
     "lang": "pt-br",
-    "path": "/tools/pt-br/html-to-png.html",
-    "delays": [
-      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
-      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
-      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
-      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
-      {
-        "missing": "/assets/markdown-code-editor-Duo6RoTM.js"
-      },
-      "/strings/translated/pages/tools/html-to-png/de.json"
+    "path": "/tools/pt-br/markdown-to-pdf.html",
+    "workers": [
+      "/assets/markdown-print-photo-worker-DIq_VFKg.js",
+      "/assets/markdown-render-worker-B8nlClhF.js"
     ]
   }
 ];
 export const cases = [
   {
-    "id": "initial-page",
-    "slot": 0,
-    "order": "f"
+    "id": "new-document-save"
   },
   {
-    "id": "revise",
-    "slot": 1,
-    "order": "ft"
+    "id": "pick-before-load"
   },
   {
-    "id": "empty-draft",
-    "slot": 2,
-    "order": "ftx"
+    "id": "choice-order"
   },
   {
-    "id": "pick-after-text",
-    "slot": 3,
-    "order": "tf"
+    "id": "start-with-typing"
   },
   {
-    "id": "help-groups"
+    "id": "switch-document"
   },
   {
-    "id": "layout-trip",
-    "freshSafari": true
+    "id": "switch-after-paste"
   },
   {
-    "id": "type-wide-plain",
-    "mode": "type",
-    "ink": "plain",
-    "mobile": false,
-    "languages": [
-      "ar",
-      "bg"
-    ],
-    "freshSafari": true
+    "id": "new-language-route"
   },
   {
-    "id": "type-wide-ref",
-    "mode": "type",
-    "ink": "ref",
-    "mobile": false,
-    "languages": [
-      "cs",
-      "da"
-    ]
+    "id": "reset-title"
   },
   {
-    "id": "type-wide-icon",
-    "mode": "type",
-    "ink": "icon",
-    "mobile": false,
-    "languages": [
-      "de",
-      "el"
-    ]
+    "id": "empty-render"
   },
   {
-    "id": "type-narrow-plain",
-    "mode": "type",
-    "ink": "plain",
-    "mobile": true,
-    "languages": [
-      "en-gb",
-      "es"
-    ]
+    "id": "unreadable-name"
   },
   {
-    "id": "type-narrow-ref",
-    "mode": "type",
-    "ink": "ref",
-    "mobile": true,
-    "languages": [
-      "fa-ir",
-      "fi"
-    ]
+    "id": "revise-starter"
   },
   {
-    "id": "type-narrow-icon",
-    "mode": "type",
-    "ink": "icon",
-    "mobile": true,
-    "languages": [
-      "fr",
-      "gl"
-    ]
+    "id": "empty-document"
   },
   {
-    "id": "open-wide-plain",
-    "mode": "open",
-    "ink": "plain",
-    "mobile": false,
-    "languages": [
-      "hi",
-      "hr"
-    ]
+    "id": "narrow-screen"
   },
   {
-    "id": "open-wide-ref",
-    "mode": "open",
-    "ink": "ref",
-    "mobile": false,
-    "languages": [
-      "hu",
-      "id"
-    ]
-  },
-  {
-    "id": "open-wide-icon",
-    "mode": "open",
-    "ink": "icon",
-    "mobile": false,
-    "languages": [
-      "it",
-      "ja"
-    ]
-  },
-  {
-    "id": "open-narrow-plain",
-    "mode": "open",
-    "ink": "plain",
-    "mobile": true,
-    "languages": [
-      "ko",
-      "lv"
-    ]
-  },
-  {
-    "id": "open-narrow-ref",
-    "mode": "open",
-    "ink": "ref",
-    "mobile": true,
-    "languages": [
-      "ml",
-      "nb"
-    ]
-  },
-  {
-    "id": "open-narrow-icon",
-    "mode": "open",
-    "ink": "icon",
-    "mobile": true,
-    "languages": [
-      "nl",
-      "pl"
-    ]
-  },
-  {
-    "id": "starter-wide-plain",
-    "mode": "starter",
-    "ink": "plain",
-    "mobile": false,
-    "languages": [
-      "pt-br",
-      "pt-pt"
-    ]
-  },
-  {
-    "id": "starter-wide-ref",
-    "mode": "starter",
-    "ink": "ref",
-    "mobile": false,
-    "languages": [
-      "ro",
-      "ru"
-    ]
-  },
-  {
-    "id": "starter-wide-icon",
-    "mode": "starter",
-    "ink": "icon",
-    "mobile": false,
-    "languages": [
-      "sk",
-      "sr"
-    ]
-  },
-  {
-    "id": "starter-narrow-plain",
-    "mode": "starter",
-    "ink": "plain",
-    "mobile": true,
-    "languages": [
-      "sv",
-      "tr"
-    ]
-  },
-  {
-    "id": "starter-narrow-ref",
-    "mode": "starter",
-    "ink": "ref",
-    "mobile": true,
-    "languages": [
-      "uk",
-      "ur"
-    ]
-  },
-  {
-    "id": "starter-narrow-icon",
-    "mode": "starter",
-    "ink": "icon",
-    "mobile": true,
-    "languages": [
-      "zh-cn",
-      "zh-tw"
-    ]
-  },
-  {
-    "id": "document-order",
-    "freshSafari": true
-  },
-  {
-    "id": "invalid-pick"
-  },
-  {
-    "id": "output-name"
-  },
-  {
-    "id": "shadow"
+    "id": "keep-reading"
   },
   {
     "id": "local-only"
   },
   {
-    "id": "same-file"
+    "id": "document-info"
   },
   {
-    "id": "clip"
+    "id": "large-manuscript"
   },
   {
-    "id": "switch-preset"
+    "id": "noninteractive"
   },
   {
-    "id": "switch-language"
+    "id": "print-settings"
   },
   {
-    "id": "solid"
+    "id": "packaged-picture"
   },
   {
-    "id": "shade"
+    "id": "translation-content"
   },
   {
-    "id": "empty-workspace"
+    "id": "letter-paper"
   },
   {
-    "id": "quick-save"
+    "id": "a4-paper"
   },
   {
-    "id": "blank"
+    "id": "visible-progress"
   },
   {
-    "id": "entry-width"
+    "id": "size-and-export"
+  },
+  {
+    "id": "add-picture"
+  },
+  {
+    "id": "picture-alone"
+  },
+  {
+    "id": "repeat-path"
+  },
+  {
+    "id": "hidden-filename"
+  },
+  {
+    "id": "original-pixels"
+  },
+  {
+    "id": "missing-picture"
+  },
+  {
+    "id": "refused-picture"
+  },
+  {
+    "id": "slow-picture"
+  },
+  {
+    "id": "printing-again"
+  },
+  {
+    "id": "new-document"
+  },
+  {
+    "id": "manual-break"
+  },
+  {
+    "id": "open-a-document"
+  },
+  {
+    "id": "queued-edit"
+  },
+  {
+    "id": "busy-render"
+  },
+  {
+    "id": "slow-file"
+  },
+  {
+    "id": "reopen-md-note",
+    "extension": "md",
+    "view": "note"
+  },
+  {
+    "id": "reopen-md-grid",
+    "extension": "md",
+    "view": "grid"
+  },
+  {
+    "id": "reopen-markdown-note",
+    "extension": "markdown",
+    "view": "note"
+  },
+  {
+    "id": "reopen-markdown-grid",
+    "extension": "markdown",
+    "view": "grid"
+  },
+  {
+    "id": "reopen-mkd-note",
+    "extension": "mkd",
+    "view": "note"
+  },
+  {
+    "id": "reopen-mkd-grid",
+    "extension": "mkd",
+    "view": "grid"
+  },
+  {
+    "id": "reopen-mdown-note",
+    "extension": "mdown",
+    "view": "note"
+  },
+  {
+    "id": "reopen-mdown-grid",
+    "extension": "mdown",
+    "view": "grid"
+  },
+  {
+    "id": "reopen-txt-note",
+    "extension": "txt",
+    "view": "note"
+  },
+  {
+    "id": "reopen-txt-grid",
+    "extension": "txt",
+    "view": "grid"
+  },
+  {
+    "id": "buttons-320",
+    "width": 320
+  },
+  {
+    "id": "buttons-390",
+    "width": 390
+  },
+  {
+    "id": "buttons-768",
+    "width": 768
+  },
+  {
+    "id": "buttons-1280",
+    "width": 1280
+  },
+  {
+    "id": "save-de",
+    "locale": "de"
+  },
+  {
+    "id": "save-es",
+    "locale": "es"
+  },
+  {
+    "id": "save-fr",
+    "locale": "fr"
+  },
+  {
+    "id": "save-pt-br",
+    "locale": "pt-br"
   }
 ];
+
+cases.push({id:"late-illustration"});
+
+cases.push({id:"printed-labels"}, {id:"collapse-and-open"});
+
+for (const item of cases) if (["switch-document","letter-paper","visible-progress","save-de"].includes(item.id)) item.freshSafari=true;
 
 cases.push({ id: 'open-both-ways' });
