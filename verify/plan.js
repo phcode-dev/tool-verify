@@ -161,6 +161,7 @@ export const cases = [
     },
     {
         "id": "pair-1",
+        "freshSafari": true,
         "left": "file",
         "right": "file",
         "from": "left",
