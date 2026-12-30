@@ -11,14 +11,13 @@ export function clip(win,denied=false){
     return captured;
 }
 export function pair(name,indent){
-    const unit=indent==='tab'?'\t':' '.repeat(Number(indent));
-    const single='.rail {\n'+unit+'display: flex;\n}\n';
-    const block=(kind,query)=>'@'+kind+' '+query+' {\n'+unit+single.slice(0,-1).replaceAll('\n','\n'+unit)+'\n}\n';
-    return {
-        rule:['.rail{display:flex}',single],
-        screen:['@media (width > 20em){.rail{display:flex}}',block('media','(width > 20em)')],
-        custom:['.tag::after{content:"a;b"}','.tag::after {\n'+unit+'content: "a;b";\n}\n'],
-        path:['.head>.item:hover{color:red}', '.head > .item:hover {\n'+unit+'color: red;\n}\n'],
-        feature:['@supports (display:grid){.rail{display:flex}}',block('supports','(display: grid)')]
-    }[name];
+    const tab=indent==='tab'?'\t':' '.repeat(+indent);
+    const examples={
+        function:['function mix(n){return n+3}', 'function mix(n) {\n'+tab+'return n + 3;\n}\n'],
+        object:['const van={type:"local",wheel:4}', 'const van = { type: "local", wheel: 4 };\n'],
+        jsx:['const Heading=()=> <h1 className = "label" >Map</h1>', 'const Heading = () => <h1 className="label">Map</h1>;\n'],
+        module:['export function minutes(h){return h*60}', 'export function minutes(h) {\n'+tab+'return h * 60;\n}\n'],
+        'object-multiline':['const sky={\nname:"day",code:2}', 'const sky = {\n'+tab+'name: "day",\n'+tab+'code: 2\n};\n']
+    };
+    return examples[name];
 }

@@ -5,11 +5,10 @@ const results = [];
 for (const item of cases) {
     let timer, status = 'pass';
     try {
-        if (['optional-no','optional-wait','plain','early','chosen','controls','guide','demo',
-            'manual','local','discard','fail','timeout','newest','input-2-rule-download','file-2-rule-download'].includes(item.id)) {
-            const next=document.createElement('iframe');
-            frame.replaceWith(next);
-            frame=next;
+        if (['plain','early','chosen','menu','guide','controls','demo'].includes(item.id)) {
+            const fresh=document.createElement('iframe');
+            frame.replaceWith(fresh);
+            frame=fresh;
         }
         await Promise.race([run(frame,item), new Promise((_, reject) => {
             timer = setTimeout(() => reject(Error('timeout')), 30000);
