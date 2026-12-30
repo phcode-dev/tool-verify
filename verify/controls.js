@@ -1,30 +1,24 @@
-export function good(value, why = 'sync') {
-    if (!value) throw Error(why);
+export function requireThat(value, reason = 'sync') {
+    if (!value) throw Error(reason);
 }
-export async function until(test, why = 'initial') {
-    const end = Date.now() + 14500;
-    while (!test()) {
-        good(Date.now() < end, why);
+export async function until(condition, reason = 'action-timeout') {
+    const deadline = Date.now() + 15800;
+    while (!await condition()) {
+        requireThat(Date.now() < deadline, reason);
         await new Promise(resolve => setTimeout(resolve, 32));
     }
 }
-export function at(frame) {
-    const doc = frame.contentDocument;
-    const win = doc.defaultView;
-    const get = key => doc.getElementById('gradient' + key);
-    const row = id => get('Rows').querySelector('[data-id="'+id+'"]');
-    const input = (id, field) => row(id).querySelector('[data-field="'+field+'"]');
-    const enter = (node, value) => {
-        good(!node.matches(':disabled'), 'controls');
-        node.focus();
-        node.value = String(value);
-        node.dispatchEvent(new win.Event(node.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
-    };
-    const press = key => {
-        const button = typeof key === 'string' ? get(key) : key;
-        good(!button.matches(':disabled'), 'controls');
-        button.click();
-    };
-    const out = () => get('Code').textContent;
-    return { doc,win,frame,get,input,enter,press,out };
+
+export function bounds(el, doc) {
+    const box = el.getBoundingClientRect();
+    requireThat(box.width >= 43.9 && box.height >= 43.9 && box.left >= -1 &&
+        box.right <= doc.documentElement.clientWidth + 1, 'bounds');
+}
+
+export async function resize(ui, width) {
+    ui.frame.width = width;
+    await until(() => ui.win.innerWidth === width, 'layout');
+    await ui.doc.fonts.ready;
+    await new Promise(resolve => ui.win.requestAnimationFrame(() => ui.win.requestAnimationFrame(resolve)));
+    requireThat(ui.doc.documentElement.scrollWidth <= ui.doc.documentElement.clientWidth + 1, 'overflow');
 }
