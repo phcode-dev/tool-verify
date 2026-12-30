@@ -1,555 +1,743 @@
-export const slug = "text-compare";
+export const slug = "css-formatter";
 export const pages = [
     {
         "lang": "en",
-        "path": "/tools/text-compare.html",
+        "path": "/tools/css-formatter.html",
+        "workers": [
+            "/assets/css-formatter-worker-B8uwmYR-.js"
+        ],
         "delays": [
-            "/assets/builder-tool-text-compare-BEXqVj-0.js",
-            "/assets/builder-tool-text-compare-BEXqVj-0.js",
-            "/assets/builder-tool-text-compare-BEXqVj-0.js",
-            "/assets/builder-tool-text-compare-BEXqVj-0.js",
-            "/assets/builder-tool-text-compare-BEXqVj-0.js",
-            "/assets/builder-tool-text-compare-BEXqVj-0.js",
-            "/assets/builder-tool-text-compare-BEXqVj-0.js",
-            "/assets/builder-tool-text-compare-BEXqVj-0.js",
-            "/strings/translated/pages/tools/text-compare/en.json",
-            "/strings/translated/pages/tools/text-compare/en.json",
-            "/strings/translated/pages/tools/text-compare/en.json",
-            "/strings/translated/pages/tools/text-compare/en.json",
-            "/strings/translated/pages/tools/text-compare/en.json",
-            "/strings/translated/pages/tools/text-compare/en.json",
-            "/strings/translated/pages/tools/text-compare/en.json",
-            "/strings/translated/pages/tools/text-compare/en.json",
-            "/strings/translated/pages/tools/text-compare/en.json",
-            {
-                "missing": "/assets/text-compare-view-CXPyg9cF.js"
-            },
-            "/assets/text-compare-view-CXPyg9cF.js",
-            "/assets/analytics-2VLnNBXP.js",
-            "/assets/analytics-2VLnNBXP.js",
             {
                 "missing": "/assets/analytics-2VLnNBXP.js"
             },
-            "/assets/analytics-2VLnNBXP.js"
+            "/assets/analytics-2VLnNBXP.js",
+            "/assets/builder-tool-css-formatter-BZguKYjm.js",
+            "/assets/builder-tool-css-formatter-BZguKYjm.js",
+            "/assets/markdown-code-editor-Duo6RoTM.js",
+            "/assets/markdown-code-editor-Duo6RoTM.js",
+            {
+                "missing": "/assets/markdown-code-editor-Duo6RoTM.js"
+            },
+            "/assets/builder-tool-css-formatter-BZguKYjm.js",
+            "/assets/builder-tool-css-formatter-BZguKYjm.js",
+            "/assets/builder-tool-css-formatter-BZguKYjm.js",
+            "/assets/builder-tool-css-formatter-BZguKYjm.js",
+            "/strings/translated/pages/tools/css-formatter/fr.json"
         ]
     },
     {
         "lang": "es",
-        "path": "/tools/es/text-compare.html"
+        "path": "/tools/es/css-formatter.html",
+        "workers": [
+            "/assets/css-formatter-worker-B8uwmYR-.js"
+        ]
     },
     {
         "lang": "pt-br",
-        "path": "/tools/pt-br/text-compare.html"
+        "path": "/tools/pt-br/css-formatter.html",
+        "workers": [
+            "/assets/css-formatter-worker-B8uwmYR-.js"
+        ]
     },
     {
         "lang": "de",
-        "path": "/tools/de/text-compare.html"
+        "path": "/tools/de/css-formatter.html",
+        "workers": [
+            "/assets/css-formatter-worker-B8uwmYR-.js"
+        ]
     },
     {
         "lang": "fr",
-        "path": "/tools/fr/text-compare.html"
+        "path": "/tools/fr/css-formatter.html",
+        "workers": [
+            "/assets/css-formatter-worker-B8uwmYR-.js"
+        ]
     }
 ];
 export const cases = [
     {
+        "id": "optional-no"
+    },
+    {
+        "id": "optional-wait"
+    },
+    {
         "id": "plain"
     },
     {
-        "id": "wait"
+        "id": "early"
     },
     {
-        "id": "privacy"
+        "id": "chosen"
     },
     {
-        "id": "report-wait"
-    },
-    {
-        "id": "buttons"
-    },
-    {
-        "id": "choose"
-    },
-    {
-        "id": "edit-left"
-    },
-    {
-        "id": "edit-right"
+        "id": "controls"
     },
     {
         "id": "guide"
     },
     {
-        "id": "report-ready"
+        "id": "demo"
     },
     {
-        "id": "try"
+        "id": "retain"
     },
     {
-        "id": "small"
+        "id": "before"
     },
     {
-        "id": "flip"
+        "id": "style"
     },
     {
-        "id": "write"
+        "id": "late"
     },
     {
-        "id": "startover"
+        "id": "reject"
     },
     {
-        "id": "edit"
+        "id": "discard"
     },
     {
-        "id": "retry"
+        "id": "manual"
     },
     {
-        "id": "unreadable"
+        "id": "fail"
     },
     {
-        "id": "separate"
-    },
-    {
-        "id": "translate"
-    },
-    {
-        "id": "tall"
-    },
-    {
-        "id": "empty"
-    },
-    {
-        "id": "zero"
-    },
-    {
-        "id": "literal"
-    },
-    {
-        "id": "limit"
-    },
-    {
-        "id": "too-big"
-    },
-    {
-        "id": "history"
-    },
-    {
-        "id": "wide"
-    },
-    {
-        "id": "lines"
-    },
-    {
-        "id": "jump"
+        "id": "timeout"
     },
     {
         "id": "local"
     },
     {
-        "id": "copy-backup"
+        "id": "dismiss"
     },
     {
-        "id": "receive"
+        "id": "newest"
     },
     {
-        "id": "newline"
+        "id": "tap"
     },
     {
-        "id": "wrap"
+        "id": "rotate"
     },
     {
-        "id": "tabs"
+        "id": "signature"
     },
     {
-        "id": "pair-1",
-        "freshSafari": true,
-        "left": "file",
-        "right": "file",
-        "from": "left",
-        "pattern": "swap"
+        "id": "encoding"
     },
     {
-        "id": "pair-2",
-        "left": "file",
-        "right": "paste",
-        "from": "left",
-        "pattern": "swap"
+        "id": "large"
     },
     {
-        "id": "pair-3",
-        "left": "paste",
-        "right": "file",
-        "from": "left",
-        "pattern": "swap"
+        "id": "import"
     },
     {
-        "id": "pair-4",
-        "left": "paste",
-        "right": "paste",
-        "from": "left",
-        "pattern": "swap"
+        "id": "names"
     },
     {
-        "id": "pair-5",
-        "left": "file",
-        "right": "file",
-        "from": "right",
-        "pattern": "swap"
+        "id": "dense"
     },
     {
-        "id": "pair-6",
-        "left": "file",
-        "right": "paste",
-        "from": "right",
-        "pattern": "swap"
+        "id": "learn"
     },
     {
-        "id": "pair-7",
-        "left": "paste",
-        "right": "file",
-        "from": "right",
-        "pattern": "swap"
+        "id": "twice"
     },
     {
-        "id": "pair-8",
-        "left": "paste",
-        "right": "paste",
-        "from": "right",
-        "pattern": "swap"
+        "id": "editor"
     },
     {
-        "id": "pair-9",
-        "left": "file",
-        "right": "file",
-        "from": "left",
-        "pattern": "extra"
+        "id": "restyle"
     },
     {
-        "id": "pair-10",
-        "left": "file",
-        "right": "paste",
-        "from": "left",
-        "pattern": "extra"
+        "id": "wide"
     },
     {
-        "id": "pair-11",
-        "left": "paste",
-        "right": "file",
-        "from": "left",
-        "pattern": "extra"
+        "id": "correct"
     },
     {
-        "id": "pair-12",
-        "left": "paste",
-        "right": "paste",
-        "from": "left",
-        "pattern": "extra"
+        "id": "fallback"
     },
     {
-        "id": "pair-13",
-        "left": "file",
-        "right": "file",
-        "from": "right",
-        "pattern": "extra"
+        "id": "reference"
     },
     {
-        "id": "pair-14",
-        "left": "file",
-        "right": "paste",
-        "from": "right",
-        "pattern": "extra"
+        "id": "optional-yes"
     },
     {
-        "id": "pair-15",
-        "left": "paste",
-        "right": "file",
-        "from": "right",
-        "pattern": "extra"
+        "id": "boundary"
     },
     {
-        "id": "pair-16",
-        "left": "paste",
-        "right": "paste",
-        "from": "right",
-        "pattern": "extra"
+        "id": "file-indent"
     },
     {
-        "id": "pair-17",
-        "left": "file",
-        "right": "file",
-        "from": "left",
-        "pattern": "less"
+        "id": "locale-ar",
+        "lang": "ar"
     },
     {
-        "id": "pair-18",
-        "left": "file",
-        "right": "paste",
-        "from": "left",
-        "pattern": "less"
+        "id": "locale-bg",
+        "lang": "bg"
     },
     {
-        "id": "pair-19",
-        "left": "paste",
-        "right": "file",
-        "from": "left",
-        "pattern": "less"
+        "id": "locale-cs",
+        "lang": "cs"
     },
     {
-        "id": "pair-20",
-        "left": "paste",
-        "right": "paste",
-        "from": "left",
-        "pattern": "less"
+        "id": "locale-da",
+        "lang": "da"
     },
     {
-        "id": "pair-21",
-        "left": "file",
-        "right": "file",
-        "from": "right",
-        "pattern": "less"
+        "id": "locale-de",
+        "lang": "de"
     },
     {
-        "id": "pair-22",
-        "left": "file",
-        "right": "paste",
-        "from": "right",
-        "pattern": "less"
+        "id": "locale-el",
+        "lang": "el"
     },
     {
-        "id": "pair-23",
-        "left": "paste",
-        "right": "file",
-        "from": "right",
-        "pattern": "less"
+        "id": "locale-en",
+        "lang": "en"
     },
     {
-        "id": "pair-24",
-        "left": "paste",
-        "right": "paste",
-        "from": "right",
-        "pattern": "less"
+        "id": "locale-en-gb",
+        "lang": "en-gb"
     },
     {
-        "id": "pair-25",
-        "left": "file",
-        "right": "file",
-        "from": "left",
-        "pattern": "space"
+        "id": "locale-es",
+        "lang": "es"
     },
     {
-        "id": "pair-26",
-        "left": "file",
-        "right": "paste",
-        "from": "left",
-        "pattern": "space"
+        "id": "locale-fa-ir",
+        "lang": "fa-ir"
     },
     {
-        "id": "pair-27",
-        "left": "paste",
-        "right": "file",
-        "from": "left",
-        "pattern": "space"
+        "id": "locale-fi",
+        "lang": "fi"
     },
     {
-        "id": "pair-28",
-        "left": "paste",
-        "right": "paste",
-        "from": "left",
-        "pattern": "space"
+        "id": "locale-fr",
+        "lang": "fr"
     },
     {
-        "id": "pair-29",
-        "left": "file",
-        "right": "file",
-        "from": "right",
-        "pattern": "space"
+        "id": "locale-gl",
+        "lang": "gl"
     },
     {
-        "id": "pair-30",
-        "left": "file",
-        "right": "paste",
-        "from": "right",
-        "pattern": "space"
+        "id": "locale-hi",
+        "lang": "hi"
     },
     {
-        "id": "pair-31",
-        "left": "paste",
-        "right": "file",
-        "from": "right",
-        "pattern": "space"
+        "id": "locale-hr",
+        "lang": "hr"
     },
     {
-        "id": "pair-32",
-        "left": "paste",
-        "right": "paste",
-        "from": "right",
-        "pattern": "space"
+        "id": "locale-hu",
+        "lang": "hu"
     },
     {
-        "id": "pair-33",
-        "left": "file",
-        "right": "file",
-        "from": "left",
-        "pattern": "equal"
+        "id": "locale-id",
+        "lang": "id"
     },
     {
-        "id": "pair-34",
-        "left": "file",
-        "right": "paste",
-        "from": "left",
-        "pattern": "equal"
+        "id": "locale-it",
+        "lang": "it"
     },
     {
-        "id": "pair-35",
-        "left": "paste",
-        "right": "file",
-        "from": "left",
-        "pattern": "equal"
+        "id": "locale-ja",
+        "lang": "ja"
     },
     {
-        "id": "pair-36",
-        "left": "paste",
-        "right": "paste",
-        "from": "left",
-        "pattern": "equal"
+        "id": "locale-ko",
+        "lang": "ko"
     },
     {
-        "id": "pair-37",
-        "left": "file",
-        "right": "file",
-        "from": "right",
-        "pattern": "equal"
+        "id": "locale-lv",
+        "lang": "lv"
     },
     {
-        "id": "pair-38",
-        "left": "file",
-        "right": "paste",
-        "from": "right",
-        "pattern": "equal"
+        "id": "locale-ml",
+        "lang": "ml"
     },
     {
-        "id": "pair-39",
-        "left": "paste",
-        "right": "file",
-        "from": "right",
-        "pattern": "equal"
+        "id": "locale-nb",
+        "lang": "nb"
     },
     {
-        "id": "pair-40",
-        "left": "paste",
-        "right": "paste",
-        "from": "right",
-        "pattern": "equal"
+        "id": "locale-nl",
+        "lang": "nl"
     },
     {
-        "id": "pair-41",
-        "left": "file",
-        "right": "file",
-        "from": "left",
-        "pattern": "eol"
+        "id": "locale-pl",
+        "lang": "pl"
     },
     {
-        "id": "pair-42",
-        "left": "file",
-        "right": "paste",
-        "from": "left",
-        "pattern": "eol"
+        "id": "locale-pt-br",
+        "lang": "pt-br"
     },
     {
-        "id": "pair-43",
-        "left": "paste",
-        "right": "file",
-        "from": "left",
-        "pattern": "eol"
+        "id": "locale-pt-pt",
+        "lang": "pt-pt"
     },
     {
-        "id": "pair-44",
-        "left": "paste",
-        "right": "paste",
-        "from": "left",
-        "pattern": "eol"
+        "id": "locale-ro",
+        "lang": "ro"
     },
     {
-        "id": "pair-45",
-        "left": "file",
-        "right": "file",
-        "from": "right",
-        "pattern": "eol"
+        "id": "locale-ru",
+        "lang": "ru"
     },
     {
-        "id": "pair-46",
-        "left": "file",
-        "right": "paste",
-        "from": "right",
-        "pattern": "eol"
+        "id": "locale-sk",
+        "lang": "sk"
     },
     {
-        "id": "pair-47",
-        "left": "paste",
-        "right": "file",
-        "from": "right",
-        "pattern": "eol"
+        "id": "locale-sr",
+        "lang": "sr"
     },
     {
-        "id": "pair-48",
-        "left": "paste",
-        "right": "paste",
-        "from": "right",
-        "pattern": "eol"
+        "id": "locale-sv",
+        "lang": "sv"
     },
     {
-        "id": "pair-49",
-        "left": "file",
-        "right": "file",
-        "from": "left",
-        "pattern": "accent"
+        "id": "locale-tr",
+        "lang": "tr"
     },
     {
-        "id": "pair-50",
-        "left": "file",
-        "right": "paste",
-        "from": "left",
-        "pattern": "accent"
+        "id": "locale-uk",
+        "lang": "uk"
     },
     {
-        "id": "pair-51",
-        "left": "paste",
-        "right": "file",
-        "from": "left",
-        "pattern": "accent"
+        "id": "locale-ur",
+        "lang": "ur"
     },
     {
-        "id": "pair-52",
-        "left": "paste",
-        "right": "paste",
-        "from": "left",
-        "pattern": "accent"
+        "id": "locale-zh-cn",
+        "lang": "zh-cn"
     },
     {
-        "id": "pair-53",
-        "left": "file",
-        "right": "file",
-        "from": "right",
-        "pattern": "accent"
+        "id": "locale-zh-tw",
+        "lang": "zh-tw"
     },
     {
-        "id": "pair-54",
-        "left": "file",
-        "right": "paste",
-        "from": "right",
-        "pattern": "accent"
+        "id": "input-2-rule-download",
+        "source": "input",
+        "indent": "2",
+        "syntax": "rule",
+        "export": "download"
     },
     {
-        "id": "pair-55",
-        "left": "paste",
-        "right": "file",
-        "from": "right",
-        "pattern": "accent"
+        "id": "input-2-rule-copy",
+        "source": "input",
+        "indent": "2",
+        "syntax": "rule",
+        "export": "copy"
     },
     {
-        "id": "pair-56",
-        "left": "paste",
-        "right": "paste",
-        "from": "right",
-        "pattern": "accent"
+        "id": "input-2-screen-download",
+        "source": "input",
+        "indent": "2",
+        "syntax": "screen",
+        "export": "download"
+    },
+    {
+        "id": "input-2-screen-copy",
+        "source": "input",
+        "indent": "2",
+        "syntax": "screen",
+        "export": "copy"
+    },
+    {
+        "id": "input-2-custom-download",
+        "source": "input",
+        "indent": "2",
+        "syntax": "custom",
+        "export": "download"
+    },
+    {
+        "id": "input-2-custom-copy",
+        "source": "input",
+        "indent": "2",
+        "syntax": "custom",
+        "export": "copy"
+    },
+    {
+        "id": "input-2-path-download",
+        "source": "input",
+        "indent": "2",
+        "syntax": "path",
+        "export": "download"
+    },
+    {
+        "id": "input-2-path-copy",
+        "source": "input",
+        "indent": "2",
+        "syntax": "path",
+        "export": "copy"
+    },
+    {
+        "id": "input-2-feature-download",
+        "source": "input",
+        "indent": "2",
+        "syntax": "feature",
+        "export": "download"
+    },
+    {
+        "id": "input-2-feature-copy",
+        "source": "input",
+        "indent": "2",
+        "syntax": "feature",
+        "export": "copy"
+    },
+    {
+        "id": "input-4-rule-download",
+        "source": "input",
+        "indent": "4",
+        "syntax": "rule",
+        "export": "download"
+    },
+    {
+        "id": "input-4-rule-copy",
+        "source": "input",
+        "indent": "4",
+        "syntax": "rule",
+        "export": "copy"
+    },
+    {
+        "id": "input-4-screen-download",
+        "source": "input",
+        "indent": "4",
+        "syntax": "screen",
+        "export": "download"
+    },
+    {
+        "id": "input-4-screen-copy",
+        "source": "input",
+        "indent": "4",
+        "syntax": "screen",
+        "export": "copy"
+    },
+    {
+        "id": "input-4-custom-download",
+        "source": "input",
+        "indent": "4",
+        "syntax": "custom",
+        "export": "download"
+    },
+    {
+        "id": "input-4-custom-copy",
+        "source": "input",
+        "indent": "4",
+        "syntax": "custom",
+        "export": "copy"
+    },
+    {
+        "id": "input-4-path-download",
+        "source": "input",
+        "indent": "4",
+        "syntax": "path",
+        "export": "download"
+    },
+    {
+        "id": "input-4-path-copy",
+        "source": "input",
+        "indent": "4",
+        "syntax": "path",
+        "export": "copy"
+    },
+    {
+        "id": "input-4-feature-download",
+        "source": "input",
+        "indent": "4",
+        "syntax": "feature",
+        "export": "download"
+    },
+    {
+        "id": "input-4-feature-copy",
+        "source": "input",
+        "indent": "4",
+        "syntax": "feature",
+        "export": "copy"
+    },
+    {
+        "id": "input-tab-rule-download",
+        "source": "input",
+        "indent": "tab",
+        "syntax": "rule",
+        "export": "download"
+    },
+    {
+        "id": "input-tab-rule-copy",
+        "source": "input",
+        "indent": "tab",
+        "syntax": "rule",
+        "export": "copy"
+    },
+    {
+        "id": "input-tab-screen-download",
+        "source": "input",
+        "indent": "tab",
+        "syntax": "screen",
+        "export": "download"
+    },
+    {
+        "id": "input-tab-screen-copy",
+        "source": "input",
+        "indent": "tab",
+        "syntax": "screen",
+        "export": "copy"
+    },
+    {
+        "id": "input-tab-custom-download",
+        "source": "input",
+        "indent": "tab",
+        "syntax": "custom",
+        "export": "download"
+    },
+    {
+        "id": "input-tab-custom-copy",
+        "source": "input",
+        "indent": "tab",
+        "syntax": "custom",
+        "export": "copy"
+    },
+    {
+        "id": "input-tab-path-download",
+        "source": "input",
+        "indent": "tab",
+        "syntax": "path",
+        "export": "download"
+    },
+    {
+        "id": "input-tab-path-copy",
+        "source": "input",
+        "indent": "tab",
+        "syntax": "path",
+        "export": "copy"
+    },
+    {
+        "id": "input-tab-feature-download",
+        "source": "input",
+        "indent": "tab",
+        "syntax": "feature",
+        "export": "download"
+    },
+    {
+        "id": "input-tab-feature-copy",
+        "source": "input",
+        "indent": "tab",
+        "syntax": "feature",
+        "export": "copy"
+    },
+    {
+        "id": "file-2-rule-download",
+        "source": "file",
+        "indent": "2",
+        "syntax": "rule",
+        "export": "download"
+    },
+    {
+        "id": "file-2-rule-copy",
+        "source": "file",
+        "indent": "2",
+        "syntax": "rule",
+        "export": "copy"
+    },
+    {
+        "id": "file-2-screen-download",
+        "source": "file",
+        "indent": "2",
+        "syntax": "screen",
+        "export": "download"
+    },
+    {
+        "id": "file-2-screen-copy",
+        "source": "file",
+        "indent": "2",
+        "syntax": "screen",
+        "export": "copy"
+    },
+    {
+        "id": "file-2-custom-download",
+        "source": "file",
+        "indent": "2",
+        "syntax": "custom",
+        "export": "download"
+    },
+    {
+        "id": "file-2-custom-copy",
+        "source": "file",
+        "indent": "2",
+        "syntax": "custom",
+        "export": "copy"
+    },
+    {
+        "id": "file-2-path-download",
+        "source": "file",
+        "indent": "2",
+        "syntax": "path",
+        "export": "download"
+    },
+    {
+        "id": "file-2-path-copy",
+        "source": "file",
+        "indent": "2",
+        "syntax": "path",
+        "export": "copy"
+    },
+    {
+        "id": "file-2-feature-download",
+        "source": "file",
+        "indent": "2",
+        "syntax": "feature",
+        "export": "download"
+    },
+    {
+        "id": "file-2-feature-copy",
+        "source": "file",
+        "indent": "2",
+        "syntax": "feature",
+        "export": "copy"
+    },
+    {
+        "id": "file-4-rule-download",
+        "source": "file",
+        "indent": "4",
+        "syntax": "rule",
+        "export": "download"
+    },
+    {
+        "id": "file-4-rule-copy",
+        "source": "file",
+        "indent": "4",
+        "syntax": "rule",
+        "export": "copy"
+    },
+    {
+        "id": "file-4-screen-download",
+        "source": "file",
+        "indent": "4",
+        "syntax": "screen",
+        "export": "download"
+    },
+    {
+        "id": "file-4-screen-copy",
+        "source": "file",
+        "indent": "4",
+        "syntax": "screen",
+        "export": "copy"
+    },
+    {
+        "id": "file-4-custom-download",
+        "source": "file",
+        "indent": "4",
+        "syntax": "custom",
+        "export": "download"
+    },
+    {
+        "id": "file-4-custom-copy",
+        "source": "file",
+        "indent": "4",
+        "syntax": "custom",
+        "export": "copy"
+    },
+    {
+        "id": "file-4-path-download",
+        "source": "file",
+        "indent": "4",
+        "syntax": "path",
+        "export": "download"
+    },
+    {
+        "id": "file-4-path-copy",
+        "source": "file",
+        "indent": "4",
+        "syntax": "path",
+        "export": "copy"
+    },
+    {
+        "id": "file-4-feature-download",
+        "source": "file",
+        "indent": "4",
+        "syntax": "feature",
+        "export": "download"
+    },
+    {
+        "id": "file-4-feature-copy",
+        "source": "file",
+        "indent": "4",
+        "syntax": "feature",
+        "export": "copy"
+    },
+    {
+        "id": "file-tab-rule-download",
+        "source": "file",
+        "indent": "tab",
+        "syntax": "rule",
+        "export": "download"
+    },
+    {
+        "id": "file-tab-rule-copy",
+        "source": "file",
+        "indent": "tab",
+        "syntax": "rule",
+        "export": "copy"
+    },
+    {
+        "id": "file-tab-screen-download",
+        "source": "file",
+        "indent": "tab",
+        "syntax": "screen",
+        "export": "download"
+    },
+    {
+        "id": "file-tab-screen-copy",
+        "source": "file",
+        "indent": "tab",
+        "syntax": "screen",
+        "export": "copy"
+    },
+    {
+        "id": "file-tab-custom-download",
+        "source": "file",
+        "indent": "tab",
+        "syntax": "custom",
+        "export": "download"
+    },
+    {
+        "id": "file-tab-custom-copy",
+        "source": "file",
+        "indent": "tab",
+        "syntax": "custom",
+        "export": "copy"
+    },
+    {
+        "id": "file-tab-path-download",
+        "source": "file",
+        "indent": "tab",
+        "syntax": "path",
+        "export": "download"
+    },
+    {
+        "id": "file-tab-path-copy",
+        "source": "file",
+        "indent": "tab",
+        "syntax": "path",
+        "export": "copy"
+    },
+    {
+        "id": "file-tab-feature-download",
+        "source": "file",
+        "indent": "tab",
+        "syntax": "feature",
+        "export": "download"
+    },
+    {
+        "id": "file-tab-feature-copy",
+        "source": "file",
+        "indent": "tab",
+        "syntax": "feature",
+        "export": "copy"
     }
 ];
