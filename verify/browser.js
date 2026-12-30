@@ -1,10 +1,16 @@
 import { cases } from './plan.js';
 import { run } from './journeys.js';
-const frame=document.querySelector('iframe');
+let frame=document.querySelector('iframe');
 const results = [];
 for (const item of cases) {
     let timer, status = 'pass';
     try {
+        if (['optional-no','optional-wait','plain','early','chosen','controls','guide','demo',
+            'manual','local','discard','fail','timeout','newest','input-2-rule-download','file-2-rule-download'].includes(item.id)) {
+            const next=document.createElement('iframe');
+            frame.replaceWith(next);
+            frame=next;
+        }
         await Promise.race([run(frame,item), new Promise((_, reject) => {
             timer = setTimeout(() => reject(Error('timeout')), 30000);
         })]);

@@ -202,11 +202,55 @@ function targets(app,items) {
     }
 }
 
+// Each startup and browser failure needs a new document. Use the visitor's
+// Clear action between ordinary edits, and check it before the next input.
+let session;
+async function visit(frame,item) {
+    const width=item.source==='input'?1090:390;
+    const isolated=['manual','local','discard','fail','timeout','newest'].includes(item.id);
+    const app=session;
+    session=undefined;
+    if (!app || isolated || app.frame!==frame || app.initialWidth!==width) {
+        const fresh=await start(frame,{width});
+        if(!isolated) {
+            fresh.initialWidth=width;
+            fresh.initialClipboard=Object.getOwnPropertyDescriptor(fresh.win.navigator,'clipboard');
+            session=fresh;
+        }
+        return fresh;
+    }
+
+    const {get,win,doc,click}=app;
+    check(frame.contentDocument===doc && doc.location.pathname===pages[0].path,'navigation');
+    await idle(app);
+    if (frame.width!==String(width)||frame.height!=='840') {
+        frame.width=width;
+        frame.height=840;
+        await layout();
+    }
+    if(doc.documentElement.lang.toLowerCase()!=='en')await app.language('en');
+    if(app.initialClipboard)Object.defineProperty(win.navigator,'clipboard',app.initialClipboard);
+    else if(Object.hasOwn(win.navigator,'clipboard'))delete win.navigator.clipboard;
+    pane(app,'Source');
+    if(!get('Clear').disabled)click('Clear');
+    if(get('Indent').value!=='2')indent(app,'2');
+    await layout();
+    await until(()=>state(app)==='Ready' && get('Clear').disabled &&
+        !get('Example').disabled && !get('Example').hidden,'reset');
+    equal(snapshot(app),['','source.css','','2',false],'reset');
+    check(get('ResultName').textContent==='formatted.css' && !get('File').files.length &&
+        get('Download').disabled && get('Copy').disabled && !visible(get('Error')) &&
+        !visible(get('FileError')) && !visible(get('Retry')),'reset');
+    check(win.innerWidth===width && doc.documentElement.lang==='en','reset');
+    session=app;
+    return app;
+}
+
 export async function run(frame,item){
     const {id}=item;
     if (id==='optional-no'||id==='optional-wait')return optional(frame,id==='optional-no'?0:1);
     if(['plain','early','chosen','guide','controls'].includes(id))return first(frame,id);
-    const app=await start(frame,{width:item.source==='input'?1090:390});
+    const app=await visit(frame,item);
     const {get,doc,win,click,language}=app;
     if(item.syntax)return matrix(app,item);
     if(id==='demo'){
