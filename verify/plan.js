@@ -1,769 +1,789 @@
-export const slug = "javascript-formatter";
+export const slug = "html-cleaner";
 export const pages = [
     {
         "lang": "en",
-        "path": "/tools/javascript-formatter.html",
+        "path": "/tools/html-cleaner.html",
         "workers": [
-            "/assets/javascript-formatter-worker-Bo04WPBK.js"
+            "/assets/html-cleaner-worker-Bt7IqYQJ.js"
         ],
         "delays": [
+            "/assets/builder-tool-html-cleaner-DiyHLKIK.js",
+            "/assets/builder-tool-html-cleaner-DiyHLKIK.js",
+            "/assets/builder-tool-html-cleaner-DiyHLKIK.js",
+            "/assets/builder-tool-html-cleaner-DiyHLKIK.js",
+            "/assets/builder-tool-html-cleaner-DiyHLKIK.js",
+            "/assets/builder-tool-html-cleaner-DiyHLKIK.js",
             {
                 "missing": "/assets/markdown-code-editor-Duo6RoTM.js"
             },
-            "/assets/builder-tool-javascript-formatter-0t7ZqhTJ.js",
-            "/assets/builder-tool-javascript-formatter-0t7ZqhTJ.js",
-            "/assets/builder-tool-javascript-formatter-0t7ZqhTJ.js",
-            "/assets/builder-tool-javascript-formatter-0t7ZqhTJ.js",
-            "/strings/translated/pages/tools/javascript-formatter/de.json",
-            "/strings/translated/pages/tools/javascript-formatter/fr.json"
+            {
+                "missing": "/assets/html-cleaner-worker-Bt7IqYQJ.js"
+            },
+            "/strings/translated/pages/tools/html-cleaner/ar.json",
+            "/assets/markdown-code-editor-Duo6RoTM.js"
         ]
     },
     {
         "lang": "de",
-        "path": "/tools/de/javascript-formatter.html",
+        "path": "/tools/de/html-cleaner.html",
         "workers": [
-            "/assets/javascript-formatter-worker-Bo04WPBK.js"
+            "/assets/html-cleaner-worker-Bt7IqYQJ.js"
+        ],
+        "delays": [
+            "/assets/builder-tool-html-cleaner-DiyHLKIK.js",
+            "/assets/builder-tool-html-cleaner-DiyHLKIK.js",
+            "/assets/builder-tool-html-cleaner-DiyHLKIK.js",
+            "/assets/builder-tool-html-cleaner-DiyHLKIK.js",
+            "/assets/builder-tool-html-cleaner-DiyHLKIK.js",
+            "/assets/builder-tool-html-cleaner-DiyHLKIK.js",
+            {
+                "missing": "/assets/markdown-code-editor-Duo6RoTM.js"
+            },
+            {
+                "missing": "/assets/html-cleaner-worker-Bt7IqYQJ.js"
+            },
+            "/strings/translated/pages/tools/html-cleaner/ar.json",
+            "/assets/markdown-code-editor-Duo6RoTM.js"
         ]
     },
     {
         "lang": "es",
-        "path": "/tools/es/javascript-formatter.html",
+        "path": "/tools/es/html-cleaner.html",
         "workers": [
-            "/assets/javascript-formatter-worker-Bo04WPBK.js"
+            "/assets/html-cleaner-worker-Bt7IqYQJ.js"
+        ],
+        "delays": [
+            "/assets/builder-tool-html-cleaner-DiyHLKIK.js",
+            "/assets/builder-tool-html-cleaner-DiyHLKIK.js",
+            "/assets/builder-tool-html-cleaner-DiyHLKIK.js",
+            "/assets/builder-tool-html-cleaner-DiyHLKIK.js",
+            "/assets/builder-tool-html-cleaner-DiyHLKIK.js",
+            "/assets/builder-tool-html-cleaner-DiyHLKIK.js",
+            {
+                "missing": "/assets/markdown-code-editor-Duo6RoTM.js"
+            },
+            {
+                "missing": "/assets/html-cleaner-worker-Bt7IqYQJ.js"
+            },
+            "/strings/translated/pages/tools/html-cleaner/ar.json",
+            "/assets/markdown-code-editor-Duo6RoTM.js"
         ]
     },
     {
         "lang": "fr",
-        "path": "/tools/fr/javascript-formatter.html",
+        "path": "/tools/fr/html-cleaner.html",
         "workers": [
-            "/assets/javascript-formatter-worker-Bo04WPBK.js"
+            "/assets/html-cleaner-worker-Bt7IqYQJ.js"
+        ],
+        "delays": [
+            "/assets/builder-tool-html-cleaner-DiyHLKIK.js",
+            "/assets/builder-tool-html-cleaner-DiyHLKIK.js",
+            "/assets/builder-tool-html-cleaner-DiyHLKIK.js",
+            "/assets/builder-tool-html-cleaner-DiyHLKIK.js",
+            "/assets/builder-tool-html-cleaner-DiyHLKIK.js",
+            "/assets/builder-tool-html-cleaner-DiyHLKIK.js",
+            {
+                "missing": "/assets/markdown-code-editor-Duo6RoTM.js"
+            },
+            {
+                "missing": "/assets/html-cleaner-worker-Bt7IqYQJ.js"
+            },
+            "/strings/translated/pages/tools/html-cleaner/ar.json",
+            "/assets/markdown-code-editor-Duo6RoTM.js"
         ]
     },
     {
         "lang": "pt-br",
-        "path": "/tools/pt-br/javascript-formatter.html",
+        "path": "/tools/pt-br/html-cleaner.html",
         "workers": [
-            "/assets/javascript-formatter-worker-Bo04WPBK.js"
+            "/assets/html-cleaner-worker-Bt7IqYQJ.js"
+        ],
+        "delays": [
+            "/assets/builder-tool-html-cleaner-DiyHLKIK.js",
+            "/assets/builder-tool-html-cleaner-DiyHLKIK.js",
+            "/assets/builder-tool-html-cleaner-DiyHLKIK.js",
+            "/assets/builder-tool-html-cleaner-DiyHLKIK.js",
+            "/assets/builder-tool-html-cleaner-DiyHLKIK.js",
+            "/assets/builder-tool-html-cleaner-DiyHLKIK.js",
+            {
+                "missing": "/assets/markdown-code-editor-Duo6RoTM.js"
+            },
+            {
+                "missing": "/assets/html-cleaner-worker-Bt7IqYQJ.js"
+            },
+            "/strings/translated/pages/tools/html-cleaner/ar.json",
+            "/assets/markdown-code-editor-Duo6RoTM.js"
         ]
     }
 ];
 export const cases = [
     {
-        "id": "plain"
+        "id": "pick",
+        "order": "o",
+        "slot": 0
     },
     {
-        "id": "early"
+        "id": "parser-retry"
     },
     {
-        "id": "chosen"
+        "id": "no-highlighter"
     },
     {
-        "id": "controls"
+        "id": "entry-position",
+        "order": "o",
+        "slot": 1
     },
     {
-        "id": "menu"
+        "id": "write",
+        "order": "t",
+        "slot": 2
     },
     {
-        "id": "guide"
+        "id": "load-then-write",
+        "order": "ot",
+        "slot": 3
     },
     {
-        "id": "demo"
+        "id": "erase",
+        "order": "otx",
+        "slot": 4
     },
     {
-        "id": "style"
+        "id": "pick-last",
+        "order": "to",
+        "slot": 5
     },
     {
-        "id": "retain"
+        "id": "serving-text-0",
+        "full": false,
+        "fromDisk": false,
+        "flags": 0
     },
     {
-        "id": "active"
+        "id": "serving-text-1",
+        "full": false,
+        "fromDisk": false,
+        "flags": 1
     },
     {
-        "id": "localize"
+        "id": "serving-text-2",
+        "full": false,
+        "fromDisk": false,
+        "flags": 2
     },
     {
-        "id": "dismiss"
+        "id": "serving-text-3",
+        "full": false,
+        "fromDisk": false,
+        "flags": 3
     },
     {
-        "id": "late"
+        "id": "serving-text-4",
+        "full": false,
+        "fromDisk": false,
+        "flags": 4
     },
     {
-        "id": "reject"
+        "id": "serving-text-5",
+        "full": false,
+        "fromDisk": false,
+        "flags": 5
     },
     {
-        "id": "recopy"
+        "id": "serving-text-6",
+        "full": false,
+        "fromDisk": false,
+        "flags": 6
     },
     {
-        "id": "discard"
+        "id": "serving-text-7",
+        "full": false,
+        "fromDisk": false,
+        "flags": 7
     },
     {
-        "id": "before"
+        "id": "serving-text-8",
+        "full": false,
+        "fromDisk": false,
+        "flags": 8
     },
     {
-        "id": "try-edit"
+        "id": "serving-text-9",
+        "full": false,
+        "fromDisk": false,
+        "flags": 9
     },
     {
-        "id": "manual"
+        "id": "serving-text-10",
+        "full": false,
+        "fromDisk": false,
+        "flags": 10
     },
     {
-        "id": "fail"
+        "id": "serving-text-11",
+        "full": false,
+        "fromDisk": false,
+        "flags": 11
     },
     {
-        "id": "timeout"
+        "id": "serving-text-12",
+        "full": false,
+        "fromDisk": false,
+        "flags": 12
     },
     {
-        "id": "local"
+        "id": "serving-text-13",
+        "full": false,
+        "fromDisk": false,
+        "flags": 13
     },
     {
-        "id": "behind"
+        "id": "serving-text-14",
+        "full": false,
+        "fromDisk": false,
+        "flags": 14
     },
     {
-        "id": "rotate"
+        "id": "serving-text-15",
+        "full": false,
+        "fromDisk": false,
+        "flags": 15
     },
     {
-        "id": "tap"
+        "id": "serving-file-0",
+        "full": false,
+        "fromDisk": true,
+        "flags": 0
     },
     {
-        "id": "wide"
+        "id": "serving-file-1",
+        "full": false,
+        "fromDisk": true,
+        "flags": 1
     },
     {
-        "id": "names"
+        "id": "serving-file-2",
+        "full": false,
+        "fromDisk": true,
+        "flags": 2
     },
     {
-        "id": "lines"
+        "id": "serving-file-3",
+        "full": false,
+        "fromDisk": true,
+        "flags": 3
     },
     {
-        "id": "signature"
+        "id": "serving-file-4",
+        "full": false,
+        "fromDisk": true,
+        "flags": 4
     },
     {
-        "id": "encoding"
+        "id": "serving-file-5",
+        "full": false,
+        "fromDisk": true,
+        "flags": 5
     },
     {
-        "id": "blank"
+        "id": "serving-file-6",
+        "full": false,
+        "fromDisk": true,
+        "flags": 6
     },
     {
-        "id": "space"
+        "id": "serving-file-7",
+        "full": false,
+        "fromDisk": true,
+        "flags": 7
     },
     {
-        "id": "large"
+        "id": "serving-file-8",
+        "full": false,
+        "fromDisk": true,
+        "flags": 8
     },
     {
-        "id": "boundary"
+        "id": "serving-file-9",
+        "full": false,
+        "fromDisk": true,
+        "flags": 9
     },
     {
-        "id": "correct"
+        "id": "serving-file-10",
+        "full": false,
+        "fromDisk": true,
+        "flags": 10
     },
     {
-        "id": "label"
+        "id": "serving-file-11",
+        "full": false,
+        "fromDisk": true,
+        "flags": 11
     },
     {
-        "id": "json"
+        "id": "serving-file-12",
+        "full": false,
+        "fromDisk": true,
+        "flags": 12
     },
     {
-        "id": "html"
+        "id": "serving-file-13",
+        "full": false,
+        "fromDisk": true,
+        "flags": 13
     },
     {
-        "id": "template"
+        "id": "serving-file-14",
+        "full": false,
+        "fromDisk": true,
+        "flags": 14
     },
     {
-        "id": "inert"
+        "id": "serving-file-15",
+        "full": false,
+        "fromDisk": true,
+        "flags": 15
     },
     {
-        "id": "repeat"
+        "id": "recipe-text-0",
+        "full": true,
+        "fromDisk": false,
+        "flags": 0
+    },
+    {
+        "id": "recipe-text-1",
+        "full": true,
+        "fromDisk": false,
+        "flags": 1
+    },
+    {
+        "id": "recipe-text-2",
+        "full": true,
+        "fromDisk": false,
+        "flags": 2
+    },
+    {
+        "id": "recipe-text-3",
+        "full": true,
+        "fromDisk": false,
+        "flags": 3
+    },
+    {
+        "id": "recipe-text-4",
+        "full": true,
+        "fromDisk": false,
+        "flags": 4
+    },
+    {
+        "id": "recipe-text-5",
+        "full": true,
+        "fromDisk": false,
+        "flags": 5
+    },
+    {
+        "id": "recipe-text-6",
+        "full": true,
+        "fromDisk": false,
+        "flags": 6
+    },
+    {
+        "id": "recipe-text-7",
+        "full": true,
+        "fromDisk": false,
+        "flags": 7
+    },
+    {
+        "id": "recipe-text-8",
+        "full": true,
+        "fromDisk": false,
+        "flags": 8
+    },
+    {
+        "id": "recipe-text-9",
+        "full": true,
+        "fromDisk": false,
+        "flags": 9
+    },
+    {
+        "id": "recipe-text-10",
+        "full": true,
+        "fromDisk": false,
+        "flags": 10
+    },
+    {
+        "id": "recipe-text-11",
+        "full": true,
+        "fromDisk": false,
+        "flags": 11
+    },
+    {
+        "id": "recipe-text-12",
+        "full": true,
+        "fromDisk": false,
+        "flags": 12
+    },
+    {
+        "id": "recipe-text-13",
+        "full": true,
+        "fromDisk": false,
+        "flags": 13
+    },
+    {
+        "id": "recipe-text-14",
+        "full": true,
+        "fromDisk": false,
+        "flags": 14
+    },
+    {
+        "id": "recipe-text-15",
+        "full": true,
+        "fromDisk": false,
+        "flags": 15
+    },
+    {
+        "id": "recipe-file-0",
+        "full": true,
+        "fromDisk": true,
+        "flags": 0
+    },
+    {
+        "id": "recipe-file-1",
+        "full": true,
+        "fromDisk": true,
+        "flags": 1
+    },
+    {
+        "id": "recipe-file-2",
+        "full": true,
+        "fromDisk": true,
+        "flags": 2
+    },
+    {
+        "id": "recipe-file-3",
+        "full": true,
+        "fromDisk": true,
+        "flags": 3
+    },
+    {
+        "id": "recipe-file-4",
+        "full": true,
+        "fromDisk": true,
+        "flags": 4
+    },
+    {
+        "id": "recipe-file-5",
+        "full": true,
+        "fromDisk": true,
+        "flags": 5
+    },
+    {
+        "id": "recipe-file-6",
+        "full": true,
+        "fromDisk": true,
+        "flags": 6
+    },
+    {
+        "id": "recipe-file-7",
+        "full": true,
+        "fromDisk": true,
+        "flags": 7
+    },
+    {
+        "id": "recipe-file-8",
+        "full": true,
+        "fromDisk": true,
+        "flags": 8
+    },
+    {
+        "id": "recipe-file-9",
+        "full": true,
+        "fromDisk": true,
+        "flags": 9
+    },
+    {
+        "id": "recipe-file-10",
+        "full": true,
+        "fromDisk": true,
+        "flags": 10
+    },
+    {
+        "id": "recipe-file-11",
+        "full": true,
+        "fromDisk": true,
+        "flags": 11
+    },
+    {
+        "id": "recipe-file-12",
+        "full": true,
+        "fromDisk": true,
+        "flags": 12
+    },
+    {
+        "id": "recipe-file-13",
+        "full": true,
+        "fromDisk": true,
+        "flags": 13
+    },
+    {
+        "id": "recipe-file-14",
+        "full": true,
+        "fromDisk": true,
+        "flags": 14
+    },
+    {
+        "id": "recipe-file-15",
+        "full": true,
+        "fromDisk": true,
+        "flags": 15
+    },
+    {
+        "id": "tour"
+    },
+    {
+        "id": "visibility"
+    },
+    {
+        "id": "keep-code"
+    },
+    {
+        "id": "no-text"
+    },
+    {
+        "id": "paint"
+    },
+    {
+        "id": "groups"
+    },
+    {
+        "id": "wrap"
     },
     {
         "id": "notes"
     },
     {
-        "id": "invisible"
+        "id": "trim-all"
     },
     {
-        "id": "chain"
+        "id": "depth"
     },
     {
-        "id": "executable"
+        "id": "access"
+    },
+    {
+        "id": "encoded"
+    },
+    {
+        "id": "sample-js"
+    },
+    {
+        "id": "quoted"
+    },
+    {
+        "id": "inactive"
+    },
+    {
+        "id": "cells"
+    },
+    {
+        "id": "formula"
+    },
+    {
+        "id": "partial"
     },
     {
         "id": "unicode"
     },
     {
-        "id": "edit-file"
+        "id": "too-many"
     },
     {
-        "id": "editor"
+        "id": "exact"
     },
     {
-        "id": "old-error"
+        "id": "read-race"
     },
     {
-        "id": "old-output"
+        "id": "keep-name"
     },
     {
-        "id": "locale-ar",
-        "lang": "ar"
+        "id": "second-visit"
     },
     {
-        "id": "locale-bg",
-        "lang": "bg"
+        "id": "remove"
     },
     {
-        "id": "locale-cs",
-        "lang": "cs"
+        "id": "dirty"
     },
     {
-        "id": "locale-da",
-        "lang": "da"
+        "id": "denied"
     },
     {
-        "id": "locale-de",
-        "lang": "de"
+        "id": "save"
     },
     {
-        "id": "locale-el",
-        "lang": "el"
+        "id": "long"
     },
     {
-        "id": "locale-en",
-        "lang": "en"
+        "id": "landscape"
     },
     {
-        "id": "locale-en-gb",
-        "lang": "en-gb"
+        "id": "keys"
     },
     {
-        "id": "locale-es",
-        "lang": "es"
+        "id": "scroll"
     },
     {
-        "id": "locale-fa-ir",
-        "lang": "fa-ir"
+        "id": "to-spanish"
     },
     {
-        "id": "locale-fi",
-        "lang": "fi"
+        "id": "answers"
     },
     {
-        "id": "locale-fr",
-        "lang": "fr"
+        "id": "isolated"
     },
     {
-        "id": "locale-gl",
-        "lang": "gl"
+        "id": "select-ar",
+        "locale": "ar"
     },
     {
-        "id": "locale-hi",
-        "lang": "hi"
+        "id": "select-bg",
+        "locale": "bg"
     },
     {
-        "id": "locale-hr",
-        "lang": "hr"
+        "id": "select-cs",
+        "locale": "cs"
     },
     {
-        "id": "locale-hu",
-        "lang": "hu"
+        "id": "select-da",
+        "locale": "da"
     },
     {
-        "id": "locale-id",
-        "lang": "id"
+        "id": "select-de",
+        "locale": "de"
     },
     {
-        "id": "locale-it",
-        "lang": "it"
+        "id": "select-el",
+        "locale": "el"
     },
     {
-        "id": "locale-ja",
-        "lang": "ja"
+        "id": "select-en-gb",
+        "locale": "en-gb"
     },
     {
-        "id": "locale-ko",
-        "lang": "ko"
+        "id": "select-es",
+        "locale": "es"
     },
     {
-        "id": "locale-lv",
-        "lang": "lv"
+        "id": "select-fa-ir",
+        "locale": "fa-ir"
     },
     {
-        "id": "locale-ml",
-        "lang": "ml"
+        "id": "select-fi",
+        "locale": "fi"
     },
     {
-        "id": "locale-nb",
-        "lang": "nb"
+        "id": "select-fr",
+        "locale": "fr"
     },
     {
-        "id": "locale-nl",
-        "lang": "nl"
+        "id": "select-gl",
+        "locale": "gl"
     },
     {
-        "id": "locale-pl",
-        "lang": "pl"
+        "id": "select-hi",
+        "locale": "hi"
     },
     {
-        "id": "locale-pt-br",
-        "lang": "pt-br"
+        "id": "select-hr",
+        "locale": "hr"
     },
     {
-        "id": "locale-pt-pt",
-        "lang": "pt-pt"
+        "id": "select-hu",
+        "locale": "hu"
     },
     {
-        "id": "locale-ro",
-        "lang": "ro"
+        "id": "select-id",
+        "locale": "id"
     },
     {
-        "id": "locale-ru",
-        "lang": "ru"
+        "id": "select-it",
+        "locale": "it"
     },
     {
-        "id": "locale-sk",
-        "lang": "sk"
+        "id": "select-ja",
+        "locale": "ja"
     },
     {
-        "id": "locale-sr",
-        "lang": "sr"
+        "id": "select-ko",
+        "locale": "ko"
     },
     {
-        "id": "locale-sv",
-        "lang": "sv"
+        "id": "select-lv",
+        "locale": "lv"
     },
     {
-        "id": "locale-tr",
-        "lang": "tr"
+        "id": "select-ml",
+        "locale": "ml"
     },
     {
-        "id": "locale-uk",
-        "lang": "uk"
+        "id": "select-nb",
+        "locale": "nb"
     },
     {
-        "id": "locale-ur",
-        "lang": "ur"
+        "id": "select-nl",
+        "locale": "nl"
     },
     {
-        "id": "locale-zh-cn",
-        "lang": "zh-cn"
+        "id": "select-pl",
+        "locale": "pl"
     },
     {
-        "id": "locale-zh-tw",
-        "lang": "zh-tw"
+        "id": "select-pt-br",
+        "locale": "pt-br"
     },
     {
-        "id": "input-2-function-copy",
-        "source": "input",
-        "indent": "2",
-        "syntax": "function",
-        "export": "copy"
+        "id": "select-pt-pt",
+        "locale": "pt-pt"
     },
     {
-        "id": "input-2-function-download",
-        "source": "input",
-        "indent": "2",
-        "syntax": "function",
-        "export": "download"
+        "id": "select-ro",
+        "locale": "ro"
     },
     {
-        "id": "input-2-object-copy",
-        "source": "input",
-        "indent": "2",
-        "syntax": "object",
-        "export": "copy"
+        "id": "select-ru",
+        "locale": "ru"
     },
     {
-        "id": "input-2-object-download",
-        "source": "input",
-        "indent": "2",
-        "syntax": "object",
-        "export": "download"
+        "id": "select-sk",
+        "locale": "sk"
     },
     {
-        "id": "input-2-jsx-copy",
-        "source": "input",
-        "indent": "2",
-        "syntax": "jsx",
-        "export": "copy"
+        "id": "select-sr",
+        "locale": "sr"
     },
     {
-        "id": "input-2-jsx-download",
-        "source": "input",
-        "indent": "2",
-        "syntax": "jsx",
-        "export": "download"
+        "id": "select-sv",
+        "locale": "sv"
     },
     {
-        "id": "input-2-module-copy",
-        "source": "input",
-        "indent": "2",
-        "syntax": "module",
-        "export": "copy"
+        "id": "select-tr",
+        "locale": "tr"
     },
     {
-        "id": "input-2-module-download",
-        "source": "input",
-        "indent": "2",
-        "syntax": "module",
-        "export": "download"
+        "id": "select-uk",
+        "locale": "uk"
     },
     {
-        "id": "input-2-object-multiline-copy",
-        "source": "input",
-        "indent": "2",
-        "syntax": "object-multiline",
-        "export": "copy"
+        "id": "select-ur",
+        "locale": "ur"
     },
     {
-        "id": "input-2-object-multiline-download",
-        "source": "input",
-        "indent": "2",
-        "syntax": "object-multiline",
-        "export": "download"
+        "id": "select-zh-cn",
+        "locale": "zh-cn"
     },
     {
-        "id": "input-4-function-copy",
-        "source": "input",
-        "indent": "4",
-        "syntax": "function",
-        "export": "copy"
-    },
-    {
-        "id": "input-4-function-download",
-        "source": "input",
-        "indent": "4",
-        "syntax": "function",
-        "export": "download"
-    },
-    {
-        "id": "input-4-object-copy",
-        "source": "input",
-        "indent": "4",
-        "syntax": "object",
-        "export": "copy"
-    },
-    {
-        "id": "input-4-object-download",
-        "source": "input",
-        "indent": "4",
-        "syntax": "object",
-        "export": "download"
-    },
-    {
-        "id": "input-4-jsx-copy",
-        "source": "input",
-        "indent": "4",
-        "syntax": "jsx",
-        "export": "copy"
-    },
-    {
-        "id": "input-4-jsx-download",
-        "source": "input",
-        "indent": "4",
-        "syntax": "jsx",
-        "export": "download"
-    },
-    {
-        "id": "input-4-module-copy",
-        "source": "input",
-        "indent": "4",
-        "syntax": "module",
-        "export": "copy"
-    },
-    {
-        "id": "input-4-module-download",
-        "source": "input",
-        "indent": "4",
-        "syntax": "module",
-        "export": "download"
-    },
-    {
-        "id": "input-4-object-multiline-copy",
-        "source": "input",
-        "indent": "4",
-        "syntax": "object-multiline",
-        "export": "copy"
-    },
-    {
-        "id": "input-4-object-multiline-download",
-        "source": "input",
-        "indent": "4",
-        "syntax": "object-multiline",
-        "export": "download"
-    },
-    {
-        "id": "input-tab-function-copy",
-        "source": "input",
-        "indent": "tab",
-        "syntax": "function",
-        "export": "copy"
-    },
-    {
-        "id": "input-tab-function-download",
-        "source": "input",
-        "indent": "tab",
-        "syntax": "function",
-        "export": "download"
-    },
-    {
-        "id": "input-tab-object-copy",
-        "source": "input",
-        "indent": "tab",
-        "syntax": "object",
-        "export": "copy"
-    },
-    {
-        "id": "input-tab-object-download",
-        "source": "input",
-        "indent": "tab",
-        "syntax": "object",
-        "export": "download"
-    },
-    {
-        "id": "input-tab-jsx-copy",
-        "source": "input",
-        "indent": "tab",
-        "syntax": "jsx",
-        "export": "copy"
-    },
-    {
-        "id": "input-tab-jsx-download",
-        "source": "input",
-        "indent": "tab",
-        "syntax": "jsx",
-        "export": "download"
-    },
-    {
-        "id": "input-tab-module-copy",
-        "source": "input",
-        "indent": "tab",
-        "syntax": "module",
-        "export": "copy"
-    },
-    {
-        "id": "input-tab-module-download",
-        "source": "input",
-        "indent": "tab",
-        "syntax": "module",
-        "export": "download"
-    },
-    {
-        "id": "input-tab-object-multiline-copy",
-        "source": "input",
-        "indent": "tab",
-        "syntax": "object-multiline",
-        "export": "copy"
-    },
-    {
-        "id": "input-tab-object-multiline-download",
-        "source": "input",
-        "indent": "tab",
-        "syntax": "object-multiline",
-        "export": "download"
-    },
-    {
-        "id": "file-2-function-copy",
-        "source": "file",
-        "indent": "2",
-        "syntax": "function",
-        "export": "copy"
-    },
-    {
-        "id": "file-2-function-download",
-        "source": "file",
-        "indent": "2",
-        "syntax": "function",
-        "export": "download"
-    },
-    {
-        "id": "file-2-object-copy",
-        "source": "file",
-        "indent": "2",
-        "syntax": "object",
-        "export": "copy"
-    },
-    {
-        "id": "file-2-object-download",
-        "source": "file",
-        "indent": "2",
-        "syntax": "object",
-        "export": "download"
-    },
-    {
-        "id": "file-2-jsx-copy",
-        "source": "file",
-        "indent": "2",
-        "syntax": "jsx",
-        "export": "copy"
-    },
-    {
-        "id": "file-2-jsx-download",
-        "source": "file",
-        "indent": "2",
-        "syntax": "jsx",
-        "export": "download"
-    },
-    {
-        "id": "file-2-module-copy",
-        "source": "file",
-        "indent": "2",
-        "syntax": "module",
-        "export": "copy"
-    },
-    {
-        "id": "file-2-module-download",
-        "source": "file",
-        "indent": "2",
-        "syntax": "module",
-        "export": "download"
-    },
-    {
-        "id": "file-2-object-multiline-copy",
-        "source": "file",
-        "indent": "2",
-        "syntax": "object-multiline",
-        "export": "copy"
-    },
-    {
-        "id": "file-2-object-multiline-download",
-        "source": "file",
-        "indent": "2",
-        "syntax": "object-multiline",
-        "export": "download"
-    },
-    {
-        "id": "file-4-function-copy",
-        "source": "file",
-        "indent": "4",
-        "syntax": "function",
-        "export": "copy"
-    },
-    {
-        "id": "file-4-function-download",
-        "source": "file",
-        "indent": "4",
-        "syntax": "function",
-        "export": "download"
-    },
-    {
-        "id": "file-4-object-copy",
-        "source": "file",
-        "indent": "4",
-        "syntax": "object",
-        "export": "copy"
-    },
-    {
-        "id": "file-4-object-download",
-        "source": "file",
-        "indent": "4",
-        "syntax": "object",
-        "export": "download"
-    },
-    {
-        "id": "file-4-jsx-copy",
-        "source": "file",
-        "indent": "4",
-        "syntax": "jsx",
-        "export": "copy"
-    },
-    {
-        "id": "file-4-jsx-download",
-        "source": "file",
-        "indent": "4",
-        "syntax": "jsx",
-        "export": "download"
-    },
-    {
-        "id": "file-4-module-copy",
-        "source": "file",
-        "indent": "4",
-        "syntax": "module",
-        "export": "copy"
-    },
-    {
-        "id": "file-4-module-download",
-        "source": "file",
-        "indent": "4",
-        "syntax": "module",
-        "export": "download"
-    },
-    {
-        "id": "file-4-object-multiline-copy",
-        "source": "file",
-        "indent": "4",
-        "syntax": "object-multiline",
-        "export": "copy"
-    },
-    {
-        "id": "file-4-object-multiline-download",
-        "source": "file",
-        "indent": "4",
-        "syntax": "object-multiline",
-        "export": "download"
-    },
-    {
-        "id": "file-tab-function-copy",
-        "source": "file",
-        "indent": "tab",
-        "syntax": "function",
-        "export": "copy"
-    },
-    {
-        "id": "file-tab-function-download",
-        "source": "file",
-        "indent": "tab",
-        "syntax": "function",
-        "export": "download"
-    },
-    {
-        "id": "file-tab-object-copy",
-        "source": "file",
-        "indent": "tab",
-        "syntax": "object",
-        "export": "copy"
-    },
-    {
-        "id": "file-tab-object-download",
-        "source": "file",
-        "indent": "tab",
-        "syntax": "object",
-        "export": "download"
-    },
-    {
-        "id": "file-tab-jsx-copy",
-        "source": "file",
-        "indent": "tab",
-        "syntax": "jsx",
-        "export": "copy"
-    },
-    {
-        "id": "file-tab-jsx-download",
-        "source": "file",
-        "indent": "tab",
-        "syntax": "jsx",
-        "export": "download"
-    },
-    {
-        "id": "file-tab-module-copy",
-        "source": "file",
-        "indent": "tab",
-        "syntax": "module",
-        "export": "copy"
-    },
-    {
-        "id": "file-tab-module-download",
-        "source": "file",
-        "indent": "tab",
-        "syntax": "module",
-        "export": "download"
-    },
-    {
-        "id": "file-tab-object-multiline-copy",
-        "source": "file",
-        "indent": "tab",
-        "syntax": "object-multiline",
-        "export": "copy"
-    },
-    {
-        "id": "file-tab-object-multiline-download",
-        "source": "file",
-        "indent": "tab",
-        "syntax": "object-multiline",
-        "export": "download"
+        "id": "select-zh-tw",
+        "locale": "zh-tw"
     }
 ];
