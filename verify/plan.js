@@ -1,29 +1,331 @@
-export const slug = 'html-table-generator';
-export const pages = ['en','es','fr','de','pt-br'].map(lang => ({
-    lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + slug + '.html',
-    delays: Array(4).fill('/assets/builder-tool-html-table-generator-BPfLArzM.js')
-}));
-export const cases = [
-    { id:'start-upload', pause:0 }, { id:'start-grid', pause:1 },
-    { id:'lead-choice', pause:2 }, { id:'lead-locale', pause:3 },
-    { id:'lead-import' }, { id:'lead-sample' }
+export const slug = "html-to-png";
+export const pages = [
+  {
+    "lang": "en",
+    "path": "/tools/html-to-png.html",
+    "delays": [
+      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
+      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
+      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
+      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
+      {
+        "missing": "/assets/markdown-code-editor-Duo6RoTM.js"
+      },
+      "/strings/translated/pages/tools/html-to-png/de.json"
+    ]
+  },
+  {
+    "lang": "de",
+    "path": "/tools/de/html-to-png.html",
+    "delays": [
+      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
+      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
+      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
+      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
+      {
+        "missing": "/assets/markdown-code-editor-Duo6RoTM.js"
+      },
+      "/strings/translated/pages/tools/html-to-png/de.json"
+    ]
+  },
+  {
+    "lang": "es",
+    "path": "/tools/es/html-to-png.html",
+    "delays": [
+      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
+      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
+      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
+      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
+      {
+        "missing": "/assets/markdown-code-editor-Duo6RoTM.js"
+      },
+      "/strings/translated/pages/tools/html-to-png/de.json"
+    ]
+  },
+  {
+    "lang": "fr",
+    "path": "/tools/fr/html-to-png.html",
+    "delays": [
+      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
+      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
+      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
+      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
+      {
+        "missing": "/assets/markdown-code-editor-Duo6RoTM.js"
+      },
+      "/strings/translated/pages/tools/html-to-png/de.json"
+    ]
+  },
+  {
+    "lang": "pt-br",
+    "path": "/tools/pt-br/html-to-png.html",
+    "delays": [
+      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
+      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
+      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
+      "/assets/builder-tool-html-to-png-fPcCYzy6.js",
+      {
+        "missing": "/assets/markdown-code-editor-Duo6RoTM.js"
+      },
+      "/strings/translated/pages/tools/html-to-png/de.json"
+    ]
+  }
 ];
-for (let n = 0; n < 64; n++) {
-    const mode = ['file','tabs','titles','side','colors','legend'].filter((_,bit) => n & (1 << bit));
-    cases.push({ id:'sheet-' + (mode.join('-') || 'plain'), mode });
-}
-for (const key of [
-    'tour', 'angle-brackets', 'scripts-and-symbols', 'two-lines', 'prices', 'sparse',
-    'windows', 'jagged', 'unfinished', 'tall', 'oversize', 'long',
-    'many', 'discard', 'late-write', 'no-permission', 'big-snippet', 'small-window',
-    'side-headings', 'switch', 'rotation', 'recover', 'alter', 'multi-dot',
-    'replace', 'focus', 'open-saved', 'unclear', 'by-extension', 'drop-here',
-    'drop-away', 'drop-write', 'after-discard', 'erase-paste', 'drop-rows', 'drop-title',
-    'drop-tab', 'drop-discard', 'message-order',
-]) cases.push({ id:key });
-const choices = 'ar bg cs da de el en-gb es fa-ir fi fr gl hi hr hu id it ja ko lv ml nb nl pl pt-br pt-pt ro ru sk sr sv tr uk ur zh-cn zh-tw';
-for (const lang of choices.split(' ')) cases.push({ id:'in-'+lang, lang });
+export const cases = [
+  {
+    "id": "initial-page",
+    "slot": 0,
+    "order": "f"
+  },
+  {
+    "id": "revise",
+    "slot": 1,
+    "order": "ft"
+  },
+  {
+    "id": "empty-draft",
+    "slot": 2,
+    "order": "ftx"
+  },
+  {
+    "id": "pick-after-text",
+    "slot": 3,
+    "order": "tf"
+  },
+  {
+    "id": "help-groups"
+  },
+  {
+    "id": "layout-trip",
+    "freshSafari": true
+  },
+  {
+    "id": "type-wide-plain",
+    "mode": "type",
+    "ink": "plain",
+    "mobile": false,
+    "languages": [
+      "ar",
+      "bg"
+    ],
+    "freshSafari": true
+  },
+  {
+    "id": "type-wide-ref",
+    "mode": "type",
+    "ink": "ref",
+    "mobile": false,
+    "languages": [
+      "cs",
+      "da"
+    ]
+  },
+  {
+    "id": "type-wide-icon",
+    "mode": "type",
+    "ink": "icon",
+    "mobile": false,
+    "languages": [
+      "de",
+      "el"
+    ]
+  },
+  {
+    "id": "type-narrow-plain",
+    "mode": "type",
+    "ink": "plain",
+    "mobile": true,
+    "languages": [
+      "en-gb",
+      "es"
+    ]
+  },
+  {
+    "id": "type-narrow-ref",
+    "mode": "type",
+    "ink": "ref",
+    "mobile": true,
+    "languages": [
+      "fa-ir",
+      "fi"
+    ]
+  },
+  {
+    "id": "type-narrow-icon",
+    "mode": "type",
+    "ink": "icon",
+    "mobile": true,
+    "languages": [
+      "fr",
+      "gl"
+    ]
+  },
+  {
+    "id": "open-wide-plain",
+    "mode": "open",
+    "ink": "plain",
+    "mobile": false,
+    "languages": [
+      "hi",
+      "hr"
+    ]
+  },
+  {
+    "id": "open-wide-ref",
+    "mode": "open",
+    "ink": "ref",
+    "mobile": false,
+    "languages": [
+      "hu",
+      "id"
+    ]
+  },
+  {
+    "id": "open-wide-icon",
+    "mode": "open",
+    "ink": "icon",
+    "mobile": false,
+    "languages": [
+      "it",
+      "ja"
+    ]
+  },
+  {
+    "id": "open-narrow-plain",
+    "mode": "open",
+    "ink": "plain",
+    "mobile": true,
+    "languages": [
+      "ko",
+      "lv"
+    ]
+  },
+  {
+    "id": "open-narrow-ref",
+    "mode": "open",
+    "ink": "ref",
+    "mobile": true,
+    "languages": [
+      "ml",
+      "nb"
+    ]
+  },
+  {
+    "id": "open-narrow-icon",
+    "mode": "open",
+    "ink": "icon",
+    "mobile": true,
+    "languages": [
+      "nl",
+      "pl"
+    ]
+  },
+  {
+    "id": "starter-wide-plain",
+    "mode": "starter",
+    "ink": "plain",
+    "mobile": false,
+    "languages": [
+      "pt-br",
+      "pt-pt"
+    ]
+  },
+  {
+    "id": "starter-wide-ref",
+    "mode": "starter",
+    "ink": "ref",
+    "mobile": false,
+    "languages": [
+      "ro",
+      "ru"
+    ]
+  },
+  {
+    "id": "starter-wide-icon",
+    "mode": "starter",
+    "ink": "icon",
+    "mobile": false,
+    "languages": [
+      "sk",
+      "sr"
+    ]
+  },
+  {
+    "id": "starter-narrow-plain",
+    "mode": "starter",
+    "ink": "plain",
+    "mobile": true,
+    "languages": [
+      "sv",
+      "tr"
+    ]
+  },
+  {
+    "id": "starter-narrow-ref",
+    "mode": "starter",
+    "ink": "ref",
+    "mobile": true,
+    "languages": [
+      "uk",
+      "ur"
+    ]
+  },
+  {
+    "id": "starter-narrow-icon",
+    "mode": "starter",
+    "ink": "icon",
+    "mobile": true,
+    "languages": [
+      "zh-cn",
+      "zh-tw"
+    ]
+  },
+  {
+    "id": "document-order",
+    "freshSafari": true
+  },
+  {
+    "id": "invalid-pick"
+  },
+  {
+    "id": "output-name"
+  },
+  {
+    "id": "shadow"
+  },
+  {
+    "id": "local-only"
+  },
+  {
+    "id": "same-file"
+  },
+  {
+    "id": "clip"
+  },
+  {
+    "id": "switch-preset"
+  },
+  {
+    "id": "switch-language"
+  },
+  {
+    "id": "solid"
+  },
+  {
+    "id": "shade"
+  },
+  {
+    "id": "empty-workspace"
+  },
+  {
+    "id": "quick-save"
+  },
+  {
+    "id": "blank"
+  },
+  {
+    "id": "entry-width"
+  }
+];
 
-cases.push({id:'path-equivalence'});
-
-pages.push({path:'/tools/html-viewer.html',destination:true});
+cases.push({ id: 'open-both-ways' });
