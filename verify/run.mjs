@@ -7,7 +7,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { contentType } from './content-type.mjs';
 import { fileURLToPath } from 'node:url';
-import { browserMatches, evidence, navigationSummary } from './results.mjs';
+import { browserMatches, evidence, navigationSummary, evaluate } from './results.mjs';
 import { launchIOS, openFailure, safariDeadline } from './ios.mjs';
 import { launchAndroid } from './android.mjs';
 import { checkSnapshot } from './snapshot.mjs';
@@ -39,7 +39,7 @@ let testing = false;
 let checkVisits = 0;
 let reported = 0;
 let lastProgress = 0;
-const report = new Promise(resolve => { complete = resolve; });
+let report = new Promise(resolve => { complete = resolve; });
 // Worker permissions belong to the page that needs them. Accept only complete
 // script names from the already pinned site, never origins, blobs or patterns.
 const workers = new Map();
@@ -166,7 +166,8 @@ const server = createServer(async (req, res) => {
             .end('<meta charset="utf-8"><script>location.replace("/check")</script>');
     }
     if (path === '/check') {
-        const page = checkPage(engine, ++checkVisits, driver);
+        const document = parts.length>1 ? driver.replace('<meta name="viewport"', '<meta name="range" content="'+part.begin+','+part.end+'"><meta name="viewport"') : driver;
+        const page = checkPage(engine, ++checkVisits, document);
         if (page.status === 409) complete({ repeatedNavigation: true });
         if (page.status === 204) console.log('Ignored a late simulator visit.');
         testing = true;
@@ -213,16 +214,61 @@ const server = createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': contentType(path) }).end(files.get(path));
 });
 
-server.listen(0, '127.0.0.1');
-await once(server, 'listening');
-const port = server.address().port;
-origin = 'http://127.0.0.1:' + port;
-const url = origin + '/check';
+// Split only at a declared boundary before an independent visit. A failed,
+// incomplete or repeated navigation stops the whole run. No case is replayed.
+export function sessions(engine, cases) {
+    const fresh = [0];
+    for (let i=1;i<cases.length;i++) {
+        if (engine==='ios' && cases[i].freshSafari===true) fresh.push(i);
+    }
+    return fresh.map((begin,i)=>({begin, end:fresh[i+1]??cases.length}));
+}
+
+export function acceptSegment(cases, rows, part, incoming) {
+    if(rows.length!==part.begin || !(part.end>part.begin) || part.end>cases.length) throw Error('segment-order');
+    const segment=cases.slice(part.begin,part.end);
+    evaluate(segment,incoming);
+    if(incoming.some((row,i)=>row.id!==segment[i].id)) throw Error('segment-order');
+    rows.push(...incoming);
+}
+const parts = sessions(engine,cases);
+const rows=[];
+let part=parts[0];
+const origins=new Set();
+async function nextOrigin(){
+    server.listen(0,'127.0.0.1');
+    await once(server,'listening');
+    const port=server.address().port;
+    origin='http://127.0.0.1:'+port;
+    if(origins.has(origin)) throw Error('origin-reuse');
+    origins.add(origin);
+    return port;
+}
+async function quarantine(){
+    const closing=once(server,'close');
+    server.close();
+    server.closeAllConnections();
+    await closing;
+}
+let port=await nextOrigin();
+let url=origin+'/check';
 if (engine === 'serve') {
     console.log(origin);
 } else {
     let category = 'launch';
     try {
+      let started;
+      for (part of parts) {
+        if (part.begin) {
+            category='new-session';
+            await quarantine();
+            await exec('xcrun',['simctl','terminate',process.env.SIMULATOR_ID,'com.apple.mobilesafari'], {timeout:15000});
+            checkVisits=0;
+            testing=false;
+            report=new Promise(resolve=>{complete=resolve});
+            port=await nextOrigin();
+            url=origin+'/check';
+        }
         if (engine === 'ios') {
             category = 'startup';
             const start = Date.now();
@@ -254,7 +300,7 @@ if (engine === 'serve') {
         }
         category = 'timeout';
         const normal = Math.min(600000, 180000 + cases.length * 2500);
-        const start = performance.now();
+        const start = started ??= performance.now();
         const timeout = new Promise(resolve => {
             function checkTime() {
                 const limit = engine === 'ios' ? safariDeadline(normal, lastProgress - start) : normal;
@@ -272,17 +318,20 @@ if (engine === 'serve') {
         }
         category = 'wrong-browser';
         if (!browserMatches(engine, result.agent)) throw Error();
-        const summary=navigationSummary(result.rows);
-        if (summary) console.log(summary);
-        try { console.log(evidence(engine, cases, result.rows)); }
-        catch (err) { category = err.message; throw err; }
+        clearTimeout(timer);
+        try { acceptSegment(cases,rows,part,result.rows); }
+        catch (error) {category=error.message;throw error;}
+      }
+      const summary=navigationSummary(rows);
+      if(summary)console.log(summary);
+      try { console.log(evidence(engine,cases,rows)); }
+      catch(error) {category=error.message;throw error;}
     } catch {
         console.error('verification failed ' + engine + ' ' + category);
         process.exitCode = 1;
     } finally {
         clearTimeout(timer);
-        server.close();
-        server.closeAllConnections();
+        if(server.listening)await quarantine();
         await browser?.close();
     }
 }
