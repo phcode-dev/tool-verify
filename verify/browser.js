@@ -1,10 +1,15 @@
 import { cases } from './plan.js';
 import { run } from './journeys.js';
-const frame=document.querySelector('iframe');
+let frame=document.querySelector('iframe');
 const results = [];
 for (const item of cases) {
     let timer, status = 'pass';
     try {
+        if (['plain','early','chosen','menu','guide','controls','demo'].includes(item.id)) {
+            const fresh=document.createElement('iframe');
+            frame.replaceWith(fresh);
+            frame=fresh;
+        }
         await Promise.race([run(frame,item), new Promise((_, reject) => {
             timer = setTimeout(() => reject(Error('timeout')), 30000);
         })]);

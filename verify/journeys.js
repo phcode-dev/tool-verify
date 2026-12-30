@@ -227,10 +227,51 @@ async function activeFormatting(app){
         await verifyFile(app,savedName);
     }finally{win.Worker=Real;}
 }
+// Give startup and isolated browser behavior their own documents.
+// For consecutive edits use Clear as a visitor does. Keep the whole
+// document alive and verify the reset before accepting another task.
+let previous;
+async function useEditor(frame,item){
+    const width=item.source==='input'?1090:390;
+    const isolated=['local','manual'].includes(item.id);
+    const last=previous;
+    previous=undefined;
+    if(!last || isolated || last.frame!==frame || last.win.innerWidth!==width){
+        const fresh=await start(frame,{width});
+        if(!isolated){
+            fresh.clipboard=Object.getOwnPropertyDescriptor(fresh.win.navigator,'clipboard');
+            previous=fresh;
+        }
+        return fresh;
+    }
+    const {get,doc,win,click}=last;
+    check(frame.contentDocument===doc && doc.location.pathname===pages[0].path,'navigation');
+    await idle(last);
+    if(frame.height!=='840'){frame.height=840;await layout();}
+    // Switch back while this document still has input. An empty document
+    // may follow the normal language link and load a different page.
+    if(doc.documentElement.lang.toLowerCase()!=='en')await last.language('en');
+    if(last.clipboard)Object.defineProperty(win.navigator,'clipboard',last.clipboard);
+    else if(Object.hasOwn(win.navigator,'clipboard'))delete win.navigator.clipboard;
+    pane(last,'Source');
+    if(!get('Clear').disabled)click('Clear');
+    if(get('Indent').value!=='4')indent(last,'4');
+    await layout();
+    await until(()=>state(last)==='Ready' && get('Clear').disabled &&
+        !get('Example').hidden && !get('Example').disabled,'reset');
+    equal(snapshot(last),['','source.js','','4',false],'reset');
+    check(get('ResultName').textContent==='formatted.js' && get('Copy').disabled &&
+        get('Download').disabled && !get('File').files.length &&
+        !visible(get('FileError')) && !visible(get('Error')),'reset');
+    check(doc.documentElement.lang==='en' && win.innerWidth===width,'reset');
+    previous=last;
+    return last;
+}
+
 export async function run(frame,item){
     const {id}=item;
     if(['plain','early','chosen','menu','guide','controls'].includes(id))return first(frame,id);
-    const app=await start(frame,{width:item.source==='input'?1090:390});
+    const app=await useEditor(frame,item);
     const {get,doc,win,click,language}=app;
     if(item.syntax)return matrix(app,item);
     if(id==='demo'){
