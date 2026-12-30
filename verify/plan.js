@@ -1,32 +1,29 @@
-export const slug='markdown-table-generator';
-const script='/assets/builder-tool-markdown-table-generator-BnxZUKy_.js';
-const editor='/assets/markdown-code-editor-Duo6RoTM.js';
-export const pages=['en','es','pt-br','de','fr'].map(lang=>({
-    lang,path:'/tools/'+(lang==='en'?'':lang+'/')+slug+'.html',
-    ...(lang==='en' && { delays:[script,script,script,script,script,
-        '/strings/translated/pages/tools/markdown-table-generator/fr.json',{missing:editor},script,script] })
+export const slug = 'json-unescape';
+const entry = '/assets/builder-tool-json-unescape-xa_SQBSC.js';
+const enhanced = '/assets/json-string-editor-CtZAuVIz.js';
+export const pages = ['en','es','pt-br','fr','de'].map(lang => ({
+    lang, path:'/tools/' + (lang === 'en' ? '' : lang + '/') + slug + '.html',
+    ...(lang === 'en' && { delays:[entry, {missing:enhanced}, entry, entry, entry, entry, '/strings/translated/pages/tools/json-unescape/fr.json'] })
 }));
-export const cases=[
-    {id:'type-now',slot:0},{id:'pick-last',slot:1},{id:'write-last',slot:2},
-    {id:'blank-last',slot:3},{id:'first-example',slot:4},
-    // Consume every script hold before a scenario that needs the module to request another resource.
-    {id:'tab-before-open',slot:7},{id:'comma-before-language',slot:8},
-    {id:'read-help',slot:5},{id:'plain-box',slot:6}
+
+export const cases = [
+    {id:'warm-value', slot:0}, {id:'plain-box'}, {id:'amend-plain'},
+    {id:'pick-last',slot:2}, {id:'revise-last',slot:3}, {id:'blank-last',slot:4},
+    {id:'first-example',slot:5}, {id:'read-help',slot:6}
 ];
-for(const id of [
-    'tour','cells','choose','two-ways','just-rows','city','dialog','lines','space','digits',
-    'special','anchor','script','dos','jagged','broken-quote','blank','zero','signature',
-    'encoding','wrong-file','exact','above','many','tall','columns','scroll','single-value',
-    'stem','move','position','code','translate','turn','empty','swap','keep','slow-file',
-    'stale','blocked','retry','private','keys','phone','from-csv','from-tsv','stay-manual'
+for (const id of [
+    'demo','broken-slash','partial','array','nothing','zero-byte','flag','orphan','padding',
+    'inside','angle','folder','mark','broken-bytes','filename','above','exact','large-output',
+    'erase','suffix','another','keep','slow-open','switch','locale','swap-width',
+    'stale','blocked','retry','private','keys','phone'
 ]) cases.push({id});
-for (const origin of ['typed','csv','tsv']) {
-    for (const cut of ['guess','commas','tabs']) {
-        for (const horizontal of ['none','left','center','right']) {
-            for (const action of ['save','write']) {
-                const first=cases.length===56;
-                cases.push({id:[origin,cut,horizontal,action].join('-'), origin,cut,horizontal,action,
-                    ...(first&&{freshSafari:true})});
+for (const operation of ['read','quote']) {
+    for (const method of ['clip','json','txt']) {
+        for (const sample of ['dialog','returns','greek','slash','layer','indent']) {
+            for (const target of ['write','save']) {
+                const first = cases.length === 39;
+                cases.push({id:[method,operation,sample,target].join('-'),operation,method,sample,target,
+                    ...(first && {freshSafari:true})});
             }
         }
     }
