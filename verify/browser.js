@@ -6,7 +6,7 @@ const [start, end] = (document.querySelector('meta[name=range]')?.content ?? ('0
 for (const item of cases.slice(start, end)) {
     let timer, status = 'pass';
     try {
-        if(item.id === "path-equivalence") await pendingDrop("/tools/image-cropper.html");
+        if(item.id === "path-equivalence") await pendingDrop("/tools/markdown-table-generator.html");
         await Promise.race([run(frame,item), new Promise((_, reject) => {
             timer = setTimeout(() => reject(Error('timeout')), 30000);
         })]);

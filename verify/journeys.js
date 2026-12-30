@@ -1,262 +1,270 @@
-import {open,bytes,images,expect} from './entry.js';
-import {ok,until,shown,during,paint,checkTarget,pause} from './controls.js';
-import {other} from './locales.js';
+import {open,startup} from './entry.js';
+import {ok,until,paint,pause,shown} from './controls.js';
+import {activity} from './locales.js';
 
-const near=(actual,expected,delta=0)=>ok(expected.every((v,i)=>Math.abs(actual[i]-v)<=delta),'preview');
+async function apply(ui,item){
+    const {get,change,choose,paste,source,result,write,save,valid}=ui;
+    const {origin,cut,horizontal,action}=item;
+    const mode=({guess:'auto',commas:'comma',tabs:'tab'})[cut];
+    const align=horizontal==='none'?'':horizontal;
+    const rule=({none:'---',left:':---',right:'---:',center:':---:'})[horizontal];
+    const tab=cut==='tabs'||(cut==='guess'&&origin==='tsv');
+    const input=['Field','Value\nPage','009'].join(tab?'\t':',');
+    const text='| Field | Value |\n| --- | '+rule+' |\n| Page | 009 |\n';
+    change('Separator',mode);
+    if(origin==='typed')paste(input);
+    else choose(input,'report.v3.'+origin);
+    await valid();
+    change('Column',1);
+    change('Align',align);
+    ok(source()===input&&result()===text&&get('Separator').value===mode,'sync');
+    const cells=get('Preview').querySelectorAll('td');
+    ok(cells.length===2&&cells[1].textContent==='009'&&cells[1].style.textAlign===(align||'start'),'preview');
+    if(action==='write')ok(write()===text,'copy');
+    else await save(origin==='typed'?'table.md':'report.v3_table.md',text);
+}
 
-function checkImage(image,region,disc=false,lossy=false,turned=false){
-    const [left,top,w,h]=region;
-    expect([image.w,image.h],[w,h],'preview');
-    const points=[[0,0],[w-1,h-1],[0,h-1],[w-1,0],[w>>1,h>>1],[w>>2,h>>1],[3*w>>2,h>>1]];
-    for(const [i,j] of points){
-        const actual=image.at(i,j);
-        if(disc&&(i===0||i===w-1)&&(j===0||j===h-1)){
-            ok(!actual[3],'layer');
-            continue;
+
+const rows={
+    cells:['Build\tTime\nLocal\t1',2,2,'1'],
+    choose:['Code\tPlace\n13\tWest, Lake',2,2,'West, Lake'],
+    'just-rows':['11,06\n14,01',2,2,'01'],
+    city:['Name,Locale\nChris,"South, West"',2,2,'South, West'],
+    dialog:['Stage\n"Call ""Now"""',2,1,'Call "Now"'],
+    lines:['Part,Note\n2,"Up\nDown"',2,2,'Up\nDown','Up&#xA;Down'],
+    space:['Project,Slot\nEarliest," A "',2,2,' A ','&#32;A&#32;'],
+    digits:['Item\n00047',2,1,'00047'],
+    special:['Text\nA|B',2,1,'A|B','A\\|B'],
+    anchor:['Read\n[cat](a)',2,1,'[cat](a)','\\[cat]\\(a)'],
+    script:['English,Name\nWord,നദി ☀',2,2,'നദി ☀'],
+    dos:['Item,Set\r\n12,3\r\n',2,2,'3'],
+    signature:['\ufeffCode,Turn\nS,02',2,2,'02'],
+    'single-value':['Key\n'+'H'.repeat(16384),2,1,'H'.repeat(16384)]
+};
+
+async function delayed(ui) {
+    const {win,choose,result,paste,valid,source,get}=ui;
+    let release,started=false,done=false;
+    const old=win.File.prototype.arrayBuffer;
+    const lock=new Promise(resolve=>release=resolve);
+    win.File.prototype.arrayBuffer=async function(){
+        const data=await old.call(this);
+        started=true;
+        await lock;
+        done=true;
+        return data;
+    };
+    try{
+        choose('L\nOld');
+        await until(()=>started);
+        paste('L\nNew');
+        release();
+        await until(()=>done);
+        await valid();
+        ok(source()==='L\nNew' && result()==='| L |\n| --- |\n| New |\n'&&get('Name').hidden,'sync');
+        await ui.save('table.md',result());
+    }finally{
+        release();
+        win.File.prototype.arrayBuffer=old;
+    }
+}
+
+async function other(ui,id){
+    const {win,doc,get,paste,click,change,choose,save,write,clear,valid,result,source}=ui;
+    const empty=()=>ok(get('Download').disabled&&get('Copy').disabled&&!result()&&!get('Preview').children.length,'reset');
+    const issue=async(name,num=2)=>{
+        await until(()=>shown(get('Error')),'recovery');
+        ok(get('Error').textContent===get('Message-'+name).textContent.replace('{row}',num),'recovery');
+        empty();
+    };
+    const table=()=>get('Preview').querySelector('table');
+    if(['from-csv','from-tsv','stay-manual'].includes(id)){
+        const comma=id==='from-csv';
+        const first=comma?',':'\t';
+        if(id==='stay-manual')change('Separator','tab');
+        choose('Task'+first+'Code\nPrint'+first+'2',comma?'june.csv':'june.tsv');
+        await valid();
+        ok(table().rows[1].cells.length===2,'preview');
+        paste('');
+        ok(!get('Name').textContent&&get('Download').disabled,'reset');
+        ok(get('Separator').value===(id==='stay-manual'?'tab':'auto'),'selection');
+        const next=id==='from-tsv'?',':'\t';
+        paste('Color'+next+'Price\nRed'+next+'020');
+        await valid();
+        ok(table().rows[1].cells.length===2,'preview');
+        await save('table.md','| Color | Price |\n| --- | --- |\n| Red | 020 |\n');
+        return;
+    }
+    if(id in rows){
+        const [input,count,width,last,display=last]=rows[id];
+        if(id==='choose')change('Separator','tab');
+        if(id==='signature')choose(input);
+        else paste(input);
+        await valid();
+        const grid=table();
+        ok(grid.rows.length===count&&grid.rows[1].cells.length===width,'preview');
+        ok(grid.tHead.rows[0].cells[0].scope==='col'&&grid.rows[1].cells[width-1].textContent===last,'preview');
+        ok(!grid.querySelector('a,script,iframe')&&result().includes(display)&&write()===result(),'copy');
+        if(id==='special'){
+            paste('Value\n:leaf: ==date== $x$\na\u2028b\n\u00a0Us\u00a0');
+            await valid();
+            await save('table.md','| Value |\n| --- |\n| \\:leaf: \\==date\\== \\$x\\$ |\n| a&#x2028;b |\n| &#160;Us&#160; |\n');
         }
-        const x=turned?95-(top+j):left+i,y=turned?left+i:top+j;
-        ok(actual[3]===255,'layer');
-        near(actual,[26+36*Math.floor(x/16),25+36*Math.floor(y/16),178],lossy?5:0);
-    }
-}
-
-async function grid(ui,item){
-    const {orientation,format,point,shape}=item;
-    const kind=({jpg:'jpeg',png:'png',web:'webp'})[format];
-    const ext=format==='jpg'?'jpg':kind;
-    await ui.photo(images[orientation][kind],'tile.v5.'+ext);
-    const [w,h]=orientation==='row'?[96,64]:[64,96];
-    const [fw,fh]=shape==='long'?[48,27]:[32,32];
-    const end=(n,k)=>point==='first'?0:point==='last'?n-k:Math.round((n-k)/2);
-    const region=[end(w,fw),end(h,fh),fw,fh];
-    ui.pick(({box:'square',long:'wide',disc:'circle'})[shape]);
-    ui.type('width',fw);
-    ui.type('x',region[0]);
-    ui.type('y',region[1]);
-    expect(ui.box(),region);
-    ok(ui.css().includes('aspect-ratio: '+fw+' / '+fh+';'),'sync');
-    checkImage(await ui.save('tile.v5_cropped.png'),region,shape==='disc',format==='jpg');
-}
-
-
-async function inspect(ui,id){
-    const {win,get,click,pick,type,box,css,photo,choose,save,done,button}=ui;
-    if(id==='kept'){
-        const first=ui.doc;
-        const started=new Promise(resolve=>win.addEventListener('languagechange',resolve,{once:true}));
-        let selected;
-        await during(1,async()=>{
-            await photo();
-            await ui.write(true);
-            selected=String(win.getSelection());
-            ok(selected.length && selected===css(),'selection');
-        });
-        await started;
-        await paint();
-        ok(first===ui.doc && selected===css() && String(win.getSelection())===selected,'selection');
-        ok(get('Feedback').textContent===get('MsgBlocked').textContent,'labels');
+        if(id==='signature')ok(result().startsWith('| Code |'),'preview');
         return;
     }
-    if(id==='loading'){
-        await during(0,async()=>{
-            ok(get('Open').disabled&&get('Example').disabled&&get('Download').disabled&&button('circle').matches(':disabled'),'initial');
-            choose(bytes(images.row.png));
-            ok(get('Source').files.length===1,'selection');
-        });
-        await until(()=>!button('circle').matches(':disabled'));
-        pick('circle');
-        await ui.ready();
-        checkImage(await save(),[16,0,64,64],true);
+    if(id==='two-ways'){
+        paste('A,B\tC\nD,E\tF');
+        await issue('ambiguous');
+        change('Separator','comma');
+        await valid();
+        ok(table().rows[1].cells[1].textContent==='E\tF','selection');
         return;
     }
-    if(['motion','other','damage','blank','scale'].includes(id)){
-        const huge=bytes(images.col.png);
-        const view=new DataView(huge.buffer);
-        view.setUint32(16,4096);
-        view.setUint32(20,3000);
-        const [data,reason]=({
-            motion:[bytes(images.motion),'Animated'],other:[new Uint8Array(16),'Type'],
-            damage:[bytes(images.pin).slice(0,18),'Decode'],blank:[new Uint8Array(),'Type'],
-            scale:[huge,'Dimensions']
+    if(id==='slow-file')return delayed(ui);
+    const bad={
+        jagged:['width','A,B\nD'],'broken-quote':['quotes','A\n"B'],
+        blank:['empty',' \t  '],zero:['characters','X\n\u0000'],
+        encoding:['characters',new Uint8Array([0xed,0xbf,0xbf])],
+        'wrong-file':['file','x\n1','note.txt'],
+        above:['bytes','z'.repeat(524289)]
+    };
+    if(id in bad){
+        const [code,data,name]=bad[id];
+        choose(data,name);
+        await issue(code);
+        if(id==='zero'){
+            paste('Shelf\nA2');
+            await valid();
+            clear();
+            paste('Shelf\nA\u000b8');
+            await issue('characters');
+        }
+        return;
+    }
+
+    if(id==='exact'){
+        const input='L\n'+'x'.repeat(524284)+'é';
+        choose(input);
+        await valid();
+        ok(source()===input&&result().endsWith('é |\n'),'preview');
+        await save('rows_table.md','| L |\n| --- |\n| '+input.slice(2)+' |\n');
+        return;
+    }
+    if(['many','tall','columns','scroll'].includes(id)){
+        const [height,width,reason]=({
+            many:[100,100,'cells'],tall:[2000,1,'rows'],
+            columns:[2,128,'columns'],scroll:[2,23,'']
         })[id];
-        choose(data);
-        await done();
-        ok(shown(get('Error'))&&get('Error').textContent===get('Msg'+reason).textContent,'recovery');
-        ok(!css()&&get('Download').disabled&&get('Copy').disabled,'reset');
+        const line=Array(width).fill('Data').join(',');
+        const value=Array(height).fill(line).join('\n');
+        paste(value);
+        await valid();
+        ok(table().rows.length===height&&table().rows[height-1].cells.length===width,'preview');
+        ok(result().split('\n').length===height+2,'preview');
+        if(!reason){
+            await paint();
+            const box=get('Preview');
+            ok(box.scrollWidth>box.clientWidth&&doc.documentElement.scrollWidth<=win.innerWidth+1,'bounds');
+        }else{
+            paste(reason==='columns'?line+',Last':value+'\n'+line);
+            await issue(reason);
+        }
         return;
     }
-    if(id==='pin'){
-        await photo(images.pin);
-        ok(button('wide').disabled&&button('portrait').disabled,'controls');
-        expect(box(),[0,0,1,1]);
-        checkImage(await save(),box());
-        return;
-    }
-    if(id==='turn'){
-        await photo(images.turn,'city.jpg');
-        expect(get('Info').textContent,'64 × 96 px');
-        expect(box(),[0,16,64,64]);
-        checkImage(await save('city_cropped.png'),box(),false,true,true);
-        return;
-    }
-    if(id==='profile'){
-        await photo(images.profile,'colors.jpg');
-        const img=await save('colors_cropped.png');
-        expect([img.w,img.h],[32,32]);
-        near(img.at(16,16),[...images.reference,255],4);
+    if(id==='tour'||id==='empty'){
+        click('Example');
+        ok(result().includes('A\\|B')&&table().rows.length===5&&write()===result(),'copy');
+        if(id==='empty'){
+            change('Column',1);
+            change('Align','center');
+            clear();
+            empty();
+            click('Example');
+            ok(!get('Align').value&&get('Column').value==='0'&&!result().split('\n')[1].includes(':'),'reset');
+        }
         return;
     }
     if(id==='stem'){
-        await photo(images.row.png,'\u202Econ.png');
-        checkImage(await save('_con_cropped.png'),box());
-        return;
-    }
-    if(id==='sample'){
-        click('Example');
-        await done();
-        const example=await save('example_cropped.png');
-        expect([example.w,example.h],[300,300]);
-    }
-    await photo(images.row.png,'tiles.png',id==='sample');
-    expect(box(),[16,0,64,64]);
-    const locked=()=>ok(get('Download').disabled && get('Copy').disabled && !css() && shown(get('Error')),'controls');
-    if(id==='sample')return checkImage(await save(),box());
-    if(id==='slider'){
-        pick('wide');
-        expect([get('Steps').max,get('Steps').value],['6','6']);
-        type('Steps',5);
-        expect(box(),[8,10,80,45]);
-        ok(get('Steps').getAttribute('aria-valuetext')==='80 × 45 px','labels');
-        return checkImage(await save(),box());
-    }
-    if(id==='large'||id==='edit'){
-        type('width',id==='large'?128:'');
-        locked();
-        if(id==='large'){
-            pick('free');
-            type('width',97);
-            locked();
-        }
-        pick('portrait');
-        expect(box(),[24,2,48,60]);
-        return checkImage(await save(),box());
-    }
-    if(id==='write'){
-        type('width','3');
-        type('width','32');
-        const typed=box();
-        click('Center');
-        type('width',64);
-        type('width',32,'insertFromPaste');
-        expect(typed,[32,16,32,32]);
-        expect(box(),typed);
-        return checkImage(await save(),box());
+        choose('Count\n045','build?me.v4.CSV');
+        await valid();
+        return save('build_me.v4_table.md','| Count |\n| --- |\n| 045 |\n');
     }
 
-    if(id==='circle'||id==='round'){
-        pick('circle');
-        if(id==='round') {
-            type('x',4);
-            type('height',32);
-            expect(box(),[20,16,32,32]);
-            ok(button('circle').getAttribute('aria-pressed')==='true','sync');
-        }
-        ok(css().includes('border-radius: 50%;'),'layer');
-        checkImage(await save(),box(),true);
-        pick('square');
-        ok(!css().includes('border-radius'),'layer');
-        return checkImage(await save(),box());
-    }
-    if(id==='again'||id==='edge'){
-        type('x',id==='edge'?0:6);
-        const point=box();
-        pick('wide');
-        expect(box(),[0,5,96,54]);
-        pick('square');
-        expect(box(),point);
-        return checkImage(await save(),box());
-    }
-    type('width',32);
-    if(id==='arrows'){
-        const canvas=get('Image');
-        canvas.focus();
-        for(const [key,shiftKey] of [['ArrowLeft',false],['ArrowDown',true]]){
-            const event=new win.KeyboardEvent('keydown',{key,shiftKey,bubbles:true,cancelable:true});
-            ok(!canvas.dispatchEvent(event),'events');
-        }
-        expect(box(),[31,26,32,32]);
-        return checkImage(await save(),box());
-    }
-    type('x',8);
-    const pinned=css();
-    expect(box(),[8,16,32,32]);
-    if(id==='css'){
-        checkImage(await save(),box());
-        expect(await ui.write(),pinned);
+    if(id==='stale'){
+        paste('A\nB');
+        await valid();
+        paste('A\nC');
+        empty();
+        await valid();
+        ok(write()==='| A |\n| --- |\n| C |\n','copy');
         return;
     }
-    if(id==='restore'){
-        pick('portrait');
-        type('height',50);
-        pick('square');
-        expect(box(),[8,16,32,32]);
-        expect(css(),pinned);
-        return checkImage(await save(),box());
+    if(id==='blocked'||id==='retry'){
+        paste('Key\nGreen');
+        await valid();
+        write(true);
+        const alert=()=>doc.querySelector('.tool-error[role=alert]:not([hidden])');
+        await until(alert,'copy');
+        ok(alert().textContent&&result().includes('Green'),'copy');
+        if(id==='retry'){
+            ok(write()==='| Key |\n| --- |\n| Green |\n','copy');
+            await until(()=>!alert(),'copy');
+        }else await save('table.md','| Key |\n| --- |\n| Green |\n');
+        return;
     }
-    if(id==='twice'){
-        checkImage(await save(),box());
-        type('x',63);
-        return checkImage(await save(),[63,16,32,32]);
+    if(id==='private'){
+        const marker='sample-19017';
+        const start=win.performance.now();
+        choose(marker+'\n1',marker+'.csv');
+        await valid();
+        click('CodeBtn');
+        await until(()=>get('Code').querySelector('.cm-content'),'load-timeout');
+        for(const k of ['Name','Input','File','Preview','Column','Fallback','Code','Error'])
+            ok(get(k).closest('[data-clarity-mask="true"]'),'layer');
+        ok(!doc.location.href.includes(marker),'layer');
+        await pause(50);
+        ok(!win.performance.getEntriesByType('resource').some(x=>x.startTime>=start&&x.name.includes(marker)),'layer');
+        for(const store of [win.localStorage,win.sessionStorage])
+            ok(!Object.keys(store).some(k=>String(store.getItem(k)).includes(marker)),'layer');
+        return;
     }
     throw Error('browser');
 }
 
-
-let current;
+let previous;
 export async function run(frame,item){
     if (item.id === 'path-equivalence') {
-        current=undefined;
-        for(const dropped of [false, true]) {
-            const view=await open(frame);
+        previous=null;
+        const content='Tree,Count\nPine,08';
+        for(const dropped of [false,true]){
+            const view=await open(frame,item);
             await view.ready();
-            await view.photo(images.row.png,'port.png',dropped);
-            expect(view.box(),[16,0,64,64]);
-            checkImage(await view.save('port_cropped.png'),[16,0,64,64]);
+            view.choose(content,'lake.csv',dropped);
+            await view.valid();
+            ok(view.source()===content,'selection');
+            await view.save('lake_table.md','| Tree | Count |\n| --- | --- |\n| Pine | 08 |\n');
         }
         return;
     }
-    if (item.id === 'other-keys') {
-        current=undefined;
-        const view=await open(frame);
-        await view.ready();
-        await view.photo();
-        view.pick('free');
-        view.type('width','۴۸');
-        view.type('height','٣٢');
-        view.type('x','१२');
-        view.type('y','൮');
-        checkImage(await view.save(),[12,8,48,32]);
-        view.type('height','۳٫۲');
-        ok(view.get('Download').disabled,'recovery');
-        view.type('height','３２');
-        checkImage(await view.save(),[12,8,48,32]);
-        return;
-    }
     const {id}=item;
-    const state=['interrupt','newer','drag','release','read','save','outdated','local','optional','personal','project',
-        'responsive','switch','screen','discard','selection'].includes(id);
-    const isolated=['kept','loading','switch','screen','drag','release','selection','read','save','outdated','local','optional','personal','project'].includes(id);
-    let ui=!isolated&&current;
-    current=undefined;
-    if(!ui){
-        ui=await open(frame,['drag','release','switch','loading'].includes(id));
-        if(id!=='loading')await ui.ready();
-    }else{
+    if(item.slot!==undefined){
+        previous=null;
+        return startup(await open(frame,item),item);
+    }
+    const sequence=['move','position','code','translate','turn','swap','keep','keys','phone'].includes(id);
+    const solo=sequence||['scroll','jagged','broken-quote','blank','zero','encoding','wrong-file','above','private','many','exact'].includes(id);
+    let ui=!solo&&previous;
+    previous=null;
+    if(ui){
         ok(ui.doc===frame.contentDocument,'navigation');
         ui.clear();
+    }else{
+        ui=await open(frame,item);
+        await ui.ready();
     }
-    if(!isolated)current=ui;
-    if(item.format)return grid(ui,item);
-    if(state)return other(ui,id,checkImage);
-    return inspect(ui,id);
+    if(!solo)previous=ui;
+    if(item.origin)return apply(ui,item);
+    if(sequence)return activity(ui,id);
+    return other(ui,id);
 }

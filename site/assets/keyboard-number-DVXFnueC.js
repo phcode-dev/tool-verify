@@ -1,1 +1,0 @@
-const t=new Map([["٫","."],["−","-"],["．","."],["，",","],["－","-"],["＋","+"]]);for(const r of["٠١٢٣٤٥٦٧٨٩","۰۱۲۳۴۵۶۷۸۹","०१२३४५६७८९","൦൧൨൩൪൫൬൭൮൯","０１２３４５６７８９"])[...r].forEach((n,r)=>t.set(n,String(r)));function n(n){return n.trim().replace(/[^\x00-\x7f]/g,n=>t.get(n)??n)}export{n};
