@@ -1,32 +1,29 @@
-export const slug = 'json-unescape';
-const entry = '/assets/builder-tool-json-unescape-xa_SQBSC.js';
-const enhanced = '/assets/json-string-editor-CtZAuVIz.js';
-export const pages = ['en','es','pt-br','fr','de'].map(lang => ({
-    lang, path:'/tools/' + (lang === 'en' ? '' : lang + '/') + slug + '.html',
-    ...(lang === 'en' && { delays:[entry, {missing:enhanced}, entry, entry, entry, entry, '/strings/translated/pages/tools/json-unescape/fr.json'] })
+export const slug = 'html-table-generator';
+export const pages = ['en','es','fr','de','pt-br'].map(lang => ({
+    lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + slug + '.html',
+    delays: Array(4).fill('/assets/builder-tool-html-table-generator-BPfLArzM.js')
 }));
-
 export const cases = [
-    {id:'warm-value', slot:0}, {id:'plain-box'}, {id:'amend-plain'},
-    {id:'pick-last',slot:2}, {id:'revise-last',slot:3}, {id:'blank-last',slot:4},
-    {id:'first-example',slot:5}, {id:'read-help',slot:6}
+    { id:'start-upload', pause:0 }, { id:'start-grid', pause:1 },
+    { id:'lead-choice', pause:2 }, { id:'lead-locale', pause:3 },
+    { id:'lead-import' }, { id:'lead-sample' }
 ];
-for (const id of [
-    'demo','broken-slash','partial','array','nothing','zero-byte','flag','orphan','padding',
-    'inside','angle','folder','mark','broken-bytes','filename','above','exact','large-output',
-    'erase','suffix','another','keep','slow-open','switch','locale','swap-width',
-    'stale','blocked','retry','private','keys','phone'
-]) cases.push({id});
-for (const operation of ['read','quote']) {
-    for (const method of ['clip','json','txt']) {
-        for (const sample of ['dialog','returns','greek','slash','layer','indent']) {
-            for (const target of ['write','save']) {
-                const first = cases.length === 39;
-                cases.push({id:[method,operation,sample,target].join('-'),operation,method,sample,target,
-                    ...(first && {freshSafari:true})});
-            }
-        }
-    }
+for (let n = 0; n < 64; n++) {
+    const mode = ['file','tabs','titles','side','colors','legend'].filter((_,bit) => n & (1 << bit));
+    cases.push({ id:'sheet-' + (mode.join('-') || 'plain'), mode });
 }
+for (const key of [
+    'tour', 'angle-brackets', 'scripts-and-symbols', 'two-lines', 'prices', 'sparse',
+    'windows', 'jagged', 'unfinished', 'tall', 'oversize', 'long',
+    'many', 'discard', 'late-write', 'no-permission', 'big-snippet', 'small-window',
+    'side-headings', 'switch', 'rotation', 'recover', 'alter', 'multi-dot',
+    'replace', 'focus', 'open-saved', 'unclear', 'by-extension', 'drop-here',
+    'drop-away', 'drop-write', 'after-discard', 'erase-paste', 'drop-rows', 'drop-title',
+    'drop-tab', 'drop-discard', 'message-order',
+]) cases.push({ id:key });
+const choices = 'ar bg cs da de el en-gb es fa-ir fi fr gl hi hr hu id it ja ko lv ml nb nl pl pt-br pt-pt ro ru sk sr sv tr uk ur zh-cn zh-tw';
+for (const lang of choices.split(' ')) cases.push({ id:'in-'+lang, lang });
 
 cases.push({id:'path-equivalence'});
+
+pages.push({path:'/tools/html-viewer.html',destination:true});

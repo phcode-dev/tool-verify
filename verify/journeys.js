@@ -1,255 +1,305 @@
-import {open,startup} from './entry.js';
-import {ok,until,pause,paint,shown} from './controls.js';
-import {activity} from './locales.js';
+import { requireThat as ok, until } from './controls.js';
+import { sample, cells, compare, grid, picture, visit, finish } from './entry.js';
+import { sizes, change } from './locales.js';
 
-const content={
-    dialog:'He said, "Go!"',
-    returns:'Part I\nPart II\tNotes',
-    greek:'Σύνολο 🎐 かぜ e\u0301',
-    slash:'file:\\north\\notes\\t',
-    layer:JSON.stringify({p:'"123"'}),
-    indent:' \t  Item   '
-};
-let prior;
-
-async function apply(ui, item) {
-    const {method,sample,operation,target}=item;
-    const {get,choose,click,source,result,paste,write,save}=ui;
-    const quote=operation==='quote';
-    click(quote?'Encode':'Decode');
-    const plain=content[sample];
-    const quoted=JSON.stringify(plain);
-    const from=quote?plain:quoted, to=quote?quoted:plain;
-    if(method==='clip') paste(from);
-    else choose(from,'pocket.v2.'+method);
-    await until(()=>result()===to);
-    ok(source()===from && !get('Copy').disabled && !get('Download').disabled,'sync');
-    const name=(method==='clip'?'':'pocket.v2_') + (quote?'escaped.json':'unescaped.txt');
-    ok(get('ResultName').textContent===name,'labels');
-    if(target==='write') ok(write()===to,'copy');
-    else await save(name,to);
+function set(ui, id, text) {
+    const elem = ui.get(id);
+    elem.value = text;
+    elem.dispatchEvent(new ui.win.Event(elem.tagName === 'SELECT' ? 'change' : 'input', { bubbles:true }));
 }
 
-async function delayed(ui) {
-    const {win,choose,result,paste,source}=ui;
-    let release;
-    const old=win.File.prototype.arrayBuffer;
-    const lock=new Promise(resolve=>release=resolve);
-    let started=false,done=false;
-    win.File.prototype.arrayBuffer=async function(){
-        const data=await old.call(this);
-        started=true;
-        await lock;
-        done=true;
-        return data;
-    };
-    try{
-        choose('"File"');
-        await until(()=>started);
-        paste('"My draft"');
-        release();
-        await until(()=>done);
-        await paint();
-        ok(source()==='"My draft"' && result()==='My draft','sync');
-        await ui.save('unescaped.txt','My draft');
-    }finally{
-        release();
-        win.File.prototype.arrayBuffer=old;
-    }
-}
-
-async function other(ui,id){
-    const {doc,get,paste,click,result,source,choose,save,write,clear}=ui;
-    const example=()=>{click('Example');ok(source() && result()===JSON.parse(source()),'preview');};
-    const max=262144;
-    const verifyProblem=async expected=>{
-        await until(()=>get('Panel').dataset.state===expected,'recovery');
-        ok(!result() && get('Copy').disabled && get('Download').disabled && get('Status').textContent,'recovery');
-    };
-    const bad={
-        'broken-slash':['"bad\\x41"','Syntax'],
-        'partial':['"unfinished','Syntax'],
-        'array':['["one"]','String'],
-        'orphan':['"\\uDC00"','Unicode'],
-        'above':['"'+ 'k'.repeat(max-1) +'"','Large']
-    }[id];
-    if(bad){
-        paste(bad[0]);
-        await verifyProblem(bad[1]);
-        clear();
-        example();
-        return;
-    }
-    const inputs={
-        'nothing':['""',''],
-        'zero-byte':['"x\\u0000y"','x\0y'],
-        'flag':['"\\uD83C\\uDDE8\\uD83C\\uDDE6"','🇨🇦'],
-        'padding':['  "  on  "  ','  on  '],
-        'inside':['"\\"two\\""','"two"'],
-        'angle':['"<b>Six</b>"','<b>Six</b>'],
-        'folder':['"D:\\\\app\\\\data"','D:\\app\\data']
-    }[id];
-    if(inputs){
-        paste(inputs[0]);
-        ok(result()===inputs[1],'preview');
-        ok(get('Copy').disabled===(id==='nothing'||id==='zero-byte'),'copy');
-        if(id==='angle')ok(!get('Panel').querySelector('.cm-content b'),'layer');
-        return save('unescaped.txt',inputs[1]);
-    }
-    if(id==='exact'){
-        const payload='ü'.repeat((max-2)/2);
-        choose('"'+payload+'"','limit.json');
-        await until(()=>!get('Download').disabled);
-        return save('limit_unescaped.txt',payload);
-    }
-    if(id==='large-output'){
-        click('Encode');
-        const payload='\\'.repeat(max/2+2);
-        choose(payload,'rows.txt');
-        await until(()=>!get('Download').disabled);
-        return save('rows_escaped.json',JSON.stringify(payload));
-    }
-    if(id==='demo'){example();return ok(write()===result(),'copy');}
-    if(id==='erase'){example();clear();return;}
-    if(id==='slow-open')return delayed(ui);
-    if(id==='stale'){
-        choose('"Over"');
-        await until(()=>result()==='Over');
-        paste('!');
-        ok(source()==='!"Over"','selection');
-        return verifyProblem('String');
-    }
-    if(id==='switch'){
-        choose('"Over"');
-        await until(()=>result()==='Over');
-        click('Encode');
-        ok(source()==='"Over"'&&result()===JSON.stringify('"Over"'),'sync');
-        await save('shape_escaped.json',result());
-        click('Decode');
-        return save('shape_unescaped.txt','Over');
-    }
-    if(id==='filename'){
-        choose('"Line"','...Print?Me.JSON');
-        await until(()=>result()==='Line');
-        return save('Print_Me_unescaped.txt','Line');
-    }
-    if(id==='mark'){
-        choose('\uFEFF"\\uFEFFgo"','film.txt');
-        await until(()=>result()==='\uFEFFgo');
-        await save('film_unescaped.txt','\uFEFFgo');
-        clear();
-        click('Encode');
-        choose('One\r\nTwo\rThree','verses.txt');
-        await until(()=>!get('Download').disabled);
-        return save('verses_escaped.json','"One\\r\\nTwo\\rThree"');
-    }
-    if(id==='suffix'||id==='broken-bytes'||id==='keep'){
-        choose('"First"','one.json');
-        await until(()=>result()==='First');
-        choose(id==='broken-bytes'?new Uint8Array([0xc0,0xaf]):'wrong',id==='suffix'?'a.csv':'a.json');
-        await until(()=>shown(get('FileError')),'recovery');
-        ok(result()==='First' && source()==='"First"' && get('FileError').textContent,'recovery');
-        return save('one_unescaped.txt','First');
-    }
-    if(id==='blocked'||id==='retry'){
-        paste('"Tuesday"');
-        write(true);
-        const alert=()=>get('Panel').querySelector('.tool-error[role=alert]:not([hidden])');
-        await until(alert,'copy');
-        ok(alert().textContent && result()==='Tuesday','copy');
-        if(id==='retry'){
-            ok(write()==='Tuesday','copy');
-            await until(()=>!alert(),'copy');
-        } else await save('unescaped.txt','Tuesday');
-        return;
-    }
-    if(id==='private'){
-        const marker='private-sample-04617';
-        const start=ui.win.performance.now();
-        choose('"'+marker+'"',marker+'.txt');
-        await until(()=>result()===marker);
-        for(const key of ['Source','Result','File','SourceName','ResultName'])
-            ok(get(key).closest('[data-clarity-mask="true"]'),'layer');
-        for(const field of doc.querySelectorAll('#hdPanel .cm-content'))
-            ok(field.closest('[data-clarity-mask="true"]'),'layer');
-        ok(!doc.location.href.includes(marker),'layer');
-        await pause(50);
-        ok(!ui.win.performance.getEntriesByType('resource').some(x=>x.startTime>=start&&x.name.includes(marker)),'layer');
-        ok(!Object.keys(ui.win.localStorage).some(k=>String(ui.win.localStorage.getItem(k)).includes(marker)),'layer');
-        return;
-    }
-    throw Error('browser');
-}
-
-export async function run(frame,item){
-    if (item.id === 'path-equivalence') {
-        prior=null;
-        const content='"A\\nB"';
-        for(const dropped of [false,true]){
-            const view=await open(frame,item);
-            await view.ready();
-            view.choose(content,'desk.json',dropped);
-            await until(()=>view.result()==='A\nB');
-            ok(view.source()===content,'selection');
-            await view.save('desk_unescaped.txt','A\nB');
-            if (dropped) {
-                view.choose('"Unexpected"','other.csv',true);
-                await until(()=>shown(view.get('FileError')),'recovery');
-                await paint();
-                ok(view.source()===content && view.result()==='A\nB','selection');
-                view.choose('"Second"','second.json',true);
-                await until(()=>view.result()==='Second','preview');
-                await view.save('second_unescaped.txt','Second');
-                ok(view.source()==='"Second"' && view.result()==='Second','selection');
+async function combinations(ui, mode) {
+    const bit = name => mode.includes(name);
+    const sheet = bit('tabs') ? sample.replaceAll(',', '\t') : sample;
+    if (bit('file')) ui.load(sheet, bit('tabs') ? 'swatch.tsv' : 'swatch.csv');
+    else ui.type(sheet);
+    await finish(ui);
+    if (bit('side')) ui.click('htColumn');
+    if (!bit('colors')) ui.click('htStyle');
+    if (!bit('titles')) ui.click('htHeader');
+    if (bit('legend')) set(ui,'htCaption','Ink & paper');
+    await finish(ui);
+    const { saved } = await ui.save(bit('file') ? 'swatch_table.html' : 'table.html');
+    for (const root of [saved.body, ui.get('htPreview')]) {
+        compare(root);
+        const table = root.querySelector('table');
+        ok(table.rows.length === 3, 'preview');
+        ok(Boolean(root.querySelector('[style]')) === bit('colors'), 'css');
+        ok((table.caption?.textContent || '') === (bit('legend') ? 'Ink & paper' : ''), 'labels');
+        for (const row of table.rows) {
+            ok(row.cells.length === 2);
+            for (const cell of row.cells) {
+                const axis = bit('titles') && row.rowIndex === 0 ? 'col' : bit('side') && cell.cellIndex === 0 ? 'row' : '';
+                ok(cell.tagName === (axis ? 'TH' : 'TD') && (cell.getAttribute('scope') || '') === axis, 'labels');
             }
+        }
+    }
+}
+
+function drop(ui, text = sample, name = 'swatch.csv', target = ui.input) {
+    const dataTransfer = ui.data(text, name);
+    for (const type of ['dragover','drop']) {
+        ok(!target.dispatchEvent(new ui.win.DragEvent(type,{ dataTransfer, bubbles:true, cancelable:true })), 'events');
+    }
+    const file = dataTransfer.files[0];
+    dataTransfer.items.clear();
+    return file;
+}
+
+export async function task(ui, item) {
+    if (item.id === 'path-equivalence') {
+        const csv = 'Street,Number\nBay,060';
+        for (const fromDisk of [true, false]) {
+            const view = fromDisk ? ui : await visit(ui.frame);
+            if (fromDisk) view.load(csv, 'port.csv');
+            else drop(view, csv, 'port.csv');
+            await finish(view);
+            ok(view.input.value === csv && view.name.textContent === 'port.csv', 'selection');
+            const { saved } = await view.save('port_table.html');
+            compare(saved, ['Street','Number','Bay','060']);
         }
         return;
     }
-    const {id}=item;
-    if(item.slot!==undefined){
-        const ui=await open(frame,item);
-        await startup(ui,item);
-        if(item.slot===0)prior=ui;
+    const { id, mode } = item;
+    const { get, doc, win, frame, load, type, input, save, click, name } = ui;
+    const preview = get('htPreview');
+    const blocked = () => get('htCopy').disabled && get('htDownload').disabled;
+    if (id.startsWith('lead-')) {
+        if (id==='lead-locale') await change(ui,'es');
+        if (item.pause===undefined) set(ui,'htSeparator','comma');
+        if (id==='lead-sample') {
+            click('htExample');
+            await finish(ui);
+            ok(get('htSeparator').value==='comma' && grid(preview).includes('03'),'selection');
+        }
+        if(id!=='lead-choice')load(sample,'shades.tsv');
+        await until(()=>name.textContent==='shades.tsv','labels');
+        await finish(ui);
+        compare((await save('shades_table.html')).saved);
+        ok(get('htSeparator').value==='comma','selection');
+        type('');
+        ok(get('htSeparator').value==='comma' && !name.textContent,'selection');
+        type(sample);
+        await finish(ui);
+        compare((await save()).saved);
+        click('htClear');
+        ok(get('htSeparator').value==='auto' && blocked(),'reset');
         return;
     }
-    if(id==='plain-box'){
-        ok(shown(prior.get('Source'))&&!prior.get('SourceEditor').querySelector('.cm-content'),'initial');
-        prior.paste('"Text only"');
-        ok(prior.write()==='Text only','copy');
+    if (mode) return combinations(ui, mode);
+    if (id === 'tour' || id === 'focus') {
+        click('htExample');
+        await finish(ui);
+        const { saved } = await save();
+        ok(saved.querySelectorAll('tr').length === 5 && grid(saved).includes('03'), 'preview');
+        ok(get('htExample').hidden && doc.activeElement === get('htClear'), 'controls');
+        if (id === 'tour') return;
+        await picture(ui);
+        const code = doc.querySelector('#htCode .cm-content');
+        code.focus();
+        ok(doc.activeElement === code && code.getAttribute('contenteditable') !== 'true', 'selection');
+        get('htHeader').focus();
+        ok(doc.activeElement === get('htHeader'), 'selection');
+        click('htHeader');
+        ok(!get('htHeader').checked && !(await save()).saved.querySelector('th'), 'controls');
         return;
     }
-    if(id==='amend-plain'){
-        const {win,clear,get,choose,click,save,result}=prior;
-        clear();
-        click('Encode');
-        const data='notebook\r\npage\rline\nink';
-        choose(data,'desk.txt');
-        await until(()=>result()===JSON.stringify(data));
-        await save('desk_escaped.json',JSON.stringify(data));
-        const field=get('Source');
-        ok(shown(field)&&!get('SourceEditor').querySelector('.cm-content'),'initial');
-        field.focus();
-        field.setSelectionRange(9,13);
-        const event=type=>new win.InputEvent(type,{data:'index',inputType:'insertText',bubbles:true});
-        field.dispatchEvent(event('beforeinput'));
-        field.setRangeText('index',9,13,'end');
-        field.dispatchEvent(event('input'));
-        await save('desk_escaped.json',JSON.stringify('notebook\r\nindex\rline\nink'));
-        prior=null;
+    const samples = {
+        'angle-brackets':['Tag,Item\n<mark>Sky</mark>,=13+4',['Tag','Item','<mark>Sky</mark>','=13+4']],
+        'scripts-and-symbols':['港,码\nكوب,🍎\n伊勢,é',['港','码','كوب','🍎','伊勢','é']],
+        'two-lines':['Notes,Address\n"Top\nBottom","Home, NY"',['Notes','Address','Top\nBottom','Home, NY']],
+        'prices':['Product\tQty\nPaper\t4,500',['Product','Qty','Paper','4,500']],
+        'sparse':['Red,Orange,Blue\n,3,\n,,5',['Red','Orange','Blue','','3','','','','5']],
+        'windows':['City,Zone\r\nKyoto,04\r\n',['City','Zone','Kyoto','04']]
+    }[id];
+    if (samples) {
+        type(samples[0]);
+        await finish(ui);
+        const { saved } = await save();
+        ok(!saved.querySelector('mark'));
+        for (const root of [saved,preview]) compare(root, samples[1]);
         return;
     }
-    const special=['phone','keys','locale','swap-width','another'].includes(id);
-    let ui=!special&&prior;
-    if(ui){
-        ok(ui.doc===frame.contentDocument,'navigation');
-        ui.clear();
-        ui.click('Decode');
-    }else {
-        ui=await open(frame,item);
-        await ui.ready();
+    if (id === 'big-snippet') {
+        type('Bird,Tree\n' + 'Owl,Pine\n'.repeat(1301));
+        await finish(ui);
+        click('htCodeBtn');
+        const raw = get('htFallback');
+        ok(!raw.hidden && raw.value.includes('</table>') && raw.value.split('Owl').length === 1302);
+        type(sample);
+        await finish(ui);
+        await until(() => raw.hidden && doc.querySelector('#htCode .cm-content'));
+        return compare((await save()).saved);
     }
-    prior=special?null:ui;
-    if(special)return activity(ui,id);
-    if(item.operation)return apply(ui,item);
-    return other(ui,id);
+    if (id === 'small-window') {
+        frame.width = 320;
+        type('Oranges,Bananas,Apples,Apricots,Pineapples\n5,4,3,2,1');
+        await finish(ui);
+        const strip = preview.firstElementChild;
+        await until(() => strip.scrollWidth > strip.clientWidth, 'overflow');
+        strip.scrollLeft = 100;
+        await until(() => strip.scrollLeft > 0, 'events');
+        ok(doc.documentElement.scrollWidth <= doc.documentElement.clientWidth + 1, 'overflow');
+        click('htColumn');
+        return ok((await save()).saved.querySelector('th[scope=row]')?.textContent === '5');
+    }
+    const uncertain = 'A, B\tC, D\nE, F\tG, H';
+    if (id === 'unclear' || id === 'by-extension') {
+        if (id === 'unclear') {
+            type(uncertain);
+            set(ui,'htCaption','Letters');
+            await until(() => !get('htError').hidden);
+            ok(blocked());
+            set(ui,'htSeparator','tab');
+        } else load(uncertain,'alpha.tsv');
+        await finish(ui);
+        ok(input.value === uncertain && get('htSeparator').value === 'tab');
+        const { saved } = await save(id === 'unclear' ? 'table.html' : 'alpha_table.html');
+        if (id === 'unclear') ok(saved.querySelector('caption')?.textContent === 'Letters');
+        return compare(saved,['A, B','C, D','E, F','G, H']);
+    }
+    if (['side-headings','switch','rotation','recover','alter','multi-dot','replace','erase-paste'].includes(id)) {
+        load(sample,'ink.card.CSV');
+        await finish(ui);
+        if (id === 'recover') {
+            for (const [bad,key] of [[new Uint8Array([190,190]),'characters'],['Name,Count\n1','width'],['','empty']]) {
+                load(bad,'unknown.csv');
+                const text = get('htMessage-'+key).textContent.replace('{row}', '2');
+                await until(() => get('htError').textContent === text, 'recovery');
+                ok(input.value === sample && name.textContent === 'ink.card.CSV');
+                compare((await save('ink.card_table.html')).saved);
+            }
+            return;
+        }
+        if (id === 'replace' || id === 'erase-paste') {
+            const body = 'Year\tTeam\n2018\tJays';
+            const file = id === 'replace';
+            if (file) {
+                load(body, 'jays.tsv');
+                await until(() => name.textContent === 'jays.tsv');
+            } else {
+                type('');
+                type(body);
+                ok(name.hidden);
+            }
+            await finish(ui);
+            return compare((await save(file ? 'jays_table.html' : 'table.html')).saved,['Year','Team','2018','Jays']);
+        }
+        if (id === 'alter') {
+            type(sample.replace('Lilac','Blue'));
+            await finish(ui);
+            return compare((await save('ink.card_table.html')).saved, cells.map(x => x === 'Lilac' ? 'Blue' : x));
+        }
+        if (id === 'multi-dot') return compare((await save('ink.card_table.html')).saved);
+        set(ui, 'htCaption', 'Dye');
+        await finish(ui);
+        await picture(ui);
+        const before = preview.innerHTML;
+        if (id === 'side-headings') click('htColumn');
+        if (id === 'switch') for (const locale of ['es','ar']) await change(ui, locale);
+        if (id === 'rotation') await sizes(ui);
+        ok(input.value === sample && name.textContent === 'ink.card.CSV' && !get('htCode').hidden);
+        ok(get('htCaption').value === 'Dye');
+        const { saved } = await save('ink.card_table.html');
+        if (id === 'side-headings') ok(saved.querySelectorAll('th[scope=row]').length === 2);
+        else ok(before === preview.innerHTML);
+        ok(saved.querySelector('caption').textContent === 'Dye');
+        return compare(saved);
+    }
+    type(sample);
+    await finish(ui);
+    const fault = {
+        jagged: ['width', () => 'One,Two,Three\n1,2'],
+        unfinished: ['quotes', () => 'One,Two\n"item,value'],
+        tall: ['rows', () => 'Rose\n'.repeat(2001)],
+        oversize: ['bytes', () => '雨'.repeat(174763)],
+        long: ['columns', () => Array(129).fill('Indigo').join(',')],
+        many: ['cells', () => '1,2,3,4,5,6,7,8\n'.repeat(1251)]
+    }[id];
+    if (fault) {
+        type(fault[1]());
+        const text = get('htMessage-'+fault[0]).textContent.replace('{row}', '2');
+        await until(() => get('htError').textContent === text, 'recovery');
+        ok(blocked() && !preview.querySelector('table'), 'controls');
+        type(sample);
+        await finish(ui);
+        return compare((await save()).saved);
+    }
+    if (id === 'open-saved') {
+        set(ui, 'htCaption', 'Paint box');
+        await finish(ui);
+        const { markup } = await save();
+        const viewer = await visit(frame, undefined, true);
+        viewer.load(markup, 'sample.html');
+        const pane = viewer.get('htmlPreview');
+        await until(() => pane.srcdoc.includes('Paint box'), 'preview');
+        const content = new DOMParser().parseFromString(pane.srcdoc,'text/html');
+        ok(content.querySelector('caption')?.textContent === 'Paint box');
+        return compare(content);
+    }
+    if (id === 'discard' || id === 'after-discard') {
+        if (id === 'after-discard') {
+            set(ui, 'htCaption', 'Remove this');
+            await finish(ui);
+        }
+        click('htClear');
+        ok(blocked() && doc.activeElement === input && !input.value && !get('htCaption').value);
+        ok(!preview.querySelector('table'));
+        if (id === 'after-discard') {
+            click('htExample');
+            await finish(ui);
+            ok(!(await save()).markup.includes('Remove this'));
+        }
+        return;
+    }
+    if (id === 'no-permission' || id === 'late-write') {
+        let finishWrite;
+        Object.defineProperty(win.navigator,'clipboard',{ configurable:true, value:{
+            writeText: () => id === 'no-permission' ? Promise.reject(new Error('denied'))
+                : new Promise(done => { finishWrite = done; })
+        } });
+        doc.execCommand = () => false;
+        click('htCopy');
+        if (id === 'late-write') {
+            await until(() => finishWrite, 'copy');
+            type('Make\nCedar');
+            finishWrite();
+            await finish(ui);
+            ok(!get('htCopy').classList.contains('is-copied'), 'copy');
+            return compare((await save()).saved,['Make','Cedar']);
+        }
+        await until(() => doc.querySelector('.ht-exports .tool-error')?.getBoundingClientRect().height > 0, 'copy');
+        await picture(ui);
+        return compare((await save()).saved);
+    }
+    if (id === 'message-order') {
+        set(ui, 'htCaption', 'Color book');
+        drop(ui, 'ignore','note.txt');
+        await finish(ui);
+        ok(get('htError').textContent === get('htMessage-file').textContent, 'recovery');
+        const { saved } = await save();
+        ok(saved.querySelector('caption').textContent === 'Color book');
+        return compare(saved);
+    }
+    ok(id.startsWith('drop-'), 'initial');
+    const sep = id === 'drop-tab' ? '\t' : ',';
+    const paper = drop(ui, ['Type','Color'].join(sep)+'\n'+['Silk','Cream'].join(sep),
+        'yarn.csv', id === 'drop-away' ? doc.body : input);
+    if (id === 'drop-write') type('Book\nForest');
+    if (id === 'drop-rows') click('htColumn');
+    if (id === 'drop-title') set(ui,'htCaption','Fibers');
+    if (id === 'drop-tab') set(ui,'htSeparator','tab');
+    if (id === 'drop-discard') click('htClear');
+    await paper.arrayBuffer();
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    if (id === 'drop-discard') return ok(!input.value && blocked() && name.hidden);
+    await finish(ui);
+    if (id === 'drop-away') return compare((await save()).saved);
+    if (id === 'drop-write') return compare((await save()).saved,['Book','Forest']);
+    await until(() => name.textContent === 'yarn.csv', 'selection');
+    const { saved } = await save('yarn_table.html');
+    compare(saved, ['Type','Color','Silk','Cream']);
+    if (id === 'drop-rows') ok(saved.querySelector('th[scope=row]').textContent === 'Silk');
+    if (id === 'drop-title') ok(saved.querySelector('caption').textContent === 'Fibers');
+    if (id === 'drop-tab') ok(get('htSeparator').value === 'tab');
 }

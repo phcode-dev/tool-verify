@@ -1,101 +1,64 @@
 import { pages } from './plan.js';
-import { ok, until, picker, intercept, typeIn, shown, during, paint } from './controls.js';
+import { uiFor, requireThat as ok, until } from './controls.js';
 
-export async function open(frame, item) {
-    localStorage.removeItem('phcode-language');
-    const path = item.id === 'read-help' ? pages.find(p=>p.lang==='fr').path : pages[0].path;
-    const old = frame.contentDocument;
-    frame.width = ['phone','keys','another','swap-width','locale','first-example'].includes(item.id) ? 363 : 1140;
-    frame.height = 807;
-    frame.src = (item.slot === 0 ? '/outage' : '') + path;
-    await until(() => {
-        const d=frame.contentDocument;
-        return d && d!==old && d.location.pathname.endsWith(path) && d.getElementById('hdPanel') && d.querySelector('footer');
-    },'navigation');
-    const doc=frame.contentDocument, win=doc.defaultView;
-    ok(doc.querySelector('.tools-cta-actions a[data-destination=downloads]')?.href===new URL(item.slot===0?'/outage/downloads.html':'/downloads.html',doc.URL).href,'controls');
-    const get=part=>doc.getElementById('hd'+part);
-    const tools=intercept(win);
-    const click=part=>{
-        const node=get(part);
-        ok(node && !node.matches(':disabled') && shown(node));
-        node.click();
-    };
-    const view=side=>{
-        if (shown(get('Show'+side)) && get('Show'+side).getAttribute('aria-selected')!=='true') click('Show'+side);
-        ok(!get(side+'Pane').hidden,'layout');
-    };
-    const paste=text=>{
-        view('Source');
-        typeIn(doc, get('SourceEditor').querySelector('.cm-content') || get('Source'), text);
-    };
-    const choose=(text,name='shape.json',drop=false)=>picker(doc,drop?get('SourceEditor').querySelector('.cm-content'):get('File'),text,name,drop);
-    const source=()=>get('Source').value, result=()=>get('Result').value;
-    const ready=async()=>{
-        await until(()=>doc.readyState==='complete'&&!get('Example').disabled,'load-timeout');
-        if (item.slot!==0) await until(()=>get('SourceEditor').querySelector('.cm-content'),'load-timeout');
-    };
-    const clear=()=>{
-        view('Source');
-        if (!get('Clear').disabled) click('Clear');
-        ok(!source() && !result() && !get('Example').hidden && get('Download').disabled && get('Copy').disabled, 'reset');
-    };
-    const write=(deny=false)=>{
-        view('Result');
-        ok(!get('Copy').disabled);
-        return tools.write(get('Copy'),deny);
-    };
-    const save=async (name,expected)=>{
-        view('Result');
-        ok(!get('Download').disabled);
-        const item=tools.save(get('Download'));
-        ok(item.name===name,'labels');
-        const bytes=new Uint8Array(await item.blob.arrayBuffer());
-        const original=new TextEncoder().encode(expected);
-        ok(bytes.length===original.length && bytes.every((b,i)=>b===original[i]),'preview');
-        ok(item.blob.type.startsWith(name.endsWith('.json')?'application/json':'text/plain'),'selection');
-    };
-    return {frame,doc,win,get,click,view,paste,choose,source,result,ready,clear,write,save};
+export const sample = 'Color,Hex\nLilac,008\nPlum,015';
+export const cells = ['Color','Hex','Lilac','008','Plum','015'];
+
+export function grid(root) {
+    return Array.from(root.querySelectorAll('th,td'), cell => {
+        const copy = cell.cloneNode(true);
+        for (const br of copy.querySelectorAll('br')) br.replaceWith('\n');
+        return copy.textContent;
+    });
 }
 
-export async function startup(ui,item) {
-    const {doc,get,click,paste,choose,result,source,ready}=ui;
-    const id=item.id;
-    let details;
-    await during(item.slot,async()=>{
-        if (id==='read-help') {
-            details=doc.querySelector('.tool-faq-item');
-            ok(!details.open,'initial');
-            details.querySelector('summary').click();
-            ok(details.open,'events');
-            return;
+export function compare(root, expected = cells) {
+    ok(JSON.stringify(grid(root)) === JSON.stringify(expected), 'preview');
+}
+
+export const finish = ui => until(() => !ui.get('htDownload').disabled && ui.get('htPreview').querySelector('table'), 'preview');
+
+export async function picture(ui) {
+    ui.click('htCodeBtn');
+    await until(() => !ui.get('htCode').hidden && ui.doc.querySelector('#htCode .cm-content'), 'controls');
+}
+
+export async function visit(frame, pause, viewer = false) {
+    localStorage.removeItem('phcode-language');
+    const destination = viewer ? '/tools/html-viewer.html' : pages[0].path;
+    const old = frame.contentDocument;
+    frame.width = 390;
+    frame.height = 826;
+    frame.src = destination;
+    await until(() => {
+        const doc = frame.contentDocument;
+        return doc && doc !== old && doc.location.pathname === destination && doc.querySelector('footer') &&
+            doc.getElementById(viewer ? 'htmlFileInput' : 'htInput');
+    }, 'navigation');
+    const ui = uiFor(frame);
+    if (Number.isInteger(pause)) {
+        await until(async () => (await fetch('/waiting/'+pause)).ok, 'startup-timeout');
+        try {
+            ok(ui.get('htExample').disabled && ui.get('htDownload').disabled, 'initial');
+            if (pause === 0) ui.load(sample,'first.csv');
+            else if (pause===1) ui.type(sample);
+            else {
+                ui.get('htSeparator').value='comma';
+                ui.get('htSeparator').dispatchEvent(new ui.win.Event('change',{bubbles:true}));
+                if (pause===2) ui.load(sample,'shades.tsv');
+            }
+        } finally {
+            ok((await fetch('/resume/'+pause)).ok, 'events');
         }
-        ok(get('Example').disabled && get('Download').disabled,'initial');
-        if (id==='first-example') return;
-        if (id==='warm-value'||id==='pick-last') paste('"Sketch"');
-        if (id==='warm-value') return;
-        choose('"Plan"');
-        ok(get('File').files.length===1,'selection');
-        if (id==='pick-last') return;
-        paste(id==='blank-last'?'':'"Proof"');
-        ok(!get('File').files.length,'selection');
-    });
-    if (item.slot===0) await during(1,async()=>ok(shown(get('Source'))));
-    if (id==='first-example') {
-        await until(()=>!get('Example').disabled);
-        click('Example');
     }
-    await ready();
-    await paint();
-    if (id==='read-help') {
-        ok(details.open && doc.documentElement.lang.toLowerCase()==='fr','translation');
-    } else if (id==='first-example') {
-        ok(result() && result()===JSON.parse(source()),'preview');
-    } else if (id==='blank-last') {
-        ok(!source()&&!result()&&get('Download').disabled,'reset');
-    } else {
-        const expected=({'warm-value':'Sketch','pick-last':'Plan','revise-last':'Proof'})[id];
-        await until(()=>result()===expected,'selection');
-        ok(source()===JSON.stringify(expected),'sync');
+    await until(() => ui.doc.readyState === 'complete' && (viewer || !ui.get('htExample').disabled), 'load-timeout');
+    if (!viewer) ok(ui.doc.querySelector('.tools-cta-actions a[data-destination=downloads]')?.href===new URL('/downloads.html',ui.doc.URL).href,'controls');
+    ok(ui.doc.querySelector('[rel=canonical]').href === 'https://phcode.dev' + destination, 'page-language');
+    if (pause===0 || pause===1) {
+        await finish(ui);
+        compare(ui.get('htPreview'));
+        ok(ui.input.value === sample);
+        if (!pause) ok(ui.name.textContent === 'first.csv', 'labels');
     }
+    return ui;
 }
