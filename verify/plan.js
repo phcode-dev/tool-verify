@@ -1,25 +1,26 @@
-export const slug='yaml-to-json';
-const script='/assets/builder-tool-yaml-to-json-BUdwYLWq.js';
-const editor='/assets/json-string-editor-CtZAuVIz.js';
-export const pages=['en','es','pt-br','fr','de'].map(lang=>({
-    lang,workers:['/assets/yaml-to-json-worker-yCkbPekk.js'],path:'/tools/'+(lang==='en'?'':lang+'/')+slug+'.html',
-    ...(lang==='en'&&{delays:[script,{missing:editor},script,script,script,'/strings/translated/pages/tools/yaml-to-json/fr.json']})
+export const slug='image-cropper';
+const modulePath='/assets/builder-tool-image-cropper-ChwDPRX6.js';
+export const pages=['en','es','pt-br','de','fr'].map(lang=>({
+    lang,path:'/tools/'+(lang==='en'?'':lang+'/')+slug+'.html',
+    ...(lang==='en'&&{delays:[modulePath,'/strings/translated/pages/tools/image-cropper/en.json']})
 }));
-export const cases=[
-    {id:'pure-text',slot:0}, {id:'pick-last',slot:2}, {id:'revise-last',slot:3},
-    {id:'blank-last',slot:4}, {id:'read-help',slot:5}
-];
+export const cases=[{id:'loading',slot:0},{id:'kept',slot:1}];
 for(const id of [
-    'demo','no-data','just-note','signature','bad-byte','stem','large','maximum',
-    'not-settings','several','untouched','numeric-key','mixed-key','repeat-key','inherit',
-    'typed','infinity','flag','sign','breaks','nothing','earlier','missing','endless',
-    'large-alias','deep','last-error','blank','another','delay-file','delay-processing',
-    'amend','locale','swap-width','retry','blocked','save-and-read','safe','keys','phone','panel'
-])cases.push({id});
-for(const method of ['clip','yaml','yml']){
-    for(const sample of ['digits','postal','sequence','prose','reuse','section','script']){
-        for(const target of ['write','save']){
-            cases.push({id:[method,sample,target].join('-'),method,sample,target,...(cases.length===46&&{freshSafari:true})});
+    'again','css','switch','screen','discard','selection','sample','edge','large',
+    'pin','motion','other','damage','blank','scale','interrupt','newer','outdated',
+    'twice','drag','release','arrows','write','edit','responsive','circle','turn',
+    'profile','read','save','local','stem','optional','personal','project','round','slider','restore'
+]) cases.push({id});
+for (const format of ['jpg','png','web']) {
+    for (const orientation of ['row','col']) {
+        for (const point of ['first','mid','last']) {
+            for (const shape of ['box','long','disc']) {
+                const id=[format,orientation,point,shape].join('-');
+                cases.push({id,format,orientation,point,shape,...(id==='jpg-row-first-box'&&{freshSafari:true})});
+            }
         }
     }
 }
+cases.push({id:'path-equivalence'});
+
+cases.push({id:'other-keys'});
