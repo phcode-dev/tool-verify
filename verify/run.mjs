@@ -258,11 +258,33 @@ if (engine === 'serve') {
     let category = 'launch';
     try {
       let started;
+      const normal = Math.min(600000, 180000 + cases.length * 2500);
       for (part of parts) {
         if (part.begin) {
-            category='new-session';
+            category = 'close-listener';
+            const boundary = performance.now();
             await quarantine();
-            await exec('xcrun',['simctl','terminate',process.env.SIMULATOR_ID,'com.apple.mobilesafari'], {timeout:15000});
+            const stopped = performance.now();
+            console.log('Closed previous listener in', Math.ceil(stopped - boundary), 'ms');
+            category = 'stop-safari';
+            // A busy simulator can take longer to answer than a browser action.
+            // Charge the stop to the existing visit budget. Never retry a case.
+            const remaining = started + safariDeadline(normal, lastProgress - started) - stopped;
+            if (remaining <= 0) {
+                category = 'timeout';
+                throw Error();
+            }
+            const timeoutMs = Math.min(90000, Math.ceil(remaining));
+            let outcome = 'accepted';
+            try {
+                await exec('xcrun', ['simctl', 'terminate', process.env.SIMULATOR_ID, 'com.apple.mobilesafari'], { timeout: timeoutMs });
+            } catch (error) {
+                outcome = openFailure(error);
+                throw error;
+            } finally {
+                console.log('Safari stop', outcome, 'after', Math.ceil(performance.now() - stopped), 'ms');
+            }
+            category = 'new-listener';
             checkVisits=0;
             testing=false;
             report=new Promise(resolve=>{complete=resolve});
@@ -299,7 +321,6 @@ if (engine === 'serve') {
             await (await context.newPage()).goto(url, { waitUntil: 'domcontentloaded' });
         }
         category = 'timeout';
-        const normal = Math.min(600000, 180000 + cases.length * 2500);
         const start = started ??= performance.now();
         const timeout = new Promise(resolve => {
             function checkTime() {
