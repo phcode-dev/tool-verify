@@ -17,27 +17,28 @@ export async function change(ui, code) {
 }
 
 export async function inspect(ui, code) {
-    const { input, name, doc, frame, get } = ui;
-    const original = input.value, before = get('hdResult').value;
-    const dictionary = await change(ui, code);
+    const { input, name, doc, frame, get, image, save }=ui;
+    const original=input.value, pixels=image.src, filename=name.textContent;
+    const sizes=[get('pngWidth').value, get('pngHeight').value];
+    const labels=await change(ui, code);
     await doc.fonts.ready;
-    for (const width of [320,768,961,1230]) {
-        frame.width = width;
-        await until(() => Math.abs(doc.documentElement.clientWidth - width) < 27, 'layout');
-        const role = width > 960 ? 'region' : 'tabpanel';
-        await until(() => get('hdResultPane').getAttribute('role') === role, 'layout');
-        const size = doc.documentElement.clientWidth;
-        requireThat(doc.documentElement.scrollWidth <= size+1,'overflow');
-        for (const el of [ui.picker.labels[0],get('hdClear'),get('hdDecode').labels[0],get('hdEncode').labels[0],get('hdShowResult'),get('hdDownload')]) {
-            const r = el.getBoundingClientRect();
-            if (!r.width && (el.id === 'hdShowResult' ? width >= 961 : el.id === 'hdDownload' && width <= 960)) continue;
-            requireThat(r.width >= 43.9 && r.height >= 43.9 && r.left >= -1 && r.right <= size+1, 'bounds');
-            requireThat(el.scrollWidth <= el.clientWidth+1,'wrapping');
-            const label = el.querySelector('span[data-i18n]');
-            requireThat(label.textContent.trim() === dictionary[label.dataset.i18n],'labels');
+    for (const width of [320,390,768,1024,1380]) {
+        frame.width=width;
+        await until(()=>Math.abs(doc.documentElement.clientWidth-width)<26,'layout');
+        const available=doc.documentElement.clientWidth;
+        requireThat(doc.documentElement.scrollWidth<=available+1,'overflow');
+        for (const name of ['Open','Clear','Example','Phone','Wide','Download','Width','Height']) {
+            const el=get('png'+name), rect=el.getBoundingClientRect();
+            requireThat(rect.width>=43.9 && rect.height>=43.9 && rect.left>=-1 && rect.right<=available+1,'bounds');
+            if (el.localName==='input') continue;
+            requireThat(el.scrollWidth<=el.clientWidth+1 && el.scrollHeight<=el.clientHeight+1,'wrapping');
+            const label=el.querySelector('span[data-i18n]') || el;
+            requireThat(label.textContent.trim()===labels[label.dataset.i18n],'labels');
         }
     }
-    frame.width = 390;
-    requireThat(original && input.value === original && name.textContent === 'orchard.htm');
-    requireThat(before && get('hdResult').value === before && get('hdResultName').textContent === 'orchard_decoded.txt');
+    frame.width=390;
+    requireThat(filename && filename===name.textContent && original && input.value===original);
+    requireThat(!save.disabled && image.src===pixels && !image.hidden);
+    requireThat(get('pngWidth').value===sizes[0] && get('pngHeight').value===sizes[1]);
+    requireThat(ui.note.textContent.trim()===labels.TOOL_HTML_TO_PNG_READY,'labels');
 }
