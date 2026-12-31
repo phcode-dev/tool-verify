@@ -1,4 +1,5 @@
-import { controls, expect, pause, until } from './controls.js';
+import { controls, expect, until } from './controls.js';
+import { waitForHold } from './navigation.js';
 
 function blocked(ui) {
     const buttons = [ui.get('resetValues'), ui.copyButton, ...ui.rows];
@@ -10,17 +11,13 @@ async function visitPage(frame, page, { slot, edits, actions, repair, css }) {
     frame.width = 390;
     const previous = frame.contentDocument;
     frame.src = page.path;
-    const end = Date.now() + 9000;
-    while (true) {
-        const response = await fetch('/waiting/' + slot);
-        if (response.status === 204) break;
-        expect(response.status === 409 && Date.now() < end, 'initial');
-        await pause(20);
-    }
+    // Wait for the server to confirm the requested module is paused.
+    // Keep each failure tied to the stage that failed, without logging input.
+    await waitForHold(slot, 9000);
     let ui;
     try {
         await until(() => frame.contentDocument !== previous &&
-            frame.contentDocument?.readyState === 'interactive', 'initial');
+            frame.contentDocument?.readyState === 'interactive', 'load-timeout');
         ui = controls(frame);
         expect(ui.win.location.pathname === page.path, 'navigation');
         if (actions) blocked(ui);
@@ -32,8 +29,13 @@ async function visitPage(frame, page, { slot, edits, actions, repair, css }) {
         await loaded;
     }
     expect(frame.contentDocument === ui.doc, 'navigation');
-    await until(() => ui.doc.querySelector('button.language-option[data-lang="en"]') &&
-        !ui.get('resetValues').disabled, 'initial');
+    const hasLanguage = () => ui.doc.querySelector('button.language-option[data-lang="en"]');
+    try {
+        await until(() => hasLanguage() && !ui.get('resetValues').disabled, 'action-timeout');
+    } catch (error) {
+        if (error.message === 'action-timeout' && !hasLanguage()) throw Error('language-menu');
+        throw error;
+    }
 
     const [source, value] = edits.findLast(([unit]) => unit !== 'root') || ['px', '24'];
     const root = edits.find(([unit]) => unit === 'root')?.[1] ?? '16';
