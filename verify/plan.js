@@ -49,3 +49,12 @@ pages[0].delays = [pages[0].module];
         button:'ratioCopySize', expected:'960 × 540 px', result:'ratioSize', status:'ratioStatus',
         message:'ratioBlocked', input:'ratioNewWidth', value:'960' } });
 }
+
+// All sixty sizing edits share a document. Only independent visits that
+// open their own page may start another Safari session.
+for (const [i, item] of cases.entries()) {
+    if (item.id === actions[0] || item.id === actions[9] ||
+        (item.code && translations.indexOf(item.code) % 12 === 0)) {
+        cases[i] = { ...item, freshSafari: true };
+    }
+}

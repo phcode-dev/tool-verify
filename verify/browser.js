@@ -19,7 +19,9 @@ async function check(item) {
 }
 
 const results = [];
-for (const item of cases) {
+// Keep one ordered result per case across the independent Safari visits.
+const [begin, end] = (document.querySelector('meta[name=range]')?.content ?? ('0,' + cases.length)).split(',').map(Number);
+for (const item of cases.slice(begin, end)) {
     let timer, status = 'pass';
     try {
         if(item.id === "open-both-ways") await pendingDrop("/tools/aspect-ratio-calculator.html");
@@ -32,7 +34,10 @@ for (const item of cases) {
         clearTimeout(timer);
     }
     results.push({ id: item.id, status });
-    if (status === 'timeout') break;
+    if (status !== 'pass') break;
+    if (results.length === 1 || results.length % 8 === 0 || begin + results.length === end) {
+        await fetch('/progress/' + (begin + results.length));
+    }
 }
 await fetch('/done', { method: 'POST', body: JSON.stringify(results) });
 

@@ -1,4 +1,5 @@
 import { pages } from './plan.js';
+import { waitForHold } from './navigation.js';
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 function requireResult(ok, code) {
@@ -65,6 +66,9 @@ export async function firstPick(frame) {
     let doc, input;
     const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once:true }));
     frame.src = pages[0].path;
+    // First paint can precede the script request. Confirm that the server
+    // has paused it before choosing the file or trying to resume the request.
+    await waitForHold(0, 12000);
     try {
         await until(() => {
             doc = frame.contentDocument;
@@ -88,12 +92,12 @@ export async function firstPick(frame) {
             await new Promise(resolve => win.requestAnimationFrame(() => win.requestAnimationFrame(resolve)));
         }
         requireResult(doc.visibilityState === 'visible' && doc.readyState === 'interactive', 'initial');
-        requireResult((await fetch('/waiting')).status === 204, 'initial');
+        requireResult((await fetch('/waiting')).status === 204, 'startup-timeout');
         input = choose(doc, file);
         requireResult(input.files.length === 1, 'selection');
     } finally {
         const response = await fetch('/resume');
-        requireResult(response.status === 204, 'initial');
+        requireResult(response.status === 204, 'recovery');
     }
     await loaded;
     requireResult(frame.contentDocument === doc, 'navigation');
