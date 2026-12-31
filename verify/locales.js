@@ -1,83 +1,115 @@
-import { ensure, waitFor, view, sample } from './controls.js';
-import { pages, toJson, slug } from './plan.js';
+import { pages } from './plan.js';
+import { expect, openPage, read, tick, until, visible } from './controls.js';
 
-export async function openPage(frame, page = pages[0]) {
-    localStorage.removeItem('phcode-language');
-    frame.width = 390;
-    frame.height = 850;
-    // The previous navigation can finish after we request the next page.
-    // Bind controls only to the new document at the requested path.
-    const previous = frame.contentDocument;
-    frame.src = page.path;
-    await waitFor(() => {
-        const current = frame.contentDocument;
-        return current && current !== previous && current.location.pathname === page.path &&
-            current.readyState === 'complete';
-    }, 'load-timeout');
-    const ui = view(frame);
-    await waitFor(ui.loaded, 'load-timeout');
-    ensure(ui.w.location.pathname === page.path && ui.d.documentElement.lang === page.lang, 'page-language');
-    ensure(ui.d.querySelector('link[rel=canonical]').href === 'https://phcode.dev' + page.path, 'labels');
-    return ui;
+export async function resize(ui, width, height = 844) {
+    const { win, doc } = ui;
+    win.frameElement.width = width;
+    win.frameElement.height = height;
+    await until(() => win.innerWidth === width && win.innerHeight === height, 'layout');
+    await doc.fonts.ready;
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    expect(doc.documentElement.scrollWidth <= width + 1, 'overflow');
 }
 
-export async function locale(ui, code) {
-    const { d, get, val } = ui;
-    ui.frame.width = 320;
-    const response = await fetch('/strings/translated/pages/tools/' + slug + '/' + code + '.json');
-    ensure(response.ok, 'translation');
-    const { dir, strings } = await response.json();
-    ui.choose(sample);
-    await ui.done();
-    const status = strings.TOOL_CJ_STATUS.replace('{0}', toJson ? 1 : 2).replace('{1}', toJson ? 3 : 2);
-    await ui.language(code);
-    await waitFor(() => get('Status').textContent === status, 'translation');
-    ensure(d.documentElement.dir === dir && get('Table').caption.textContent === status, 'labels');
-    const labels = d.querySelectorAll('.privacy-badge > [data-i18n$="_PRIVACY"], .tool-faq-item h3');
-    ensure(labels.length === (toJson ? 9 : 8), 'labels');
-    for (const node of labels) {
-        const expected = strings[node.dataset.i18n];
-        ensure(expected && expected.trim() && expected === node.textContent, 'translation');
-    }
-    ensure(val('Input') === sample && get('DownloadBtn').getAttribute('aria-label') === strings.TOOL_CJ_DOWNLOAD_NAME,
-        'active-language');
-    if (toJson) {
-        d.querySelector('label[for=cjParseTypes]').click();
-        ensure(JSON.parse(val('Output'))[0].pieces === 8, 'selection');
-    } else {
-        ensure(get('RowPath').options[0].text === strings.TOOL_CJ_ONE_ROW, 'translation');
-        ui.select('RowPath','');
-        ensure(ui.rows().length === 2, 'selection');
-    }
-    if (dir === 'rtl') {
-        ui.choose(sample.replace('Bonn', 'Bonn' + 'j'.repeat(260)));
-        await ui.done('j'.repeat(260));
-        const scroller = get('TableWrap');
-        ensure(scroller.scrollWidth > scroller.clientWidth && get('Table').caption.textContent === get('Status').textContent, 'layout');
-    }
-    await d.fonts.ready;
-    for (const button of [get('OpenBtn'),get('Delimiter'),get('DownloadBtn')]) {
-        const rect = button.getBoundingClientRect();
-        ensure(rect.height >= 44 && rect.width >= 44, 'bounds');
-    }
-    ensure(d.documentElement.scrollWidth <= d.documentElement.clientWidth + 1, 'overflow');
+async function dictionary(code) {
+    const data = JSON.parse(await read('/strings/translated/pages/tools/html-to-markdown/' + code + '.json'));
+    expect(data.lang === code, 'translation');
+    return data.strings;
 }
 
-export async function help(frame) {
+function labels(doc, strings) {
+    const labels = doc.querySelectorAll('main [data-i18n^="HTMD_"], main h1, .privacy-badge [data-i18n], .tools-cta [data-i18n]');
+    expect(labels.length >= 24, 'labels');
+    for (const label of labels) {
+        const text = strings[label.dataset.i18n];
+        expect(text && label.textContent.trim() === text, 'labels');
+    }
+    const badge = doc.querySelector('.privacy-badge [data-i18n="HTML_VIEWER_PRIVACY_BADGE"]');
+    const cta = doc.querySelector('.tools-cta [data-i18n="TOOLS_CTA_WEB"]');
+    expect(badge?.textContent === strings.HTML_VIEWER_PRIVACY_BADGE &&
+        cta?.getAttribute('href') === 'https://web.phcode.dev/' && cta.relList.contains('noopener'), 'navigation');
+    expect(doc.querySelector('#htmd-copy').getAttribute('aria-label') === strings.HTMD_COPY, 'labels');
+}
+
+async function help(ui, strings) {
+    const sections = [...ui.doc.querySelectorAll('.tool-guide-row')].map(section => ({
+        button: section.querySelector('.tool-accordion-toggle'), items: [...section.querySelectorAll('details')]
+    }));
+    expect(sections.length === 2 && sections.every(s => s.button && s.items.length > 1), 'controls');
+    const pattern = section => section.items.map(item => item.open).join();
+    for (const [i, section] of sections.entries()) {
+        const { button, items } = section;
+        const other = pattern(sections[1 - i]);
+        for (let n = 0; n < 2; n++) {
+            const opening = !items.every(item => item.open);
+            button.focus({ preventScroll: true });
+            expect(ui.doc.activeElement === button, 'controls');
+            button.click();
+            await tick();
+            const action = opening ? strings.PRICING_FAQ_COLLAPSE_ALL : strings.PRICING_FAQ_EXPAND_ALL;
+            expect(action && button.title === action && button.getAttribute('aria-label') === action &&
+                items.every(item => item.open === opening) && pattern(sections[1 - i]) === other, 'translation');
+        }
+    }
+}
+
+async function checkLanguage(ui, code, strings) {
+    const { doc, get, status, win } = ui;
+    await until(() => doc.documentElement.lang.toLowerCase() === code && status.textContent === strings.HTMD_READY, 'language');
+    expect(doc.documentElement.dir === (code === 'ar' ? 'rtl' : 'ltr'), 'language');
+    labels(doc, strings);
+    expect(visible(doc.querySelector('.privacy-badge')) && visible(doc.querySelector('.tools-cta')), 'layout');
+    for (const [editor, text] of [[ui.editor(), strings.HTMD_HTML], [ui.result(), strings.HTMD_RESULT]]) {
+        const label = get(editor.getAttribute('aria-labelledby'));
+        expect(label?.textContent.trim() === text && win.getComputedStyle(editor).direction === 'ltr', 'translation');
+    }
+    await help(ui, strings);
+    expect(!win.performance.getEntriesByType('resource').some(entry =>
+        /^\/strings\/translated\/[a-z]{2}(-[a-z]{2})?\.json$/.test(new URL(entry.name).pathname)), 'translation');
+}
+
+export async function published() {
     for (const page of pages) {
-        const ui = await openPage(frame, page);
-        const rows = [...ui.d.querySelectorAll('.tool-faq-item')];
-        ensure(rows.length === (toJson ? 8 : 7), 'labels');
-        for (const row of rows) {
-            row.querySelector('summary').click();
-            ensure(row.open && row.querySelector('p').getClientRects().length && row.querySelector('p').textContent.trim(), 'labels');
-        }
-        for (const dest of ['json-formatter','json-compare',toJson ? 'json-to-csv' : 'csv-to-json']) {
-            for (const area of ['.tool-guide ', '.tool-faq ']) {
-                ensure(ui.d.querySelector(area + 'a[href$="' + dest + '.html"]'), 'navigation');
-            }
-        }
-        ui.choose(sample);
-        await ui.done();
+        const strings = await dictionary(page.lang);
+        const initial = new DOMParser().parseFromString(await read(page.path), 'text/html');
+        expect(initial.documentElement.lang.toLowerCase() === page.lang &&
+            initial.querySelector('#open').textContent.trim() === strings.HTMD_OPEN, 'language');
+        labels(initial, strings);
+        const description = initial.querySelector('meta[name=description]').content;
+        expect(description.trim() && [...description].length <= 160 &&
+            initial.querySelector('meta[property="og:description"]').content === description &&
+            initial.querySelector('meta[property="twitter:description"]').content === description, 'labels');
+        expect(initial.querySelector('link[rel=canonical]').href === 'https://phcode.dev' + page.path, 'navigation');
+        const ui = await openPage(page);
+        await ui.file('hills.htm', '<h2>Peña Alta</h2>', '## Peña Alta');
+        await checkLanguage(ui, page.lang, strings);
+        const picker = ui.doc.querySelector('#open');
+        expect(visible(picker) && picker.innerText.trim() === strings.HTMD_OPEN, 'labels');
+        await ui.save('hills.md', '## Peña Alta');
+        await ui.copy('## Peña Alta');
     }
+}
+
+export async function switchLanguage(ui) {
+    const { doc, input, output, win } = ui;
+    const markup = '<h2>Base camp</h2><p>Bring a <strong>torch</strong>.</p>';
+    const expected = '## Base camp\n\nBring a **torch**.';
+    await ui.edit(markup);
+    await ui.ready(expected);
+    for (const code of ['es', 'ar']) {
+        const strings = await dictionary(code);
+        const menu = [...doc.querySelectorAll('.language-selector-btn')].find(visible);
+        menu.click();
+        const option = doc.querySelector('.language-selector.open button[data-lang="' + code + '"]');
+        expect(visible(option), 'language');
+        option.click();
+        await checkLanguage(ui, code, strings);
+        expect(win.document === doc && input.value === markup && output.value === expected, 'navigation');
+        await resize(ui, 1101);
+        const left = doc.querySelector('.htmd-input-stage').getBoundingClientRect();
+        const right = ui.get('htmd-source-view').getBoundingClientRect();
+        expect(left.width && right.width && Math.abs(left.top - right.top) <= 1, 'alignment');
+        await resize(ui, 390);
+    }
+    await ui.save('document.md', expected);
 }

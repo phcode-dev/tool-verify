@@ -1,119 +1,204 @@
-export const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
-export function ensure(valid, code = 'sync') {
-    if (!valid) throw Error(code);
+import { pages } from './plan.js';
+
+export function expect(ok, reason = 'sync') {
+    if (!ok) throw Object.assign(Error(reason), { name: 'CheckFailed' });
 }
-export async function waitFor(predicate, code = 'action-timeout') {
-    const until = performance.now() + 10500;
-    while (!await predicate()) {
-        ensure(performance.now() < until, code);
-        await pause(24);
+export const tick = () => new Promise(resolve => setTimeout(resolve, 16));
+export async function until(ready, reason = 'sync', limit = 9000) {
+    const end = Date.now() + limit;
+    while (!ready()) {
+        expect(Date.now() < end, reason);
+        await tick();
+    }
+}
+export const visible = element => Boolean(element?.getClientRects().length);
+export const texts = (root, selector) => [...root.querySelectorAll(selector)].map(node => node.textContent.trim());
+export const equal = (a, b, reason) => expect(JSON.stringify(a) === JSON.stringify(b), reason);
+export async function read(path) {
+    const response = await fetch(path);
+    expect(response.ok, 'navigation');
+    return response.text();
+}
+
+// Discover versioned, same-origin dependencies from the snapshot.
+async function asset(doc, pattern) {
+    const entry = doc.querySelector('script[type=module][src*="html-to-markdown"]').src;
+    const name = (await read(entry)).match(pattern)?.[0];
+    expect(name, 'initial');
+    return new URL(name, entry).href;
+}
+
+// Use the bundled Markdown reader in a separate thread on the saved bytes.
+// Its HTML stays inert. In particular, images never enter the page.
+let renderer;
+export async function reopen(ui, markdown) {
+    renderer ??= await asset(ui.doc, /markdown-render-worker-[\w-]+\.js/);
+    const reader = new ui.win.Worker(renderer);
+    try {
+        const reply = await new Promise((resolve, reject) => {
+            reader.onmessage = event => resolve(event.data);
+            reader.onerror = reader.onmessageerror = reject;
+            reader.postMessage({ markdown });
+        });
+        expect(typeof reply.html === 'string', 'preview');
+        const template = document.createElement('template');
+        template.innerHTML = reply.html;
+        return template.content;
+    } finally {
+        reader.terminate();
     }
 }
 
-import { toJson } from './plan.js';
-export const sample = toJson ? 'code,home.port,pieces\n091,Bonn,8' : '{"code":"091","stops":[{"port":"Bonn"},{"port":"Metz"}]}';
-export const suffix = toJson ? '.json' : '.csv';
-export function view(frame) {
-    const d = frame.contentDocument, w = d.defaultView;
-    const get = part => d.getElementById('cj' + part);
-    const val = part => get(part).value;
-    function click(part) {
-        const node = get(part);
-        ensure(node && node.getClientRects().length && !node.disabled, 'controls');
-        node.click();
-    }
-    function event(part, name) { get(part).dispatchEvent(new w.Event(name, { bubbles:true })); }
-    function select(part, choice) {
-        get(part).value = choice;
-        ensure(val(part) === choice, 'selection');
-        event(part, 'change');
-    }
-    function write(body) {
-        get('Input').value = body;
-        event('Input', 'input');
-    }
-    function choose(text, method = 'choose', stem = 'harbor.log') {
-        const input = get('File');
-        const bin = new w.DataTransfer();
-        for (const chunk of [].concat(text)) {
-            bin.items.add(new w.File([chunk], stem + (toJson ? '.csv' : '.json'), { type:'text/plain' }));
+export async function openPage(page = pages[0], withoutEditor) {
+    localStorage.removeItem('phcode-language');
+    const frame = document.createElement('iframe');
+    frame.width = 390;
+    frame.height = 844;
+    const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
+    frame.src = (withoutEditor ? '/outage' : '') + page.path;
+    document.querySelector('iframe').replaceWith(frame);
+    if (withoutEditor) {
+        for (const id of [0, 4]) {
+            const deadline = Date.now() + 11000;
+            while (!(await fetch('/waiting/' + id)).ok) {
+                expect(Date.now() < deadline, 'startup-timeout');
+                await tick();
+            }
+            expect((await fetch('/resume/' + id)).ok, 'initial');
         }
-        if (method === 'drop') {
-            const transfer = new w.Event('drop', { bubbles:true, cancelable:true });
-            Object.defineProperty(transfer, 'dataTransfer', { value:bin });
-            get('Workbench').dispatchEvent(transfer);
-            return;
-        }
-        let taps = 0;
-        const cancel = e => { e.preventDefault(); taps++; };
-        input.addEventListener('click', cancel);
-        const label = get('OpenBtn');
-        const rect = label.getBoundingClientRect();
-        ensure(Math.min(rect.width, rect.height) >= 44, 'bounds');
-        label.click();
-        input.removeEventListener('click', cancel);
-        ensure(taps === 1, 'events');
-        input.files = bin.files;
-        event('File', 'change');
     }
-    async function paste(text) {
-        if (toJson) {
-            get('Source').open = true;
-            get('Input').focus();
-            write(text);
-            get('Input').blur();
-        } else {
-            const node = get('InputCode').querySelector('.cm-content');
-            node.focus();
-            const data = new w.DataTransfer();
-            data.setData('text/plain', text);
-            const action = new w.Event('paste', { bubbles:true, cancelable:true });
-            Object.defineProperty(action, 'clipboardData', { value:data });
-            node.dispatchEvent(action);
-            node.blur();
-        }
-        await waitFor(() => val('Input') === text, 'selection');
-    }
-    const rows = () => [...get('Table').rows].map(r => [...r.cells].slice(1).map(n => n.textContent));
-    const done = async (keyword = 'Bonn') => {
-        await waitFor(() => !get('DownloadBtn').disabled && !get('CopyBtn').disabled && get('Table').textContent.includes(keyword));
-        ensure(!get('Error').getClientRects().length, 'recovery');
-    };
-    const loaded = () => get('ExampleBtn') && !get('ExampleBtn').disabled &&
-        d.querySelector('.cj-cm .cm-content') && d.querySelector('button.language-option[data-lang=es]');
-    async function language(code) {
-        const trigger = d.querySelector('button.language-option[data-lang="' + code + '"]');
-        ensure(trigger, 'language-menu');
-        trigger.click();
-        await waitFor(() => d.documentElement.lang === code, 'switch-timeout');
-    }
-    return { frame, d, w, get, val, click, select, write, choose, paste, rows, done, loaded, language };
-}
-
-export async function convert(ui, item) {
-    ui.click('ClearBtn');
-    ensure(!ui.val('Input') && ui.get('CopyBtn').disabled, 'reset');
-    const sep = { comma:',', semicolon:';', tab:'\t' }[item.delimiter];
-    const choice = sep === '\t' ? 'tab' : sep;
-    if (!toJson || item.entry === 'paste') ui.select('Delimiter', choice);
-    const body = toJson ? sample.replaceAll(',', sep) : sample;
-    if (item.entry === 'paste') await ui.paste(body);
-    else ui.choose(body, item.entry);
-    await ui.done();
-    ensure(ui.val('Delimiter') === choice, 'selection');
-    if (toJson) {
-        const nest = ['deep','objects'].includes(item.style), number = ['deep','numbers'].includes(item.style);
-        if (ui.get('Rebuild').checked !== nest) ui.d.querySelector('label[for=cjRebuild]').click();
-        if (ui.get('ParseTypes').checked !== number) ui.d.querySelector('label[for=cjParseTypes]').click();
-        const [r] = JSON.parse(ui.val('Output'));
-        ensure(r.code === '091' && r.pieces === (number ? 8 : '8') &&
-            (nest ? r.home.port : r['home.port']) === 'Bonn' && Object.keys(r).length === 3, 'preview');
+    await loaded;
+    const win = frame.contentWindow, doc = win.document;
+    const get = id => doc.getElementById(id);
+    const input = get('html-source'), output = get('markdown-result'), status = get('conversion-status');
+    const editor = () => doc.querySelector('#html-editor .cm-content');
+    const result = () => doc.querySelector('#markdown-editor .cm-content');
+    await until(() => doc.readyState === 'complete' && get('source-panel')?.hasAttribute('role'), 'initial');
+    if (withoutEditor) {
+        await until(() => win.performance.getEntriesByName(location.origin + '/outage' + page.delays[4].missing).length > 0, 'events');
+        expect(visible(input) && !editor() && !result(), 'recovery');
     } else {
-        if (item.style === 'keep') ui.select('RowPath', '');
-        const expected = item.style === 'keep'
-            ? [['code','stops'],['091','[{"port":"Bonn"},{"port":"Metz"}]']]
-            : [['code','port'],['091','Bonn'],['091','Metz']];
-        ensure(JSON.stringify(ui.rows()) === JSON.stringify(expected), 'preview');
+        await until(() => editor() && result() && doc.querySelector('button.language-option[data-lang="en"]'), 'initial');
+        expect(win.location.pathname === page.path && doc.documentElement.lang.toLowerCase() === page.lang, 'language');
+        expect(editor().isContentEditable && !result().isContentEditable &&
+            result().getAttribute('aria-readonly') === 'true', 'controls');
     }
-    ensure(ui.val('Input') === body && !ui.get('CopyBtn').disabled, 'selection');
+    function pane(name) {
+        const tab = get(name + '-tab');
+        if (visible(tab) && tab.getAttribute('aria-selected') === 'false') tab.click();
+        expect(visible(get(name + '-panel')), 'selection');
+    }
+    function key(target, key, options = {}) {
+        target.focus({ preventScroll: true });
+        const event = new win.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options });
+        expect(!target.dispatchEvent(event), 'events');
+    }
+    async function edit(html) {
+        pane('source');
+        const apple = /Mac|iPhone|iPad/.test(win.navigator.platform);
+        key(editor(), 'a', apple ? { metaKey: true } : { ctrlKey: true });
+        const data = new win.DataTransfer();
+        data.setData('text/plain', html);
+        const paste = new win.Event('paste', { bubbles: true, cancelable: true });
+        Object.defineProperty(paste, 'clipboardData', { value: data });
+        expect(!editor().dispatchEvent(paste), 'events');
+        await until(() => input.value === html);
+    }
+    function choose(name, bytes, intercept) {
+        const picker = get('file');
+        let opened = false;
+        picker.addEventListener('click', event => { event.preventDefault(); opened = true; }, { once: true });
+        get('open').click();
+        expect(opened && picker.accept.includes('.htm'), 'controls');
+        const files = new win.DataTransfer();
+        files.items.add(new win.File([bytes], name, { type: 'text/html' }));
+        picker.files = files.files;
+        if (intercept) intercept(picker.files[0]);
+        picker.dispatchEvent(new win.Event('change', { bubbles: true }));
+    }
+    function empty() {
+        expect(!output.value && ['htmd-copy', 'download', 'htmd-preview-toggle'].every(id => get(id).disabled), 'reset');
+    }
+    async function ready(expected, limit) {
+        await until(() => status.dataset.mode === 'error' || (!get('download').disabled && output.value), 'conversion-timeout', limit);
+        expect(status.dataset.mode !== 'error', input.value ? 'conversion-error' : 'import-error');
+        expect(!get('htmd-copy').disabled && !get('htmd-preview-toggle').disabled, 'controls');
+        if (expected !== undefined) expect(output.value === expected, 'result-text');
+        return output.value;
+    }
+    async function file(name, html, expected) {
+        choose(name, html);
+        await until(() => input.value === html && get('source-filename').textContent === name);
+        return ready(expected);
+    }
+    async function error(message) {
+        await until(() => status.dataset.mode === 'error' && message.test(status.textContent), 'recovery');
+        expect(visible(status), 'recovery');
+    }
+
+    // Capture only the detached download link during this button click.
+    // Match its object URL to the exact Blob the browser would save.
+    async function save(name, expected = output.value) {
+        pane('result');
+        expect(expected && output.value === expected && !get('download').disabled, 'download-state');
+        const urls = new Map(), downloads = [];
+        const create = win.URL.createObjectURL, anchors = win.HTMLAnchorElement.prototype;
+        const click = anchors.click;
+        try {
+            win.URL.createObjectURL = function (blob) {
+                const url = create.call(this, blob);
+                urls.set(url, blob);
+                return url;
+            };
+            anchors.click = function () {
+                if (!this.download) return click.call(this);
+                downloads.push({ name: this.download, data: urls.get(this.href) });
+            };
+            get('download').click();
+        } finally {
+            win.URL.createObjectURL = create;
+            anchors.click = click;
+        }
+        expect(downloads.length === 1 && downloads[0].name === name &&
+            get('result-filename').textContent === name, 'labels');
+        const blob = downloads[0].data;
+        expect(blob?.type.startsWith('text/markdown'), 'download-type');
+        const bytes = await blob.arrayBuffer();
+        const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+        expect(text === expected, 'download-bytes');
+        return text;
+    }
+    async function copy(expected) {
+        pane('result');
+        const writes = [];
+        Object.defineProperty(win.navigator, 'clipboard', { configurable: true,
+            value: { async writeText(value) { writes.push(value); } } });
+        get('htmd-copy').click();
+        await until(() => get('htmd-copy').classList.contains('is-copied'), 'copy');
+        equal(writes, [expected], 'copy');
+    }
+    async function preview() {
+        pane('result');
+        const article = get('htmd-preview'), toggle = get('htmd-preview-toggle');
+        if (article.hidden) toggle.click();
+        await until(() => article.childElementCount && !article.querySelector('[role="status"]'), 'preview');
+        expect(visible(article) && toggle.getAttribute('aria-pressed') === 'true' &&
+            !visible(get('htmd-source-view')), 'preview');
+        return article;
+    }
+    return { doc, win, get, input, output, editor, result, status, pane, key, edit, choose, empty, ready,
+        file, error, save, copy, preview };
+}
+
+export async function convert(ui, { via, kind }) {
+    const [html, markdown] = {
+        title: ['<h3>Trail markers</h3>', '### Trail markers'],
+        path: ['<p>View the <a href="../walks/oak.md">oak loop</a>.</p>', 'View the [oak loop](../walks/oak.md).']
+    }[kind];
+    const stem = via === 'compose' ? 'document' : 'forest.' + kind;
+    if (via === 'compose') await ui.edit(html);
+    else await ui.file(stem + '.' + via, html, markdown);
+    await ui.ready(markdown);
+    await ui.save(stem + '.md', markdown);
+    equal(texts(ui.result(), '.cm-line'), [markdown]);
 }
