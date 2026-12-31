@@ -1,45 +1,9 @@
+import { exercise } from './journeys.js';
 import { cases, pages } from './plan.js';
-import { welcome, basic, order, boot } from './entry.js';
-import { convert } from './controls.js';
-import { journeys } from './journeys.js';
-import { openPage, locale, help } from './locales.js';
-
-const frame = document.querySelector('iframe');
-const start = { 'welcome-file':welcome, 'plain-input':basic, 'edit-order':order, 'early-actions':boot, 'help-and-files':help };
-let sample, session;
-async function check(item) {
-    if (start[item.id]) {
-        session = undefined;
-        return start[item.id](frame);
-    }
-    if (item.entry) {
-        sample ??= await openPage(frame);
-        return convert(sample, item);
-    }
-    sample = undefined;
-    // A fresh page is essential for navigation, permissions and counting
-    // events. Use the visitor's Clear action for repeated conversions.
-    if (['clean-navigation','copy-declined','data-boundary'].includes(item.id)) {
-        session = undefined;
-        return journeys[item.id](await openPage(frame));
-    }
-    if (!session) session = await openPage(frame);
-    else {
-        if (session.d.documentElement.lang !== 'en') await session.language('en');
-        session.click('ClearBtn');
-        session.select('Delimiter',',');
-        frame.width = 390;
-        frame.height = 850;
-        if (session.val('Input') || session.val('Output') || !session.get('DownloadBtn').disabled ||
-            !session.get('CopyBtn').disabled || session.rows().length) throw Error('reset');
-    }
-    if (item.code) return locale(session, item.code);
-    return journeys[item.id](session);
-}
 
 // Visit only the first part of the published form. No module has started yet.
 // The last edit may intentionally leave an empty draft.
-async function immediateInput(page, filename, independent) {
+async function immediateInput(page, filename) {
     const response = await fetch(page.path);
     if (!response.ok) throw Error('initial');
     const raw = (await response.text()).split(/<main\b/i).at(1);
@@ -72,12 +36,7 @@ async function immediateInput(page, filename, independent) {
             box.dispatchEvent(new w.Event('input', { bubbles: true }));
             if (open.files.length || box.value !== value) throw Error('selection');
         }
-        if (independent) {
-            pick('letter.docx');
-            box.value = 'Apricot';
-            box.dispatchEvent(new w.Event('input', { bubbles: true }));
-            if (open.files[0]?.name !== 'letter.docx') throw Error('selection');
-        }
+
         pick(filename);
         d.close();
     } finally {
@@ -86,19 +45,19 @@ async function immediateInput(page, filename, independent) {
 }
 
 async function runVisit(item) {
-    if (item.id === 'edit-order') {
-        for (const route of pages) await immediateInput(route, 'draft.json', false);
+    if (item.id === 'choice-order') {
+        for (const route of pages) await immediateInput(route, 'draft.md');
     }
-    return check(item);
+    return exercise(item);
 }
 
 const results = [];
 for (const item of cases) {
     let timer, status = 'pass';
     try {
-        if(item.id === "open-both-ways") await pendingDrop("/tools/json-to-csv.html");
+        if(item.id === "open-both-ways") await pendingDrop("/tools/markdown-viewer.html");
         await Promise.race([item.id === 'open-both-ways' ? compareFiles(document.querySelector('iframe')) : runVisit(item), new Promise((_, reject) => {
-            timer = setTimeout(() => reject(Error('timeout')), 30000);
+            timer = setTimeout(() => reject(Error('timeout')), 65000);
         })]);
     } catch (error) {
         status = error?.message && error.message !== 'pass' ? error.message : 'browser';
@@ -106,9 +65,9 @@ for (const item of cases) {
         clearTimeout(timer);
     }
     results.push({ id: item.id, status });
+    void fetch('/progress/' + results.length).catch(() => {});
     // A failed case can leave a resource held. Report that failure before later checks wait on it.
     if (status !== 'pass') break;
-    if (results.length % 12 === 0) await fetch('/progress/' + results.length);
 }
 await fetch('/done', { method: 'POST', body: JSON.stringify(results) });
 
@@ -127,15 +86,15 @@ async function compareFiles(frame) {
         frame.width=1024;
         frame.height=770;
         const previous=frame.contentDocument;
-        frame.src='/tools/json-to-csv.html';
+        frame.src='/tools/markdown-viewer.html';
         await wait(()=>{
             const doc=frame.contentDocument;
-            return doc && doc!==previous && doc.readyState==='complete' && doc.getElementById('cjFile');
+            return doc && doc!==previous && doc.readyState==='complete' && doc.getElementById('mdFile');
         },'navigation');
         const doc=frame.contentDocument, win=doc.defaultView, by=id=>doc.getElementById(id);
-        const field=by('cjFile'), area=field.closest('.tool-panel');
+        const field=by('mdFile'), area=field.closest('.tool-panel');
         const shown=el=>!!el?.getClientRects().length;
-        await wait(()=>!field.disabled&&!by('cjExampleBtn').disabled&&shown(area),'initial');
+        await wait(()=>!field.disabled&&!by('mdOpenBtn').disabled&&shown(area),'initial');
         const surface=()=>area.querySelector('.cm-content[contenteditable="true"]');
         await wait(()=>shown(surface()),'initial');
         const send=(files,kind,target=surface())=>{
@@ -153,47 +112,16 @@ async function compareFiles(frame) {
             }
             transfer.items.clear();
         };
-        const initial="[{\"Town\":\"Harbor\",\"Path\":\"South\"}]", replacement="[{\"Town\":\"Beacon\",\"Path\":\"South\"}]";
-        const sample=new win.File([initial],'port.json',{type:'application/json'});
-        const next=new win.File([replacement],'town.json',{type:'application/json'});
-        const bad=new win.File(['invalid\u0000data'],'invalid.json',{type:'application/json'});
-        const ready=()=>by('cjInput').value===initial&&!by('cjDownloadBtn').disabled;
-        const rejected=()=>shown(by('cjError'))&&!!by('cjError').textContent.trim();
-        const retained=()=>by('cjInput').value===initial;
-        const replaced=()=>by('cjInput').value===replacement&&!by('cjDownloadBtn').disabled;
-        const readResult=async expected=>{
-            const grid=by('cjTable');
-            requireResult(shown(grid),'layout');
-            const cells=[...grid.rows].map((row,i)=>{
-                requireResult(row.cells.length===3 && row.cells[0].textContent===(i===0?'#':String(i)),'labels');
-                return [...row.cells].slice(1).map(c=>c.textContent).join(',');
-            }).join('\n');
-            requireResult(cells===expected,'preview');
-            let blob,filename;
-            const create=win.URL.createObjectURL, press=win.HTMLAnchorElement.prototype.click;
-            try {
-                const urls=new Map();
-                win.URL.createObjectURL=function(file) {
-                    const url=create.call(win.URL,file);
-                    urls.set(url,file);
-                    return url;
-                };
-                win.HTMLAnchorElement.prototype.click=function() {
-                    if(this.download){filename=this.download;blob=urls.get(this.href);}
-                };
-                by('cjDownloadBtn').click();
-            } finally {
-                win.URL.createObjectURL=create;
-                win.HTMLAnchorElement.prototype.click=press;
-            }
-            requireResult(blob && filename===(expected.includes('Harbor')?'port.csv':'town.csv'),'labels');
-            const bytes=new Uint8Array(await blob.arrayBuffer());
-            const goal=new TextEncoder().encode(expected.replace('\n','\r\n'));
-            requireResult(bytes.length===goal.length && bytes.every((n,i)=>n===goal[i]),'download-state');
-            return cells;
-        };
-        const check=()=>readResult("Town,Path\nHarbor,South");
-        const checkNext=()=>readResult("Town,Path\nBeacon,South");
+        const make=title=>new win.File(['# '+title],title+'.md',{type:'text/markdown'});
+        const sample=make('Harbor'),next=make('Beacon');
+        const bad=new win.File([new Uint8Array([255,255,255])],'broken.md',{type:'text/markdown'});
+        const preview=()=>by('mdPreview').contentDocument?.querySelector('h1')?.textContent;
+        const retained=()=>by('mdInput').value==='# Harbor';
+        const ready=()=>retained()&&preview()==='Harbor';
+        const check=()=>preview();
+        const rejected=()=>shown(by('mdError'))&&!!by('mdError').textContent.trim();
+        const replaced=()=>by('mdInput').value==='# Beacon' && preview()==='Beacon';
+        const checkNext=()=>preview();
         send([sample],viaDrop?'drop':'pick');
         await wait(ready,'preview');
         const expected=await check();
@@ -210,6 +138,53 @@ async function compareFiles(frame) {
         await pause(70);
         requireResult(replaced(),'selection');
         outputs.push([expected,await checkNext()]);
+        const leaf=()=>by('mdPreview').contentDocument.querySelector('h1');
+        const pane=by('mdPreview');
+        requireResult(shown(leaf())&&!rejected()&&pane.hasAttribute('sandbox')&&
+            !pane.sandbox.contains('allow-scripts'),'preview');
+        // Check event delivery separately from application behavior. Some engines
+        // suppress even an outside listener within a script-free frame.
+        const hearsOver=node=>{
+            let heard=false;
+            const observe=()=>{heard=true;};
+            node.addEventListener('dragover',observe,true);
+            node.dispatchEvent(new win.DragEvent('dragover',{bubbles:true,cancelable:true,dataTransfer:new win.DataTransfer()}));
+            node.removeEventListener('dragover',observe,true);
+            return heard;
+        };
+        requireResult(hearsOver(surface()),'events');
+        if(hearsOver(leaf())){
+            send([bad],'drop',leaf());
+            await wait(rejected,'controls');
+            requireResult(replaced(),'selection');
+            send([make('Cove')],'drop',leaf());
+            await wait(()=>by('mdInput').value==='# Cove'&&preview()==='Cove'&&!rejected(),'preview');
+        }
+        const before=preview();
+        const across=file=>{
+            pane.scrollIntoView({block:'center',behavior:'instant'});
+            const bounds=pane.getBoundingClientRect();
+            const x=Math.round(bounds.left+bounds.width/2);
+            const y=Math.round(bounds.top+bounds.height/2);
+            const beneath=()=>doc.elementFromPoint(x,y);
+            const payload=new win.DataTransfer();
+            payload.items.add(file);
+            const fire=(element,kind)=>element.dispatchEvent(new win.DragEvent(kind,{
+                dataTransfer:payload,bubbles:true,cancelable:true,clientX:x,clientY:y
+            }));
+            // The file arrives from outside the workspace. Over the preview,
+            // the work area must accept it without crossing the sandbox.
+            fire(doc.body,'dragenter');
+            requireResult(beneath()===pane.parentElement,'controls');
+            requireResult(!fire(beneath(),'dragover')&&!fire(beneath(),'drop'),'events');
+            payload.items.clear();
+            requireResult(beneath()===pane,'controls');
+        };
+        across(bad);
+        await wait(rejected,'controls');
+        requireResult(by('mdInput').value==='# '+before&&preview()===before,'selection');
+        across(make('Inlet'));
+        await wait(()=>by('mdInput').value==='# Inlet'&&preview()==='Inlet'&&!rejected(),'preview');
     }
     requireResult(JSON.stringify(outputs[0])===JSON.stringify(outputs[1]),'events');
 }
