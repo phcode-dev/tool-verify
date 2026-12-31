@@ -27,7 +27,9 @@ export const pages = [
     }
 ];
 export const cases = [
-    { "id": "temporary-note" },
+    {
+        "id": "temporary-note"
+    },
     {
         "id": "live-page-es",
         "auto": true,
@@ -98,7 +100,8 @@ export const cases = [
         "id": "button-code-ar",
         "auto": false,
         "source": "code",
-        "target": "ar"
+        "target": "ar",
+        "freshSafari": true
     },
     {
         "id": "switch-first"
@@ -134,7 +137,8 @@ export const cases = [
         "id": "restrictions"
     },
     {
-        "id": "local-form"
+        "id": "local-form",
+        "freshSafari": true
     },
     {
         "id": "notice"
@@ -170,7 +174,8 @@ export const cases = [
         "id": "reveal-log"
     },
     {
-        "id": "parse"
+        "id": "parse",
+        "freshSafari": true
     },
     {
         "id": "unfinished-run"
@@ -204,7 +209,8 @@ export const cases = [
     },
     {
         "id": "draft-ar",
-        "language": "ar"
+        "language": "ar",
+        "freshSafari": true
     },
     {
         "id": "draft-bg",
@@ -252,7 +258,8 @@ export const cases = [
     },
     {
         "id": "draft-hi",
-        "language": "hi"
+        "language": "hi",
+        "freshSafari": true
     },
     {
         "id": "draft-hr",
@@ -300,7 +307,8 @@ export const cases = [
     },
     {
         "id": "draft-pt-br",
-        "language": "pt-br"
+        "language": "pt-br",
+        "freshSafari": true
     },
     {
         "id": "draft-pt-pt",
