@@ -1,34 +1,36 @@
 import { ok, until, paint, shown, checkTarget } from './controls.js';
 
-export async function activity(ui,id,first,second,check,example) {
+export async function activity(ui,id) {
     const {frame,win,get,view,choose,click,source,result,doc,save}=ui;
     const tab=get('ShowResult');
     if(id==='keys'||id==='phone'){
-        for (const k of ['Example','ShowSource','ShowResult']) checkTarget(get(k));
+        for(const k of ['Example','ShowSource','ShowResult'])checkTarget(get(k));
         click('Example');
         await until(()=>result()&&!get('Copy').disabled);
         if(id==='keys'){
             get('ShowSource').focus();
             get('ShowSource').dispatchEvent(new win.KeyboardEvent('keydown',{key:'End',bubbles:true}));
             ok(doc.activeElement===tab,'events');
-        } else click('ShowResult');
-        ok(!get('ResultPane').hidden&&get('SourcePane').hidden&&tab.getAttribute('aria-selected')==='true','layout');
+        }else click('ShowResult');
+        ok(!get('ResultPane').hidden && get('SourcePane').hidden && tab.getAttribute('aria-selected')==='true','layout');
         for(const k of ['Download','Copy'])checkTarget(get(k));
-        return example(await save('inventory.xml', result()));
+        ok(result().includes('9007199254740993')&&JSON.parse(result()).port===4100,'preview');
+        return save('converted.json',result());
     }
-    choose(first,'board.1.json');
-    await until(()=>result()&&!get('Download').disabled);
-    const text=result();
-    check(text,false);
+    const original='limit: 12';
+    const text=JSON.stringify({limit:12},null,2);
+    choose(original,'local.menu.yaml');
+    await until(()=>result()===text);
     view('Result');
     if(id==='another'){
-        choose(second,'second.json');
-        await until(()=>result()&&result()!==text&&!get('Download').disabled);
-        ok(source()===second&&!get('ResultPane').hidden,'sync');
-        return check(await save('second.xml',result()),true);
+        const lang=doc.documentElement.lang;
+        choose('false','second.yml');
+        await until(()=>result()==='false');
+        ok(doc.documentElement.lang===lang&&source()==='false'&&!get('ResultPane').hidden,'sync');
+        return save('second.json','false');
     }
-    const retain=()=>ok(frame.contentDocument===doc&&get('SourceName').textContent==='board.1.json'&&
-        source()===first&&result()===text&&get('ResultName').textContent==='board.1.xml','sync');
+    const check=()=>ok(frame.contentDocument===doc&&get('SourceName').textContent==='local.menu.yaml'&&
+        source()===original&&result()===text&&get('ResultName').textContent==='local.menu.json','sync');
     if(id==='locale'){
         for(const lang of ['es','ar']){
             const choice=()=>doc.querySelector('button.language-option[data-lang="'+lang+'"]:enabled');
@@ -36,14 +38,17 @@ export async function activity(ui,id,first,second,check,example) {
             choice().click();
             await until(()=>doc.documentElement.lang.toLowerCase()===lang,'language');
             await doc.fonts.ready;
-            await paint();retain();
+            await paint();
+            check();
         }
-    } else {
+    }else{
         for(const width of [1100,359]){
             frame.width=width;
             await until(()=>shown(tab)===(width===359),'layout');
-            await paint();ok(!get('ResultPane').hidden,'layout');retain();
+            await paint();
+            ok(!get('ResultPane').hidden,'layout');
+            check();
         }
     }
-    check(await save('board.1.xml',text),false);
+    return save('local.menu.json',text);
 }
