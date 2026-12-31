@@ -1,31 +1,84 @@
-import { firstPick } from './entry.js';
-import { cases } from './plan.js';
-import { calculate } from './controls.js';
+import { cases, pages } from './plan.js';
+import { welcome, basic, order, boot } from './entry.js';
+import { convert } from './controls.js';
 import { journeys } from './journeys.js';
-import { openPage, locale } from './locales.js';
+import { openPage, locale, help } from './locales.js';
 
 const frame = document.querySelector('iframe');
-let samples;
+const start = { 'welcome-file':welcome, 'plain-input':basic, 'edit-order':order, 'early-actions':boot, 'help-and-files':help };
+let sample;
 async function check(item) {
-    if (item.copy) return checkDelayedCopy(frame, item);
-    if (item.id === 'pending-picker') return firstPick(document.querySelector('iframe'));
-    if (item.scale) {
-        samples ??= await openPage(frame);
-        return calculate(samples, item.scale);
+    if (start[item.id]) return start[item.id](frame);
+    if (item.entry) {
+        sample ??= await openPage(frame);
+        return convert(sample, item);
     }
     const ui = await openPage(frame);
     if (item.code) return locale(ui, item.code);
     return journeys[item.id](ui);
 }
 
+// Visit only the first part of the published form. No module has started yet.
+// The last edit may intentionally leave an empty draft.
+async function immediateInput(page, filename, independent) {
+    const response = await fetch(page.path);
+    if (!response.ok) throw Error('initial');
+    const raw = (await response.text()).split(/<main\b/i).at(1);
+    const file = /<input\b[^>]*\btype="file"[^>]*>/i.exec(raw);
+    const draft = /<textarea\b(?![^>]*\breadonly\b)[^>]*>[\s\S]*?<\/textarea>/i.exec(raw);
+    if (!draft || !file) throw Error('controls');
+    const last = token => token.index + token[0].length;
+    const fragment = raw.slice(Math.min(draft.index, file.index), Math.max(last(draft), last(file)));
+    if (/<(?:img|iframe|object|embed|link)\b|<script[^>]*\bsrc=/i.test(fragment)) throw Error('initial');
+    const target = document.createElement('iframe');
+    target.hidden = true;
+    document.body.append(target);
+    try {
+        const d = target.contentDocument, w = target.contentWindow;
+        d.open();
+        d.write('<!doctype html><body>' + fragment);
+        const box = d.querySelector('textarea:not([readonly])');
+        const open = d.querySelector('input[type=file]');
+        const pick = name => {
+            const selection = new w.DataTransfer();
+            selection.items.add(new w.File(['Orange'], name));
+            open.files = selection.files;
+            open.dispatchEvent(new w.Event('change', { bubbles: true }));
+            if (open.files[0]?.name !== name) throw Error('selection');
+        };
+        box.value = 'Apple';
+        for (const value of ['Pear', '']) {
+            pick(filename);
+            box.value = value;
+            box.dispatchEvent(new w.Event('input', { bubbles: true }));
+            if (open.files.length || box.value !== value) throw Error('selection');
+        }
+        if (independent) {
+            pick('letter.docx');
+            box.value = 'Apricot';
+            box.dispatchEvent(new w.Event('input', { bubbles: true }));
+            if (open.files[0]?.name !== 'letter.docx') throw Error('selection');
+        }
+        pick(filename);
+        d.close();
+    } finally {
+        target.remove();
+    }
+}
+
+async function runVisit(item) {
+    if (item.id === 'edit-order') {
+        for (const route of pages) await immediateInput(route, 'draft.csv', false);
+    }
+    return check(item);
+}
+
 const results = [];
-// Keep one ordered result per case across the independent Safari visits.
-const [begin, end] = (document.querySelector('meta[name=range]')?.content ?? ('0,' + cases.length)).split(',').map(Number);
-for (const item of cases.slice(begin, end)) {
+for (const item of cases) {
     let timer, status = 'pass';
     try {
-        if(item.id === "open-both-ways") await pendingDrop("/tools/aspect-ratio-calculator.html");
-        await Promise.race([item.id === 'open-both-ways' ? compareFiles(document.querySelector('iframe')) : check(item), new Promise((_, reject) => {
+        if(item.id === "open-both-ways") await pendingDrop("/tools/csv-to-json.html");
+        await Promise.race([item.id === 'open-both-ways' ? compareFiles(document.querySelector('iframe')) : runVisit(item), new Promise((_, reject) => {
             timer = setTimeout(() => reject(Error('timeout')), 30000);
         })]);
     } catch (error) {
@@ -34,10 +87,8 @@ for (const item of cases.slice(begin, end)) {
         clearTimeout(timer);
     }
     results.push({ id: item.id, status });
-    if (status !== 'pass') break;
-    if (results.length === 1 || results.length % 8 === 0 || begin + results.length === end) {
-        await fetch('/progress/' + (begin + results.length));
-    }
+    if (status === 'timeout') break;
+    if (results.length % 12 === 0) await fetch('/progress/' + results.length);
 }
 await fetch('/done', { method: 'POST', body: JSON.stringify(results) });
 
@@ -56,16 +107,19 @@ async function compareFiles(frame) {
         frame.width=1024;
         frame.height=770;
         const previous=frame.contentDocument;
-        frame.src='/tools/aspect-ratio-calculator.html';
+        frame.src='/tools/csv-to-json.html';
         await wait(()=>{
             const doc=frame.contentDocument;
-            return doc && doc!==previous && doc.readyState==='complete' && doc.getElementById('ratioFile');
+            return doc && doc!==previous && doc.readyState==='complete' && doc.getElementById('cjFile');
         },'navigation');
         const doc=frame.contentDocument, win=doc.defaultView, by=id=>doc.getElementById(id);
-        const field=by('ratioFile'), area=field.closest('.tool-panel');
+        const field=by('cjFile'), area=field.closest('.tool-panel');
         const shown=el=>!!el?.getClientRects().length;
-        await wait(()=>!field.disabled&&!by('ratioOpen').disabled&&shown(area),'initial');
-        const send=(files,kind,target=area)=>{
+        await wait(()=>!field.disabled&&!by('cjExampleBtn').disabled&&shown(area),'initial');
+        const surface=()=>by('cjInput');
+        await wait(()=>shown(surface()),'initial');
+        const send=(files,kind,target=surface())=>{
+            if(kind!=='pick')requireResult(shown(target),'controls');
             const transfer=new win.DataTransfer();
             for(const f of files)transfer.items.add(f);
             if(kind==='pick'){
@@ -79,34 +133,21 @@ async function compareFiles(frame) {
             }
             transfer.items.clear();
         };
-        const photo=by('ratioImage');
-        const make=async (width,height,color)=>{
-            const canvas=doc.createElement('canvas');
-            canvas.width=width;
-            canvas.height=height;
-            const context=canvas.getContext('2d');
-            context.fillStyle=color;
-            context.fillRect(0,0,width,height);
-            const blob=await new Promise(done=>canvas.toBlob(done));
-            return new win.File([blob],'sample.png',{type:'image/png'});
+        const initial="Town,Path\nHarbor,South", replacement="Town,Path\nBeacon,South";
+        const sample=new win.File([initial],'port.csv',{type:'text/csv'});
+        const next=new win.File([replacement],'town.csv',{type:'text/csv'});
+        const bad=new win.File(['invalid\u0000data'],'invalid.csv',{type:'text/csv'});
+        const ready=()=>by('cjInput').value===initial&&!by('cjDownloadBtn').disabled;
+        const rejected=()=>shown(by('cjError'))&&!!by('cjError').textContent.trim();
+        const retained=()=>by('cjInput').value===initial;
+        const replaced=()=>by('cjInput').value===replacement&&!by('cjDownloadBtn').disabled;
+        const readResult=expected=>{
+            const value=JSON.stringify(JSON.parse(by('cjOutput').value));
+            requireResult(value===expected,'preview');
+            return value;
         };
-        const sample=await make(156,84,'#285d61'),next=await make(48,72,'#ea8c56');
-        const bad=new win.File([new Uint8Array([255,254,192])],'invalid.png',{type:'image/png'});
-        const visible=(w,h)=>!photo.hidden&&photo.complete&&photo.naturalWidth===w&&photo.naturalHeight===h&&
-            +by('ratioWidth').value===w&&+by('ratioHeight').value===h;
-        const ready=()=>visible(156,84);
-        const retained=ready;
-        const rejected=()=>!!by('ratioError').textContent.trim();
-        const replaced=()=>visible(48,72);
-        const check=()=>{
-            const s=doc.createElement('canvas');
-            const c=s.getContext('2d');
-            c.drawImage(photo,0,0);
-            const pixel=[...c.getImageData(6,6,1,1).data].join(',');
-            requireResult(pixel===(ready()?'40,93,97,255':'234,140,86,255'),'preview');
-            return pixel;
-        };
-        const checkNext=check;
+        const check=()=>readResult("[{\"Town\":\"Harbor\",\"Path\":\"South\"}]");
+        const checkNext=()=>readResult("[{\"Town\":\"Beacon\",\"Path\":\"South\"}]");
         send([sample],viaDrop?'drop':'pick');
         await wait(ready,'preview');
         const expected=await check();
@@ -114,65 +155,29 @@ async function compareFiles(frame) {
         send([next],'drop',doc.querySelector('h1'));
         await pause(70);
         requireResult(doc===frame.contentDocument && ready() && await check()===expected,'events');
+        const source=by('cjSource');
+        const reopen=async()=>{
+            if(!source.open)source.querySelector('summary').click();
+            await wait(()=>source.open && shown(surface()),'controls');
+        };
+        if(viaDrop){
+            await wait(()=>shown(by('cjTable')),'controls');
+            send([bad],'drop',by('cjTable'));
+            await wait(rejected,'controls');
+            requireResult(retained() && await check()===expected,'preview');
+        }
+        await reopen();
         send([bad],'drop');
         await wait(rejected,'controls');
+        await pause(70);
         requireResult(retained(),'selection');
         send([next],viaDrop?'pick':'drop');
         await wait(replaced,'preview');
+        await pause(70);
+        requireResult(replaced(),'selection');
         outputs.push([expected,await checkNext()]);
     }
     requireResult(JSON.stringify(outputs[0])===JSON.stringify(outputs[1]),'events');
-}
-
-import { waitForHold } from './navigation.js';
-
-async function checkDelayedCopy(frame, item) {
-    const { path, slot, button, expected, result, status, message, input, value } = item.copy;
-    const verify = (condition, code) => { if (!condition) throw Error(code); };
-    async function wait(t) {
-        const end = Date.now() + 8200;
-        while (!t()) {
-            verify(Date.now() < end, 'initial');
-            await new Promise(done => setTimeout(done, 25));
-        }
-    }
-    localStorage.removeItem('phcode-language');
-    const old = frame.contentDocument;
-    frame.width = 420;
-    frame.height = 800;
-    frame.src = path;
-    await waitForHold(slot, 12300);
-    let updated = false, doc, matches;
-    try {
-        await wait(() => frame.contentDocument !== old && frame.contentDocument?.location.pathname === path &&
-            frame.contentDocument?.getElementById(button)?.disabled === false);
-        doc = frame.contentDocument;
-        const win = doc.defaultView, get = id => doc.getElementById(id);
-        win.addEventListener('languagechange', () => { updated = true; }, { once:true });
-        let tries = 0;
-        Object.defineProperty(win.navigator, 'clipboard', { configurable:true, value: {
-            async writeText(text) {
-                if (text === expected) tries++;
-                throw Error('denied');
-            }
-        }});
-        const command = doc.execCommand?.bind(doc);
-        doc.execCommand = verb => verb === 'copy' ? false : command?.(verb);
-        get(input).value = value;
-        get(input).dispatchEvent(new win.Event('input', {bubbles:true}));
-        await wait(() => get(result).textContent === expected);
-        get(button).click();
-        matches = () => tries === 1 && get(input).value === value && get(result).textContent === expected &&
-            String(win.getSelection()) === expected && get(status).textContent.trim() &&
-            get(status).textContent.trim() === get(message).textContent.trim();
-        await wait(matches);
-        verify(!updated, 'initial');
-    } finally {
-        verify((await fetch('/resume/' + slot)).status === 204, 'navigation');
-    }
-    await wait(() => updated);
-    await new Promise(done => setTimeout(done, 60));
-    verify(frame.contentDocument === doc && matches(), 'selection');
 }
 
 // Exercise the published workspace while the browser is still parsing it.

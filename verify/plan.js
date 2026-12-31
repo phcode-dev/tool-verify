@@ -1,60 +1,29 @@
-export const slug = 'aspect-ratio-calculator';
-// Public entry points and the additional languages offered in the menu.
-export const pages = ['en', 'fr', 'de', 'pt-br', 'es'].map(lang => ({
-    module: '/assets/builder-tool-aspect-ratio-calculator-C-2cuoA5.js', lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + 'aspect-ratio-calculator.html'
+// One direction is served in each run.
+export const slug = 'csv-to-json';
+const app = '/assets/tool-csv-json-BekQjDRl.js';
+const editor = '/assets/json-code-editor-CT8081VE.js';
+export const toJson = slug === 'csv-to-json';
+export const pages = ['en','es','de','pt-br','fr'].map(lang => ({
+    lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + slug + '.html',
+    delays: [app, editor, app, app, app, '/strings/translated/pages/tools/' + slug + '/es.json']
 }));
-const translations = 'ar bg cs da de el en-gb es fa-ir fi fr gl hi hr hu id it ja ko lv ml nb nl pl pt-br pt-pt ro ru sk sr sv tr uk ur zh-cn zh-tw'.split(' ');
-
-const actions = [
-    'quick-start', 'turn-photo', 'fit-picture', 'all-buttons', 'pixel-ties', 'pixel-ceiling', 'digit-scripts',
-    'broken-original', 'broken-scale', 'camera-axes', 'keep-photo', 'upload-bounds', 'slow-picture',
-    'legacy-write', 'select-to-copy', 'focus-order', 'reflow', 'stay-local'
+export const cases = [
+    { id:'welcome-file' }, { id:'plain-input' }, { id:'edit-order' }, { id:'early-actions' }
 ];
-
-export const cases = [];
-for (const [a, b] of [[16, 9], [4, 5], [3, 2]]) {
-    for (const entry of ['fields', 'button', 'jpeg', 'webp', 'png']) {
-        for (const side of ['Width', 'Height']) {
-            for (const add of [0, 1]) {
-                cases.push({
-                    id: [entry, a + 'by' + b, side.toLowerCase(), add ? 'plus-one' : 'multiple'].join('-'),
-                    scale: { entry, a, b, side, add }
-                });
-            }
+for (const entry of ['paste','choose','drop']) {
+    for (const delimiter of ['comma','semicolon','tab']) {
+        for (const style of toJson ? ['flat','objects','numbers','deep'] : ['split','keep']) {
+            cases.push({ id:[entry,delimiter,style].join('-'), entry, delimiter, style });
         }
     }
 }
-for (const id of actions) cases.push({ id });
-for (const code of translations) cases.push({ id: 'interface-' + code, code });
 
-// Check the first interaction on a fresh document before any other case.
-cases.unshift({ id:'pending-picker' });
+for (const id of [
+    'reverse-choice','keep-language','clean-navigation','form-edges','import-errors',
+    'delayed-import','select-format','start-over','repair','copy-declined','help-and-files',
+    'data-boundary','distinct-columns','preserve-arrays','save-as','preview-boundary'
+]) cases.push({ id });
+const languages = 'ar bg cs da de el en-gb es fa-ir fi fr gl hi hr hu id it ja ko lv ml nb nl pl pt-br pt-pt ro ru sk sr sv tr uk ur zh-cn zh-tw';
+for (const code of languages.split(' ')) cases.push({ id:'locale-' + code, code });
 
 cases.push({ id: 'open-both-ways' });
-
-pages[0].delays = [pages[0].module];
-
-{
-    const slot = pages[0].delays.length;
-    pages[0].delays.push('/strings/translated/pages/tools/aspect-ratio-calculator/es.json');
-    cases.splice(1, 0, { id:'restore-rule', copy:{ slot, path:'/tools/es/aspect-ratio-calculator.html',
-        button:'ratioCopyCss', expected:'aspect-ratio: 4 / 3;', result:'ratioCss', status:'ratioStatus',
-        message:'ratioBlocked', input:'ratioWidth', value:'1440' } });
-}
-
-{
-    const slot = pages[0].delays.length;
-    pages[0].delays.push('/strings/translated/pages/tools/aspect-ratio-calculator/fr.json');
-    cases.splice(2, 0, { id:'restore-pixels', copy:{ slot, path:'/tools/fr/aspect-ratio-calculator.html',
-        button:'ratioCopySize', expected:'960 × 540 px', result:'ratioSize', status:'ratioStatus',
-        message:'ratioBlocked', input:'ratioNewWidth', value:'960' } });
-}
-
-// All sixty sizing edits share a document. Only independent visits that
-// open their own page may start another Safari session.
-for (const [i, item] of cases.entries()) {
-    if (item.id === actions[0] || item.id === actions[9] ||
-        (item.code && translations.indexOf(item.code) % 12 === 0)) {
-        cases[i] = { ...item, freshSafari: true };
-    }
-}
