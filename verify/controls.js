@@ -1,45 +1,24 @@
-export function expect(condition, code = 'controls') {
-    if (!condition) throw Error(code);
-}
-
-export const delay = ms => new Promise(done => setTimeout(done, ms));
-export async function wait(test, code = 'action-timeout') {
-    const until = performance.now() + 8000;
-    while (!test()) {
-        expect(performance.now() < until, code);
-        await delay(25);
-    }
-}
-
-export const visible = node => !!node?.getClientRects().length;
-export const same = (a, b, issue = 'sync') => expect(JSON.stringify(a) === JSON.stringify(b), issue);
-export const keys = ['Original', 'Revised'];
-export function pair(pattern) {
-    const original = 'north\ncenter\nsouth';
-    return ({
-        swap: [original, 'north\ncentre\nsouth'],
-        extra: [original, 'north\ncenter\neast\nsouth'],
-        less: [original, 'north\nsouth'],
-        space: [original, 'north\n center\nsouth'],
-        equal: [original, original],
-        eol: [original, original + '\n'],
-        accent: ['São Paulo\nकिताब', 'São Paulo\nकिताबें']
-    })[pattern];
-}
-
-export function watchCopies({ win, doc }, denied = false) {
-    const values = [];
-    Object.defineProperty(win.navigator, 'clipboard', { configurable: true, value: {
-        async writeText(data) {
-            if (denied) throw new win.DOMException('Denied', 'NotAllowedError');
-            values.push(data);
+export function requireThat(ok,code='controls'){if(!ok)throw Error(code);}
+export const delay=n=>new Promise(ok=>setTimeout(ok,n));
+export function clip(win,denied=false){
+    const captured=[];
+    Object.defineProperty(win.navigator,'clipboard',{configurable:true,value:{
+        writeText:async s=>{
+            if(denied)throw new win.DOMException('Denied','NotAllowedError');
+            captured.push(s);
         }
-    } });
-    if (denied) doc.execCommand = action => {
-        expect(action === 'copy' && doc.activeElement.hasAttribute('data-clarity-mask'), 'copy');
-        const field = doc.activeElement;
-        values.push(field.value.slice(field.selectionStart, field.selectionEnd));
-        return true;
-    };
-    return values;
+    }});
+    return captured;
+}
+export function pair(name,indent){
+    const unit=indent==='tab'?'\t':' '.repeat(Number(indent));
+    const single='.rail {\n'+unit+'display: flex;\n}\n';
+    const block=(kind,query)=>'@'+kind+' '+query+' {\n'+unit+single.slice(0,-1).replaceAll('\n','\n'+unit)+'\n}\n';
+    return {
+        rule:['.rail{display:flex}',single],
+        screen:['@media (width > 20em){.rail{display:flex}}',block('media','(width > 20em)')],
+        custom:['.tag::after{content:"a;b"}','.tag::after {\n'+unit+'content: "a;b";\n}\n'],
+        path:['.head>.item:hover{color:red}', '.head > .item:hover {\n'+unit+'color: red;\n}\n'],
+        feature:['@supports (display:grid){.rail{display:flex}}',block('supports','(display: grid)')]
+    }[name];
 }

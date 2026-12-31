@@ -1,12 +1,17 @@
 import { cases } from './plan.js';
 import { run } from './journeys.js';
-const frame=document.querySelector('iframe');
+let frame=document.querySelector('iframe');
 const results = [];
-const [start, end] = (document.querySelector('meta[name=range]')?.content ?? ('0,' + cases.length)).split(',').map(Number);
-for (const item of cases.slice(start, end)) {
+for (const item of cases) {
     let timer, status = 'pass';
     try {
-        if(item.id === "open-both-ways") await pendingDrop("/tools/text-compare.html");
+        if (['optional-no','optional-wait','plain','early','chosen','controls','guide','demo',
+            'manual','local','discard','fail','timeout','newest','input-2-rule-download','file-2-rule-download'].includes(item.id)) {
+            const next=document.createElement('iframe');
+            frame.replaceWith(next);
+            frame=next;
+        }
+        if(item.id === "open-both-ways") await pendingDrop("/tools/css-formatter.html");
         await Promise.race([item.id === 'open-both-ways' ? compareFiles(document.querySelector('iframe')) : run(frame,item), new Promise((_, reject) => {
             timer = setTimeout(() => reject(Error('timeout')), 30000);
         })]);
@@ -18,8 +23,8 @@ for (const item of cases.slice(start, end)) {
     results.push({ id: item.id, status });
     // A failed case can leave a resource held. Report that failure before later checks wait on it.
     if (status !== 'pass') break;
-    if (results.length === 1 || (start + results.length) % 8 === 0 || start + results.length === end) {
-        await fetch('/progress/' + (start + results.length));
+    if (results.length === 1 || results.length % 8 === 0 || results.length === cases.length) {
+        await fetch('/progress/' + results.length);
     }
 }
 await fetch('/done', { method: 'POST', body: JSON.stringify(results) });
@@ -35,20 +40,20 @@ async function compareFiles(frame) {
         }
     };
     const outputs=[];
-    for (const side of ['Original','Revised']) for (const viaDrop of [false,true]) {
+    for (const viaDrop of [false,true]) {
         frame.width=1024;
         frame.height=770;
         const previous=frame.contentDocument;
-        frame.src='/tools/text-compare.html';
+        frame.src='/tools/css-formatter.html';
         await wait(()=>{
             const doc=frame.contentDocument;
-            return doc && doc!==previous && doc.readyState==='complete' && doc.getElementById('tc'+side+'File');
+            return doc && doc!==previous && doc.readyState==='complete' && doc.getElementById('jfFile');
         },'navigation');
         const doc=frame.contentDocument, win=doc.defaultView, by=id=>doc.getElementById(id);
-        const field=by('tc'+side+'File'), area=()=>by('tcPane'+side);
+        const field=by('jfFile'), area=field.closest('.tool-panel');
         const shown=el=>!!el?.getClientRects().length;
-        await wait(()=>!field.disabled&&!by('tcExample').disabled&&shown(area()),'initial');
-        const surface=()=>area()?.querySelector('.cm-content[contenteditable="true"]');
+        await wait(()=>!field.disabled&&!by('jfExample').disabled&&shown(area),'initial');
+        const surface=()=>area.querySelector('.cm-content[contenteditable="true"]');
         await wait(()=>shown(surface()),'initial');
         const send=(files,kind,target=surface())=>{
             if(kind!=='pick')requireResult(shown(target),'controls');
@@ -65,16 +70,21 @@ async function compareFiles(frame) {
             }
             transfer.items.clear();
         };
-        const value=()=>by('tc'+side).value;
-        const other=()=>by('tc'+(side==='Original'?'Revised':'Original')).value;
-        const fresh=text=>new win.File([text], 'notes.txt',{type:'text/plain'});
-        const sample=fresh('Octopus'), next=fresh('Pearl'), bad=fresh(new Uint8Array([255,255,255]));
-        const ready=()=>value()==='Octopus'&&!other();
-        const retained=ready;
-        const rejected=()=>shown(by('tc'+side+'Error'))&&!!by('tc'+side+'Error').textContent.trim();
-        const replaced=()=>value()==='Pearl'&&!other();
-        const check=()=>value();
-        const checkNext=check;
+        const initial=".Harbor{width:21px}", replacement=".Beacon{width:21px}";
+        const sample=new win.File([initial],'port.css',{type:'text/css'});
+        const next=new win.File([replacement],'town.css',{type:'text/css'});
+        const bad=new win.File([new Uint8Array([255,255,255])],'invalid.css',{type:'text/css'});
+        const ready=()=>by('jfSource').value===initial&&!by('jfDownload').disabled;
+        const rejected=()=>shown(by('jfFileError'))&&!!by('jfFileError').textContent.trim();
+        const retained=()=>by('jfSource').value===initial;
+        const replaced=()=>by('jfSource').value===replacement&&!by('jfDownload').disabled;
+        const readResult=expected=>{
+            const value=by("jfResult").value.trim();
+            requireResult(value===expected,'preview');
+            return value;
+        };
+        const check=()=>readResult(".Harbor {\n  width: 21px;\n}");
+        const checkNext=()=>readResult(".Beacon {\n  width: 21px;\n}");
         send([sample],viaDrop?'drop':'pick');
         await wait(ready,'preview');
         const expected=await check();
@@ -90,17 +100,9 @@ async function compareFiles(frame) {
         await wait(replaced,'preview');
         await pause(70);
         requireResult(replaced(),'selection');
-        const otherField=by('tc'+(side==='Original'?'Revised':'Original')+'File');
-        const separate=new win.DataTransfer();
-        separate.items.add(fresh('Beacon'));
-        otherField.files=separate.files;
-        otherField.dispatchEvent(new win.Event('change',{bubbles:true}));
-        await wait(()=>other()==='Beacon','initial');
-        send([sample],'drop');
-        await wait(()=>value()==='Octopus'&&other()==='Beacon','selection');
-        outputs.push([expected,await checkNext(),other()]);
+        outputs.push([expected,await checkNext()]);
     }
-    requireResult(outputs.length===4 && outputs.every(record=>JSON.stringify(record)===JSON.stringify(['Octopus','Octopus','Beacon'])),'events');
+    requireResult(JSON.stringify(outputs[0])===JSON.stringify(outputs[1]),'events');
 }
 
 // Exercise the published workspace while the browser is still parsing it.
