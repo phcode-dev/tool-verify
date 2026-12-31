@@ -1,70 +1,128 @@
-import { controls, expect, until } from './controls.js';
 import { waitForHold } from './navigation.js';
+import { pages } from './plan.js';
+import { controls, expect, publicSample, until } from './controls.js';
+import { translated } from './locales.js';
+
+async function hold(slot, action) {
+    // The case already has a 30 second deadline. Confirm that the request
+    // reached the server before checking the controls behind the hold.
+    await waitForHold(slot, 25000);
+    try {
+        await action();
+    } finally {
+        expect((await fetch('/resume/' + slot)).status === 204, 'navigation');
+    }
+}
 
 function blocked(ui) {
-    const buttons = [ui.get('resetValues'), ui.copyButton, ...ui.rows];
-    expect(ui.rows.length === 8 && buttons.every(button => button.matches(':disabled')), 'controls');
+    expect(ui.sample.disabled && ui.copy.disabled && ui.download.disabled && !ui.input.disabled &&
+        !ui.option.disabled && !ui.file.disabled, 'controls');
 }
 
-async function visitPage(frame, page, { slot, edits, actions, repair, css }) {
+async function initialLinks(ui) {
+    await until(() => !ui.sample.disabled, 'initial');
+    ui.empty();
+    const link = ui.doc.querySelector('a.language-option[hreflang="es"]');
+    expect(link && link.pathname === pages[1].path, 'navigation');
+    ui.edit('Tide\ntide\nTide');
+    ui.toggle();
+    ui.result('Tide\ntide\nTide', 'Tide', 1, 2, true);
+    link.click();
+}
+
+async function lateCounts(ui) {
+    await until(() => !ui.sample.disabled, 'initial');
+    await ui.doc.fonts.ready;
+    const pattern = 'Lignes conservées : {0} · Lignes supprimées : {1}';
+    expect(ui.get('linesCountPattern').textContent === pattern, 'translation');
+    ui.words = { RDL_COUNTS: pattern };
+    ui.empty();
+    await ui.read('NotText.txt', new Uint8Array([0xc3, 0x28]), '',
+        'Impossible de lire ce fichier en tant que texte brut UTF-8. Essayez un autre fichier ou collez votre liste.');
+    ui.edit('');
+    ui.empty();
+    const top = ui.input.getBoundingClientRect().top + ui.win.scrollY;
+    function stationary() {
+        expect(Math.abs(ui.input.getBoundingClientRect().top + ui.win.scrollY - top) <= 1, 'alignment');
+    }
+    ui.sample.click();
+    ui.result(publicSample.original, publicSample.exact, 5, 2);
+    stationary();
+    const many = 'écho\n'.repeat(1001);
+    ui.edit(many);
+    ui.result(many, 'écho\n', 1, 1000);
+    stationary();
+    ui.clear.click();
+    ui.empty();
+    stationary();
+}
+
+export async function entry(frame, { start, slot, menu }) {
     localStorage.removeItem('phcode-language');
-    frame.width = 390;
     const previous = frame.contentDocument;
+    const page = start === 'counts' ? pages[4] : pages[0];
+    frame.width = start === 'counts' ? 320 : 390;
+    frame.height = 844;
+    const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
     frame.src = page.path;
-    // Wait for the server to confirm the requested module is paused.
-    // Keep each failure tied to the stage that failed, without logging input.
-    await waitForHold(slot, 9000);
     let ui;
-    try {
+    const source = 'Port\nport\nPort\nJetty';
+    const filename = 'North pier.TXT';
+    await hold(slot, async () => {
         await until(() => frame.contentDocument !== previous &&
-            frame.contentDocument?.readyState === 'interactive', 'load-timeout');
+            frame.contentDocument?.readyState !== 'loading' && frame.contentDocument?.getElementById('linesInput'), 'initial');
         ui = controls(frame);
         expect(ui.win.location.pathname === page.path, 'navigation');
-        if (actions) blocked(ui);
-        for (const [unit, text] of edits) ui.edit(unit, text);
-        if (actions) blocked(ui);
-    } finally {
-        const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
-        expect((await fetch('/resume/' + slot)).status === 204, 'navigation');
-        await loaded;
-    }
+        if (start === 'counts') return lateCounts(ui);
+        expect(ui.doc.readyState === 'interactive', 'initial');
+        ui.masks();
+        blocked(ui);
+        if (start === 'picker') {
+            ui.file.focus({ preventScroll: true });
+            expect(ui.doc.activeElement === ui.file, 'controls');
+            ui.pick(filename, source);
+            expect(ui.file.files.length === 1 && !ui.input.value, 'initial');
+        } else if (start === 'typing') {
+            ui.pick('Previous.txt', 'Old');
+            ui.edit(source);
+            expect(!ui.file.files.length, 'recovery');
+            ui.toggle();
+            expect(ui.input.value === source && ui.option.checked && !ui.output.value, 'initial');
+        } else expect(start === 'links', 'initial');
+        blocked(ui);
+    });
+    if (start === 'links') await hold(menu, () => initialLinks(ui));
+    await loaded;
     expect(frame.contentDocument === ui.doc, 'navigation');
-    const hasLanguage = () => ui.doc.querySelector('button.language-option[data-lang="en"]');
-    try {
-        await until(() => hasLanguage() && !ui.get('resetValues').disabled, 'action-timeout');
-    } catch (error) {
-        if (error.message === 'action-timeout' && !hasLanguage()) throw Error('language-menu');
-        throw error;
+    const code = start === 'links' ? 'es' : page.lang;
+    await translated(ui, code);
+    if (start === 'links') {
+        ui.result('Tide\ntide\nTide', 'Tide', 1, 2, true);
+        return ui.both('Tide');
     }
-
-    const [source, value] = edits.findLast(([unit]) => unit !== 'root') || ['px', '24'];
-    const root = edits.find(([unit]) => unit === 'root')?.[1] ?? '16';
-    expect(ui.field(source).value === value && ui.field('root').value === root, 'sync');
-    if (repair) {
-        const bad = repair[0];
-        const error = ui.get(bad === 'root' ? 'rootError' : 'sizeError');
-        ui.invalid(bad, source === 'rem' ? 'px' : 'rem', error.textContent);
-        ui.edit(...repair);
+    if (start === 'counts') {
+        ui.empty();
+        ui.edit('fraise\nfraise');
+        ui.result('fraise\nfraise', 'fraise', 1, 1);
+        return ui.both('fraise');
     }
-    expect(!ui.status(), 'recovery');
-    await ui.copy(css);
-    if (actions) {
-        for (const row of ui.rows) {
-            row.click();
-            ui.check(Number(row.dataset.px) / Number(root) + 'rem');
-            expect(ui.field('px').value === row.dataset.px && row.getAttribute('aria-pressed') === 'true', 'controls');
-        }
-        ui.reset();
-        await ui.copy('1.5rem');
+    if (start === 'picker') {
+        await until(() => ui.input.value === source && !ui.file.files.length, 'initial');
+        ui.result(source, 'Port\nport\nJetty', 3, 1);
+        await ui.both('Port\nport\nJetty', 'North pier_cleaned.txt');
+        ui.pick();
+        ui.result(source, 'Port\nport\nJetty', 3, 1);
+        ui.edit('later');
+        await ui.read(filename, source, source);
+        ui.result(source, 'Port\nport\nJetty', 3, 1);
+        await ui.saved('Port\nport\nJetty', 'North pier_cleaned.txt');
+    } else {
+        ui.result(source, 'Port\nJetty', 2, 2, true);
+        await ui.both('Port\nJetty');
     }
-}
-
-export async function entry(frame, page, visits) {
-    // Visit every slot even after a failure so later navigations are independent.
-    let failure;
-    for (const visit of visits) {
-        try { await visitPage(frame, page, visit); }
-        catch (error) { failure ??= error; }
-    }
-    if (failure) throw failure;
+    ui.clear.click();
+    ui.empty(start === 'typing');
+    ui.sample.click();
+    if (start === 'typing') ui.toggle();
+    ui.result(publicSample.original, publicSample.exact, 5, 2);
 }
