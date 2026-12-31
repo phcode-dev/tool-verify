@@ -1,44 +1,386 @@
-export const slug = 'html-validator';
-export const checking = slug === 'html-validator';
-const startup = ['file','edit','file-edit','file-erase','edit-file'];
-const delays = startup.map(() => '/assets/builder-tool-html-validator-Bz3mTIrQ.js');
-if (checking) delays.push({ missing: '/assets/html-validator-editor-B2D1rSHQ.js' }, { missing: '/assets/html-validator-worker-1mkVe3f2.js' },
-    '/strings/translated/pages/tools/html-validator/es.json');
-export const pages = ['en','de','es','fr','pt-br'].map(lang => ({
-    lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + slug + '.html',
-    workers: ['/assets/html-validator-worker-1mkVe3f2.js'], delays
-}));
-export const cases = startup.map((order,index) => ({ id:'before-'+order, order, index }));
-if (checking) {
-    cases.splice(1,0,{id:'retry-check'},{id:'text-only'});
-    cases.push({id:'early-notice'});
-}
-for (const wrap of ['page','piece']) {
-    for (const method of ['open','paste']) {
-        for (const kind of checking ? ['good','clash','nest','parent','repeated'] : ['live','step']) {
-            cases.push({ id:[wrap,method,kind].join('-'), wrap, method, kind });
-        }
+export const slug = "image-color-picker";
+export const pages = [
+    {
+        "lang": "en",
+        "path": "/tools/image-color-picker.html",
+        "workerImports": {
+            "/assets/image-color-worker-DJSOB6vF.js": [
+                "/assets/__vite-browser-external-B9Vix4NB.js"
+            ]
+        },
+        "workers": [
+            "/assets/image-color-worker-DJSOB6vF.js",
+            "/assets/__vite-browser-external-B9Vix4NB.js"
+        ],
+        "delays": [
+            "/assets/tool-image-color-picker-Bgr6WPFp.js",
+            "/assets/tool-image-color-picker-Bgr6WPFp.js",
+            "/assets/tool-image-color-picker-Bgr6WPFp.js",
+            "/assets/tool-image-color-picker-Bgr6WPFp.js",
+            "/assets/tool-image-color-picker-Bgr6WPFp.js"
+        ]
+    },
+    {
+        "lang": "de",
+        "path": "/tools/de/image-color-picker.html",
+        "workers": [
+            "/assets/image-color-worker-DJSOB6vF.js",
+            "/assets/__vite-browser-external-B9Vix4NB.js"
+        ]
+    },
+    {
+        "lang": "fr",
+        "path": "/tools/fr/image-color-picker.html",
+        "workers": [
+            "/assets/image-color-worker-DJSOB6vF.js",
+            "/assets/__vite-browser-external-B9Vix4NB.js"
+        ]
+    },
+    {
+        "lang": "es",
+        "path": "/tools/es/image-color-picker.html",
+        "workers": [
+            "/assets/image-color-worker-DJSOB6vF.js",
+            "/assets/__vite-browser-external-B9Vix4NB.js"
+        ]
+    },
+    {
+        "lang": "pt-br",
+        "path": "/tools/pt-br/image-color-picker.html",
+        "workers": [
+            "/assets/image-color-worker-DJSOB6vF.js",
+            "/assets/__vite-browser-external-B9Vix4NB.js"
+        ]
     }
-}
-const other = checking ? ['replace','twice','translate','seek','encoding','no-execution','size','to-preview',
-    'export','copy-denied','blank','focus','addresses','boundaries','limit-list'] :
-    ['translate','untouched','late-file','undo','wide-line','encoding','viewport','scripts','anchors'];
-for (const id of other) cases.push({ id });
-if (checking) {
-    for (const target of pages.slice(1)) cases.push({ id: 'to-preview-'+target.lang, target });
-}
-const languages = 'ar bg cs da de el en-gb es fa-ir fi fr gl hi hr hu id it ja ko lv ml nb nl pl pt-br pt-pt ro ru sk sr sv tr uk ur zh-cn zh-tw';
-for (const locale of languages.split(' ')) cases.push({ id:'lang-'+locale, locale });
+];
+export const cases = [
+    {
+        "id": "guide"
+    },
+    {
+        "id": "loading"
+    },
+    {
+        "id": "absent"
+    },
+    {
+        "id": "clipboard"
+    },
+    {
+        "id": "denied"
+    },
+    {
+        "id": "initial"
+    },
+    {
+        "id": "keep"
+    },
+    {
+        "id": "rtl"
+    },
+    {
+        "id": "outside"
+    },
+    {
+        "id": "typing"
+    },
+    {
+        "id": "paint"
+    },
+    {
+        "id": "syntax"
+    },
+    {
+        "id": "invalid"
+    },
+    {
+        "id": "replace"
+    },
+    {
+        "id": "choices"
+    },
+    {
+        "id": "fresh"
+    },
+    {
+        "id": "late"
+    },
+    {
+        "id": "error"
+    },
+    {
+        "id": "decode"
+    },
+    {
+        "id": "complete"
+    },
+    {
+        "id": "settled"
+    },
+    {
+        "id": "restart"
+    },
+    {
+        "id": "missing"
+    },
+    {
+        "id": "rotate"
+    },
+    {
+        "id": "languages"
+    },
+    {
+        "id": "partial"
+    },
+    {
+        "id": "clear"
+    },
+    {
+        "id": "manual"
+    },
+    {
+        "id": "local"
+    },
+    {
+        "id": "dominant-4-css",
+        "size": "4",
+        "mode": "dominant",
+        "format": "css"
+    },
+    {
+        "id": "dominant-4-json",
+        "size": "4",
+        "mode": "dominant",
+        "format": "json"
+    },
+    {
+        "id": "vibrant-4-css",
+        "size": "4",
+        "mode": "vibrant",
+        "format": "css"
+    },
+    {
+        "id": "vibrant-4-json",
+        "size": "4",
+        "mode": "vibrant",
+        "format": "json"
+    },
+    {
+        "id": "muted-4-css",
+        "size": "4",
+        "mode": "muted",
+        "format": "css"
+    },
+    {
+        "id": "muted-4-json",
+        "size": "4",
+        "mode": "muted",
+        "format": "json"
+    },
+    {
+        "id": "light-4-css",
+        "size": "4",
+        "mode": "light",
+        "format": "css"
+    },
+    {
+        "id": "light-4-json",
+        "size": "4",
+        "mode": "light",
+        "format": "json"
+    },
+    {
+        "id": "dark-4-css",
+        "size": "4",
+        "mode": "dark",
+        "format": "css"
+    },
+    {
+        "id": "dark-4-json",
+        "size": "4",
+        "mode": "dark",
+        "format": "json"
+    },
+    {
+        "id": "dominant-6-css",
+        "size": "6",
+        "mode": "dominant",
+        "format": "css"
+    },
+    {
+        "id": "dominant-6-json",
+        "size": "6",
+        "mode": "dominant",
+        "format": "json"
+    },
+    {
+        "id": "vibrant-6-css",
+        "size": "6",
+        "mode": "vibrant",
+        "format": "css"
+    },
+    {
+        "id": "vibrant-6-json",
+        "size": "6",
+        "mode": "vibrant",
+        "format": "json"
+    },
+    {
+        "id": "muted-6-css",
+        "size": "6",
+        "mode": "muted",
+        "format": "css"
+    },
+    {
+        "id": "muted-6-json",
+        "size": "6",
+        "mode": "muted",
+        "format": "json"
+    },
+    {
+        "id": "light-6-css",
+        "size": "6",
+        "mode": "light",
+        "format": "css"
+    },
+    {
+        "id": "light-6-json",
+        "size": "6",
+        "mode": "light",
+        "format": "json"
+    },
+    {
+        "id": "dark-6-css",
+        "size": "6",
+        "mode": "dark",
+        "format": "css"
+    },
+    {
+        "id": "dark-6-json",
+        "size": "6",
+        "mode": "dark",
+        "format": "json"
+    },
+    {
+        "id": "dominant-8-css",
+        "size": "8",
+        "mode": "dominant",
+        "format": "css"
+    },
+    {
+        "id": "dominant-8-json",
+        "size": "8",
+        "mode": "dominant",
+        "format": "json"
+    },
+    {
+        "id": "vibrant-8-css",
+        "size": "8",
+        "mode": "vibrant",
+        "format": "css"
+    },
+    {
+        "id": "vibrant-8-json",
+        "size": "8",
+        "mode": "vibrant",
+        "format": "json"
+    },
+    {
+        "id": "muted-8-css",
+        "size": "8",
+        "mode": "muted",
+        "format": "css"
+    },
+    {
+        "id": "muted-8-json",
+        "size": "8",
+        "mode": "muted",
+        "format": "json"
+    },
+    {
+        "id": "light-8-css",
+        "size": "8",
+        "mode": "light",
+        "format": "css"
+    },
+    {
+        "id": "light-8-json",
+        "size": "8",
+        "mode": "light",
+        "format": "json"
+    },
+    {
+        "id": "dark-8-css",
+        "size": "8",
+        "mode": "dark",
+        "format": "css"
+    },
+    {
+        "id": "dark-8-json",
+        "size": "8",
+        "mode": "dark",
+        "format": "json"
+    },
+    {
+        "id": "dominant-12-css",
+        "size": "12",
+        "mode": "dominant",
+        "format": "css"
+    },
+    {
+        "id": "dominant-12-json",
+        "size": "12",
+        "mode": "dominant",
+        "format": "json"
+    },
+    {
+        "id": "vibrant-12-css",
+        "size": "12",
+        "mode": "vibrant",
+        "format": "css"
+    },
+    {
+        "id": "vibrant-12-json",
+        "size": "12",
+        "mode": "vibrant",
+        "format": "json"
+    },
+    {
+        "id": "muted-12-css",
+        "size": "12",
+        "mode": "muted",
+        "format": "css"
+    },
+    {
+        "id": "muted-12-json",
+        "size": "12",
+        "mode": "muted",
+        "format": "json"
+    },
+    {
+        "id": "light-12-css",
+        "size": "12",
+        "mode": "light",
+        "format": "css"
+    },
+    {
+        "id": "light-12-json",
+        "size": "12",
+        "mode": "light",
+        "format": "json"
+    },
+    {
+        "id": "dark-12-css",
+        "size": "12",
+        "mode": "dark",
+        "format": "css"
+    },
+    {
+        "id": "dark-12-json",
+        "size": "12",
+        "mode": "dark",
+        "format": "json"
+    }
+];
 
 cases.push({ id: 'open-both-ways' });
-
-for (const page of pages.slice()) {
-    pages.push({path:page.path.replace('html-validator.html','html-viewer.html'),destination:true});
-}
-
-// Restart Safari only before a visit that opens its own document.
-// Preserve startup recovery and the continuous language-switch sequence.
-const boundaries = ['page-open-good', 'piece-open-good', 'replace', 'export', 'to-preview-de', 'open-both-ways'];
-for (const item of cases) {
-    if (boundaries.includes(item.id)) item.freshSafari = true;
-}

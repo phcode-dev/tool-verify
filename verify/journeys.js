@@ -1,233 +1,343 @@
-import { requireThat as ok, until } from './controls.js';
-import { visit, state, waitSlot, release, rendered } from './entry.js';
-import { change } from './locales.js';
-import { pages } from './plan.js';
+import {pages,slug} from './plan.js';
+import {requireThat as check,chart,delay,clip,pause} from './controls.js';
+import {start,until,equal,release,held,visible,layout} from './entry.js';
 
-const green = '<p>Found a fern</p>';
-const clash = '<p id="oak">One</p>\n<p id="oak">Two</p>';
-const editor = ui => ui.doc.querySelector('.cm-content');
-const quantity = ui => ui.get('hvList').querySelectorAll('li').length;
-async function focusIssue(ui, last = false) {
-    const rows = ui.get('hvList').querySelectorAll('button');
-    rows[last ? rows.length-1 : 0].click();
-    await until(() => ui.doc.activeElement === editor(ui) && ui.doc.querySelector('.cm-selectionBackground'), 'selection');
+const sample='/assets/images/tools/image-color-picker-sample.svg';
+function picker(a){
+    const {get,win,output,click,set,select,ready}=a;
+    const buttons=()=>[...get('PaletteList').querySelectorAll('button[aria-pressed]')];
+    const colors=()=>buttons().map(el=>el.dataset.color);
+    const available=()=>get('Panel').getAttribute('aria-busy')==='false' &&
+        !get('DownloadBtn').disabled && colors().length>0;
+    const done=async total=>until(()=>available() && (!total||colors().length===total),'preview');
+    function change(key,value){
+        const control=get(key);
+        check(!control.disabled && visible(control));
+        control.value=value;
+        equal(control.value,String(value),'controls');
+        control.dispatchEvent(new win.Event('change',{bubbles:true}));
+    }
+    async function source(tone='blocks',via){
+        const blob=await chart(tone);
+        select([['tiles.png',blob]],via);
+        await ready();
+        if(tone!=='empty'){
+            await done();
+            equal(get('HexOutput').value,tone==='second'?'#0D3824':'#874C32','preview');
+        }
+    }
+    function at(x,y){
+        set('XInput',x);
+        set('YInput',y);
+        click('SampleCoordinateBtn');
+    }
+    function choice(){
+        return [get('XInput').value,get('YInput').value,get('HexOutput').value,
+            get('Dimensions').textContent.replace(/[^0-9]/g,'')];
+    }
+    const record=()=>[...choice(),...['PaletteSize','PaletteMode','ExportFormat','ExportOutput'].map(k=>get(k).value),
+        ...['DownloadBtn','SampleCoordinateBtn','PaletteSize','ExportFormat'].map(k=>get(k).disabled)];
+    async function file(){
+        const fmt=get('ExportFormat').value;
+        const rows=colors();
+        check(rows.length>0 && rows.every(color=>/^#[\dA-F]{6}([\dA-F]{2})?$/.test(color)),'preview');
+        const value=get('ExportOutput').value;
+        if(fmt==='css'){
+            const css=rows.map((v,i)=>'  --palette-image-'+(i+1)+': '+v+';').join('\n');
+            equal(value,':root {\n'+css+'\n}');
+        }else{
+            const group={$type:'color'};
+            rows.forEach((hex,i)=>group['color-'+(i+1)]={$value:hex});
+            equal(JSON.parse(value),{'image-palette':group});
+        }
+        const download=await output('DownloadBtn');
+        equal(download.name,'image-palette.'+fmt);
+        equal(new TextDecoder().decode(download.bytes),value+'\n');
+    }
+    return {...a,done,change,buttons,colors,available,source,at,choice,record,file};
 }
-async function examples(ui, item) {
-    const options = {
-        good:[green], clash:[clash,'no-dup-id'],
-        nest:['<article><em>Trail','close-order'],
-        parent:['<ol><aside>Sign</aside></ol>','element-permitted-content'],
-        repeated:['<p id="tree" id="park">Walk</p>','no-dup-attr']
+function interceptSample(win,task){
+    const original=win.fetch.bind(win);
+    win.fetch=(resource,options)=>new URL(resource.url||resource,win.location.href).pathname===sample?
+        task():original(resource,options);
+}
+async function initial(frame,id){
+    const slot=['guide','loading','absent'].indexOf(id);
+    const a=await start(frame,{early:async app=>{
+        await held(slot);
+        const {get,doc,win}=app;
+        if(id==='guide'){
+            const item=doc.querySelectorAll('.tool-guide-item')[1];
+            const before=item.open;
+            item.querySelector('summary').click();
+            check(item.open!==before,'controls');
+        }else if(id==='absent'){
+            interceptSample(win,async()=>new win.Response('',{status:404}));
+        }else{
+            for(const key of ['ChooseBtn','PasteBtn','RestoreSampleBtn','DownloadBtn']){
+                check(get(key).disabled,'initial');
+            }
+        }
+        await release(slot);
+    }});
+    const p=picker(a);
+    if(id==='absent'){
+        check(visible(p.get('Error')) && p.get('DownloadBtn').disabled && !p.get('ChooseBtn').disabled,'recovery');
+        await p.source();
+        await p.file();
+    }else{
+        await p.done(6);
+        check(!p.get('PaletteMode').disabled && !p.get('XInput').disabled,'controls');
+        if(id==='guide')check(p.doc.querySelectorAll('.tool-guide-item')[1].open,'reset');
+    }
+}
+// Hold the first real result until a newer extraction starts. Fire the queued
+// callback on either side of the second reply, even after a termination request.
+async function lateWorker(a,id){
+    const {win,source,change,done,colors,record,file}=a;
+    await source();
+    const Worker=win.Worker;
+    const jobs=[];
+    win.Worker=class extends win.EventTarget{
+        constructor(...args){
+            super();
+            this.real=new Worker(...args);
+            this.real.addEventListener('message',e=>{this.saved=e.data;});
+            jobs.push(this);
+        }
+        postMessage(message,...rest){
+            this.count=message.count;
+            this.real.postMessage(message,...rest);
+        }
+        terminate(){
+            this.stopped=true;
+            this.real.terminate();
+        }
+        emit(type){
+            if(type==='message')this.dispatchEvent(new win.MessageEvent('message',{data:this.saved}));
+            else this.dispatchEvent(new win.Event(type));
+        }
     };
-    const [body,rule] = options[item.kind];
-    const src = item.wrap === 'piece' ? body :
-        '<!doctype html><html lang="en"><head><title>Trail</title></head><body>\n'+body+'\n</body></html>';
-    if (item.method === 'open') ui.load(src);
-    else ui.paste(src);
-    await state(ui,rule ? 'Findings' : 'Clean');
-    ok(ui.input.value === src && ui.name.textContent === (item.method === 'open' ? 'blue.html' : 'index.html'));
-    const issues = [...ui.get('hvList').querySelectorAll('code')].map(el => el.textContent);
-    ok(rule ? issues.includes(rule) : !issues.length, 'preview');
-    if (rule === 'no-dup-id') {
-        ok(ui.get('hvList').querySelector('strong').textContent === 'Line '+(item.wrap === 'piece' ? 2 : 3)+', column 8','selection');
+    try{
+        change('PaletteSize','4');
+        await until(()=>jobs[0]?.saved,'events');
+        change('PaletteSize','8');
+        await until(()=>jobs[1]?.saved,'events');
+        equal(jobs.map(j=>j.count),[4,8],'events');
+        check(jobs[0].stopped && !jobs[1].stopped,'events');
+        const previous=()=>jobs[0].emit(({error:'error',decode:'messageerror',settled:'error'})[id]||'message');
+        const after=id==='complete'||id==='settled';
+        if(!after){
+            previous();
+            await layout();
+            check(!jobs[1].stopped && a.get('DownloadBtn').disabled,'events');
+        }
+        jobs[1].emit('message');
+        await done(8);
+        const final=record();
+        if(after){
+            previous();
+            await layout();
+        }
+        equal(record(),final,'recovery');
+        check(colors().length===8 && jobs[1].stopped,'events');
+        await file();
+    }finally{
+        for(const job of jobs)job.terminate();
+        win.Worker=Worker;
     }
 }
-async function refuse(ui) {
-    Object.defineProperty(ui.win.navigator,'clipboard',{ value:undefined, configurable:true });
-    ui.doc.execCommand = () => false;
-    ui.click('hvCopy');
-    const alert = () => ui.get('hvPanel').querySelector('.tool-error.visible');
-    await until(alert,'copy');
-    return alert().textContent;
-}
-async function notices(frame) {
-    const spanish = pages.find(page => page.lang === 'es');
-    await visit(frame, spanish, async ui => {
-        await waitSlot(7);
-        try {
-            const strings = Object.fromEntries([...ui.doc.querySelectorAll('[hidden][data-i18n]')].map(el =>
-                [el.dataset.i18n,el.textContent]));
-            ok(strings.TOOLS_COPIED && strings.TOOLS_COPIED !== 'Copied!' && strings.JSON_TREE_COPY_ERROR &&
-                strings.JSON_TREE_DOWNLOAD_ERROR, 'translation');
-            ui.load(green);
-            await state(ui,'Clean');
-            let result;
-            Object.defineProperty(ui.win.navigator,'clipboard',{configurable:true,
-                value:{writeText: async value => { result = value; }}});
-            ui.click('hvCopy');
-            await until(() => ui.doc.querySelector('.tool-sr-live').textContent === strings.TOOLS_COPIED,'copy');
-            ok(result === green);
-            ok(await refuse(ui) === strings.JSON_TREE_COPY_ERROR, 'copy');
-            ui.click('hvClear');
-            ui.load(green);
-            await state(ui,'Clean');
-            ui.win.URL.createObjectURL = () => { throw Error('unavailable'); };
-            ui.click('hvDownload');
-            ok(ui.doc.querySelector('.tool-error.visible').textContent === strings.JSON_TREE_DOWNLOAD_ERROR);
-            ui.click('hvClear');
-            ok(!ui.doc.querySelector('.tool-error.visible'));
-        } finally { await release(7); }
-    });
-}
-
-export async function task(ui, item) {
-    const id = item.target ? 'to-preview' : item.id;
-    const { frame, doc, input, get, load, name, paste, click } = ui;
-    if (item.kind) return examples(ui,item);
-    if (id === 'early-notice') return notices(frame);
-    if (id === 'retry-check') {
-        ok(get('hvPanel').dataset.state === 'Failed' && get('hvDownload').disabled && !quantity(ui));
-        const previous = input.value;
-        click('hvRetry');
-        await state(ui,'Findings');
-        return ok(input.value === previous && quantity(ui) === 1, 'recovery');
+export async function run(frame,item){
+    const {id}=item;
+    if(['guide','loading','absent'].includes(id))return initial(frame,id);
+    const slot=['clipboard','denied'].indexOf(id);
+    const options=slot<0?{}:{early:async({win})=>{
+        await held(3+slot);
+        clip(win);
+        await release(3+slot);
+    }};
+    const a=picker(await start(frame,options));
+    const {get,doc,win,click,select,set,ready,done,source,change,buttons,colors,record,choice,file,at,language}=a;
+    await done(6);
+    const copied=clip(win);
+    if(item.mode){
+        await source();
+        at(5,5);
+        const point=choice();
+        change('PaletteSize',item.size);
+        await done(+item.size);
+        change('PaletteMode',item.mode);
+        await done(+item.size);
+        change('ExportFormat',item.format);
+        equal(choice(),point);
+        equal(get('HexOutput').value,'#1234AB');
+        const original=colors();
+        await file();
+        const worker=win.Worker;
+        try{
+            win.Worker=undefined;
+            change('PaletteMode',item.mode);
+            await done(+item.size);
+            equal(colors(),original,'preview');
+        }finally{win.Worker=worker;}
+        return;
     }
-    if (id === 'text-only') {
-        ok(!input.hidden && !editor(ui));
-        get('hvList').querySelector('button').click();
-        ok(input.value.slice(input.selectionStart,input.selectionEnd) === 'r', 'selection');
-        const fixed = input.value.replace('id="r"', 'id="garden"');
-        ui.type(fixed);
-        await state(ui,'Clean');
-        return ok(input.value === fixed && !quantity(ui), 'recovery');
+    if(id==='initial'){
+        check(!visible(get('PhoenixHandoff')) && !visible(get('Error')),'initial');
+        const menu=[...doc.querySelectorAll('.language-selector-btn')].find(visible);
+        await until(()=>menu.closest('.language-selector').querySelector('button[data-lang=de]'));
+        click(menu);
+        click(doc.querySelector('.language-selector.open button[data-lang=de]'));
+        await until(()=>frame.contentDocument!==doc && frame.contentDocument?.location.pathname===pages[1].path,'navigation');
+        return;
     }
-    if (id === 'twice' || id === 'focus') {
-        for (let round = 0; round < (id === 'twice' ? 2 : 1); round++) {
-            get('hvExample').focus();
-            click('hvExample');
-            await state(ui,'Findings');
-            ok(get('hvList').querySelector('strong').textContent === 'Line 4, column 10');
-            await focusIssue(ui);
-            paste('afternoon');
-            await state(ui,'Clean');
-            ok(input.value.includes('id="afternoon"'));
+    if(id==='fresh'){
+        change('PaletteSize','8');
+        await done(8);
+        change('PaletteMode','light');
+        await done(8);
+        change('ExportFormat','json');
+        await source();
+        equal([get('PaletteSize').value,get('PaletteMode').value,get('ExportFormat').value],['8','light','json']);
+        equal(choice().slice(0,3),['80','48','#874C32']);
+        await file();
+        return;
+    }
+    if(id==='syntax'||id==='typing'||id==='paint'||id==='outside'){
+        if(id==='typing')set('XInput','4');
+        if(id==='syntax')change('ExportFormat','json');
+        if(id==='outside'){
+            at(-1,2);
+            check(visible(get('Error')) && get('XInput').getAttribute('aria-invalid')==='true','controls');
         }
-        if (id === 'focus') {
-            click('hvClear');
-            ok(doc.activeElement === editor(ui), 'selection');
-            paste(green);
-            await state(ui,'Clean');
-            ok(input.value === green);
+        if(id==='paint'){
+            const hex=colors()[2];
+            click(buttons()[2]);
+            await until(()=>copied.includes(hex),'copy');
+            equal(get('HexOutput').value,hex);
+        }
+        const before=record();
+        await language('de');
+        equal(record(),before,'active-language');
+        if(id==='outside')check(visible(get('Error')),'active-language');
+        if(id==='paint')check(buttons()[2].getAttribute('aria-pressed')==='true','selection');
+        return;
+    }
+    if(id==='partial'||id==='clear'){
+        await source(id==='clear'?'empty':'blocks');
+        if(id==='partial'){
+            at(1,1);
+            equal(get('HexOutput').value,'#0000FF80');
+            check(/0\.502/.test(get('RgbOutput').value) && get('SelectedHex').textContent==='#0000FF80','preview');
+        }else{
+            await until(()=>get('Status').dataset.state==='warning' || get('Status').classList.contains('is-warning'));
+            check(!colors().length && get('DownloadBtn').disabled && get('CopyPaletteBtn').disabled,'controls');
+            equal(get('HexOutput').value,'#00000000');
         }
         return;
     }
-    if (id === 'no-execution') {
-        const image = '/unused-image-test.png';
-        const scripts = get('hvPanel').querySelectorAll('script').length;
-        paste('<script>window.renderedContent=true</script><img alt="Tree" src="'+image+'">');
-        await state(ui,'Clean');
-        ok(!ui.win.renderedContent && !get('hvPanel').querySelector('img'));
-        ok(get('hvPanel').querySelectorAll('script').length === scripts);
-        for (const id of ['hvFile','hvName','hvEditor','hvList','hvError','hvStatus']) {
-            ok(get(id).dataset.clarityMask === 'true', 'controls');
-        }
-        ok(!get('hvPanel').hasAttribute('data-clarity-mask') && editor(ui).closest('[data-clarity-mask="true"]'));
-        ok(!ui.win.performance.getEntriesByType('resource').some(r => r.name.endsWith(image)));
-        return;
-    }
-    if (id === 'size') {
-        const exact = '<p>' + 'é'.repeat(131068) + '*</p>';
-        ok(new Blob([exact]).size === 262144);
-        load(exact);
-        await state(ui,'Clean');
-        load(exact + 'x', 'bigger.htm');
-        await until(() => get('hvError').textContent.includes('256'));
-        return ok(input.value === exact && name.textContent === 'blue.html');
-    }
-    if (id === 'limit-list') {
-        load('<p id="bud">Tulip</p>\n'.repeat(108));
-        await state(ui,'Findings');
-        ok(quantity(ui) === 100 && get('hvStatus').textContent.includes('107') && get('hvHint').textContent.includes('100'));
-        await focusIssue(ui,true);
-        paste('newid');
-        await until(() => get('hvStatus').textContent.includes('106'));
-        ok(get('hvList').lastElementChild.innerText.includes('Line 102'));
-        load(green);
-        await state(ui,'Clean');
-        return ok(!quantity(ui));
-    }
-    if (['translate','seek','export','to-preview','replace'].includes(id)) {
-        const prefix = id === 'seek' ? '<!-- 🍃 -->\n'.repeat(80) : '';
-        load(prefix+clash,'Spring.É.HTM');
-        await state(ui,'Findings');
-        if (id === 'replace') {
-            load(green,'after.htm');
-            await state(ui,'Clean');
-            editor(ui).focus();
-            ui.doc.execCommand('undo');
-            await new Promise(resolve => requestAnimationFrame(resolve));
-            return ok(!quantity(ui) && input.value === green && name.textContent === 'after.htm');
-        }
-        await focusIssue(ui);
-        if (id === 'translate') {
-            await change(ui,'es');
-            ok(get('hvList').querySelector('code').textContent === 'no-dup-id');
-            ok(editor(ui).closest('.cm-editor').querySelector('.cm-selectionBackground'), 'selection');
-        }
-        ok(quantity(ui) === 1 && input.value === prefix+clash && name.textContent === 'Spring.É.HTM');
-        paste('elm');
-        await state(ui,'Clean');
-        const changeTo = prefix + clash.replace('oak">Two', 'elm">Two');
-        ok(input.value === changeTo && !quantity(ui));
-        if (id === 'export') await ui.download('hvDownload','Spring.É_checked.html',changeTo);
-        if (id === 'to-preview') {
-            click('hvPreview');
-            const arrived = () => frame.contentDocument?.getElementById('htmlInput');
-            await until(() => arrived()?.value === changeTo, 'navigation');
-            const page = frame.contentDocument;
-            const start = item.target || pages[0];
-            ok(page.location.pathname === start.path.replace('html-validator.html','html-viewer.html'));
-            await until(() => page.documentElement.lang.toLowerCase() === start.lang, 'language');
-            await until(() => !page.getElementById('previewViewport').hidden &&
-                page.getElementById('htmlPreview').srcdoc.includes('id="elm"'), 'preview');
-            ok(page.getElementById('sourceFilename').textContent === 'Spring.É_checked.html','labels');
-            frame.src = page.location.pathname;
-            await until(() => frame.contentDocument !== page && arrived()?.value === '' &&
-                frame.contentDocument.readyState === 'complete','reset');
+    if(id==='invalid'||id==='replace'){
+        await source();
+        at(5,5);
+        const previous=record();
+        if(id==='replace'){
+            await source('second');
+            equal(choice().slice(0,3),['80','48','#0D3824']);
+        }else{
+            select([['other.png',new win.Blob(['short'],{type:'image/png'})]]);
+            await until(()=>visible(get('Error')),'recovery');
+            await ready();
+            equal(record(),previous,'recovery');
+            await file();
         }
         return;
     }
-    load(green);
-    await state(ui,'Clean');
-    if (id === 'copy-denied') {
-        ok(await refuse(ui) && input.value === green);
-        click('hvClear');
-        return ok(!get('hvPanel').querySelector('.tool-error.visible'));
+    if(['keep','rtl','choices','rotate'].includes(id)){
+        await source();
+        at(5,5);
+        const point=choice();
+        change('PaletteSize','12');
+        await done(12);
+        change('PaletteMode','dark');
+        await done(12);
+        change('ExportFormat','json');
+        equal(choice(),point);
+        const before=record();
+        if(id==='rotate'){
+            frame.width=810;
+            frame.height=400;
+            await layout();
+            check(visible(get('Canvas')),'layout');
+            frame.width=360;
+            frame.height=760;
+            await layout();
+        }else if(id!=='choices'){
+            await language(id==='rtl'?'ar':'de');
+            if(id==='rtl')equal(doc.documentElement.dir,'rtl','language');
+        }
+        equal(record(),before,'active-language');
+        await file();
+        return;
     }
-    if (id === 'encoding') {
-        for (const bytes of [[226,40,161],[60,0,62]]) {
-            load(new Uint8Array(bytes),'wrong.html');
-            await until(() => get('hvError').textContent.includes('UTF-8'));
-            ok(name.textContent === 'blue.html' && input.value === green);
-            load(green);
-            await until(() => get('hvError').hidden);
-            await state(ui,'Clean');
+    if(['late','error','decode','complete','settled'].includes(id))return lateWorker(a,id);
+    if(['clipboard','denied','restart','missing'].includes(id)){
+        const hold=pause();
+        const paste=id==='clipboard'||id==='denied';
+        let observed=false;
+        const stalled=()=>{observed=true;return hold.promise;};
+        if(paste)clip(win,{read:stalled});
+        else interceptSample(win,stalled);
+        if(!paste)await source();
+        click(paste?'PasteBtn':'RestoreSampleBtn');
+        await until(()=>observed,'events');
+        await source('second');
+        const chosen=record();
+        const replacement=await chart();
+        if(id==='denied')hold.reject(new win.DOMException('No clipboard','NotAllowedError'));
+        if(id==='clipboard')hold.resolve([{types:['image/png'],getType:async()=>replacement}]);
+        if(id==='restart')hold.resolve(new win.Response(replacement,{headers:{'Content-Type':'image/png'}}));
+        if(id==='missing')hold.resolve(new win.Response('',{status:404}));
+        await layout();
+        await delay(100);
+        equal(record(),chosen,'recovery');
+        check(!visible(get('Error')) && get('HexOutput').value==='#0D3824','recovery');
+        await file();
+        return;
+    }
+    if(id==='manual'){
+        clip(win,{writeText:async()=>{throw Error('denied');}});
+        const exec=doc.execCommand.bind(doc);
+        doc.execCommand=(cmd,...args)=>cmd==='copy'?false:exec(cmd,...args);
+        const before=record();
+        click('CopyPaletteBtn');
+        await until(()=>visible(get('Error')),'copy');
+        equal(record(),before,'copy');
+        await file();
+        return;
+    }
+    if(id==='local'){
+        let requests=0;
+        win.fetch=async()=>{requests++;throw Error('offline');};
+        await source('second','paste');
+        equal(requests,0,'events');
+        await file();
+        return;
+    }
+    if(id==='languages'){
+        await source();
+        const states=record();
+        const menu=[...doc.querySelectorAll('.language-selector-btn')].find(visible).closest('.language-selector');
+        await until(()=>menu.querySelectorAll('button[data-lang]').length>=37,'language-menu');
+        const languages=[...menu.querySelectorAll('button[data-lang]')].map(el=>el.dataset.lang);
+        equal(new Set(languages).size,37,'language');
+        for(const code of languages){
+            if(doc.documentElement.lang.toLowerCase()!==code)await language(code);
+            equal(record(),states,'active-language');
+            check(doc.documentElement.scrollWidth<=doc.documentElement.clientWidth+1,'overflow');
+            const caption=get('SampleCoordinateBtn').textContent.trim();
+            check(caption && !caption.includes('IMAGE_COLOR_'),'translation');
         }
         return;
     }
-    if (id === 'boundaries') {
-        load('<style>b { opacity: bad }</style><form><input type="email" value="fern"></form>','note.htm');
-        await until(() => name.textContent === 'note.htm');
-        await state(ui,'Clean');
-        return ok(!quantity(ui));
-    }
-    if (id === 'addresses') {
-        for (const address of ['https://example.test/','http://example.test/page','www.example.test']) {
-            click('hvClear');
-            paste(address);
-            await state(ui,'Address');
-            ok(!quantity(ui) && get('hvPreview').disabled);
-        }
-        ok(!ui.win.performance.getEntriesByType('resource').some(r => r.name.includes('example.test')));
-        click('hvClear');
-        paste('<a href="https://example.test/">Fern</a>');
-        return state(ui,'Clean');
-    }
-    ok(id === 'blank');
-    click('hvClear');
-    ok(name.textContent === 'index.html' && input.value === '');
-    paste('   ');
-    await until(() => input.value === '   ');
-    await state(ui,'Ready');
-    ok(['hvCopy','hvPreview','hvDownload'].every(key => get(key).disabled));
+    throw Error('initial');
 }
