@@ -1,0 +1,488 @@
+<!DOCTYPE html><html lang="es" dir="ltr"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+
+    <!-- Primary Meta Tags -->
+    <title>Conversor de HTML a PDF | Phoenix Code</title>
+    <meta name="title" content="Conversor de HTML a PDF | Phoenix Code">
+    <meta name="description" content="Abre un archivo HTML local o pega código, comprueba los estilos de impresión y los saltos de página y usa el diálogo de impresión del navegador para guardar como PDF si está disponible.">
+    <link rel="canonical" href="https://phcode.dev/tools/es/html-to-pdf.html">
+
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://phcode.dev/tools/es/html-to-pdf.html">
+    <meta property="og:title" content="Conversor de HTML a PDF | Phoenix Code">
+    <meta property="og:description" content="Abre un archivo HTML local o pega código, comprueba los estilos de impresión y los saltos de página y usa el diálogo de impresión del navegador para guardar como PDF si está disponible.">
+    <meta property="og:image" content="https://phcode.dev/assets/images/tools/html-to-pdf.jpg">
+
+    <!-- Twitter -->
+    <meta property="twitter:card" content="summary_large_image">
+    <meta property="twitter:url" content="https://phcode.dev/tools/es/html-to-pdf.html">
+    <meta property="twitter:title" content="Conversor de HTML a PDF | Phoenix Code">
+    <meta property="twitter:description" content="Abre un archivo HTML local o pega código, comprueba los estilos de impresión y los saltos de página y usa el diálogo de impresión del navegador para guardar como PDF si está disponible.">
+    <meta property="twitter:image" content="https://phcode.dev/assets/images/tools/html-to-pdf.jpg">
+
+    <!-- Structured Data -->
+    <script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "name": "Conversor de HTML a PDF | Phoenix Code",
+      "url": "https://phcode.dev/tools/es/html-to-pdf.html",
+      "description": "Abre un archivo HTML local o pega código, comprueba los estilos de impresión y los saltos de página y usa el diálogo de impresión del navegador para guardar como PDF si está disponible.",
+      "publisher": {
+        "@type": "Organization",
+        "name": "core.ai",
+        "url": "https://phcode.dev"
+      },
+      "inLanguage": "es",
+      "primaryImageOfPage": {
+        "@type": "ImageObject",
+        "url": "https://phcode.dev/assets/images/tools/html-to-pdf.jpg"
+      },
+      "dateModified": "2026-12-31"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Inicio",
+          "item": "https://phcode.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Herramientas",
+          "item": "https://phcode.dev/tools/es/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "HTML a PDF",
+          "item": "https://phcode.dev/tools/es/html-to-pdf.html"
+        }
+      ]
+    }
+  ]
+}</script>
+
+    <!-- Bootstrap CSS -->
+    <link rel="preload" href="../../assets/PlusJakartaSans-500-latin-eXO_dkmS.woff2" as="font" type="font/woff2" crossorigin="">
+
+    <!-- Font Awesome -->
+
+    <!-- Custom CSS --><style>#htmlFilename{max-width:50%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;font-family:monospace;font-size:0.9rem}#codeHeading{overflow-wrap:anywhere}#progressPrint[data-state="error"]{color:var(--tool-error,#ffb4a6)}.mv-workbench.drag-over{outline:2px solid var(--tool-accent)}.mv-workbench .tool-btn{min-height:44px}</style>
+
+
+    <link rel="icon" type="image/png" href="../../assets/fav-C-P3qZFj.png">
+
+  <script type="module" crossorigin="" src="../../assets/builder-tool-html-to-pdf-BGn5NeHA.js"></script>
+  <link rel="modulepreload" crossorigin="" href="../../assets/modulepreload-polyfill-YP0FEG5d.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/i18n-BYB0xEMA.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/navigation-disclosure-Bs2NotQ2.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/tools-page-l6KfPfC2.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/holiday-greeting-C1oVA6dW.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/black-friday-strip-BrGX6apD.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/file-selection-CDekhry6.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/file-drop-0ykMQu8j.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/escape-CN2KmeQc.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/index-Jn3SBjtb.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/image-crc32-B6UIjiSu.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/image-converter-core-BmqK6WkH.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/png-pdf-contract-D9jCWTYA.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/png-pdf-core-D3hVvEsT.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/index-mPDAblf8.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/index-CXvoZOJ0.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/index-CTUivF7Y.js">
+  <link rel="stylesheet" crossorigin="" href="../../assets/i18n-BUZfADF5.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/tools-page-Dtz9DkQ7.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/black-friday-strip-D702EzG9.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/footer-D15NCDW2.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/fonts-Wp9x-aTJ.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/tool-file-action-D1TQ4P1l.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/tool-markdown-viewer-Dk-F6kZc.css">
+<meta property="og:locale" content="es_ES">
+    <link rel="alternate" hreflang="en" href="https://phcode.dev/tools/html-to-pdf.html">
+    <link rel="alternate" hreflang="es" href="https://phcode.dev/tools/es/html-to-pdf.html">
+    <link rel="alternate" hreflang="pt-BR" href="https://phcode.dev/tools/pt-br/html-to-pdf.html">
+    <link rel="alternate" hreflang="de" href="https://phcode.dev/tools/de/html-to-pdf.html">
+    <link rel="alternate" hreflang="fr" href="https://phcode.dev/tools/fr/html-to-pdf.html">
+    <link rel="alternate" hreflang="x-default" href="https://phcode.dev/tools/html-to-pdf.html">
+</head>
+<body class="tools-page-body mv-page">
+    <!-- Navigation -->
+    <a class="skip-link" href="#mainContent" data-i18n="SKIP_TO_CONTENT">Saltar al contenido</a>
+
+    <!-- Christmas 2026 strip, site-wide (css/black-friday-strip.css, js/black-friday-strip.js); the whole bar links to pricing -->
+    <a class="bf-strip xmas-strip" id="bfStrip" href="../../pricing.html">
+        <span class="bf-strip-text"><b data-i18n="BF_STRIP_TITLE">¡Feliz Navidad!</b> 🎁 <span data-i18n="BF_STRIP_TEXT">Ahorra 40 $ cada año en Phoenix Pro</span></span>
+        <span class="xmas-strip-ends" data-i18n="BF_STRIP_ENDS">Finaliza el 6 de enero</span>
+        <span class="bf-strip-arrow" aria-hidden="true">→</span>
+    </a>
+    <nav class="navbar navbar-expand-lg" id="mainNav" data-navbar-mode="floating">
+        <a class="navbar-brand" href="../../">
+            <img src="../../assets/nav-logo-Buel7EpO.svg" alt="">
+            <span class="navFixed-text">Phoenix Code</span>
+        </a>
+        <div class="language-selector language-selector-mobile" id="languageSelectorMobile">
+            <button class="language-selector-btn" aria-label="Select language" aria-expanded="false">
+                <span class="current-lang">EN</span>
+                <svg class="chevron-icon" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2 3.5 5 6.5l3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+            </button>
+            <div class="language-dropdown">
+                <div class="language-dropdown-header" data-i18n="SELECT_LANGUAGE">Seleccionar idioma</div>
+                <div class="language-list"><a class="language-option" href="/tools/html-to-pdf.html" hreflang="en" lang="en"><span class="lang-native">English</span> <span class="lang-code">en</span></a><a class="language-option active" href="/tools/es/html-to-pdf.html" hreflang="es" lang="es" aria-current="page"><span class="lang-native">Español</span> <span class="lang-code">es</span></a><a class="language-option" href="/tools/pt-br/html-to-pdf.html" hreflang="pt-BR" lang="pt-BR"><span class="lang-native">Português (Brasil)</span> <span class="lang-code">pt-br</span></a><a class="language-option" href="/tools/de/html-to-pdf.html" hreflang="de" lang="de"><span class="lang-native">Deutsch</span> <span class="lang-code">de</span></a><a class="language-option" href="/tools/fr/html-to-pdf.html" hreflang="fr" lang="fr"><span class="lang-native">Français</span> <span class="lang-code">fr</span></a></div>
+            </div>
+        </div>
+        <button class="navbar-toggler" type="button" id="navbarToggle" aria-label="Toggle navigation">
+            <svg class="nav-toggle-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>
+        </button>
+
+        <div class="navbar-collapse" id="navbarSupportedContent">
+            <ul class="navbar-nav mr-auto"></ul>
+            <div class="div-inline my-2 my-lg-0">
+                <div class="language-selector language-selector-desktop" id="languageSelectorDesktop">
+                    <button class="language-selector-btn" aria-label="Select language" aria-expanded="false">
+                        <span class="current-lang">EN</span>
+                        <svg class="chevron-icon" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2 3.5 5 6.5l3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                    </button>
+                    <div class="language-dropdown">
+                        <div class="language-dropdown-header" data-i18n="SELECT_LANGUAGE">Seleccionar idioma</div>
+                        <div class="language-list"><a class="language-option" href="/tools/html-to-pdf.html" hreflang="en" lang="en"><span class="lang-native">English</span> <span class="lang-code">en</span></a><a class="language-option active" href="/tools/es/html-to-pdf.html" hreflang="es" lang="es" aria-current="page"><span class="lang-native">Español</span> <span class="lang-code">es</span></a><a class="language-option" href="/tools/pt-br/html-to-pdf.html" hreflang="pt-BR" lang="pt-BR"><span class="lang-native">Português (Brasil)</span> <span class="lang-code">pt-br</span></a><a class="language-option" href="/tools/de/html-to-pdf.html" hreflang="de" lang="de"><span class="lang-native">Deutsch</span> <span class="lang-code">de</span></a><a class="language-option" href="/tools/fr/html-to-pdf.html" hreflang="fr" lang="fr"><span class="lang-native">Français</span> <span class="lang-code">fr</span></a></div>
+                    </div>
+                </div>
+                <ul class="navbar-nav mr-auto">
+                    <li class="nav-item active">
+                        <a class="nav-link" href="../../" data-i18n="NAV_PRODUCT">Producto</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" href="../../pricing.html" data-i18n="NAV_PRICING">Precios</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" href="./" data-i18n="NAV_TOOLS">Herramientas</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" target="_blank" rel="noopener" href="https://docs.phcode.dev/" data-i18n="NAV_DOCS">Documentación</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" target="_blank" rel="noopener" href="https://account.phcode.dev/" data-i18n="NAV_ACCOUNT">Cuenta</a>
+                    </li>
+                </ul>
+                <ul class="social-icons-group">
+                    <li>
+                        <a class="nav-link icon" href="https://github.com/phcode-dev/phoenix" target="_blank" rel="noopener" aria-label="GitHub">
+                            <img class="navbar-nav-svg" src="../../assets/social-github-CCrP7rCh.svg" alt="GitHub">
+                        </a>
+                    </li>
+                    <li>
+                        <a class="nav-link icon" href="https://www.youtube.com/channel/UCNK2a8DKqPQQe3GlfTk-RHg" target="_blank" rel="noopener" aria-label="YouTube">
+                            <img class="navbar-nav-svg" src="../../assets/social-youtube-D-aorQBB.svg" alt="YouTube">
+                        </a>
+                    </li>
+                    <li data-hide-on-scroll-past-hero="">
+                        <a class="nav-link icon" href="https://discord.com/invite/rBpTBPttca" target="_blank" rel="noopener" aria-label="Discord">
+                            <img class="navbar-nav-svg" src="../../assets/social-discord-B-cX2zA9.svg" alt="Discord">
+                        </a>
+                    </li>
+                    <li data-hide-on-scroll-past-hero="">
+                        <a class="nav-link icon" href="https://x.com/phcodedev" target="_blank" rel="noopener" aria-label="X">
+                            <img class="navbar-nav-svg" src="../../assets/social-twitter-DT2l_gC7.svg" alt="Twitter">
+                        </a>
+                    </li>
+                    <li class="nav-download-li">
+                        <a class="nav-download-btn primary-button" href="../../" id="navDownloadBtn" aria-label="Download Phoenix Code">
+                            <svg class="bi-download" viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true"><path class="bi-download-tray" d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5"></path><path class="bi-download-arrow" d="M7.646 11.854a.5.5 0 0 0 .708 0l3-3a.5.5 0 0 0-.708-.708L8.5 10.293V1.5a.5.5 0 0 0-1 0v8.793L5.354 8.146a.5.5 0 1 0-.708.708z"></path></svg>
+                            <span data-i18n="DOWNLOAD">Descargar</span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <main id="mainContent" tabindex="-1">
+
+    <!-- Hero Section -->
+        <section class="tools-hero">
+            <div class="container">
+                <a href="./" class="tools-hero-back"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span data-i18n="TOOLS_ALL_TOOLS">Todas las herramientas</span></a>
+                <h1 class="tools-hero-title" data-i18n="TOOL_HTML_TO_PDF">HTML a PDF</h1>
+                <p class="tools-hero-subtitle" data-i18n="TOOL_HTML_TO_PDF_DESC">Pega HTML o abre un archivo para ver cómo se imprimirá.</p>
+
+                <div class="privacy-badge" tabindex="0" aria-describedby="privacyTip">
+                    <i class="fa-solid fa-shield-halved"></i>
+                    <span data-i18n="TOOL_HTML_TO_PDF_PRIVACY">Tu HTML se queda en este navegador</span>
+                    <span class="privacy-badge-tip" id="privacyTip" role="tooltip" data-i18n="TOOL_HTML_TO_PDF_PRIVACY_TIP">Tu navegador prepara la vista de impresión de forma local. Esta herramienta omite los scripts, las hojas de estilo enlazadas y las imágenes externas.</span>
+                </div>
+            </div>
+        </section>
+
+<section class="tool-workspace mv-workspace">
+  <div class="container mv-container">
+    <div id="printDesk" class="tool-panel mv-workbench" data-drop-input="htmlFile" data-mobile-view="source">
+      <div class="mv-command-bar">
+        <div class="mv-action-group">
+          <label class="tool-file-action tool-btn-secondary" for="htmlFile">
+            <input class="tool-file-input" id="htmlFile" type="file" accept=".html,.htm,text/html" aria-label="Abrir archivo HTML" data-clarity-mask="true" data-i18n-aria-label="TOOL_HTML_TO_PDF_OPEN">
+            <i class="fa-regular fa-folder-open" aria-hidden="true"></i><span data-i18n="TOOL_HTML_TO_PDF_OPEN">Abrir archivo HTML</span></label>
+          <script>// Keep file drops in the native picker until the deferred tool can read them.
+// Run after the first picker, before a visitor can start editing. File handling
+// stays with the normal reader, including type, count, size and UTF-8 checks.
+(() => {
+    const lifetime = new AbortController();
+    const options = { signal: lifetime.signal };
+    let marked;
+    function clear() {
+        marked?.classList.remove('drag-over');
+        marked = null;
+    }
+    function replace(input, files) {
+        // A drag's FileList stops being accessible as soon as the event returns.
+        const saved = new DataTransfer();
+        for (const file of files) saved.items.add(file);
+        input.files = saved.files;
+    }
+
+    function receive(event) {
+        const transfer = event.dataTransfer;
+        if (event.defaultPrevented || !transfer ||
+            (!Array.from(transfer.types).includes('Files') && !transfer.files.length)) return;
+        event.preventDefault();
+        const zone = event.target.closest?.('[data-drop-input]');
+        const input = zone && document.getElementById(zone.dataset.dropInput);
+        const over = event.type !== 'drop';
+        if (!over || zone !== marked) clear();
+        if (!input || input.disabled) {
+            if (over) transfer.dropEffect = 'none';
+            return;
+        }
+        if (over) {
+            transfer.dropEffect = 'copy';
+            marked = zone;
+            marked.classList.add('drag-over');
+        } else if (transfer.files.length) {
+            replace(input, transfer.files);
+        }
+    }
+
+    // Bubble last so a tool that has already attached handlers always wins.
+    for (const type of ['dragenter', 'dragover', 'drop']) window.addEventListener(type, receive, options);
+    window.addEventListener('dragleave', event => {
+        if (!marked?.contains(event.relatedTarget)) clear();
+    }, options);
+    window.addEventListener('dragend', clear, options);
+    window.addEventListener('blur', clear, options);
+
+    // Editing replaces a queued document. Images can belong to the new draft.
+    window.addEventListener('input', event => {
+        const field = event.target;
+        const id = field.dataset?.keepImages;
+        const input = id && document.getElementById(id);
+        if (!input?.files.length) return;
+        const images = field.value.trim() ? Array.from(input.files).filter(file =>
+            file.type.startsWith('image/') || (!file.type && /\.(?:png|jpe?g|gif|webp|avif|svg|bmp|ico)$/i.test(file.name))) : [];
+        if (images.length !== input.files.length) replace(input, images);
+    }, options);
+    document.addEventListener('DOMContentLoaded', () => {
+        clear();
+        lifetime.abort();
+    }, { once: true });
+})();
+</script>
+          <button type="button" id="exampleHtml" class="tool-btn-icon" disabled="" data-i18n="TOOL_HTML_TO_PDF_SAMPLE">Probar un ejemplo</button>
+        </div>
+        <div class="mv-action-group mv-output-actions">
+          <button type="button" id="clearHtml" class="tool-btn-icon" disabled="" data-i18n="TOOL_HTML_TO_PDF_CLEAR">Borrar</button>
+          <button type="button" id="printHtml" class="tool-btn" disabled=""><i class="fa-solid fa-print" aria-hidden="true"></i><span data-i18n="TOOL_HTML_TO_PDF_PRINT">Imprimir o guardar PDF</span></button>
+        </div>
+      </div>
+      <div class="mv-feedback"><p role="status" id="progressPrint" data-i18n="TOOL_HTML_TO_PDF_EMPTY">Pega HTML o suelta un archivo aquí.</p></div>
+      <div class="mv-tabs tool-segmented-control" role="tablist" aria-label="Vista del documento" data-i18n-aria-label="TOOL_HTML_TO_PDF_TABS">
+        <button type="button" role="tab" class="tool-tab" id="tabCode" aria-controls="codePane" aria-selected="true" data-i18n="TOOL_HTML_TO_PDF_CODE_TAB">HTML</button>
+        <button type="button" role="tab" class="tool-tab" id="tabPaper" aria-controls="paperPane" aria-selected="false" tabindex="-1" data-i18n="TOOL_HTML_TO_PDF_PREVIEW">Vista de impresión</button>
+      </div>
+      <div class="mv-panes">
+        <div class="mv-source-pane" id="codePane" role="tabpanel" aria-labelledby="tabCode">
+          <div class="mv-pane-heading"><label for="rawHtml" id="codeHeading" data-i18n="TOOL_HTML_TO_PDF_CODE_LABEL">Código fuente HTML</label><bdi id="htmlFilename" data-clarity-mask="true"></bdi></div>
+          <div class="mv-editor" data-clarity-mask="true">
+            <textarea class="tool-textarea mv-input" id="rawHtml" spellcheck="false" dir="ltr" autocomplete="off" autocapitalize="off" placeholder="Pega tu HTML aquí…" data-clarity-mask="true" oninput="document.getElementById('htmlFile').value = ''" data-i18n-placeholder="TOOL_HTML_TO_PDF_PLACEHOLDER"></textarea>
+            <div class="mv-cm" id="source" data-tool-editor="codemirror" dir="ltr" data-clarity-mask="true" hidden=""></div>
+          </div>
+        </div>
+        <div class="mv-preview-pane" id="paperPane" role="tabpanel" aria-labelledby="tabPaper">
+          <div class="mv-pane-heading"><h2 data-i18n="TOOL_HTML_TO_PDF_PREVIEW">Vista de impresión</h2></div>
+          <div data-empty="true" id="viewer" class="mv-preview-shell" data-clarity-mask="true"><p class="mv-empty-overlay" aria-hidden="true" data-i18n="TOOL_HTML_TO_PDF_PREVIEW_EMPTY">Comprueba cómo queda tu documento con los estilos de impresión.</p></div>
+        </div>
+      </div>
+      <p class="mv-footer mv-help" data-i18n="TOOL_HTML_TO_PDF_LIMITS">Un archivo HTML en UTF-8 de hasta 1 MB. Los scripts y los recursos externos permanecen desactivados. Comprueba los saltos de página en el diálogo de impresión.</p>
+    </div>
+  <aside class="mv-handoff" id="printHandoff" data-handoff-surface="result_handoff" aria-labelledby="printHandoffTitle" hidden="">
+  <div>
+    <h2 id="printHandoffTitle" data-i18n="TOOL_HTML_TO_PDF_PROJECT">¿Trabajas con una hoja de estilo independiente?</h2>
+    <p data-i18n="TOOL_HTML_TO_PDF_LIVE">Edita tu HTML y CSS juntos en Phoenix Code. La vista previa en vivo muestra los cambios mientras escribes.</p>
+    <span class="mv-help" id="printHandoffNote" data-i18n="TOOL_HTML_TO_PDF_OPEN_NOTE">Se abre en una pestaña nueva. Tu HTML se queda aquí.</span>
+  </div>
+  <div class="mv-handoff-actions">
+    <a id="editorLink" class="tool-btn-secondary" href="https://web.phcode.dev/" target="_blank" rel="noopener noreferrer" aria-describedby="printHandoffNote"><span data-i18n="TOOL_HTML_TO_PDF_EDITOR">Abrir Phoenix Code</span><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+  </div>
+</aside>
+</div>
+</section>
+    <!-- Tool guide and FAQ -->
+        <section class="tool-help">
+            <div class="container">
+                <div class="tool-guide-row tool-guide">
+                    <div class="tool-guide-head">
+                        <p class="tool-guide-title" data-i18n="TOOLS_GUIDE_TITLE">Acerca de esta herramienta</p>
+                        <button type="button" class="tool-accordion-toggle" title="Expandir todo" aria-label="Expandir todo" data-i18n-title="PRICING_FAQ_EXPAND_ALL" data-i18n-aria-label="PRICING_FAQ_EXPAND_ALL"><i class="fa-solid fa-angles-down" aria-hidden="true"></i></button>
+                    </div>
+                    <div class="tool-accordion"><details class="tool-guide-item"><summary><h2 data-i18n="TOOL_HTML_TO_PDF_GUIDE_START_TITLE">Convertir HTML a PDF</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary><div class="tool-guide-body"><p data-i18n="TOOL_HTML_TO_PDF_GUIDE_START_DESC">Abre un archivo HTML cada vez. Suelta en el editor un archivo .html o .htm en UTF-8 de hasta 1 MB, o pega tu código. Revisa la Vista de impresión y elige Imprimir o guardar PDF. Elige Guardar como PDF en el diálogo de impresión si está disponible. En Firefox, busca Guardar en PDF.</p></div></details><details class="tool-guide-item"><summary><h2 data-i18n="TOOL_HTML_TO_PDF_GUIDE_TYPE_TITLE">Comprueba el nombre del archivo en Chrome</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary><div class="tool-guide-body"><p data-i18n="TOOL_HTML_TO_PDF_GUIDE_TYPE_DESC">Si un archivo se abre en Chrome, comprueba su nombre completo antes de convertirlo. Un archivo cuyo nombre termina en .pdf suele ser un PDF, aunque Chrome lo abra. Un nombre como report.pdf.html termina en .html. Ábrelo aquí para comprobar la vista de impresión. Cambiar el nombre del archivo no lo convierte.</p></div></details><details class="tool-guide-item"><summary><h2 data-i18n="TOOL_HTML_TO_PDF_GUIDE_STYLES_TITLE">Comprueba el diseño de impresión</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary><div class="tool-guide-body"><p data-i18n="TOOL_HTML_TO_PDF_GUIDE_STYLES_DESC">Usa un bloque de estilos en el HTML para las reglas de impresión. Por ejemplo, añade @media print { nav { display: none } } para excluir la navegación del documento. La vista previa muestra el contenido en una única vista continua. Comprueba las páginas finales en el diálogo de impresión.</p></div></details><details class="tool-guide-item"><summary><h2 data-i18n="TOOL_HTML_TO_PDF_GUIDE_ASSETS_TITLE">Incluye las imágenes y los estilos en el archivo</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary><div class="tool-guide-body"><p data-i18n="TOOL_HTML_TO_PDF_GUIDE_ASSETS_DESC">Esta herramienta lee un solo archivo. Omite los scripts, las hojas de estilo enlazadas y las imágenes remotas. Usa estilos en línea e incrusta imágenes PNG o JPEG como URL de datos. Algunas funciones de CSS y algunos elementos interactivos no son compatibles, así que compara la vista previa con el original.</p></div></details><details class="tool-guide-item"><summary><h2 data-i18n="TOOL_HTML_TO_PDF_GUIDE_PRIVACY_TITLE">Mantén tu HTML en local</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary><div class="tool-guide-body"><p data-i18n="TOOL_HTML_TO_PDF_GUIDE_PRIVACY_DESC">Este conversor gratuito de HTML a PDF funciona en tu navegador sin subir el archivo ni instalar ningún programa. Comprueba los ajustes de impresión de las cabeceras y los pies de página antes de compartir el documento.</p></div></details></div>
+                </div>
+                <section class="tool-guide-row tool-faq" id="faq" aria-labelledby="faqHeading">
+                    <div class="tool-guide-head">
+                        <h2 class="tool-guide-title" id="faqHeading" data-i18n="FAQ_TITLE">Preguntas frecuentes</h2>
+                        <button type="button" class="tool-accordion-toggle" title="Expandir todo" aria-label="Expandir todo" data-i18n-title="PRICING_FAQ_EXPAND_ALL" data-i18n-aria-label="PRICING_FAQ_EXPAND_ALL"><i class="fa-solid fa-angles-down" aria-hidden="true"></i></button>
+                    </div>
+                    <div class="tool-accordion"><details class="tool-faq-item"><summary><h3 data-i18n="TOOL_HTML_TO_PDF_FAQ_FILE_Q">¿Cómo convierto un archivo HTML local a PDF?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary><p data-i18n="TOOL_HTML_TO_PDF_FAQ_FILE_A">Elige Abrir archivo HTML o suelta el archivo en el editor. Comprueba en la Vista de impresión si faltan imágenes o texto y elige Imprimir o guardar PDF. Selecciona Guardar como PDF si tu navegador ofrece esa opción y elige una ubicación.</p></details><details class="tool-faq-item"><summary><h3 data-i18n="TOOL_HTML_TO_PDF_FAQ_PASTE_Q">¿Puedo pegar código HTML en lugar de abrir un archivo?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary><p data-i18n="TOOL_HTML_TO_PDF_FAQ_PASTE_A">Sí. Pega una página completa o un fragmento, como un encabezado y una lista. La vista previa se actualiza mientras editas. Si la página suele usar JavaScript para insertar texto, pega primero ese texto en el HTML.</p></details><details class="tool-faq-item"><summary><h3 data-i18n="TOOL_HTML_TO_PDF_FAQ_CHROME_Q">¿Cómo puedo saber si un documento HTML de Chrome ya es un PDF?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary><p data-i18n="TOOL_HTML_TO_PDF_FAQ_CHROME_A">Comprueba la extensión del nombre del archivo en sus propiedades. Chrome puede abrir ambos formatos, así que el icono por sí solo no basta para distinguirlos. Abre los archivos .pdf en un visor de PDF. Usa este conversor para los archivos .html y .htm.</p></details><details class="tool-faq-item"><summary><h3 data-i18n="TOOL_HTML_TO_PDF_FAQ_DOWNLOAD_Q">¿Dónde se guarda el PDF descargado?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary><p data-i18n="TOOL_HTML_TO_PDF_FAQ_DOWNLOAD_A">Usa el diálogo de impresión del navegador para elegir un destino PDF si está disponible. Comprueba la carpeta que elegiste al guardar. Si cerraste el diálogo sin guardar, vuelve a elegir Imprimir o guardar PDF.</p></details><details class="tool-faq-item"><summary><h3 data-i18n="TOOL_HTML_TO_PDF_FAQ_BREAKS_Q">¿Cómo puedo comprobar los saltos de página antes de imprimir?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary><p data-i18n="TOOL_HTML_TO_PDF_FAQ_BREAKS_A">Elige el tamaño del papel y los márgenes y revisa cada página en el diálogo de impresión. Para que una sección empiece en una página nueva, prueba a aplicar break-before: page a esa sección. Si falta algún color en Firefox, comprueba la opción Imprimir fondos.</p></details></div>
+                </section>
+            <p class="tool-last-updated">Última actualización: <time datetime="2026-12-31">31 de diciembre de 2026</time></p>
+</div>
+        </section>
+
+    <!-- Related Tools -->
+        <section class="tools-cta">
+            <div class="container">
+                <img class="tools-cta-logo" src="../../assets/nav-logo-Buel7EpO.svg" alt="" width="56" height="56">
+                <h2 data-i18n="TOOLS_CTA_TITLE">Desarrolla con Phoenix Code</h2>
+                <p data-i18n="TOOL_HTML_TO_PDF_CTA_TEXT">Trabaja con tu HTML, CSS e imágenes juntos en un proyecto local. Sigue los cambios en la vista previa en vivo mientras editas.</p>
+                <div class="tools-cta-actions">
+                    <a href="../../" class="primary-button" data-i18n="DOWNLOAD">Descargar</a>
+                    <a href="https://web.phcode.dev/" class="tool-text-link" target="_blank" rel="noopener" data-i18n="TOOLS_CTA_WEB">Abrir en la web</a>
+                </div>
+            </div>
+        </section><section class="related-tools">
+            <div class="container">
+                <h2 data-i18n="RELATED_TOOLS">Herramientas relacionadas</h2>
+                <div class="related-tools-grid"><a href="html-viewer.html" class="tool-card">
+                            <div class="tool-card-icon"><i class="fa-solid fa-eye" aria-hidden="true"></i></div>
+                            <h3 class="tool-card-title" data-i18n="TOOL_HTML_VIEWER">Visor HTML</h3>
+                            <p class="tool-card-description" data-i18n="TOOL_HTML_VIEWER_DESC">Pega HTML o abre un archivo para ver su resultado renderizado</p>
+                        </a><a href="html-editor.html" class="tool-card">
+                            <div class="tool-card-icon"><i class="fa-brands fa-html5" aria-hidden="true"></i></div>
+                            <h3 class="tool-card-title" data-i18n="TOOL_HTML_EDITOR">Editor HTML</h3>
+                            <p class="tool-card-description" data-i18n="TOOL_HTML_EDITOR_DESC">Escribe HTML, CSS y JavaScript con una vista previa en vivo</p>
+                        </a><a class="tool-card" href="html-to-png.html" data-tool-locales="en es pt-br de fr"><div class="tool-card-icon" aria-hidden="true"><i class="fa-solid fa-code"></i></div><h3 class="tool-card-title" data-i18n="TOOL_HTML_TO_PNG">HTML a PNG</h3><p class="tool-card-description" data-i18n="TOOL_HTML_TO_PNG_DESC">Convierte HTML y CSS en un PNG. Cambia el ancho para ver cómo se adapta tu diseño a una pantalla más pequeña.</p></a><a href="markdown-to-pdf.html" class="tool-card">
+                            <div class="tool-card-icon tool-card-format" aria-hidden="true"><span>MD</span><span>PDF</span></div>
+                            <h3 class="tool-card-title" data-i18n="TOOL_MARKDOWN_TO_PDF">Markdown a PDF</h3>
+                            <p class="tool-card-description" data-i18n="TOOL_MARKDOWN_TO_PDF_DESC">Convierte Markdown y archivos .md a PDF nítidos, de forma privada.</p>
+                        </a></div>
+            </div>
+        </section>
+
+    <!-- Footer -->
+    </main>
+
+    <footer class="site-footer" id="site-footer">
+        <div class="footer-inner">
+            <div class="footer-grid">
+                <div class="footer-about">
+                    <a href="../../" class="footer-brand-link"><img src="../../assets/nav-logo-Buel7EpO.svg" alt="" width="28" height="28" class="footer-brand-logo"><span data-i18n="BRAND_NAME">Phoenix Code</span></a>
+                    <p class="footer-about-text" data-i18n-html="BRAND_TAGLINE">Un <strong>editor visual</strong> para sitios web, aplicaciones web y Markdown.</p>
+                </div>
+                <nav class="footer-nav" aria-labelledby="footer-heading-product">
+                    <h2 class="footer-nav-title" id="footer-heading-product" data-i18n="NAV_PRODUCT">Producto</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="../../downloads.html" data-i18n="DOWNLOAD">Descargar</a></li>
+                        <li><a href="../../pricing.html" data-i18n="NAV_PRICING">Precios</a></li>
+                        <li><a href="../../es/markdown-editor.html" data-i18n="RD_LANG_LABEL">Editor de Markdown</a></li>
+                        <li><a href="./" data-i18n="NAV_TOOLS">Herramientas</a></li>
+                        <li><a href="https://account.phcode.dev" target="_blank" rel="noopener"><span data-i18n="NAV_ACCOUNT">Cuenta</span><span class="footer-external" aria-hidden="true">↗</span></a></li>
+                    </ul>
+                </nav>
+                <nav class="footer-nav" aria-labelledby="footer-heading-resources">
+                    <h2 class="footer-nav-title" id="footer-heading-resources" data-i18n="FOOTER_RESOURCES">Recursos</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="https://docs.phcode.dev/" target="_blank" rel="noopener"><span data-i18n="DOCUMENTATION">Documentación</span><span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://account.phcode.dev?returnUrl=https%3A%2F%2Faccount.phcode.dev%2F%23support" target="_blank" rel="noopener"><span data-i18n="SUPPORT">Soporte</span><span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="../../brackets-text-editor.html" data-i18n="MIGRATE_FROM_BRACKETS">Migrar desde el editor Brackets</a></li>
+                    </ul>
+                </nav>
+                <nav class="footer-nav" aria-labelledby="footer-heading-company">
+                    <h2 class="footer-nav-title" id="footer-heading-company" data-i18n="FOOTER_COMPANY">Empresa</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="../../about.html" data-i18n="ABOUT">Acerca de</a></li>
+                        <li><a href="../../privacy.html" data-i18n="PRIVACY_POLICY">Política de privacidad</a></li>
+                        <li><a href="../../terms-of-service.html" data-i18n="TERMS_OF_SERVICE">Términos de servicio</a></li>
+                        <li><a href="../../terms.html" data-i18n="LICENSES_TERMS">Licencias y Términos</a></li>
+                    </ul>
+                </nav>
+                <nav class="footer-nav" aria-labelledby="footer-heading-community">
+                    <h2 class="footer-nav-title" id="footer-heading-community" data-i18n="RD_FT_COMMUNITY">Comunidad</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="https://github.com/phcode-dev/phoenix" target="_blank" rel="noopener">GitHub<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://www.youtube.com/channel/UCNK2a8DKqPQQe3GlfTk-RHg" target="_blank" rel="noopener">YouTube<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://discord.com/invite/rBpTBPttca" target="_blank" rel="noopener">Discord<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://x.com/phcodedev" target="_blank" rel="noopener">X<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                    </ul>
+                </nav>
+            </div>
+            <div class="footer-legal">
+                <p>© <span id="currentYear">2026</span> core.ai</p>
+                <p data-i18n-html="MADE_WITH_LOVE">Hecho con <span class="heart-icon">❤︎</span> y JavaScript en Phoenix Code</p>
+                <p data-i18n-html="BUILT_BY_BRACKETS">Creado para ti por el equipo de desarrollo de <a href="https://brackets.io" target="_blank" rel="noopener">brackets.io</a></p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+
+    <!-- Microsoft Clarity -->
+    <script type="text/javascript">
+        (function(c,l,a,r,i,t,y){
+            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "l7tf5yjp2p");
+    </script>
+
+    <!-- Google Analytics -->
+    <!--
+      GA is ONLY loaded when the page is served from phcode.dev itself. Any
+      other host (localhost, LAN IPs, preview/staging deploys, file://) skips
+      it, so development and test runs never pollute production analytics.
+      To enable it anywhere else, run this in the devtools console and reload:
+          localStorage.setItem('enable_ga', 'true')
+      and localStorage.removeItem('enable_ga') to turn it back off.
+      The gtag() stub below is always defined, so tracking calls elsewhere on
+      the page stay harmless no-ops (queued in dataLayer, never sent) when the
+      GA library is not loaded.
+    -->
+    <script>
+        (function () {
+            var isProductionHost = location.hostname === 'phcode.dev';
+            var forceEnabled = false;
+            try {
+                forceEnabled = !!localStorage.getItem('enable_ga');
+            } catch (e) { /* storage blocked, treat as not enabled */ }
+            if (!isProductionHost && !forceEnabled) {
+                return;
+            }
+            var gaScript = document.createElement('script');
+            gaScript.async = true;
+            gaScript.src = 'https://www.googletagmanager.com/gtag/js?id=G-BC29335838';
+            document.head.appendChild(gaScript);
+        })();
+    </script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+        gtag('config', 'G-BC29335838');
+    </script>
+
+
+</body></html>

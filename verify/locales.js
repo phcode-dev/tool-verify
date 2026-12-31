@@ -1,56 +1,40 @@
-import { ensure, waitFor, view, sample, spaced } from './controls.js';
-import { pages, slug } from './plan.js';
+import {ok,until,shown,paint,checkTarget} from './controls.js';
+import {first} from './entry.js';
 
-export async function openPage(frame, page = pages[0]) {
-    localStorage.removeItem('phcode-language');
-    frame.width = 390;
-    frame.height = 850;
-    // The previous navigation can finish after we request the next page.
-    // Bind controls only to the new document at the requested path.
-    const previous = frame.contentDocument;
-    frame.src = page.path;
-    await waitFor(() => {
-        const current = frame.contentDocument;
-        return current && current !== previous && current.location.pathname === page.path &&
-            current.readyState === 'complete';
-    }, 'load-timeout');
-    const ui = view(frame);
-    await waitFor(ui.loaded, 'load-timeout');
-    ensure(ui.w.location.pathname === page.path && ui.d.documentElement.lang === page.lang, 'page-language');
-    ensure(ui.d.querySelector('link[rel=canonical]').href === 'https://phcode.dev' + page.path, 'labels');
-    return ui;
-}
-
-export async function locale(ui, code) {
-    const {d,get,val} = ui;
-    ui.frame.width = 320;
-    const messages = await fetch('/strings/translated/pages/tools/' + slug + '/' + code + '.json');
-    ensure(messages.ok, 'translation');
-    const { dir, strings } = await messages.json();
-    ui.choose();
-    await ui.done();
-    ui.click('TreeTab');
-    await ui.language(code);
-    await waitFor(() => get('Status').textContent === strings.TOOL_XML_READY, 'translation');
-    ensure(d.documentElement.dir === dir && !get('Tree').hidden && get('Tree').textContent.includes('Ink & paper'), 'labels');
-    const labels = d.querySelectorAll('.privacy-badge > [data-i18n$="_PRIVACY"], .tool-faq-item h3');
-    ensure(labels.length === 9, 'labels');
-    for (const node of labels) {
-        const expected = strings[node.dataset.i18n];
-        ensure(expected && expected.trim() && expected === node.textContent, 'translation');
+export async function workspace(ui,id){
+    const {doc,win,frame,get,choose,preview,button,keep}=ui;
+    choose(first);await preview('Portland');
+    const retain=keep(), source=get('tabCode'), paper=get('tabPaper');
+    ok(shown(source)&&shown(paper),'layout');
+    if(id==='keys'){
+        source.focus();
+        source.dispatchEvent(new win.KeyboardEvent('keydown',{key:'End',bubbles:true}));
+        ok(doc.activeElement===paper,'events');
+    } else paper.click();
+    await paint();retain();
+    ok(paper.getAttribute('aria-selected')==='true'&&!get('paperPane').inert&&get('codePane').inert,'layout');
+    if(id==='locale'||id==='rtl'){
+        const lang=id==='rtl'?'ar':'es';
+        const choice=()=>doc.querySelector('button.language-option[data-lang="'+lang+'"]:enabled');
+        await until(choice,'language-menu');choice().click();
+        await until(()=>doc.documentElement.lang.toLowerCase()===lang,'language');
+        await doc.fonts.ready;await paint();retain();
+        ok(win.getComputedStyle(doc.documentElement).direction===(id==='rtl'?'rtl':'ltr')&&
+           get('htmlPreview').title===paper.textContent.trim(),'language');
     }
-    ensure(val('Input') === sample && val('Output') === spaced(), 'active-language');
-    await d.fonts.ready;
-    const targets = [...d.querySelectorAll('.xml-workbench :is(button,select,summary,.tool-file-action)')]
-        .filter(node => node.getClientRects().length);
-    ensure(targets.length >= 8, 'controls');
-    for (const node of targets) {
-        const r = node.getBoundingClientRect();
-        ensure(Math.min(r.height,r.width) >= 43.99 && r.left >= -1 && r.right <= ui.w.innerWidth + 1, 'bounds');
+    if(id==='phone'){
+        for(const c of [button,source,paper,get('clearHtml')])checkTarget(c);
+        ok(doc.documentElement.scrollWidth<=win.innerWidth+1,'bounds');
     }
-    ensure(d.documentElement.scrollWidth <= d.documentElement.clientWidth + 1, 'overflow');
-    ui.click('CodeTab');
-    ui.click('MinifyBtn');
-    await ui.done(sample + '\n');
-    await ui.save('shelf.pack_minified.xml', sample + '\n');
+    if(id==='narrow'){
+        for(const w of [1100,353]){
+            frame.width=w;
+            await until(()=>win.innerWidth===w&&get('codePane').inert===(w<768),'bounds');
+            await paint();retain();
+            ok(!get('paperPane').inert&&shown(get('htmlPreview')),'layout');
+        }
+    }
+    source.click();
+    await paint();retain();
+    ok(get('paperPane').inert&&!get('codePane').inert,'events');
 }

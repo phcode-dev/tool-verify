@@ -1,102 +1,120 @@
-import { ensure, waitFor, view, sample, spaced } from './controls.js';
-import { pages } from './plan.js';
+import {pages} from './plan.js';
+import {ok,until,shown,during,picker,typeIn,paint} from './controls.js';
 
-async function hold(frame, slot) {
+export const first='<p>Portland</p>', second='<h2>Seaside</h2>', sheet='stops.html';
+
+export async function open(frame,item) {
     localStorage.removeItem('phcode-language');
-    frame.width = 390;
-    frame.height = 840;
-    frame.src = (slot === 5 ? pages[1] : pages[0]).path;
-    await waitFor(async () => (await fetch('/waiting/' + slot)).status === 204, 'startup-timeout');
-    await waitFor(() => {
-        const d = frame.contentDocument;
-        return d && d.readyState !== 'loading' && d.getElementById('xmlFile') &&
-            [...d.querySelectorAll('link[rel=stylesheet]')].every(node => node.sheet);
-    }, 'load-timeout');
-    const ui = view(frame);
-    await new Promise(resolve => ui.w.requestAnimationFrame(() => ui.w.requestAnimationFrame(resolve)));
-    return ui;
-}
-async function resume(slot) {
-    ensure((await fetch('/resume/' + slot)).status === 204, 'initial');
+    const old=frame.contentDocument;
+    const path=item.id==='help'?pages.find(p=>p.lang==='fr').path:pages[0].path;
+    frame.width=['phone','keys','narrow','locale','rtl'].includes(item.id)?363:1096;
+    frame.height=808;
+    frame.src=(item.slot===0?'/outage':'')+path;
+    await until(()=>{
+        const doc=frame.contentDocument;
+        return doc&&doc!==old&&doc.location.pathname.endsWith(path)&&doc.getElementById('printDesk')&&doc.querySelector('footer');
+    },'navigation');
+    const doc=frame.contentDocument, win=doc.defaultView;
+    const get=id=>doc.getElementById(id);
+    const choose=(body=first,name=sheet,drop=false)=>{
+        const target=drop===true?(get('source').querySelector('.cm-content')||get('rawHtml')):drop||get('htmlFile');
+        picker(target.ownerDocument,target,body,name,!!drop);
+    };
+    const raw=get('rawHtml'), button=get('printHtml');
+    const paste=text=>{
+        const editor=get('source').querySelector('.cm-content');
+        if(editor&&editor.textContent) {
+            editor.focus();
+            // Use the editor's own select-all binding before replacement.
+            const selectAll=metaKey=>!editor.dispatchEvent(new win.KeyboardEvent('keydown',{
+                key:'a',code:'KeyA',keyCode:65,ctrlKey:!metaKey,metaKey,bubbles:true,cancelable:true
+            }));
+            ok(selectAll(true)||selectAll(false),'selection');
+        }
+        typeIn(doc,editor||raw,text);
+    };
+    const ready=async()=>{
+        await until(()=>doc.readyState==='complete'&&!get('exampleHtml').disabled,'load-timeout');
+        if(item.slot!==0)await until(()=>get('source').querySelector('.cm-content'),'load-timeout');
+    };
+    const message=get('progressPrint'), name=()=>get('htmlFilename').textContent;
+    const page=()=>get('htmlPreview')?.contentDocument;
+    const content=()=>page()?.body?.textContent;
+    const preview=async(text)=>{
+        await until(()=>!button.disabled&&content()?.includes(text),'preview');
+        const f=get('htmlPreview');
+        ok(!f.sandbox.contains('allow-scripts')&&f.sandbox.contains('allow-modals')&&
+           f.dataset.clarityMask==='true'&&raw.dataset.clarityMask==='true','preview');
+        return page();
+    };
+    const failed=async()=>{
+        await until(()=>message.dataset.state==='error','feedback');
+        ok(message.textContent.trim(),'feedback');
+    };
+    const keep=()=>{
+        const label=name(), source=raw.value, print=page(), bytes=content();
+        ok(label&&source&&print&&bytes,'initial');
+        return ()=>ok(doc===frame.contentDocument&&source===raw.value&&name()===label&&
+            page()===print&&content()===bytes&&!button.disabled,'sync');
+    };
+    const clear=()=>{
+        get('clearHtml').click();
+        ok(raw.value===''&&!page()&&!name()&&button.disabled,'reset');
+    };
+    return {frame,doc,win,get,choose,raw,button,name,paste,ready,message,page,content,preview,failed,keep,clear};
 }
 
-export async function welcome(frame) {
-    const ui = await hold(frame, 0);
+// Intercept only the final request to the host print dialog. The application
+// still prepares, loads and selects the actual sandboxed print document.
+export async function present(ui,kind='dismiss') {
+    const {button,page,get,failed}=ui;
+    const doc=page(), w=doc.defaultView;
+    ok(!button.disabled&&typeof w.print==='function','initial');
+    const original=w.print;
+    let calls=0, valid=false;
     try {
-        ui.choose();
-        ensure(ui.get('File').files.length === 1, 'initial');
-    } finally { await resume(0); }
-    await ui.done();
-    ensure(!ui.get('File').files.length && ui.val('Input') === sample, 'selection');
-    await ui.save('shelf.pack_formatted.xml', spaced());
+        w.print=kind==='unavailable'?undefined:()=>{
+            calls++;
+            valid=doc===page()&&get('printDesk').hasAttribute('data-printing')&&button.disabled;
+            if(kind==='failure')throw Error('denied');
+        };
+        button.click();
+        if(kind!=='dismiss')await failed();
+        await until(()=>!button.disabled,'reset');
+        ok(!get('printDesk').hasAttribute('data-printing')&&
+           (kind==='unavailable'?calls===0:calls===1&&valid),'events');
+    } finally { w.print=original; }
 }
-export async function basic(frame) {
-    const ui = view(frame);
-    await waitFor(async () => (await fetch('/waiting/1')).status === 204, 'startup-timeout');
-    try {
-        ui.click('ClearBtn');
-        ui.write('<gift><wrap/></gift>');
-        ui.click('FormatBtn');
-        const text = '<gift>\n  <wrap/>\n</gift>\n';
-        await ui.done(text);
-        ensure(ui.get('Input').getClientRects().length && ui.get('Output').getClientRects().length, 'controls');
-        await ui.save('formatted.xml', text);
-    } finally { await resume(1); }
-    await waitFor(ui.loaded, 'load-timeout');
-    ensure(ui.val('Input') === '<gift><wrap/></gift>', 'selection');
-}
-export async function order(frame) {
-    for (const slot of [2,3]) {
-        const ui = await hold(frame, slot);
-        const change = slot === 2 ? '<bookmark/>' : '';
-        try {
-            ui.choose();
-            ui.write('z');
-            ui.write(change);
-            ensure(!ui.get('File').files.length, 'selection');
-        } finally { await resume(slot); }
-        await waitFor(ui.loaded, 'load-timeout');
-        ensure(ui.val('Input') === change, 'selection');
-        if (change) {
-            ui.click('FormatBtn');
-            await ui.done(change + '\n');
-        } else ensure(!ui.val('Output') && ui.get('DownloadBtn').disabled, 'reset');
-    }
-}
-export async function boot(frame) {
-    const ui = await hold(frame, 4);
-    try {
-        const buttons = [...ui.d.querySelectorAll('.xml-workbench button')].filter(b => b.getClientRects().length);
-        ensure(buttons.length >= 6 && buttons.every(b => b.disabled), 'initial');
-    } finally { await resume(4); }
-    await waitFor(ui.loaded, 'load-timeout');
-    ui.click('ExampleBtn');
-    await waitFor(() => ui.val('Output').includes('Phoenix Notes'));
-    ui.click('ClearBtn');
-    ensure(!ui.val('Input') && !ui.val('Output'), 'reset');
-}
-export async function messages(frame) {
-    const ui = await hold(frame, 5);
-    const groups = [...ui.d.querySelectorAll('.tool-guide-row')].filter(row => row.querySelector('.tool-accordion-toggle'));
-    try {
-        await waitFor(() => !ui.get('ExampleBtn').disabled);
-        ensure(groups.length === 2, 'controls');
-        for (const group of groups) {
-            const action = group.querySelector('.tool-accordion-toggle');
-            action.click();
-            ensure(!group.querySelector('details:not([open])'), 'controls');
+
+export async function delayed(ui,item){
+    const {get,doc,choose,raw,paste,ready,preview,button,name}=ui;
+    let faq;
+    if(item.script!==undefined)await during(item.script,async()=>ok(get('exampleHtml').disabled));
+    await during(item.slot,async()=>{
+        if(item.id==='help'){
+            faq=doc.querySelector('.tool-faq-item');
+            ok(!faq.open,'initial');
+            faq.querySelector('summary').click();
+            return ok(faq.open,'events');
         }
-        ui.choose();
-        await ui.done();
-    } finally { await resume(5); }
-    await waitFor(ui.loaded, 'load-timeout');
-    const { strings } = await fetch(pages[0].delays[5]).then(r => r.json());
-    await waitFor(() => ui.get('Status').textContent === strings.TOOL_XML_READY, 'translation');
-    for (const group of groups) {
-        const action = group.querySelector('.tool-accordion-toggle');
-        ensure(!group.querySelector('details:not([open])') && action.title === strings.PRICING_FAQ_COLLAPSE_ALL &&
-            action.getAttribute('aria-label') === action.title, 'labels');
-    }
-    ensure(!ui.w.performance.getEntriesByType('resource').some(r =>
-        /^\/strings\/translated\/(en|es)\.json$/.test(new URL(r.name).pathname)), 'labels');
+        ok(button.disabled&&shown(raw),'initial');
+        if(item.id==='native'||item.id==='delay')return paste(first);
+        ok(get('exampleHtml').disabled,'initial');
+        if(item.id==='firstText')paste(first);
+        else choose(first);
+        choose(second,'map.htm',true);
+        if(item.id==='revise'||item.id==='erase')paste(first);
+        if(item.id==='erase')paste('');
+        ok(get('htmlFile').files.length===(['revise','erase'].includes(item.id)?0:1),'selection');
+    });
+    if(item.slot===0)await during(1,async()=>ok(shown(raw)));
+    await ready();await paint();
+    if(item.id==='help')return ok(faq.open&&doc.documentElement.lang==='fr','events');
+    if(item.id==='erase')return ok(!raw.value&&!name()&&button.disabled&&!ui.page(),'reset');
+    const last=['early','firstText'].includes(item.id);
+    await preview(last?'Seaside':'Portland');
+    ok(raw.value===(last?second:first),'sync');
+    if(last)ok(name()==='map.htm','selection');
+    if(item.id==='native')ok(shown(raw)&&!doc.querySelector('#source .cm-content'),'selection');
+    if(item.id==='delay')ok(doc.querySelector('#source .cm-content').textContent.includes('Portland'),'sync');
 }
