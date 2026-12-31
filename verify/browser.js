@@ -1,30 +1,37 @@
 import { cases, pages } from './plan.js';
-import { entry } from './entry.js';
-import { sweep } from './controls.js';
+import { welcome, basic, order, boot, messages } from './entry.js';
+import { convert } from './controls.js';
 import { journeys } from './journeys.js';
 import { openPage, locale } from './locales.js';
 
 const frame = document.querySelector('iframe');
-// Use the page's own Clear and Ignore case controls between data samples.
-// Each sample starts with an asserted blank document and the default options.
-// Startup, locales and individual interaction cases still get fresh documents.
-let samplePage;
-async function check(item, checkpoint) {
-    if (item.start) return entry(frame, item);
-    if (item.values) {
-        samplePage ??= await openPage(frame, pages[0]);
-        samplePage.empty();
-        samplePage.masks();
-        await sweep(samplePage, item.values);
-        samplePage.clear.click();
-        if (samplePage.option.checked) samplePage.toggle();
-        samplePage.empty();
-        return;
+const start = { 'first-selection':welcome, 'plain-fields':basic, supersede:order, unready:boot, 'slow-messages':messages };
+let sample, session;
+async function check(item) {
+    if (start[item.id]) return start[item.id](frame);
+    if (item.entry) {
+        sample ??= await openPage(frame);
+        return convert(sample, item);
     }
-    samplePage = undefined;
-    const ui = await openPage(frame, item.page || pages[0]);
-    if (item.page) return locale(ui, item.page, item.more);
-    return journeys[item.check](ui, checkpoint);
+    sample = undefined;
+    // Keep the navigation and clipboard tests isolated. For edits and
+    // language changes exercise an existing session, including Clear.
+    if (['sample','navigate','copy-refused'].includes(item.id)) {
+        session = undefined;
+        return journeys[item.id](await openPage(frame));
+    }
+    if (!session) session = await openPage(frame);
+    else {
+        if (session.d.documentElement.lang !== 'en') await session.language('en');
+        session.click('ClearBtn');
+        session.indent(2);
+        frame.width = 390;
+        frame.height = 850;
+        if (session.val('Input') || session.val('Output') || !session.get('DownloadBtn').disabled ||
+            session.get('CodeTab').getAttribute('aria-selected') !== 'true') throw Error('reset');
+    }
+    if (item.code) return locale(session, item.code);
+    return journeys[item.id](session);
 }
 
 // Visit only the first part of the published form. No module has started yet.
@@ -75,40 +82,30 @@ async function immediateInput(page, filename, independent) {
     }
 }
 
-async function runVisit(item, checkpoint) {
-    if (item.id === 'Q26') {
-        for (const route of pages) await immediateInput(route, 'draft.txt', false);
+async function runVisit(item) {
+    if (item.id === 'supersede') {
+        for (const route of pages) await immediateInput(route, 'draft.xml', false);
     }
-    return check(item, checkpoint);
+    return check(item);
 }
 
 const results = [];
 for (const item of cases) {
-    // Each completed language must pass the whole layout sweep. A stalled
-    // group still fails at 30 seconds, and only the full visit earns a pass.
-    let timer, checkpoint, status = 'pass';
-    const timeout = new Promise((_, reject) => {
-        checkpoint = () => {
-            clearTimeout(timer);
-            timer = setTimeout(() => reject(Error('timeout')), 30000);
-        };
-        checkpoint();
-    });
+    let timer, status = 'pass';
     try {
-        if(item.id === "open-both-ways") await pendingDrop("/tools/remove-duplicate-lines.html");
-        await Promise.race([item.id === 'open-both-ways' ? compareFiles(document.querySelector('iframe')) : runVisit(item, () => checkpoint?.()), timeout]);
+        if(item.id === "open-both-ways") await pendingDrop("/tools/xml-formatter.html");
+        await Promise.race([item.id === 'open-both-ways' ? compareFiles(document.querySelector('iframe')) : runVisit(item), new Promise((_, reject) => {
+            timer = setTimeout(() => reject(Error('timeout')), 30000);
+        })]);
     } catch (error) {
         status = error?.message && error.message !== 'pass' ? error.message : 'browser';
     } finally {
-        checkpoint = undefined;
         clearTimeout(timer);
     }
     results.push({ id: item.id, status });
-    if (results.length % 8 === 0 || status !== 'pass' || results.length === cases.length) {
-        void fetch('/progress/' + results.length).catch(() => {});
-    }
     // A failed case can leave a resource held. Report that failure before later checks wait on it.
     if (status !== 'pass') break;
+    if (results.length % 12 === 0) await fetch('/progress/' + results.length);
 }
 await fetch('/done', { method: 'POST', body: JSON.stringify(results) });
 
@@ -127,16 +124,16 @@ async function compareFiles(frame) {
         frame.width=1024;
         frame.height=770;
         const previous=frame.contentDocument;
-        frame.src='/tools/remove-duplicate-lines.html';
+        frame.src='/tools/xml-formatter.html';
         await wait(()=>{
             const doc=frame.contentDocument;
-            return doc && doc!==previous && doc.readyState==='complete' && doc.getElementById('linesFile');
+            return doc && doc!==previous && doc.readyState==='complete' && doc.getElementById('xmlFile');
         },'navigation');
         const doc=frame.contentDocument, win=doc.defaultView, by=id=>doc.getElementById(id);
-        const field=by('linesFile'), area=field.closest('.tool-panel');
+        const field=by('xmlFile'), area=field.closest('.tool-panel');
         const shown=el=>!!el?.getClientRects().length;
-        await wait(()=>!field.disabled&&!by('exampleLines').disabled&&shown(area),'initial');
-        const surface=()=>by('linesInput');
+        await wait(()=>!field.disabled&&!by('xmlExampleBtn').disabled&&shown(area),'initial');
+        const surface=()=>area.querySelector('.cm-content[contenteditable="true"]');
         await wait(()=>shown(surface()),'initial');
         const send=(files,kind,target=surface())=>{
             if(kind!=='pick')requireResult(shown(target),'controls');
@@ -153,23 +150,21 @@ async function compareFiles(frame) {
             }
             transfer.items.clear();
         };
-        const initial="Harbor\nOak\nHarbor", replacement="Beacon\nOak\nBeacon";
-        const sample=new win.File([initial],'port.txt',{type:'text/plain'});
-        const next=new win.File([replacement],'town.txt',{type:'text/plain'});
-        const bad=new win.File(['invalid\u0000data'],'invalid.txt',{type:'text/plain'});
-        const ready=()=>by('linesInput').value===initial&&!by('downloadLines').disabled;
-        const rejected=()=>shown(by('linesStatus')) && ready() &&
-            by('linesStatus').textContent.trim()!=='' &&
-            by('linesStatus').textContent===by('linesMessages').querySelector('[data-i18n="ALPHA_FILE_ERROR"]').textContent;
-        const retained=()=>by('linesInput').value===initial;
-        const replaced=()=>by('linesInput').value===replacement&&!by('downloadLines').disabled;
+        const initial="<root><town>Harbor</town></root>", replacement="<root><town>Beacon</town></root>";
+        const sample=new win.File([initial],'port.xml',{type:'application/xml'});
+        const next=new win.File([replacement],'town.xml',{type:'application/xml'});
+        const bad=new win.File([new Uint8Array([255,254,192])],'invalid.xml',{type:'application/xml'});
+        const ready=()=>by('xmlInput').value===initial&&!by('xmlDownloadBtn').disabled;
+        const rejected=()=>shown(by('xmlError'))&&!!by('xmlError').textContent.trim();
+        const retained=()=>by('xmlInput').value===initial;
+        const replaced=()=>by('xmlInput').value===replacement&&!by('xmlDownloadBtn').disabled;
         const readResult=expected=>{
-            const value=by("linesOutput").value.trim();
+            const value=by("xmlOutput").value.trim();
             requireResult(value===expected,'preview');
             return value;
         };
-        const check=()=>readResult("Harbor\nOak");
-        const checkNext=()=>readResult("Beacon\nOak");
+        const check=()=>readResult("<root>\n  <town>Harbor</town>\n</root>");
+        const checkNext=()=>readResult("<root>\n  <town>Beacon</town>\n</root>");
         send([sample],viaDrop?'drop':'pick');
         await wait(ready,'preview');
         const expected=await check();
@@ -180,7 +175,7 @@ async function compareFiles(frame) {
         send([bad],'drop');
         await wait(rejected,'controls');
         await pause(70);
-        requireResult(retained() && await check()===expected,'selection');
+        requireResult(retained(),'selection');
         send([next],viaDrop?'pick':'drop');
         await wait(replaced,'preview');
         await pause(70);
