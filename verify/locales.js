@@ -1,43 +1,189 @@
-import { slug } from './plan.js';
-import { requireThat, until } from './controls.js';
+import { bundles, pages } from './plan.js';
+import { controls, expect, pause, publicSample, until } from './controls.js';
 
-export async function change(ui, code) {
-    const root = ui.doc.documentElement;
-    const item = '.language-option[data-lang="' + code + '"]';
-    await until(() => ui.doc.querySelector(item), 'language-menu');
-    ui.doc.querySelector(item).click();
-    const r = await fetch('/strings/translated/pages/tools/'+slug+'/'+code+'.json');
-    requireThat(r.ok, 'translation');
-    const { strings, dir } = await r.json();
-    const title = ui.doc.querySelector('main h1');
-    await until(() => root.lang.toLowerCase() === code && root.dir === dir &&
-        title.textContent.trim() === strings[title.dataset.i18n], 'active-language');
-    requireThat(ui.frame.contentDocument === ui.doc, 'navigation');
-    return strings;
+const option = (doc, code) => doc.querySelector('button.language-option[data-lang="' + code + '"]');
+const heading = doc => doc.querySelector('main h1').textContent.trim();
+
+export async function translated(ui, code) {
+    const { win, doc } = ui;
+    const response = await fetch(bundles + code + '.json');
+    expect(response.ok, 'translation');
+    const { lang, dir, strings } = await response.json();
+    expect(lang.toLowerCase() === code && strings.TOOL_ALPHABETIZE_LIST, 'translation');
+    await until(() => doc.documentElement.lang.toLowerCase() === code &&
+        option(doc, code)?.classList.contains('active') && heading(doc) === strings.TOOL_ALPHABETIZE_LIST, 'language');
+    expect(win.document === doc && doc.documentElement.dir === dir, 'language');
+    ui.words = strings;
+    expect(strings.TOOL_ALPHABETIZE_LIST_INTRO &&
+        doc.querySelector('.tools-hero-subtitle').textContent.trim() === strings.TOOL_ALPHABETIZE_LIST_INTRO &&
+        strings.TOOL_ALPHABETIZE_LIST_INTRO !== doc.querySelector('meta[name="description"]').content, 'translation');
+    labels(ui);
 }
 
-export async function inspect(ui, code) {
-    const { input, name, doc, frame, get } = ui;
-    const original = input.value, before = get('hdResult').value;
-    const dictionary = await change(ui, code);
-    await doc.fonts.ready;
-    for (const width of [320,768,961,1230]) {
-        frame.width = width;
-        await until(() => Math.abs(doc.documentElement.clientWidth - width) < 27, 'layout');
-        const role = width > 960 ? 'region' : 'tabpanel';
-        await until(() => get('hdResultPane').getAttribute('role') === role, 'layout');
-        const size = doc.documentElement.clientWidth;
-        requireThat(doc.documentElement.scrollWidth <= size+1,'overflow');
-        for (const el of [ui.picker.labels[0],get('hdClear'),get('hdDecode').labels[0],get('hdEncode').labels[0],get('hdShowResult'),get('hdDownload')]) {
-            const r = el.getBoundingClientRect();
-            if (!r.width && (el.id === 'hdShowResult' ? width >= 961 : el.id === 'hdDownload' && width <= 960)) continue;
-            requireThat(r.width >= 43.9 && r.height >= 43.9 && r.left >= -1 && r.right <= size+1, 'bounds');
-            requireThat(el.scrollWidth <= el.clientWidth+1,'wrapping');
-            const label = el.querySelector('span[data-i18n]');
-            requireThat(label.textContent.trim() === dictionary[label.dataset.i18n],'labels');
+export async function openPage(frame, page) {
+    localStorage.removeItem('phcode-language');
+    frame.width = 390;
+    frame.height = 844;
+    const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
+    frame.src = page.path;
+    await loaded;
+    const ui = controls(frame);
+    const { doc, win } = ui;
+    expect(win.location.pathname === page.path && doc.title &&
+        doc.title === doc.querySelector('meta[property="og:title"]').content &&
+        doc.querySelector('link[rel="canonical"]').href.endsWith(page.path), 'navigation');
+    await translated(ui, page.lang);
+    ui.empty();
+    ui.masks();
+    return ui;
+}
+
+export async function changeLanguage(ui, code) {
+    const { win, doc } = ui;
+    const path = win.location.pathname;
+    option(doc, code).click();
+    await translated(ui, code);
+    expect(win.document === doc && win.location.pathname === path, 'navigation');
+}
+
+export async function untouched(ui) {
+    const frame = ui.win.frameElement;
+    const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
+    const next = pages.find(p => p.lang === 'de');
+    option(ui.doc, next.lang).click();
+    await loaded;
+    expect(frame.contentDocument !== ui.doc && frame.contentWindow.location.pathname === next.path, 'navigation');
+    const fresh = controls(frame);
+    await translated(fresh, next.lang);
+    fresh.empty();
+}
+
+function labels(ui) {
+    const pairs = [
+        [ui.input.labels[0], 'ALPHA_INPUT'], [ui.output.labels[0], 'ALPHA_OUTPUT'],
+        [ui.open, 'ALPHA_OPEN'], [ui.sample, 'ALPHA_EXAMPLE'], [ui.clear, 'ALPHA_CLEAR'],
+        [ui.option.labels[0], 'ALPHA_ORDER'], [ui.copy, 'ALPHA_COPY'], [ui.download, 'ALPHA_DOWNLOAD']
+    ];
+    for (const [element, key] of pairs) {
+        expect(ui.words[key] && element.textContent.trim() === ui.words[key], 'labels');
+    }
+    expect(ui.words.ALPHA_INPUT_HINT && ui.input.placeholder === ui.words.ALPHA_INPUT_HINT, 'labels');
+}
+
+export function help(ui) {
+    const groups = [...ui.doc.querySelectorAll('.tool-guide-row')].map(group => ({
+        button: group.querySelector('.tool-accordion-toggle'), items: [...group.querySelectorAll('details')]
+    }));
+    expect(groups.length === 2 && groups.every(g => g.items.length >= 1), 'controls');
+    function action(button, key) {
+        expect(ui.words[key] && button.title === ui.words[key] &&
+            button.getAttribute('aria-label') === ui.words[key], 'translation');
+    }
+    for (const [i, { button, items }] of groups.entries()) {
+        const other = groups[1 - i].items;
+        const before = other.map(item => item.open);
+        button.focus({ preventScroll: true });
+        expect(ui.doc.activeElement === button, 'controls');
+        action(button, 'PRICING_FAQ_EXPAND_ALL');
+        for (const expanded of [true, false]) {
+            button.click();
+            action(button, expanded ? 'PRICING_FAQ_COLLAPSE_ALL' : 'PRICING_FAQ_EXPAND_ALL');
+            expect(items.every(item => item.open === expanded) &&
+                other.every((item, j) => item.open === before[j]), 'controls');
         }
     }
-    frame.width = 390;
-    requireThat(original && input.value === original && name.textContent === 'orchard.htm');
-    requireThat(before && get('hdResult').value === before && get('hdResultName').textContent === 'orchard_decoded.txt');
+}
+
+// A current result must remain selectable if the browser refuses either export.
+export async function refused(ui, expected) {
+    const attempted = [], legacy = [];
+    const command = ui.doc.execCommand;
+    ui.clipboard(async value => {
+        attempted.push(value);
+        throw Error('denied');
+    });
+    ui.doc.execCommand = verb => { legacy.push(verb); return false; };
+    try {
+        ui.copy.click();
+        await pause(0);
+        expect(attempted.length === 1 && attempted[0] === expected &&
+            legacy.length === 1 && legacy[0] === 'copy', 'copy');
+        expect(ui.status() === ui.words.ALPHA_COPY_ERROR && ui.output.value === expected, 'recovery');
+        ui.output.focus({ preventScroll: true });
+        ui.output.select();
+        expect(ui.output.value.slice(ui.output.selectionStart, ui.output.selectionEnd) === expected, 'selection');
+    } finally {
+        ui.doc.execCommand = command;
+        ui.clipboard();
+    }
+    const create = ui.win.URL.createObjectURL;
+    const before = ui.saves.length;
+    let attempts = 0;
+    ui.win.URL.createObjectURL = () => { attempts++; throw Error('blocked'); };
+    try {
+        ui.download.click();
+        await pause(0);
+        expect(attempts === 1 && ui.saves.length === before &&
+            ui.status() === ui.words.ALPHA_DOWNLOAD_ERROR && ui.output.value === expected, 'recovery');
+    } finally {
+        ui.win.URL.createObjectURL = create;
+    }
+    await ui.both(expected, 'Ferry_sorted.txt');
+}
+
+export function geometry(ui) {
+    const { win, doc, input, output } = ui;
+    const limit = doc.documentElement.clientWidth;
+    expect(doc.documentElement.scrollWidth <= limit + 1, 'overflow');
+    const a = input.getBoundingClientRect(), b = output.getBoundingClientRect();
+    const wide = win.matchMedia('(min-width: 721px)').matches;
+    if (wide) {
+        expect(Math.abs(a.top - b.top) <= 1 && (a.right <= b.left || b.right <= a.left), 'alignment');
+    } else {
+        expect(a.bottom <= b.top && a.width > 0 && b.width > 0, 'alignment');
+    }
+    const top = a.top + win.scrollY;
+    const buttons = [ui.open, ui.clear, ui.sample, ui.copy, ui.download, ui.option];
+    for (const target of buttons) {
+        const rect = target.getBoundingClientRect();
+        expect(ui.visible(target) && rect.width >= 44 && rect.height >= 44, 'layout');
+        expect(rect.left >= -1 && rect.right <= limit + 1 && target.scrollWidth <= target.clientWidth + 1, 'overflow');
+        if (!target.disabled) {
+            target.scrollIntoView({ block: 'center', behavior: 'instant' });
+            const { left, top, width, height } = target.getBoundingClientRect();
+            expect(target.contains(doc.elementFromPoint(left + width / 2, top + height / 2)), 'controls');
+        }
+    }
+    return top;
+}
+
+export async function widths(ui) {
+    const { win, doc } = ui;
+    for (const code of ['en', 'ar', 'ml', 'es']) {
+        if (code !== 'en') {
+            ui.sample.click();
+            await changeLanguage(ui, code);
+            ui.clear.click();
+        }
+        for (const [width, height] of [[320, 640], [390, 844], [720, 390], [721, 390],
+            [768, 1024], [844, 390], [1024, 768], [1366, 780]]) {
+            win.frameElement.width = width;
+            win.frameElement.height = height;
+            await until(() => win.innerWidth === width && win.innerHeight === height, 'layout');
+            await doc.fonts.ready;
+            await new Promise(resolve => requestAnimationFrame(resolve));
+            ui.empty();
+            const top = geometry(ui);
+            ui.sample.click();
+            ui.result(publicSample.input, publicSample.up);
+            expect(Math.abs(geometry(ui) - top) <= 1, 'alignment');
+            ui.toggle();
+            ui.result(publicSample.input, publicSample.down, 'desc');
+            await ui.both(publicSample.down);
+            ui.toggle();
+            ui.clear.click();
+            ui.empty();
+            expect(Math.abs(ui.input.getBoundingClientRect().top + win.scrollY - top) <= 1, 'alignment');
+        }
+    }
 }

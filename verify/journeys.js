@@ -1,332 +1,291 @@
-import { requireThat as ok, until } from './controls.js';
-import { state, release, waitSlot } from './entry.js';
-import { change } from './locales.js';
+import { expect, matchesBytes, pause, publicSample, until } from './controls.js';
+import { changeLanguage, geometry, help, openPage, refused, untouched, widths } from './locales.js';
+import { pages } from './plan.js';
 
-const raw = 'Salt &amp; pepper &#169;';
-const cooked = 'Salt & pepper ©';
-const quoted = 'Salt &amp;amp; pepper &amp;#169;';
-function reveal(ui, side) {
-    if (ui.get('hdShow'+side).offsetWidth) ui.click('hdShow'+side);
-    ok(ui.get('hd'+side+'Pane').offsetHeight,'layout');
+async function sample(ui) {
+    ui.sample.click();
+    ui.result(publicSample.input, publicSample.up);
+    ui.toggle();
+    ui.result(publicSample.input, publicSample.down, 'desc');
+    ui.clear.click();
+    ui.empty('desc');
+    expect(ui.doc.activeElement === ui.input, 'selection');
+    ui.sample.click();
+    await ui.both(publicSample.down);
 }
-function mode(ui, encode) {
-    const radio=ui.get(encode?'hdEncode':'hdDecode');
-    const button=radio.labels[0];
-    ok(button.offsetWidth>=44&&button.offsetHeight>=44,'bounds');
-    button.click();
-    ok(radio.checked,'controls');
+
+async function instructions(ui) {
+    help(ui);
+    for (const lines of [
+        ['Apple', 'Peach', 'Pear'],
+        ['File 1', 'File 2', 'File 10'],
+        ['1', '2', '10'],
+        ['Hopper, Grace', 'Lovelace, Ada']
+    ]) {
+        const raw = [...lines].reverse().join('\n');
+        ui.edit(raw);
+        ui.result(raw, lines.join('\n'));
+        ui.toggle();
+        ui.result(raw, raw, 'desc');
+        ui.toggle();
+    }
 }
-async function output(ui, value) {
-    await until(()=>ui.get('hdResult').value===value,'preview');
-    ok(!ui.get('hdDownload').disabled&&!ui.get('hdCopy').disabled,'controls');
+
+async function translations(ui) {
+    const frame = ui.win.frameElement;
+    const seen = new Set();
+    for (const page of pages) {
+        const current = page.lang === 'en' ? ui : await openPage(frame, page);
+        current.sample.click();
+        current.result(publicSample.input, publicSample.up);
+        await current.both(publicSample.up);
+        seen.add(page.lang);
+    }
+    const current = await openPage(frame, pages[0]);
+    const codes = [...current.doc.querySelectorAll('button.language-option[data-lang]')]
+        .map(button => button.dataset.lang);
+    expect(new Set(codes).size === 37, 'language-menu');
+    current.edit('10\n2');
+    for (const code of new Set(codes)) {
+        if (seen.has(code)) continue;
+        await changeLanguage(current, code);
+        current.result('10\n2', '2\n10');
+        seen.add(code);
+    }
+    expect(seen.size === 37, 'translation');
 }
-function unavailable(ui) {
-    ok(!ui.get('hdResult').value&&ui.get('hdDownload').disabled&&ui.get('hdCopy').disabled,'controls');
+
+function spelling(ui) {
+    const text = 'Zebra\nÉlan\nElan\nE\u0301lan\nAnt\nÉlan\nElan';
+    ui.edit(text);
+    ui.result(text, 'Ant\nElan\nElan\nÉlan\nE\u0301lan\nÉlan\nZebra');
+    ui.toggle();
+    ui.result(text, 'Zebra\nÉlan\nE\u0301lan\nÉlan\nElan\nElan\nAnt', 'desc');
 }
-async function save(ui, name, text) {
-    reveal(ui,'Result');
-    await ui.download('hdDownload',name,text);
+
+function equalKeys(ui) {
+    const keys = ['unit 02', 'Unit 2', 'UNIT 002'];
+    for (const first of keys) {
+        const [a, b] = keys.filter(k => k !== first);
+        for (const order of [[a, b], [b, a]]) {
+            const cluster = [first, ...order].join('\n');
+            const input = cluster + '\nA\nZ';
+            ui.edit(input);
+            ui.result(input, 'A\n' + cluster + '\nZ');
+            ui.toggle();
+            ui.result(input, 'Z\n' + cluster + '\nA', 'desc');
+            ui.toggle();
+        }
+    }
 }
-async function read(ui, data, name='yard.html') {
-    ui.load(data,name);
-    await until(()=>ui.input.value===data.replace(/\r\n?/g,'\n')&&ui.name.textContent===name,'selection');
+
+async function bytes(ui) {
+    ui.edit('Box 8 🍐\nBox 1 café\n\n');
+    await ui.both('Box 1 café\nBox 8 🍐');
+    ui.toggle();
+    await ui.both('Box 8 🍐\nBox 1 café');
+    ui.edit('\t\n \n');
+    ui.result('\t\n \n', '', 'desc');
 }
-const pairs={
-    symbols:['&pound; &copy; &lt;&gt;', '£ © <>', '&amp;pound; &amp;copy; &amp;lt;&amp;gt;'],
-    codes:['&#90; &#x2600;', 'Z ☀', '&amp;#90; &amp;#x2600;'],
-    world:['£ € ©', '£ € ©', '&pound; &euro; &copy;'],
-    tag:['<i>"Tea" & water</i>', '<i>"Tea" & water</i>', '&lt;i&gt;&quot;Tea&quot; &amp; water&lt;/i&gt;']
-};
-async function transform(ui, item) {
-    const [text, plain, escaped]=pairs[item.style];
-    const suffix={note:'txt',page:'htm',source:'html'}[item.source];
-    const encode=item.direction==='write';
-    if(encode)mode(ui,true);
-    if(suffix)await read(ui,text,'mint.draft.'+suffix);
-    else ui.paste(text);
-    const value=encode?escaped:plain;
-    await output(ui,value);
-    ok(ui.input.value===text,'selection');
-    await save(ui,(suffix?'mint.draft_':'')+(encode?'encoded.txt':'decoded.txt'),value);
+
+async function events(ui) {
+    const capture = () => Array.from(ui.win.dataLayer || []).filter(
+        row => row[0] === 'event' && ['tool_engaged', 'tool_success'].includes(row[1]));
+    ui.sample.click();
+    await ui.both(publicSample.up);
+    expect(!capture().length, 'events');
+    await ui.read('Reef73.txt', 'Island624', 'Island624');
+    ui.edit('Island624\nBay');
+    for (let i = 0; i < 2; i++) await ui.both('Bay\nIsland624', 'Reef73_sorted.txt');
+    const rows = capture();
+    expect(rows.length === 3 && rows[0][1] === 'tool_engaged' && rows[0][2].input_mode === 'file', 'events');
+    expect(['copy', 'download'].every((action, i) => rows[i + 1][1] === 'tool_success' &&
+        rows[i + 1][2].action === action && rows[i + 1][2].input_mode === 'text'), 'events');
+    expect(!/Island624|Reef73/.test(JSON.stringify(ui.win.dataLayer)), 'events');
 }
-const reads={
-    boundary:['&pound &qxyz; &#78 &#xAF; &pound;', '&pound &qxyz; &#78 ¯ £'],
-    numbers:['&#xDFFF;&#x110042; &#x80; &#0;', '�� € �'],
-    twice:['&amp;quot;X&amp;quot;', '&quot;X&quot;'],
-    marks:['&quot;It&apos;s here&quot;', '"It\'s here"'],
-    spaces:['&#9;&nbsp;&#10;', '\t\u00a0\n'],
-    literal:['42% plus+minus %7E','42% plus+minus %7E'],
-    comments:['<!-- &#33; --><script type="text/plain">&gt;</script>', '<!-- ! --><script type="text/plain">></script>']
-};
-const errors={
-    suffix:['A','wrong.rtf','Type'],unknown:[new Uint8Array([0xf4,0x91,0x80,0x80]),'bad.htm','Encoding'],
-    empty:['','zero.txt','Empty'],binary:['x\0y','bits.htm','Encoding'],excess:['ø'.repeat(131072)+'a','many.txt','Large']
-};
-async function rejected(ui, bad) {
-    const [bytes,filename,reason]=bad;
-    ui.load(bytes,filename);
-    await until(()=>!ui.get('hdFileError').hidden&&ui.get('hdFileError').textContent===ui.get('hdText'+reason).textContent,'recovery');
+
+async function select(ui) {
+    ui.pick();
+    ui.empty();
+    await ui.read('north.txt', '\ufeffMétéo\r\nFjord\r\n', 'Météo\nFjord\n');
+    ui.result('Météo\nFjord\n', 'Fjord\nMétéo');
+    ui.pick();
+    await ui.both('Fjord\nMétéo', 'north_sorted.txt');
+    await ui.read('north.txt', 'C\nA', 'C\nA');
+    ui.result('C\nA', 'A\nC');
 }
-async function interrupted(ui) {
-    const proto=ui.win.File.prototype, before=proto.arrayBuffer;
-    let resume,returned;
-    proto.arrayBuffer=async function() {
-        await new Promise(resolve=>{resume=resolve;});
-        const data=await before.call(this);
-        returned=true;
-        return data;
+
+async function limits(ui) {
+    const block = 'Δ'.repeat(1023) + 'a\n';
+    const max = block.repeat(512);
+    expect(new TextEncoder().encode(max).length === 1048576, 'bounds');
+    const output = max.slice(0, -1);
+    await ui.read('Short.txt', output, output);
+    ui.result(output, output);
+    await ui.read('Edge.txt', max, max);
+    ui.result(max, output);
+    await ui.saved(output, 'Edge_sorted.txt');
+    for (const [bad, message] of [
+        [max + '0', ui.words.ALPHA_FILE_SIZE],
+        ['North\0Bay', ui.words.ALPHA_FILE_ERROR],
+        [new Uint8Array([0xf0, 0x80, 0x20]), ui.words.ALPHA_FILE_ERROR]
+    ]) {
+        await ui.read('other.txt', bad, max, message);
+        ui.result(max, output);
+    }
+    await ui.saved(output, 'Edge_sorted.txt');
+    await ui.read('Try.txt', 'C\nA', 'C\nA');
+    await ui.both('A\nC', 'Try_sorted.txt');
+}
+function delayRead(ui) {
+    const proto = ui.win.File.prototype;
+    const original = proto.arrayBuffer;
+    let release;
+    let attempts = 0;
+    proto.arrayBuffer = function () {
+        if (this.name !== 'late.txt') return original.call(this);
+        attempts++;
+        return new Promise((resolve, reject) => {
+            release = async fail => fail ? reject(Error('read')) : resolve(await original.call(this));
+        });
     };
-    try {
-        ui.load(raw);
-        await until(()=>resume);
-        ui.paste('Day &amp; night');
-        await output(ui,'Day & night');
-        resume();
-        await until(()=>returned);
-        await output(ui,'Day & night');
-        ok(ui.name.textContent==='source.txt');
-    } finally {
-        resume?.();
-        proto.arrayBuffer=before;
-    }
+    ui.pick('late.txt', 'Sleet\nSleet');
+    expect(attempts === 1 && ui.copy.disabled && ui.download.disabled, 'initial');
+    return async fail => {
+        proto.arrayBuffer = original;
+        await release(fail);
+        await pause(0);
+        expect(attempts === 1, 'recovery');
+    };
 }
-async function layout(ui,wide) {
-    const lines='&nbsp; Rain\n'.repeat(280);
-    await read(ui,lines);
-    mode(ui,true);
-    const target='&amp;nbsp; Rain\n'.repeat(280);
-    await output(ui,target);
-    reveal(ui,'Result');
-    if(wide) {
-        for(const size of [1024,768,320,1150]) {
-            ui.frame.width=size;
-            await until(()=>Math.abs(ui.doc.documentElement.clientWidth-size)<26,'layout');
-            // A new frame width is observable before its media query change is delivered.
-            const role=size>960?'region':'tabpanel';
-            await until(()=>['Source','Result'].every(side=>
-                ui.get('hd'+side+'Pane').getAttribute('role')===role),'layout');
-            reveal(ui,'Result');
-            const box=part=>ui.get('hd'+part+'Frame').getBoundingClientRect();
-            if(size>960) {
-                const a=box('Source'),b=box('Result');
-                ok(a.width>0&&Math.abs(a.top-b.top)<2&&Math.abs(a.height-b.height)<2,'alignment');
-            }
-            ok(ui.doc.documentElement.scrollWidth<=size+1,'overflow');
-            ok(ui.input.value===lines&&ui.name.textContent==='yard.html'&&ui.get('hdEncode').checked);
-            await output(ui,target);
+
+async function delay(ui) {
+    for (const action of ['edit', 'clear', 'sample', 'replace', 'cancel']) {
+        ui.edit('Q');
+        const finish = delayRead(ui);
+        let input, result;
+        switch (action) {
+        case 'edit': ui.edit('D\nA'); input = 'D\nA'; result = 'A\nD'; break;
+        case 'clear': ui.clear.click(); input = result = ''; break;
+        case 'sample': ui.sample.click(); input = publicSample.input; result = publicSample.up; break;
+        case 'replace': await ui.read('Early.txt', 'B\nA', 'B\nA'); input = 'B\nA'; result = 'A\nB'; break;
+        case 'cancel': ui.pick(); input = result = 'Q'; break;
         }
-    } else {
-        const pane=ui.get('hdResultEditor').querySelector('.cm-scroller');
-        await until(()=>pane.scrollHeight>pane.clientHeight+300,'layout');
-        pane.scrollTop=pane.scrollHeight;
-        await until(()=>pane.scrollTop>300,'layout');
-        reveal(ui,'Source');
-        mode(ui,false);
-        await output(ui,'\u00a0 Rain\n'.repeat(280));
-        ok(ui.input.value===lines);
+        await finish(action === 'clear');
+        ui.result(input, result);
+        expect(!ui.status(), 'recovery');
     }
 }
 
-async function checkKeyboard(ui) {
-    const {doc,get}=ui;
-    get('hdSourceTitle').click();
-    ok(doc.activeElement===doc.querySelector('#hdSourceEditor .cm-content'),'selection');
-    get('hdEncode').focus();
-    ok(doc.activeElement===get('hdEncode'),'selection');
-    mode(ui,true);
-    await output(ui,quoted);
-    const tabs=doc.querySelector('[role=tablist]');
-    ok(tabs?.querySelector('[aria-selected=true]')===get('hdShowSource'),'labels');
-    get('hdShowSource').focus();
-    for(const [key,side] of [['End','Result'],['ArrowLeft','Source'],['ArrowRight','Result'],['Home','Source']]){
-        doc.activeElement.dispatchEvent(new ui.win.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
-        const selected=tabs.querySelector('[aria-selected=true]');
-        ok(selected===get('hdShow'+side)&&doc.activeElement===selected&&selected.tabIndex===0,'selection');
-        const content=get(selected.getAttribute('aria-controls'));
-        ok(content.offsetHeight&&content.getAttribute('aria-labelledby')===selected.id&&
-            content.getAttribute('role')==='tabpanel','labels');
-    }
-    await output(ui,quoted);
+async function names(ui) {
+    await ui.read('Ports.v4.TXT', 'Z\nG', 'Z\nG');
+    ui.edit('T\nA');
+    await ui.saved('A\nT', 'Ports.v4_sorted.txt');
+    ui.toggle();
+    await ui.saved('T\nA', 'Ports.v4_sorted.txt');
+    await ui.read('Bays', 'A\nC', 'A\nC');
+    await ui.saved('C\nA', 'Bays_sorted.txt');
+    ui.clear.click();
+    ui.edit('New');
+    await ui.saved('New');
 }
-async function translate(ui) {
-    const {doc,win,get}=ui;
-    mode(ui,true);
-    await output(ui,quoted);
-    await until(()=>doc.querySelector('.language-option[data-lang="ar"]'),'language-menu');
-    doc.querySelector('.language-option[data-lang="ar"]').click();
-    await waitSlot(6);
-    try { await change(ui,'es'); }
-    finally { await release(6); }
-    await until(()=>win.performance.getEntriesByType('resource').some(entry=>
-        entry.responseEnd>0&&new URL(entry.name).pathname.endsWith('/ar.json')),'translation');
-    await new Promise(resolve=>setTimeout(resolve,350));
-    ok(doc.documentElement.lang==='es'&&win.localStorage.getItem('phcode-language')==='es','active-language');
-    ok(ui.input.value===raw&&ui.name.textContent==='yard.html'&&get('hdEncode').checked);
-    await output(ui,quoted);
-    await save(ui,'yard_encoded.txt',quoted);
+
+async function languages(ui) {
+    const source = 'Åke\nZelda';
+    await ui.read('North.txt', source, source);
+    ui.result(source, source);
+    await changeLanguage(ui, 'sv');
+    ui.result(source, 'Zelda\nÅke');
+    await ui.both('Zelda\nÅke', 'North_sorted.txt');
+    await changeLanguage(ui, 'en');
+    ui.result(source, source);
+    expect(!ui.status(), 'reset');
+    ui.clear.click();
+    await untouched(ui);
 }
-export async function task(ui,item) {
-    const {input,get,doc,load,click,paste,name}=ui;
-    const id=item.id;
-    if(item.source)return transform(ui,item);
-    if(id==='tour') {
-        click('hdExample');
-        await state(ui,'Changed');
-        const first=input.value,after=get('hdResult').value;
-        ok(first.includes('&amp;')&&after.includes('North & West · → ✓')&&after.includes('&lt;span&gt; &copy'));
-        mode(ui,true);
-        await until(()=>get('hdResult').value.includes('North &amp;amp; West'));
-        mode(ui,false);
-        ok(input.value===first);
-        await output(ui,after);
-        return save(ui,'decoded.txt',after);
-    }
-    if(id==='initial'){
-        unavailable(ui);
-        ok(get('hdClear').disabled&&!get('hdExample').disabled);
-        return;
-    }
-    if(reads[id]){
-        const [origin,target]=reads[id];
-        paste(origin);
-        await output(ui,target);
-        await state(ui,id==='spaces'?'Whitespace':origin===target?'Unchanged':'Changed');
-        return save(ui,'decoded.txt',target);
-    }
-    if(errors[id]){
-        await rejected(ui,errors[id]);
-        unavailable(ui);
-        await read(ui,raw);
-        await output(ui,cooked);
-        ok(get('hdFileError').hidden);
-        return;
-    }
-    if(id==='maximum'||id==='larger') {
-        const large=id==='larger';
-        const data=large?'&'.repeat(262144):'ø'.repeat(131072);
-        if(large)mode(ui,true);
-        await read(ui,data);
-        const result=large?'&amp;'.repeat(262144):data;
-        await output(ui,result);
-        await save(ui,large?'yard_encoded.txt':'yard_decoded.txt',result);
-        if(!large) {
-            reveal(ui,'Source');
-            paste('.');
-            await state(ui,'Large');
-            unavailable(ui);
-        }
-        return;
-    }
-    if(id==='racing')return interrupted(ui);
-    if(id==='rotate'||id==='read')return layout(ui,id==='rotate');
-    if(id==='save') {
-        load('\ufeffQ\r\n&amp;\r\n&#x3a3;&#9;','pie.one.HTM');
-        await output(ui,'Q\n&\nΣ\t');
-        return save(ui,'pie.one_decoded.txt','Q\r\n&\r\nΣ\t');
-    }
-    if(id==='long'){
-        const data=Array.from({length:3600},(_,i)=>'Row '+i+'\n').join('');
-        load(raw+'\n'+data+'&#38;');
-        const target=cooked+'\n'+data+'&';
-        await output(ui,target);
-        return save(ui,'yard_decoded.txt',target);
-    }
-    if(id==='inert') {
-        const tag='<img src="/quiet-lamp.png"><script type="text/plain">Warm</script><iframe src="/quiet-room"></iframe>';
-        paste(tag.replaceAll('<','&lt;').replaceAll('>','&gt;'));
-        await output(ui,tag);
-        ok(!doc.querySelector('#hdPanel img, #hdPanel iframe, #hdPanel script'),'isolation');
-        ok(!ui.win.performance.getEntriesByType('resource').some(e=>e.name.includes('/quiet-')),'isolation');
-        return;
-    }
-    if(id==='outdated'){
-        await read(ui,'\u0099');
-        await output(ui,'\u0099');
-        mode(ui,true);
-        await state(ui,'Control');
-        unavailable(ui);
-        mode(ui,false);
-        await output(ui,'\u0099');
-        return save(ui,'yard_decoded.txt','\u0099');
-    }
-    await read(ui,raw);
-    await output(ui,cooked);
-    if(id==='focus')return checkKeyboard(ui);
-    if(id==='translate')return translate(ui);
-    if(id==='both-ways'){
-        mode(ui,true);
-        await output(ui,quoted);
-        ok(input.value===raw&&name.textContent==='yard.html');
-        await save(ui,'yard_encoded.txt',quoted);
-        mode(ui,false);
-        await output(ui,cooked);
-        ok(input.value===raw&&name.textContent==='yard.html');
-        return save(ui,'yard_decoded.txt',cooked);
-    }
-    if(id==='drop'){
-        await read(ui,'&#x41;');
-        await output(ui,'A');
-        const dispatch=target=>{
-            const dataTransfer=ui.data('&#x42;','bee.txt');
-            target.dispatchEvent(new ui.win.DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer}));
-            dataTransfer.items.clear();
-        };
-        dispatch(doc.querySelector('h1'));
-        await output(ui,'A');
-        dispatch(doc.querySelector('#hdSourceEditor .cm-content'));
-        await output(ui,'B');
-        ok(name.textContent==='bee.txt');
-        return save(ui,'bee_decoded.txt','B');
-    }
-    if(id==='discard'){
-        mode(ui,true);
-        for(const bad of [errors.unknown,errors.suffix,errors.empty,['\u0089','x.txt','Control']]) {
-            await rejected(ui,bad);
-            ok(input.value===raw&&name.textContent==='yard.html');
-            await output(ui,quoted);
-        }
-        return save(ui,'yard_encoded.txt',quoted);
-    }
-    if(id==='remove'){
-        click('hdClear');
-        await state(ui,'Ready');
-        unavailable(ui);
-        ok(!input.value&&get('hdClear').disabled&&!get('hdExample').hidden);
-        return;
-    }
-    if(id==='denied'){
-        Object.defineProperty(ui.win.navigator,'clipboard',{value:undefined,configurable:true});
-        doc.execCommand=()=>false;
-        reveal(ui,'Result');
-        click('hdCopy');
-        const alert=()=>get('hdResultPane').querySelector('[role=alert]');
-        await until(alert,'copy');
-        await output(ui,cooked);
-        mode(ui,true);
-        await output(ui,quoted);
-        ok(!alert(),'copy');
-        return;
-    }
-    if(id==='answers'){
-        const list=Array.from(doc.querySelectorAll('#faq details'));
-        ok(list.length===5);
-        for(const row of list){
-            if(!row.open)row.querySelector('summary').click();
-            await until(()=>row.open&&row.querySelector('p').offsetHeight>0,'controls');
-        }
-        const table=doc.querySelector('.hd-symbols');
-        const parent=table.closest('details');
-        if(!parent.open)parent.querySelector('summary').click();
-        await until(()=>table.offsetWidth>0,'controls');
-        const rows=Array.from(table.querySelectorAll('tbody tr'));
-        ok(rows.length===6&&doc.querySelector('.related-tools a[href$="url-encode-decode.html"]'),'labels');
-        await output(ui,cooked);
-        for(const row of rows){
-            const cells=Array.from(row.cells,c=>c.textContent);
-            await read(ui,cells.slice(0,3).join('/'));
-            await output(ui,Array(3).fill(cells[3]).join('/'));
-        }
-        return;
-    }
-    throw Error('controls');
+
+async function direction(ui) {
+    ui.toggle();
+    await changeLanguage(ui, 'es');
+    ui.empty('desc');
+    await changeLanguage(ui, 'ml');
+    ui.empty('desc');
+    ui.edit('2\n8');
+    ui.result('2\n8', '8\n2', 'desc');
 }
+
+async function targets(ui) {
+    ui.win.frameElement.width = 320;
+    await until(() => ui.win.innerWidth === 320, 'layout');
+    await ui.doc.fonts.ready;
+    geometry(ui);
+    ui.sample.click();
+    geometry(ui);
+    ui.toggle();
+    await ui.both(publicSample.down);
+    ui.clear.click();
+    ui.empty('desc');
+}
+
+function lengths(ui) {
+    for (const n of [1, 251, 252, 253, 254, 255, 256, 257, 508, 512, 1024, 4096]) {
+        const lower = '9'.repeat(n), upper = '1' + '0'.repeat(n);
+        const group = ['L' + lower + 'X2', 'L' + '٩'.repeat(n) + 'X02', 'L' + lower + 'X20'];
+        const first = 'L' + upper + 'X1';
+        const input = [first, group[2], group[0], group[1]].join('\n');
+        ui.edit(input);
+        ui.result(input, [...group, first].join('\n'));
+        ui.toggle();
+        ui.result(input, [first, group[2], group[0], group[1]].join('\n'), 'desc');
+        ui.toggle();
+    }
+}
+
+async function replace(ui) {
+    await ui.read('Old.txt', 'P', 'P');
+    ui.edit('');
+    ui.edit('Q');
+    await ui.saved('Q');
+    await ui.read('New.txt', 'S', 'S');
+    await ui.read('Blank.txt', '', '');
+    ui.empty();
+    ui.edit('T');
+    await ui.saved('T');
+}
+
+async function recovery(ui) {
+    await ui.read('Ferry.txt', 'B\nA', 'B\nA');
+    await refused(ui, 'A\nB');
+    ui.result('B\nA', 'A\nB');
+}
+async function local(ui) {
+    const { win } = ui;
+    const content = 'SeaGlass472', title = 'Wharf582';
+    const contains = value => value.includes(content) || value.includes(title);
+    const resources = () => win.performance.getEntriesByType('resource').map(item => item.name);
+    const response = await win.fetch('/strings/translated/languages.json?check=SeaGlass472');
+    await response.arrayBuffer();
+    await pause(0);
+    expect(response.ok, 'events');
+    await until(() => resources().some(contains), 'events');
+    // An earlier request can finish after this control and sort ahead of it.
+    // Remove the known probe, then inspect the entire recording, even its first entry.
+    win.performance.clearResourceTimings();
+    expect(!resources().some(contains), 'events');
+    const violations = [];
+    win.addEventListener('securitypolicyviolation', e => violations.push(e.blockedURI));
+    ui.masks();
+    const text = content + '\nDock\n' + content;
+    await ui.read(title + '.txt', text, text);
+    ui.result(text, 'Dock\n' + content + '\n' + content);
+    await ui.both('Dock\n' + content + '\n' + content, title + '_sorted.txt');
+    ui.masks();
+    ui.edit(content + '\n' + content);
+    await ui.both(content + '\n' + content, title + '_sorted.txt');
+    expect(!resources().some(contains) && !violations.length, 'events');
+    expect(!contains(JSON.stringify([win.dataLayer, win.localStorage, win.sessionStorage])), 'events');
+    expect(!matchesBytes(new TextEncoder().encode('Dock\n' + content), content + '\nDock'), 'sync');
+}
+
+export const journeys = { sample, instructions, translations, spelling, equalKeys, bytes, events, local,
+    select, limits, delay, names, widths, languages, direction, targets, lengths, replace, recovery };

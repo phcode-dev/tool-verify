@@ -1,67 +1,86 @@
+import { waitForHold } from './navigation.js';
 import { pages } from './plan.js';
-import { uiFor, requireThat, until } from './controls.js';
+import { controls, expect, until } from './controls.js';
+import { translated } from './locales.js';
 
-export async function visit(frame, page = pages[0], before) {
-    localStorage.removeItem('phcode-language');
-    const old = frame.contentDocument;
-    frame.width = 390;
-    frame.height = 840;
-    frame.src = page.path;
-    return ready(frame, old, page, before);
-}
-export async function ready(frame, old, page, before) {
-    await until(() => {
-        const doc = frame.contentDocument;
-        return doc && doc !== old && doc.location.pathname === page.path &&
-            doc.querySelector('footer') && doc.getElementById('hdClear');
-    }, 'navigation');
-    const ui = uiFor(frame);
-    if (before) await before(ui);
-    await until(() => ui.doc.readyState === 'complete' &&
-        !ui.get('hdExample').disabled, 'load-timeout');
-    requireThat(ui.doc.documentElement.lang.toLowerCase() === page.lang &&
-        ui.doc.querySelector('[rel=canonical]').href === 'https://phcode.dev'+(page.canonical || page.path), 'page-language');
-    return ui;
-}
-export const waitSlot = i => until(async () => (await fetch('/waiting/'+i)).ok, 'startup-timeout');
-export async function release(i) {
-    requireThat((await fetch('/resume/'+i)).ok, 'events');
-}
-export function state(ui, name) {
-    return until(() => ui.get('hdPanel').dataset.state === name, 'preview');
-}
-
-export async function openEarly(frame, test) {
-    const red = 'Lemon &amp; lime';
-    const blue = '&sect; Forty';
-    const { slot, order } = test;
-    const first = pages[0];
-    const route = slot === 0 ? { ...first, canonical:first.path, path:'/outage'+first.path } : first;
-    const ui = await visit(frame, route, async api => {
-        await waitSlot(slot);
-        try {
-            await until(() => Array.from(api.doc.querySelectorAll('link[rel=stylesheet]')).every(link => link.sheet));
-            requireThat(api.picker.labels[0].getBoundingClientRect().height >= 44, 'bounds');
-            requireThat(api.get('hdExample').disabled, 'controls');
-            for (const input of order) {
-                if (input === 'o') api.load(red, 'Aster.HTM');
-                else api.type(input === 't' ? blue : '');
-            }
-            requireThat(api.picker.files.length === Number(order.endsWith('o')), 'selection');
-        } finally { await release(slot); }
-        if (!slot) {
-            await waitSlot(5);
-            await release(5);
-        }
-    });
-    const opened = order.endsWith('o'), blank = order.endsWith('x');
-    await state(ui, blank ? 'Ready' : 'Changed');
-    requireThat(ui.input.value === (opened ? red : blank ? '' : blue));
-    requireThat(ui.name.textContent === (opened ? 'Aster.HTM' : 'source.txt'),'labels');
-    if (blank) {
-        requireThat(ui.get('hdCopy').disabled && ui.get('hdDownload').disabled, 'controls');
-    } else {
-        requireThat(ui.get('hdResult').value === (opened ? 'Lemon & lime' : '§ Forty'));
+async function hold(slot, action) {
+    // The case already has a 30 second deadline. Confirm that the request
+    // reached the server before checking the controls behind the hold.
+    await waitForHold(slot, 25000);
+    try {
+        await action();
+    } finally {
+        expect((await fetch('/resume/' + slot)).status === 204, 'navigation');
     }
-    return ui;
+}
+
+function blocked(ui) {
+    expect(ui.sample.disabled && ui.copy.disabled && ui.download.disabled && !ui.input.disabled &&
+        !ui.option.disabled && !ui.file.disabled, 'controls');
+}
+
+export async function entry(frame, { start, slot }) {
+    localStorage.removeItem('phcode-language');
+    const previous = frame.contentDocument;
+    const page = pages[start === 'menu' ? 1 : 0];
+    frame.width = 390;
+    frame.height = 844;
+    const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
+    frame.src = page.path;
+    let ui;
+    const source = 'Pier 11\nPier 2', ordered = 'Pier 2\nPier 11';
+    if (start === 'menu') await hold(1, async () => {
+        await until(() => frame.contentDocument !== previous && frame.contentDocument?.readyState === 'interactive' &&
+            frame.contentDocument?.getElementById('sortInput'), 'initial');
+        const sample = frame.contentDocument.getElementById('sortExample');
+        expect(sample.disabled, 'controls');
+    });
+    await hold(slot, async () => {
+        await until(() => frame.contentDocument !== previous &&
+            frame.contentDocument?.readyState !== 'loading' && frame.contentDocument?.getElementById('sortInput'), 'initial');
+        ui = controls(frame);
+        ui.masks();
+        if (start === 'menu') {
+            await until(() => !ui.sample.disabled, 'initial');
+            ui.edit(source);
+            const label = ui.doc.querySelector('[data-i18n="ALPHA_COPIED"]').textContent;
+            ui.copy.click();
+            await until(() => ui.status() === label && ui.writes[0] === ordered, 'copy');
+            const link = ui.doc.querySelector('a.language-option[hreflang="fr"]');
+            expect(link?.pathname === pages[4].path, 'navigation');
+            link.click();
+            return;
+        }
+        expect(ui.doc.readyState === 'interactive', 'initial');
+        blocked(ui);
+        ui.file.focus({ preventScroll: true });
+        expect(ui.doc.activeElement === ui.file, 'controls');
+        ui.pick('South.TXT', source);
+        expect(ui.file.files.length === 1 && !ui.input.value, 'initial');
+        if (start === 'typing') {
+            ui.edit('Loft\nTower');
+            ui.toggle();
+            expect(!ui.file.files.length && ui.option.value === 'desc' && !ui.output.value, 'initial');
+        }
+        blocked(ui);
+    });
+    await loaded;
+    expect(frame.contentDocument === ui.doc, 'navigation');
+    await translated(ui, start === 'menu' ? 'fr' : page.lang);
+    if (start === 'menu') {
+        ui.result(source, ordered);
+        expect(ui.status() === ui.words.ALPHA_COPIED, 'translation');
+        await ui.saved(ordered);
+        ui.edit('Gull');
+        expect(ui.status() === '', 'reset');
+    } else if (start === 'picker') {
+        await until(() => ui.input.value === source, 'initial');
+        ui.result(source, ordered);
+        await ui.saved(ordered, 'South_sorted.txt');
+        await ui.read('New.txt', 'Q\nK', 'Q\nK');
+        await ui.saved('K\nQ', 'New_sorted.txt');
+    } else {
+        ui.result('Loft\nTower', 'Tower\nLoft', 'desc');
+        await ui.both('Tower\nLoft');
+    }
 }
