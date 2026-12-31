@@ -1,0 +1,593 @@
+<!DOCTYPE html><html lang="es" dir="ltr"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+
+    <!-- Primary Meta Tags -->
+    <title>Conversor de JSON a XML | Phoenix Code</title>
+    <meta name="title" content="Conversor de JSON a XML | Phoenix Code">
+    <meta name="description" content="Pega JSON o arrastra un archivo para convertirlo a XML. Descubre cómo funcionan las etiquetas repetidas y los atributos, y después copia el resultado o guarda un archivo .xml en tu navegador.">
+    <link rel="canonical" href="https://phcode.dev/tools/es/json-to-xml.html">
+
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://phcode.dev/tools/es/json-to-xml.html">
+    <meta property="og:title" content="Conversor de JSON a XML | Phoenix Code">
+    <meta property="og:description" content="Pega JSON o arrastra un archivo para convertirlo a XML. Descubre cómo funcionan las etiquetas repetidas y los atributos, y después copia el resultado o guarda un archivo .xml en tu navegador.">
+    <meta property="og:image" content="https://phcode.dev/assets/images/tools/json-to-xml.jpg">
+
+    <!-- Twitter -->
+    <meta property="twitter:card" content="summary_large_image">
+    <meta property="twitter:url" content="https://phcode.dev/tools/es/json-to-xml.html">
+    <meta property="twitter:title" content="Conversor de JSON a XML | Phoenix Code">
+    <meta property="twitter:description" content="Pega JSON o arrastra un archivo para convertirlo a XML. Descubre cómo funcionan las etiquetas repetidas y los atributos, y después copia el resultado o guarda un archivo .xml en tu navegador.">
+    <meta property="twitter:image" content="https://phcode.dev/assets/images/tools/json-to-xml.jpg">
+
+    <!-- Structured Data -->
+    <script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "name": "Conversor de JSON a XML | Phoenix Code",
+      "url": "https://phcode.dev/tools/es/json-to-xml.html",
+      "description": "Pega JSON o arrastra un archivo para convertirlo a XML. Descubre cómo funcionan las etiquetas repetidas y los atributos, y después copia el resultado o guarda un archivo .xml en tu navegador.",
+      "publisher": {
+        "@type": "Organization",
+        "name": "core.ai",
+        "url": "https://phcode.dev"
+      },
+      "inLanguage": "es",
+      "primaryImageOfPage": {
+        "@type": "ImageObject",
+        "url": "https://phcode.dev/assets/images/tools/json-to-xml.jpg"
+      },
+      "dateModified": "2026-12-31"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Inicio",
+          "item": "https://phcode.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Herramientas",
+          "item": "https://phcode.dev/tools/es/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "JSON a XML",
+          "item": "https://phcode.dev/tools/es/json-to-xml.html"
+        }
+      ]
+    }
+  ]
+}</script>
+
+    <!-- Bootstrap CSS -->
+    <link rel="preload" href="../../assets/PlusJakartaSans-500-latin-eXO_dkmS.woff2" as="font" type="font/woff2" crossorigin="">
+
+    <!-- Font Awesome -->
+
+    <!-- Custom CSS -->
+
+
+    <link rel="icon" type="image/png" href="../../assets/fav-C-P3qZFj.png">
+
+  <script type="module" crossorigin="" src="../../assets/builder-tool-json-to-xml-mkOFbIVd.js"></script>
+  <link rel="modulepreload" crossorigin="" href="../../assets/modulepreload-polyfill-YP0FEG5d.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/i18n-BYB0xEMA.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/navigation-disclosure-Bs2NotQ2.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/tools-page-l6KfPfC2.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/file-drop-0ykMQu8j.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/file-selection-CDekhry6.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/tools-common-3CJW0OuP.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/formatter-file-CK2uHPwa.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/document-file-name-B4Rwr-1O.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/holiday-greeting-C1oVA6dW.js">
+  <link rel="modulepreload" crossorigin="" href="../../assets/black-friday-strip-BrGX6apD.js">
+  <link rel="stylesheet" crossorigin="" href="../../assets/i18n-BUZfADF5.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/tools-page-Dtz9DkQ7.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/document-file-name-ycyP2Z3k.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/black-friday-strip-D702EzG9.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/footer-D15NCDW2.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/fonts-Wp9x-aTJ.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/tool-html-cleaner-DfdVAbxH.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/tool-html-decoder-B7cq3bbA.css">
+  <link rel="stylesheet" crossorigin="" href="../../assets/json-unescape-WXZ3m82g.css">
+<meta property="og:locale" content="es_ES">
+    <link rel="alternate" hreflang="en" href="https://phcode.dev/tools/json-to-xml.html">
+    <link rel="alternate" hreflang="es" href="https://phcode.dev/tools/es/json-to-xml.html">
+    <link rel="alternate" hreflang="pt-BR" href="https://phcode.dev/tools/pt-br/json-to-xml.html">
+    <link rel="alternate" hreflang="de" href="https://phcode.dev/tools/de/json-to-xml.html">
+    <link rel="alternate" hreflang="fr" href="https://phcode.dev/tools/fr/json-to-xml.html">
+    <link rel="alternate" hreflang="x-default" href="https://phcode.dev/tools/json-to-xml.html">
+</head>
+<body class="tools-page-body hc-page">
+    <!-- Navigation -->
+    <a class="skip-link" href="#mainContent" data-i18n="SKIP_TO_CONTENT">Saltar al contenido</a>
+
+    <!-- Christmas 2026 strip, site-wide (css/black-friday-strip.css, js/black-friday-strip.js); the whole bar links to pricing -->
+    <a class="bf-strip xmas-strip" id="bfStrip" href="../../pricing.html">
+        <span class="bf-strip-text"><b data-i18n="BF_STRIP_TITLE">¡Feliz Navidad!</b> 🎁 <span data-i18n="BF_STRIP_TEXT">Ahorra 40 $ cada año en Phoenix Pro</span></span>
+        <span class="xmas-strip-ends" data-i18n="BF_STRIP_ENDS">Finaliza el 6 de enero</span>
+        <span class="bf-strip-arrow" aria-hidden="true">→</span>
+    </a>
+    <nav class="navbar navbar-expand-lg" id="mainNav" data-navbar-mode="floating">
+        <a class="navbar-brand" href="../../">
+            <img src="../../assets/nav-logo-Buel7EpO.svg" alt="">
+            <span class="navFixed-text">Phoenix Code</span>
+        </a>
+        <div class="language-selector language-selector-mobile" id="languageSelectorMobile">
+            <button class="language-selector-btn" aria-label="Select language" aria-expanded="false">
+                <span class="current-lang">EN</span>
+                <svg class="chevron-icon" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2 3.5 5 6.5l3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+            </button>
+            <div class="language-dropdown">
+                <div class="language-dropdown-header" data-i18n="SELECT_LANGUAGE">Seleccionar idioma</div>
+                <div class="language-list"><a class="language-option" href="/tools/json-to-xml.html" hreflang="en" lang="en"><span class="lang-native">English</span> <span class="lang-code">en</span></a><a class="language-option active" href="/tools/es/json-to-xml.html" hreflang="es" lang="es" aria-current="page"><span class="lang-native">Español</span> <span class="lang-code">es</span></a><a class="language-option" href="/tools/pt-br/json-to-xml.html" hreflang="pt-BR" lang="pt-BR"><span class="lang-native">Português (Brasil)</span> <span class="lang-code">pt-br</span></a><a class="language-option" href="/tools/de/json-to-xml.html" hreflang="de" lang="de"><span class="lang-native">Deutsch</span> <span class="lang-code">de</span></a><a class="language-option" href="/tools/fr/json-to-xml.html" hreflang="fr" lang="fr"><span class="lang-native">Français</span> <span class="lang-code">fr</span></a></div>
+            </div>
+        </div>
+        <button class="navbar-toggler" type="button" id="navbarToggle" aria-label="Toggle navigation">
+            <svg class="nav-toggle-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>
+        </button>
+
+        <div class="navbar-collapse" id="navbarSupportedContent">
+            <ul class="navbar-nav mr-auto"></ul>
+            <div class="div-inline my-2 my-lg-0">
+                <div class="language-selector language-selector-desktop" id="languageSelectorDesktop">
+                    <button class="language-selector-btn" aria-label="Select language" aria-expanded="false">
+                        <span class="current-lang">EN</span>
+                        <svg class="chevron-icon" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2 3.5 5 6.5l3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                    </button>
+                    <div class="language-dropdown">
+                        <div class="language-dropdown-header" data-i18n="SELECT_LANGUAGE">Seleccionar idioma</div>
+                        <div class="language-list"><a class="language-option" href="/tools/json-to-xml.html" hreflang="en" lang="en"><span class="lang-native">English</span> <span class="lang-code">en</span></a><a class="language-option active" href="/tools/es/json-to-xml.html" hreflang="es" lang="es" aria-current="page"><span class="lang-native">Español</span> <span class="lang-code">es</span></a><a class="language-option" href="/tools/pt-br/json-to-xml.html" hreflang="pt-BR" lang="pt-BR"><span class="lang-native">Português (Brasil)</span> <span class="lang-code">pt-br</span></a><a class="language-option" href="/tools/de/json-to-xml.html" hreflang="de" lang="de"><span class="lang-native">Deutsch</span> <span class="lang-code">de</span></a><a class="language-option" href="/tools/fr/json-to-xml.html" hreflang="fr" lang="fr"><span class="lang-native">Français</span> <span class="lang-code">fr</span></a></div>
+                    </div>
+                </div>
+                <ul class="navbar-nav mr-auto">
+                    <li class="nav-item active">
+                        <a class="nav-link" href="../../" data-i18n="NAV_PRODUCT">Producto</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" href="../../pricing.html" data-i18n="NAV_PRICING">Precios</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" href="./" data-i18n="NAV_TOOLS">Herramientas</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" target="_blank" rel="noopener" href="https://docs.phcode.dev/" data-i18n="NAV_DOCS">Documentación</a>
+                    </li>
+                    <li class="nav-item active">
+                        <a class="nav-link" target="_blank" rel="noopener" href="https://account.phcode.dev/" data-i18n="NAV_ACCOUNT">Cuenta</a>
+                    </li>
+                </ul>
+                <ul class="social-icons-group">
+                    <li>
+                        <a class="nav-link icon" href="https://github.com/phcode-dev/phoenix" target="_blank" rel="noopener" aria-label="GitHub">
+                            <img class="navbar-nav-svg" src="../../assets/social-github-CCrP7rCh.svg" alt="GitHub">
+                        </a>
+                    </li>
+                    <li>
+                        <a class="nav-link icon" href="https://www.youtube.com/channel/UCNK2a8DKqPQQe3GlfTk-RHg" target="_blank" rel="noopener" aria-label="YouTube">
+                            <img class="navbar-nav-svg" src="../../assets/social-youtube-D-aorQBB.svg" alt="YouTube">
+                        </a>
+                    </li>
+                    <li data-hide-on-scroll-past-hero="">
+                        <a class="nav-link icon" href="https://discord.com/invite/rBpTBPttca" target="_blank" rel="noopener" aria-label="Discord">
+                            <img class="navbar-nav-svg" src="../../assets/social-discord-B-cX2zA9.svg" alt="Discord">
+                        </a>
+                    </li>
+                    <li data-hide-on-scroll-past-hero="">
+                        <a class="nav-link icon" href="https://x.com/phcodedev" target="_blank" rel="noopener" aria-label="X">
+                            <img class="navbar-nav-svg" src="../../assets/social-twitter-DT2l_gC7.svg" alt="Twitter">
+                        </a>
+                    </li>
+                    <li class="nav-download-li">
+                        <a class="nav-download-btn primary-button" href="../../" id="navDownloadBtn" aria-label="Download Phoenix Code">
+                            <svg class="bi-download" viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true"><path class="bi-download-tray" d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5"></path><path class="bi-download-arrow" d="M7.646 11.854a.5.5 0 0 0 .708 0l3-3a.5.5 0 0 0-.708-.708L8.5 10.293V1.5a.5.5 0 0 0-1 0v8.793L5.354 8.146a.5.5 0 1 0-.708.708z"></path></svg>
+                            <span data-i18n="DOWNLOAD">Descargar</span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <main id="mainContent" tabindex="-1">
+
+    <!-- Hero Section -->
+        <section class="tools-hero">
+            <div class="container">
+                <a href="./" class="tools-hero-back"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span data-i18n="TOOLS_ALL_TOOLS">Todas las herramientas</span></a>
+                <h1 class="tools-hero-title" data-i18n="TOOL_JSON_TO_XML">JSON a XML</h1>
+                <p class="tools-hero-subtitle" data-i18n="TOOL_JSON_TO_XML_INTRO">Pega JSON o arrastra un archivo para ver el XML a su lado.</p>
+
+                <div class="privacy-badge" tabindex="0" aria-describedby="privacyTip">
+                    <i class="fa-solid fa-shield-halved"></i>
+                    <span data-i18n="TOOL_JSON_TO_XML_PRIVACY">Tu JSON permanece en este navegador</span>
+                    <span class="privacy-badge-tip" id="privacyTip" role="tooltip" data-i18n="TOOL_JSON_TO_XML_PRIVACY_TIP">Tu navegador lee el JSON y crea el XML en este dispositivo. Ninguno de los archivos se sube a ningún servidor.</span>
+                </div>
+            </div>
+        </section>
+
+    <!-- Tool Workspace -->
+    <section class="tool-workspace">
+        <div class="container">
+            <div id="hdPanel" class="tool-panel hc-panel js-string" data-state="Ready" data-pane="Source" data-drop-input="hdFile">
+                <div class="hc-toolbar">
+                    <div class="hc-source-actions">
+                        <label class="tool-btn-secondary hc-file"><i class="fa-solid fa-folder-open" aria-hidden="true"></i><span data-i18n="TOOL_JSON_TO_XML_OPEN">Abrir archivo</span>
+                            <input id="hdFile" type="file" accept=".json,application/json" data-clarity-mask="true">
+                        </label>
+                        <script>// Keep file drops in the native picker until the deferred tool can read them.
+// Run after the first picker, before a visitor can start editing. File handling
+// stays with the normal reader, including type, count, size and UTF-8 checks.
+(() => {
+    const lifetime = new AbortController();
+    const options = { signal: lifetime.signal };
+    let marked;
+    function clear() {
+        marked?.classList.remove('drag-over');
+        marked = null;
+    }
+    function replace(input, files) {
+        // A drag's FileList stops being accessible as soon as the event returns.
+        const saved = new DataTransfer();
+        for (const file of files) saved.items.add(file);
+        input.files = saved.files;
+    }
+
+    function receive(event) {
+        const transfer = event.dataTransfer;
+        if (event.defaultPrevented || !transfer ||
+            (!Array.from(transfer.types).includes('Files') && !transfer.files.length)) return;
+        event.preventDefault();
+        const zone = event.target.closest?.('[data-drop-input]');
+        const input = zone && document.getElementById(zone.dataset.dropInput);
+        const over = event.type !== 'drop';
+        if (!over || zone !== marked) clear();
+        if (!input || input.disabled) {
+            if (over) transfer.dropEffect = 'none';
+            return;
+        }
+        if (over) {
+            transfer.dropEffect = 'copy';
+            marked = zone;
+            marked.classList.add('drag-over');
+        } else if (transfer.files.length) {
+            replace(input, transfer.files);
+        }
+    }
+
+    // Bubble last so a tool that has already attached handlers always wins.
+    for (const type of ['dragenter', 'dragover', 'drop']) window.addEventListener(type, receive, options);
+    window.addEventListener('dragleave', event => {
+        if (!marked?.contains(event.relatedTarget)) clear();
+    }, options);
+    window.addEventListener('dragend', clear, options);
+    window.addEventListener('blur', clear, options);
+
+    // Editing replaces a queued document. Images can belong to the new draft.
+    window.addEventListener('input', event => {
+        const field = event.target;
+        const id = field.dataset?.keepImages;
+        const input = id && document.getElementById(id);
+        if (!input?.files.length) return;
+        const images = field.value.trim() ? Array.from(input.files).filter(file =>
+            file.type.startsWith('image/') || (!file.type && /\.(?:png|jpe?g|gif|webp|avif|svg|bmp|ico)$/i.test(file.name))) : [];
+        if (images.length !== input.files.length) replace(input, images);
+    }, options);
+    document.addEventListener('DOMContentLoaded', () => {
+        clear();
+        lifetime.abort();
+    }, { once: true });
+})();
+</script>
+                        <button id="hdExample" type="button" class="tool-btn-secondary hc-quiet" disabled=""><i class="fa-solid fa-code" aria-hidden="true"></i><span data-i18n="TOOL_JSON_TO_XML_EXAMPLE">Probar un ejemplo</span></button>
+                    </div>
+                    <span class="document-scope" data-i18n="TOOL_JSON_TO_XML_SCOPE">Un archivo .json en UTF-8, de hasta 256 KiB.</span>
+                </div>
+                <p class="tool-error visible" id="hdFileError" data-clarity-mask="true" role="alert" hidden=""></p>
+                <div class="hc-switch" role="tablist" aria-labelledby="hdSwitchLabel">
+                    <span id="hdSwitchLabel" class="tool-sr-only" data-i18n="TOOL_JSON_TO_XML_PANE">Mostrar texto</span>
+                    <button id="hdShowSource" type="button" class="hc-switch-button" role="tab" aria-selected="true" aria-controls="hdSourcePane" disabled=""><i class="fa-solid fa-code" aria-hidden="true"></i><span data-i18n="TOOL_JSON_TO_XML_SHOW_SOURCE">JSON</span></button>
+                    <button id="hdShowResult" type="button" class="hc-switch-button" role="tab" aria-selected="false" aria-controls="hdResultPane" tabindex="-1" disabled=""><i class="fa-solid fa-file-lines" aria-hidden="true"></i><span data-i18n="TOOL_JSON_TO_XML_SHOW_RESULT">XML</span></button>
+                </div>
+                <div class="hc-panes">
+                    <section class="hc-pane" id="hdSourcePane" aria-labelledby="hdSourceTitle">
+                        <div class="hc-head">
+                            <label for="hdSource" id="hdSourceTitle"><span data-i18n="TOOL_JSON_TO_XML_SOURCE">JSON</span></label>
+                            <div class="tool-label-actions">
+                                <button id="hdClear" type="button" class="tool-btn-secondary hc-quiet" disabled=""><i class="fa-solid fa-xmark" aria-hidden="true"></i><span data-i18n="TOOL_JSON_TO_XML_CLEAR">Borrar</span></button>
+                            </div>
+                        </div>
+                        <div class="hc-frame" id="hdSourceFrame">
+                            <div class="hc-filebar"><i class="fa-solid fa-code" aria-hidden="true"></i><bdi id="hdSourceName" dir="ltr" data-clarity-mask="true">source.json</bdi></div>
+                            <div class="hc-editor" dir="ltr" data-clarity-mask="true" data-tool-editor="codemirror">
+                                <textarea id="hdSource" aria-labelledby="hdSourceTitle" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" data-clarity-mask="true" oninput="document.getElementById('hdFile').value = ''" data-i18n-placeholder="TOOL_JSON_TO_XML_SOURCE_HINT" placeholder="Pega JSON o arrastra un archivo .json aquí"></textarea>
+                                <div id="hdSourceEditor" class="hc-code" data-clarity-mask="true" hidden=""></div>
+                            </div>
+                        </div>
+                    </section>
+                    <section class="hc-pane" id="hdResultPane" aria-labelledby="hdResultTitle">
+                        <div class="hc-head">
+                            <label for="hdResult" id="hdResultTitle"><span data-i18n="TOOL_JSON_TO_XML_RESULT">XML</span></label>
+                            <div class="tool-label-actions">
+                                <button id="hdCopy" type="button" class="tool-btn" disabled=""><i class="fa-solid fa-copy" aria-hidden="true"></i><span data-i18n="TOOL_JSON_TO_XML_COPY">Copiar</span></button>
+                                <button id="hdDownload" type="button" class="tool-btn-secondary" disabled=""><i class="fa-solid fa-download" aria-hidden="true"></i><span data-i18n="TOOL_JSON_TO_XML_DOWNLOAD">Descargar</span></button>
+                            </div>
+                        </div>
+                        <div class="hc-frame" id="hdResultFrame">
+                            <div class="hc-filebar"><i class="fa-solid fa-file-lines" aria-hidden="true"></i><bdi id="hdResultName" dir="ltr" data-clarity-mask="true">inventory.xml</bdi></div>
+                            <div class="hc-editor" dir="ltr" data-clarity-mask="true" data-tool-editor="codemirror">
+                                <textarea id="hdResult" aria-labelledby="hdResultTitle" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" data-clarity-mask="true" readonly="" data-i18n-placeholder="TOOL_JSON_TO_XML_RESULT_HINT" placeholder="Tu XML aparecerá aquí"></textarea>
+                                <div id="hdResultEditor" class="hc-code" data-clarity-mask="true" hidden=""></div>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+                <div class="hc-notice">
+                    <p id="hdStatus" data-clarity-mask="true" role="status"></p>
+                    <button id="hdRetry" type="button" class="tool-btn-secondary" hidden="" disabled="" data-i18n="TOOL_JSON_TO_XML_RETRY">Volver a intentarlo</button>
+                </div>
+                <div hidden="">
+                    <span id="hdTextReading" data-i18n="TOOL_JSON_TO_XML_STATUS_READING">Abriendo archivo…</span>
+                    <span id="hdTextChanged" data-i18n="TOOL_JSON_TO_XML_STATUS_CHANGED">XML listo</span>
+                    <span id="hdTextConverting" data-i18n="TOOL_JSON_TO_XML_STATUS_CONVERTING">Convirtiendo a XML…</span>
+                    <span id="hdTextLocation" data-i18n="TOOL_JSON_TO_XML_STATUS_LOCATION">Línea {line}, columna {column}.</span>
+                    <span id="hdTextType" data-i18n="TOOL_JSON_TO_XML_STATUS_TYPE">Selecciona un único archivo .json.</span>
+                    <span id="hdTextLarge" data-i18n="TOOL_JSON_TO_XML_STATUS_LARGE">Usa un archivo o texto de hasta 256 KiB.</span>
+                    <span id="hdTextEncoding" data-i18n="TOOL_JSON_TO_XML_STATUS_ENCODING">Guarda el archivo en UTF-8 y vuelve a abrirlo.</span>
+                    <span id="hdTextEmpty" data-i18n="TOOL_JSON_TO_XML_STATUS_EMPTY">Introduce un valor JSON o abre un archivo .json que no esté vacío.</span>
+                    <span id="hdTextDuplicate" data-i18n="TOOL_JSON_TO_XML_STATUS_DUPLICATE">Dos campos tienen el mismo nombre. Conserva uno o cambia el nombre de uno de ellos.</span>
+                    <span id="hdTextCharacter" data-i18n="TOOL_JSON_TO_XML_STATUS_CHARACTER">Este valor contiene un carácter no permitido en XML. Elimínalo y vuelve a intentarlo.</span>
+                    <span id="hdTextMapping" data-i18n="TOOL_JSON_TO_XML_STATUS_MAPPING">Usa un único valor para un atributo o #text. Usa #content por sí solo para una lista ordenada de texto y etiquetas.</span>
+                    <span id="hdTextNamespace" data-i18n="TOOL_JSON_TO_XML_STATUS_NAMESPACE">Comprueba el prefijo del espacio de nombres y su declaración. Por ejemplo, declara p con @xmlns:p antes de usar p:name.</span>
+                    <span id="hdTextName" data-i18n="TOOL_JSON_TO_XML_STATUS_NAME">Usa un nombre XML válido para este campo. Empieza con una letra o un guion bajo y no incluyas espacios.</span>
+                    <span id="hdTextInvalid" data-i18n="TOOL_JSON_TO_XML_STATUS_INVALID">Comprueba si en el JSON faltan comillas o corchetes, o si sobran comas.</span>
+                    <span id="hdTextComplex" data-i18n="TOOL_JSON_TO_XML_STATUS_COMPLEX">Este documento tiene demasiados valores o niveles de anidamiento. Prueba con una sección más pequeña.</span>
+                    <span id="hdTextTimeout" data-i18n="TOOL_JSON_TO_XML_STATUS_TIMEOUT">La conversión ha tardado demasiado. Prueba con una sección más pequeña.</span>
+                    <span id="hdTextFailed" data-i18n="TOOL_JSON_TO_XML_STATUS_FAILED">No se ha podido convertir el JSON. Vuelve a intentarlo.</span>
+                    <span id="hdTextUnreadable" data-i18n="TOOL_JSON_TO_XML_STATUS_UNREADABLE">No se ha podido leer el archivo. Abre una copia local y vuelve a intentarlo.</span>
+                    <span hidden="" data-i18n="TOOLS_COPIED">¡Copiado!</span>
+                    <span hidden="" data-i18n="JSON_TREE_COPY_ERROR">Tu navegador bloqueó la copia. Selecciona y copia el texto manualmente.</span>
+                    <span hidden="" data-i18n="JSON_TREE_DOWNLOAD_ERROR">No se pudo iniciar la descarga. En su lugar, intenta copiar el resultado.</span>
+                </div>
+                <span class="tool-sr-live" aria-live="polite"></span>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- Tool guide and FAQ -->
+        <section class="tool-help">
+            <div class="container">
+                <div class="tool-guide-row tool-guide">
+                    <div class="tool-guide-head">
+                        <p class="tool-guide-title" data-i18n="TOOLS_GUIDE_TITLE">Acerca de esta herramienta</p>
+                        <button type="button" class="tool-accordion-toggle" title="Expandir todo" aria-label="Expandir todo" data-i18n-title="PRICING_FAQ_EXPAND_ALL" data-i18n-aria-label="PRICING_FAQ_EXPAND_ALL"><i class="fa-solid fa-angles-down" aria-hidden="true"></i></button>
+                    </div>
+                    <div class="tool-accordion">
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="TOOL_JSON_TO_XML_GUIDE_HOW_TITLE">Cómo convertir JSON a XML</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n="TOOL_JSON_TO_XML_GUIDE_HOW_BODY">Pega JSON, abre un archivo .json o arrástralo al editor. El XML se actualiza mientras escribes. En un móvil, toca XML para ver el resultado. Selecciona Descargar para guardar el archivo .xml.</p>
+                                <pre class="tool-help-code-block" dir="ltr"><code>{
+  "inventory": {
+    "part": [
+      {
+        "@id": "007",
+        "name": "Ink &amp; paper",
+        "quantity": 3
+      },
+      {
+        "@id": "009",
+        "name": "Card",
+        "quantity": 12
+      }
+    ]
+  }
+}
+
+&lt;inventory&gt;
+  &lt;part id="007"&gt;
+    &lt;name&gt;Ink &amp;amp; paper&lt;/name&gt;
+    &lt;quantity&gt;3&lt;/quantity&gt;
+  &lt;/part&gt;
+  &lt;part id="009"&gt;
+    &lt;name&gt;Card&lt;/name&gt;
+    &lt;quantity&gt;12&lt;/quantity&gt;
+  &lt;/part&gt;
+&lt;/inventory&gt;</code></pre>
+                            </div>
+                        </details>
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="TOOL_JSON_TO_XML_GUIDE_ROOT_TITLE">¿Qué campo se convierte en el elemento raíz?</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n="TOOL_JSON_TO_XML_GUIDE_ROOT_BODY">En el ejemplo, inventory es el único campo y contiene un objeto, por lo que da nombre a la etiqueta externa. Si contiene una lista, las etiquetas se repiten dentro de &lt;root&gt;. Varios campos comparten el mismo contenedor. En una lista independiente, cada entrada recibe una etiqueta &lt;item&gt;. Estas entradas quedan contenidas dentro de &lt;root&gt;.</p>
+                            </div>
+                        </details>
+                        <details class="tool-guide-item">
+                            <summary><h2 data-i18n="TOOL_JSON_TO_XML_GUIDE_TEXT_TITLE">Mantén el orden del texto y las etiquetas</h2><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="tool-guide-body">
+                                <p data-i18n="TOOL_JSON_TO_XML_GUIDE_TEXT_BODY">En el ejemplo de inventory, @id crea un atributo y name crea una etiqueta hija. Usa #text para incluir texto junto con atributos, o #content para combinar texto y etiquetas en orden. XML conserva 007 como texto. Un valor null, una cadena vacía, un objeto vacío y una lista vacía pueden convertirse en la misma etiqueta vacía.</p>
+                            </div>
+                        </details>
+                    </div>
+                </div>
+                <section class="tool-guide-row tool-faq" id="faq" aria-labelledby="faqHeading">
+                    <div class="tool-guide-head">
+                        <h2 class="tool-guide-title" id="faqHeading" data-i18n="FAQ_TITLE">Preguntas frecuentes</h2>
+                        <button type="button" class="tool-accordion-toggle" title="Expandir todo" aria-label="Expandir todo" data-i18n-title="PRICING_FAQ_EXPAND_ALL" data-i18n-aria-label="PRICING_FAQ_EXPAND_ALL"><i class="fa-solid fa-angles-down" aria-hidden="true"></i></button>
+                    </div>
+                    <div class="tool-accordion">
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="TOOL_JSON_TO_XML_FAQ_FILE_Q">¿Cómo guardo un archivo JSON como XML?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="TOOL_JSON_TO_XML_FAQ_FILE_A">Abre o arrastra un archivo .json, comprueba el XML y selecciona Descargar. Un archivo llamado inventory.json se descarga como inventory.xml. El original permanece en tu dispositivo.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="TOOL_JSON_TO_XML_FAQ_ARRAY_Q">¿Qué ocurre con un array JSON en XML?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="TOOL_JSON_TO_XML_FAQ_ARRAY_A">Cada entrada repite el nombre del campo. Por ejemplo, un array part con dos entradas produce dos etiquetas &lt;part&gt;. Si el array constituye todo el documento, cada entrada recibe una etiqueta &lt;item&gt;.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="TOOL_JSON_TO_XML_FAQ_ATTRIBUTE_Q">¿Cómo convierto un campo JSON en un atributo XML?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="TOOL_JSON_TO_XML_FAQ_ATTRIBUTE_A">Añade @ delante del nombre del campo. En el ejemplo, @id añade id="007" a la etiqueta part. Sin @, id se convierte en una etiqueta hija. Usa una cadena para conservar los ceros iniciales.</p>
+                        </details>
+                        <details class="tool-faq-item">
+                            <summary><h3 data-i18n="TOOL_JSON_TO_XML_FAQ_NAME_Q">¿Puedo convertir cualquier objeto JSON a XML?</h3><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <p data-i18n="TOOL_JSON_TO_XML_FAQ_NAME_A">Algunas claves JSON no pueden ser nombres de etiquetas XML. Por ejemplo, cambia "part number" por "part_number" en el JSON. Si tu importador espera un nombre específico, compruébalo antes de descargar.</p>
+                        </details>
+                    </div>
+                </section>
+            <p class="tool-last-updated">Última actualización: <time datetime="2026-12-31">31 de diciembre de 2026</time></p>
+</div>
+        </section>
+
+    <!-- Related Tools -->
+        <section id="hdNext" class="tools-cta">
+            <div class="container">
+                <img class="tools-cta-logo" src="../../assets/nav-logo-Buel7EpO.svg" alt="" width="56" height="56">
+                <h2 data-i18n="TOOL_JSON_TO_XML_CTA_TITLE">Compara el XML con tu archivo original</h2>
+                <p data-i18n="TOOL_JSON_TO_XML_CTA_DESC">Abre ambos archivos en Phoenix Code. Divide el editor para comprobar los nombres de las etiquetas y los valores uno al lado del otro antes de importar el XML.</p>
+                <div class="tools-cta-actions">
+                    <a href="../../downloads.html" class="primary-button" data-destination="downloads" data-i18n="TOOL_JSON_TO_XML_DESKTOP">Obtener Phoenix Code</a>
+                    <a href="https://web.phcode.dev/" target="_blank" rel="noopener" class="tool-text-link" data-destination="phcode_dev" data-i18n="TOOLS_CTA_WEB">Abrir en la web</a>
+                </div>
+            </div>
+        </section>
+
+        <section class="related-tools">
+            <div class="container">
+                <h2 data-i18n="RELATED_TOOLS">Herramientas relacionadas</h2>
+                <div class="related-tools-grid">
+                    <a class="tool-card" href="xml-to-json.html" data-tool-locales="en es pt-br de fr"><div class="tool-card-icon" aria-hidden="true"><i class="fa-solid fa-code"></i></div><h3 class="tool-card-title" data-i18n="TOOL_XML_TO_JSON">Conversor de XML a JSON</h3><p class="tool-card-description" data-i18n="TOOL_XML_TO_JSON_DESC">Convierte atributos, texto y etiquetas repetidas de XML en un archivo JSON.</p></a>
+                    <a href="json-formatter.html" class="tool-card">
+                        <div class="tool-card-icon tool-card-glyph" aria-hidden="true">{ }</div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_JSON_FORMATTER">Formateador de JSON</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_JSON_FORMATTER_DESC">Formatee, valide y explore JSON. Abra un archivo local, navegue por un árbol plegable y copie o descargue el resultado.</p>
+                    </a>
+                    <a href="json-compare.html" class="tool-card">
+                        <div class="tool-card-icon"><i class="fa-solid fa-code-compare" aria-hidden="true"></i></div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_JSON_COMPARE">Comparador de JSON y Diff</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_JSON_COMPARE_DESC">Compara dos documentos JSON y lista cada diferencia con su ruta</p>
+                    </a>
+                    <a href="json-to-csv.html" class="tool-card">
+                        <div class="tool-card-icon tool-card-glyph" aria-hidden="true">{ }</div>
+                        <h3 class="tool-card-title" data-i18n="TOOL_JSON_TO_CSV">JSON a CSV</h3>
+                        <p class="tool-card-description" data-i18n="TOOL_JSON_TO_CSV_DESC">Convierte JSON anidado en una tabla CSV y descarga el archivo</p>
+                    </a>
+                </div>
+            </div>
+        </section>
+
+    <!-- Footer -->
+    </main>
+
+    <footer class="site-footer" id="site-footer">
+        <div class="footer-inner">
+            <div class="footer-grid">
+                <div class="footer-about">
+                    <a href="../../" class="footer-brand-link"><img src="../../assets/nav-logo-Buel7EpO.svg" alt="" width="28" height="28" class="footer-brand-logo"><span data-i18n="BRAND_NAME">Phoenix Code</span></a>
+                    <p class="footer-about-text" data-i18n-html="BRAND_TAGLINE">Un <strong>editor visual</strong> para sitios web, aplicaciones web y Markdown.</p>
+                </div>
+                <nav class="footer-nav" aria-labelledby="footer-heading-product">
+                    <h2 class="footer-nav-title" id="footer-heading-product" data-i18n="NAV_PRODUCT">Producto</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="../../downloads.html" data-i18n="DOWNLOAD">Descargar</a></li>
+                        <li><a href="../../pricing.html" data-i18n="NAV_PRICING">Precios</a></li>
+                        <li><a href="../../es/markdown-editor.html" data-i18n="RD_LANG_LABEL">Editor de Markdown</a></li>
+                        <li><a href="./" data-i18n="NAV_TOOLS">Herramientas</a></li>
+                        <li><a href="https://account.phcode.dev" target="_blank" rel="noopener"><span data-i18n="NAV_ACCOUNT">Cuenta</span><span class="footer-external" aria-hidden="true">↗</span></a></li>
+                    </ul>
+                </nav>
+                <nav class="footer-nav" aria-labelledby="footer-heading-resources">
+                    <h2 class="footer-nav-title" id="footer-heading-resources" data-i18n="FOOTER_RESOURCES">Recursos</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="https://docs.phcode.dev/" target="_blank" rel="noopener"><span data-i18n="DOCUMENTATION">Documentación</span><span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://account.phcode.dev?returnUrl=https%3A%2F%2Faccount.phcode.dev%2F%23support" target="_blank" rel="noopener"><span data-i18n="SUPPORT">Soporte</span><span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="../../brackets-text-editor.html" data-i18n="MIGRATE_FROM_BRACKETS">Migrar desde el editor Brackets</a></li>
+                    </ul>
+                </nav>
+                <nav class="footer-nav" aria-labelledby="footer-heading-company">
+                    <h2 class="footer-nav-title" id="footer-heading-company" data-i18n="FOOTER_COMPANY">Empresa</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="../../about.html" data-i18n="ABOUT">Acerca de</a></li>
+                        <li><a href="../../privacy.html" data-i18n="PRIVACY_POLICY">Política de privacidad</a></li>
+                        <li><a href="../../terms-of-service.html" data-i18n="TERMS_OF_SERVICE">Términos de servicio</a></li>
+                        <li><a href="../../terms.html" data-i18n="LICENSES_TERMS">Licencias y Términos</a></li>
+                    </ul>
+                </nav>
+                <nav class="footer-nav" aria-labelledby="footer-heading-community">
+                    <h2 class="footer-nav-title" id="footer-heading-community" data-i18n="RD_FT_COMMUNITY">Comunidad</h2>
+                    <ul class="footer-nav-list">
+                        <li><a href="https://github.com/phcode-dev/phoenix" target="_blank" rel="noopener">GitHub<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://www.youtube.com/channel/UCNK2a8DKqPQQe3GlfTk-RHg" target="_blank" rel="noopener">YouTube<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://discord.com/invite/rBpTBPttca" target="_blank" rel="noopener">Discord<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                        <li><a href="https://x.com/phcodedev" target="_blank" rel="noopener">X<span class="footer-external" aria-hidden="true">↗</span></a></li>
+                    </ul>
+                </nav>
+            </div>
+            <div class="footer-legal">
+                <p>© <span id="currentYear">2026</span> core.ai</p>
+                <p data-i18n-html="MADE_WITH_LOVE">Hecho con <span class="heart-icon">❤︎</span> y JavaScript en Phoenix Code</p>
+                <p data-i18n-html="BUILT_BY_BRACKETS">Creado para ti por el equipo de desarrollo de <a href="https://brackets.io" target="_blank" rel="noopener">brackets.io</a></p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+
+    <!-- Microsoft Clarity -->
+    <script type="text/javascript">
+        (function(c,l,a,r,i,t,y){
+            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "l7tf5yjp2p");
+    </script>
+
+    <!-- Google Analytics -->
+    <!--
+      GA is ONLY loaded when the page is served from phcode.dev itself. Any
+      other host (localhost, LAN IPs, preview/staging deploys, file://) skips
+      it, so development and test runs never pollute production analytics.
+      To enable it anywhere else, run this in the devtools console and reload:
+          localStorage.setItem('enable_ga', 'true')
+      and localStorage.removeItem('enable_ga') to turn it back off.
+      The gtag() stub below is always defined, so tracking calls elsewhere on
+      the page stay harmless no-ops (queued in dataLayer, never sent) when the
+      GA library is not loaded.
+    -->
+    <script>
+        (function () {
+            var isProductionHost = location.hostname === 'phcode.dev';
+            var forceEnabled = false;
+            try {
+                forceEnabled = !!localStorage.getItem('enable_ga');
+            } catch (e) { /* storage blocked, treat as not enabled */ }
+            if (!isProductionHost && !forceEnabled) {
+                return;
+            }
+            var gaScript = document.createElement('script');
+            gaScript.async = true;
+            gaScript.src = 'https://www.googletagmanager.com/gtag/js?id=G-BC29335838';
+            document.head.appendChild(gaScript);
+        })();
+    </script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+        gtag('config', 'G-BC29335838');
+    </script>
+
+
+
+</body></html>
