@@ -6,7 +6,7 @@ const [start, end] = (document.querySelector('meta[name=range]')?.content ?? ('0
 for (const item of cases.slice(start, end)) {
     let timer, status = 'pass';
     try {
-        if(item.id === "panel") await pendingDrop("/tools/json-to-yaml.html");
+        if(item.id === "panel") await pendingDrop("/tools/json-to-json-schema.html");
         await Promise.race([run(frame,item), new Promise((_, reject) => {
             timer = setTimeout(() => reject(Error('timeout')), 30000);
         })]);
@@ -57,13 +57,13 @@ async function pendingDrop(path) {
                         }
                     } finally { bin.items.clear(); }
                 };
-                send(zone,'older.json');
-                send(zone.querySelector('textarea:not([readonly])')||zone,'recent.json');
-                send(d.body,'elsewhere.json');
+                send(zone,'older.txt');
+                send(zone.querySelector('textarea:not([readonly])')||zone,'recent.txt');
+                send(d.body,'elsewhere.txt');
                 if(picker.disabled) {
                     if(picker.files.length) throw Error('selection');
                 } else {
-                    if(picker.files.length!==1||picker.files[0].name!=='recent.json'||await picker.files[0].text()!=='file body') throw Error('selection');
+                    if(picker.files.length!==1||picker.files[0].name!=='recent.txt'||await picker.files[0].text()!=='file body') throw Error('selection');
                     picker.value='';
                 }
                 if(pickers.some(p=>p.files.length)) throw Error('selection');
