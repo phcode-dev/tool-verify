@@ -2,17 +2,15 @@ import { open, startup } from './entry.js';
 import { activity } from './locales.js';
 import { ok, until, paint, shown, picker } from './controls.js';
 
-const shape=field=>'export interface Root {\n    '+field+';\n}';
-const series=field=>'export type Root = RootElement[];\n\nexport interface RootElement {\n    '+field+';\n}';
 const specimens={
-    seat:['{"n":11}',shape('n: number')],
-    points:['[{"x":1,"y":2},{"x":3}]',series('x:  number;\n    y?: number')],
-    numeric:['{"since":"2020-05-02T08:10:00Z","rank":"34"}',shape('since: string;\n    rank:  string')],
-    location:['{"location":{"x":1}}',shape('location: Location')+'\n\nexport interface Location {\n    x: number;\n}'],
-    range:['[0,null,true]','export type Root = Array<boolean | number | null>;'],
-    sky:['{"天":"晴"}',shape('天: string')],
-    distance:['[{"km":3},{"km":null}]',series('km: number | null')],
-    date:['"2025-01-01"','export type Root = string;']
+    seat:['{"n":11}', '"n": 11\n'],
+    points:['{"project":"Scout","build":true,"files":["a","b"]}', 'project: "Scout"\nbuild: true\nfiles:\n  - "a"\n  - "b"\n'],
+    numeric:['{"since":"2020-05-02","rank":"34"}', 'since: "2020-05-02"\nrank: "34"\n'],
+    location:['{"location":{"x":1}}', 'location:\n  x: 1\n'],
+    range:['[0,null,true]', '- 0\n- null\n- true\n'],
+    sky:['{"天":"晴"}', '"天": "晴"\n'],
+    distance:['[{"km":3},{"km":null}]', '- km: 3\n- km: null\n'],
+    date:['"2025-01-01"', '"2025-01-01"\n']
 };
 
 async function apply(ui,item){
@@ -22,7 +20,7 @@ async function apply(ui,item){
     if(typed)paste(input);
     else choose(input,'theme.colors.JSON',item.method==='drag');
     await until(()=>result()===wanted);
-    const file=typed?'types.ts':'theme.colors.ts';
+    const file=typed?'config.yaml':'theme.colors.yaml';
     ok(source()===input&&get('ResultName').textContent===file,'sync');
     if(item.target==='write')ok(write()===wanted,'copy');
     else await save(file,wanted);
@@ -30,20 +28,22 @@ async function apply(ui,item){
 
 const bytes=256*1024;
 const record=v=>JSON.stringify({['seat'+v]:v});
-const declaration=v=>shape('seat'+v+': number');
+const declaration=v=>'seat'+v+': '+v+'\n';
 const invalid={
     'no-data':'   ','bad-byte':new Uint8Array([34,0xc3,34]),
     large:'"a'+'λ'.repeat(bytes/2-1)+'"','not-source':record(9),
     trailing:'{"x":2,}',conflict:'{"pin":"north","pin":"south"}',
     alternate:'{"key":false,"k\\u0065y":true}',
-    deep:'['.repeat(65)+'false'+']'.repeat(65),many:'['+'1,'.repeat(12511)+'2]'
+    scalar:'"\\udfff"',
+    deep:'['.repeat(65)+'false'+']'.repeat(65),many:'['+'1,'.repeat(10000)+'2]'
 };
 const valid={
     breaks:['{\r"seat1":\r\n1}',declaration(1)], signature:['\ufeff'+record(42),declaration(42)],
-    maximum:['"'+'ø'.repeat(bytes/2-1)+'"','export type Root = string;'],
-    spaced:['{"ice day":10}',shape('"ice day": number')],
-    dict:['{"type":"string","minLength":7}',shape('type:      string;\n    minLength: number')],
-    list:['[]','export type Root = unknown[];']
+    maximum:['"'+'ø'.repeat(bytes/2-1)+'"','"'+'ø'.repeat(bytes/2-1)+'"\n'],
+    spaced:['{"ice day":10}','"ice day": 10\n'],
+    merge:['{"<<":"name"}','"<<": "name"\n'],
+    exact:['{"uid":90071992547409831}', 'uid: 90071992547409831\n'],
+    list:['[]','[]\n']
 };
 
 async function one(ui,id){
@@ -65,21 +65,21 @@ async function one(ui,id){
         choose(data);
         await readyAs(wanted);
         ok(source()===data.replace(/^\ufeff/,'').replace(/\r\n?/g,'\n'),'sync');
-        return save('shape.ts',wanted);
+        return save('shape.yaml',wanted);
     }
     if(id==='demo'){
         click('Example');
-        const expected=series('id:    number;\n    title: string;\n    due?:  string');
+        const expected='name: "Notes"\nenabled: true\nports:\n  - 80\n  - 443\nversion: "01"\n';
         await readyAs(expected);
-        return save('types.ts',expected);
+        return save('config.yaml',expected);
     }
     if(id==='blank'){
         choose(record(28));await readyAs(declaration(28));clear();
-        ok(get('ResultName').textContent==='types.ts','reset');return;
+        ok(get('ResultName').textContent==='config.yaml','reset');return;
     }
     if(id==='stem'){
         choose(record(101),'safe\u202emenu.JSON');await readyAs(declaration(101));
-        return save('safe_menu.ts',declaration(101));
+        return save('safe_menu.yaml',declaration(101));
     }
     if(id==='several'||id==='untouched'){
         choose(record(13));await readyAs(declaration(13));
@@ -90,7 +90,7 @@ async function one(ui,id){
         }else choose('{"hours":','days.json');
         await until(issue);
         ok(result()===declaration(13)&&source()===record(13)&&get('SourceName').textContent==='shape.json','sync');
-        return save('shape.ts',declaration(13));
+        return save('shape.yaml',declaration(13));
     }
     if(id==='amend'){
         choose(record(52));await readyAs(declaration(52));paste('{');
@@ -146,25 +146,29 @@ async function one(ui,id){
         await readyAs(declaration(74));
         held();await paint();
         ok(result()===declaration(74)&&source()===record(74)&&get('SourceName').textContent==='latest.json','sync');
-        return save('latest.ts',result());
+        return save('latest.yaml',result());
     }
     if(id==='blocked'){
         paste(record(21));await readyAs(declaration(21));write(true);
         await until(()=>shown(get('ResultPane').querySelector('[role=alert]')),'recovery');
-        return save('types.ts',declaration(21));
+        return save('config.yaml',declaration(21));
     }
     if(id==='save-and-read'){
         const [raw,expected]=specimens.points;
         choose(raw);await readyAs(expected);
-        const blob=await save('shape.ts',expected);
+        const blob=await save('shape.yaml',expected);
         clear();
-        const reader=new win.File([blob],'shape.ts',{type:blob.type});
-        ok((await reader.text()).startsWith('export type Root =') && await reader.text()===expected,'preview');
+        const reader=new win.File([blob],'shape.yaml',{type:blob.type});
+        const data=await reader.text();
+        ok(data===expected&&reader.type.startsWith('application/yaml'),'preview');
+        const lines=data.trimEnd().split('\n');
+        ok(JSON.parse(lines[0].slice(9))==='Scout'&&lines[1]==='build: true'&&lines[2]==='files:','preview');
+        ok(lines.slice(3).map(row=>JSON.parse(row.slice(4))).join('/')==='a/b','preview');
         choose(raw);await readyAs(expected);return;
     }
     if(id==='safe'){
         const txt='<button>sample</button>';
-        paste(JSON.stringify({row:txt}));await readyAs(shape('row: string'));
+        paste(JSON.stringify({row:txt}));await readyAs('row: '+JSON.stringify(txt)+'\n');
         ok(doc.querySelectorAll('.hc-editor[data-clarity-mask=true]').length===2,'controls');
         ok(!doc.querySelector('.hc-editor button'),'preview');
         return;
@@ -182,7 +186,7 @@ export async function run(frame,item){
             ok(shown(ui.get('Source'))&&!ui.get('SourceEditor').querySelector('.cm-content'),'initial');
             ui.clear();ui.paste(record(24));
             await until(()=>ui.result()===declaration(24));
-            await ui.save('types.ts',declaration(24));
+            await ui.save('config.yaml',declaration(24));
         }
         return;
     }
@@ -195,7 +199,7 @@ export async function run(frame,item){
             pane.choose(src,'local.json',drag);
             await until(()=>pane.result()===dst);
             ok(pane.source()===src,'selection');
-            await pane.save('local.ts',dst);
+            await pane.save('local.yaml',dst);
             if(drag){
                 pane.choose(record(67),'wrong.bin',true);
                 await until(()=>shown(pane.get('FileError')));
@@ -205,7 +209,7 @@ export async function run(frame,item){
                 ok(frame.contentDocument===pane.doc&&pane.source()===src&&pane.result()===dst,'navigation');
                 picker(pane.doc,pane.get('Panel'),record(96),'next.json',true);
                 await until(()=>pane.result()===declaration(96));
-                await pane.save('next.ts',declaration(96));
+                await pane.save('next.yaml',declaration(96));
             }
         }
         return;

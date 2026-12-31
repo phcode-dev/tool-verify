@@ -14,23 +14,23 @@ export async function activity(ui,id) {
         }else click('ShowResult');
         ok(!get('ResultPane').hidden && get('SourcePane').hidden && tab.getAttribute('aria-selected')==='true','layout');
         for(const k of ['Download','Copy'])checkTarget(get(k));
-        ok(result().includes('export interface RootElement')&&result().includes('due?:'),'preview');
-        return save('types.ts',result());
+        ok(result().includes('ports:\n  - 80\n  - 443')&&result().includes('version: "01"'),'preview');
+        return save('config.yaml',result());
     }
     const original='{"limit":"012"}';
-    const text='export interface Root {\n    limit: string;\n}';
+    const text='limit: "012"\n';
     choose(original,'local.menu.json');
     await until(()=>result()===text);
     view('Result');
     if(id==='another'){
         const lang=doc.documentElement.lang;
         choose('{"limit":0}','second.json');
-        await until(()=>result()==='export interface Root {\n    limit: number;\n}');
+        await until(()=>result()==='limit: 0\n');
         ok(doc.documentElement.lang===lang&&source()==='{"limit":0}'&&!get('ResultPane').hidden,'sync');
-        return save('second.ts',result());
+        return save('second.yaml',result());
     }
     const check=()=>ok(frame.contentDocument===doc&&get('SourceName').textContent==='local.menu.json'&&
-        source()===original&&result()===text&&get('ResultName').textContent==='local.menu.ts','sync');
+        source()===original&&result()===text&&get('ResultName').textContent==='local.menu.yaml','sync');
     if(id==='locale'){
         for(const lang of ['es','ar']){
             const choice=()=>doc.querySelector('button.language-option[data-lang="'+lang+'"]:enabled');
@@ -50,5 +50,5 @@ export async function activity(ui,id) {
             check();
         }
     }
-    return save('local.menu.ts',text);
+    return save('local.menu.yaml',text);
 }
