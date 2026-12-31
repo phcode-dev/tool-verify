@@ -1,40 +1,49 @@
-import {ok,until,shown,paint,checkTarget} from './controls.js';
-import {first} from './entry.js';
+import { ok, until, paint, shown, checkTarget } from './controls.js';
 
-export async function workspace(ui,id){
-    const {doc,win,frame,get,choose,preview,button,keep}=ui;
-    choose(first);await preview('Portland');
-    const retain=keep(), source=get('tabCode'), paper=get('tabPaper');
-    ok(shown(source)&&shown(paper),'layout');
-    if(id==='keys'){
-        source.focus();
-        source.dispatchEvent(new win.KeyboardEvent('keydown',{key:'End',bubbles:true}));
-        ok(doc.activeElement===paper,'events');
-    } else paper.click();
-    await paint();retain();
-    ok(paper.getAttribute('aria-selected')==='true'&&!get('paperPane').inert&&get('codePane').inert,'layout');
-    if(id==='locale'||id==='rtl'){
-        const lang=id==='rtl'?'ar':'es';
-        const choice=()=>doc.querySelector('button.language-option[data-lang="'+lang+'"]:enabled');
-        await until(choice,'language-menu');choice().click();
-        await until(()=>doc.documentElement.lang.toLowerCase()===lang,'language');
-        await doc.fonts.ready;await paint();retain();
-        ok(win.getComputedStyle(doc.documentElement).direction===(id==='rtl'?'rtl':'ltr')&&
-           get('htmlPreview').title===paper.textContent.trim(),'language');
+export async function activity(ui,id,first,second,check,example) {
+    const {frame,win,get,view,choose,click,source,result,doc,save}=ui;
+    const tab=get('ShowResult');
+    if(id==='keys'||id==='phone'){
+        for (const k of ['Example','ShowSource','ShowResult']) checkTarget(get(k));
+        click('Example');
+        await until(()=>result()&&!get('Copy').disabled);
+        if(id==='keys'){
+            get('ShowSource').focus();
+            get('ShowSource').dispatchEvent(new win.KeyboardEvent('keydown',{key:'End',bubbles:true}));
+            ok(doc.activeElement===tab,'events');
+        } else click('ShowResult');
+        ok(!get('ResultPane').hidden&&get('SourcePane').hidden&&tab.getAttribute('aria-selected')==='true','layout');
+        for(const k of ['Download','Copy'])checkTarget(get(k));
+        return example(await save('converted.json', result()));
     }
-    if(id==='phone'){
-        for(const c of [button,source,paper,get('clearHtml')])checkTarget(c);
-        ok(doc.documentElement.scrollWidth<=win.innerWidth+1,'bounds');
+    choose(first,'board.1.xml');
+    await until(()=>result()&&!get('Download').disabled);
+    const text=result();
+    check(text,false);
+    view('Result');
+    if(id==='another'){
+        choose(second,'second.xml');
+        await until(()=>result()&&result()!==text&&!get('Download').disabled);
+        ok(source()===second&&!get('ResultPane').hidden,'sync');
+        return check(await save('second.json',result()),true);
     }
-    if(id==='narrow'){
-        for(const w of [1100,353]){
-            frame.width=w;
-            await until(()=>win.innerWidth===w&&get('codePane').inert===(w<768),'bounds');
+    const retain=()=>ok(frame.contentDocument===doc&&get('SourceName').textContent==='board.1.xml'&&
+        source()===first&&result()===text&&get('ResultName').textContent==='board.1.json','sync');
+    if(id==='locale'){
+        for(const lang of ['es','ar']){
+            const choice=()=>doc.querySelector('button.language-option[data-lang="'+lang+'"]:enabled');
+            await until(choice,'language-menu');
+            choice().click();
+            await until(()=>doc.documentElement.lang.toLowerCase()===lang,'language');
+            await doc.fonts.ready;
             await paint();retain();
-            ok(!get('paperPane').inert&&shown(get('htmlPreview')),'layout');
+        }
+    } else {
+        for(const width of [1100,359]){
+            frame.width=width;
+            await until(()=>shown(tab)===(width===359),'layout');
+            await paint();ok(!get('ResultPane').hidden,'layout');retain();
         }
     }
-    source.click();
-    await paint();retain();
-    ok(get('paperPane').inert&&!get('codePane').inert,'events');
+    check(await save('board.1.json',text),false);
 }
