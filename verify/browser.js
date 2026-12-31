@@ -11,25 +11,19 @@ async function check(item) {
         current = await openEarly(frame, item);
         return;
     }
-    if (item.id === 'parser-retry') {
-        current.click('hcRetry');
-        await state(current,'Changed');
-        requireThat(current.get('hcResult').value === '<section>Aster</section>');
-        return;
-    }
     if (item.id === 'no-highlighter') {
-        current.type('<p style="padding:0">Fig</p>');
+        current.type('<p>Fig &euro;</p>');
         await state(current,'Changed');
-        current.click('hcShowResult');
-        requireThat(!current.get('hcResult').hidden && current.get('hcResult').readOnly);
-        return current.download('hcDownload','Aster_cleaned.html','<p>Fig</p>');
+        current.click('hdShowResult');
+        requireThat(!current.get('hdResult').hidden && current.get('hdResult').readOnly);
+        return current.download('hdDownload','Aster_decoded.txt','<p>Fig €</p>');
     }
     if (item.locale) {
         if (!current) {
             current = await visit(frame);
             current.load('<dl><dt>Sun</dt><dd>High</dd></dl>', 'orchard.htm');
             await state(current, 'Unchanged');
-            await until(() => current.doc.querySelector('#hcSourceEditor .cm-content'));
+            await until(() => current.doc.querySelector('#hdSourceEditor .cm-content'));
         }
         return inspect(current,item.locale);
     }
@@ -37,13 +31,13 @@ async function check(item) {
     if (item.id === 'tour') {
         for (const target of pages) {
             const translated = await visit(frame,target);
-            await until(() => translated.doc.querySelector('#hcSourceEditor .cm-content'));
+            await until(() => translated.doc.querySelector('#hdSourceEditor .cm-content'));
             await task(translated,item);
         }
         return;
     }
     const app = await visit(frame);
-    await until(() => app.doc.querySelector('#hcSourceEditor .cm-content'));
+    await until(() => app.doc.querySelector('#hdSourceEditor .cm-content'));
     return task(app, item);
 }
 
@@ -105,7 +99,7 @@ const results = [];
 for (const item of cases) {
     let timer, status = 'pass';
     try {
-        if(item.id === "open-both-ways") await pendingDrop("/tools/html-cleaner.html");
+        if(item.id === "open-both-ways") await pendingDrop("/tools/html-decoder.html");
         await Promise.race([item.id === 'open-both-ways' ? compareFiles(document.querySelector('iframe')) : runVisit(item), new Promise((_, reject) => {
             timer = setTimeout(() => reject(Error('timeout')), 30000);
         })]);
@@ -115,7 +109,8 @@ for (const item of cases) {
         clearTimeout(timer);
     }
     results.push({ id: item.id, status });
-    if (status === 'timeout') break;
+    // A failed case can leave a resource held. Report that failure before later checks wait on it.
+    if (status !== 'pass') break;
     if (results.length === 1 || results.length % 8 === 0 || results.length === cases.length) {
         await fetch('/progress/' + results.length);
     }
@@ -137,15 +132,15 @@ async function compareFiles(frame) {
         frame.width=1024;
         frame.height=770;
         const previous=frame.contentDocument;
-        frame.src='/tools/html-cleaner.html';
+        frame.src='/tools/html-decoder.html';
         await wait(()=>{
             const doc=frame.contentDocument;
-            return doc && doc!==previous && doc.readyState==='complete' && doc.getElementById('hcFile');
+            return doc && doc!==previous && doc.readyState==='complete' && doc.getElementById('hdFile');
         },'navigation');
         const doc=frame.contentDocument, win=doc.defaultView, by=id=>doc.getElementById(id);
-        const field=by('hcFile'), area=field.closest('.tool-panel');
+        const field=by('hdFile'), area=field.closest('.tool-panel');
         const shown=el=>!!el?.getClientRects().length;
-        await wait(()=>!field.disabled&&!by('hcExample').disabled&&shown(area),'initial');
+        await wait(()=>!field.disabled&&!by('hdExample').disabled&&shown(area),'initial');
         const surface=()=>area.querySelector('.cm-content[contenteditable="true"]');
         await wait(()=>shown(surface()),'initial');
         const send=(files,kind,target=surface())=>{
@@ -163,21 +158,21 @@ async function compareFiles(frame) {
             }
             transfer.items.clear();
         };
-        const initial="<p>Harbor</p>", replacement="<p>Beacon</p>";
-        const sample=new win.File([initial],'port.html',{type:'text/html'});
-        const next=new win.File([replacement],'town.html',{type:'text/html'});
-        const bad=new win.File(['invalid\u0000data'],'invalid.html',{type:'text/html'});
-        const ready=()=>by('hcSource').value===initial&&!by('hcDownload').disabled;
-        const rejected=()=>shown(by('hcFileError'))&&!!by('hcFileError').textContent.trim();
-        const retained=()=>by('hcSource').value===initial;
-        const replaced=()=>by('hcSource').value===replacement&&!by('hcDownload').disabled;
+        const initial="Harbor &amp; docks", replacement="Beacon &amp; docks";
+        const sample=new win.File([initial],'port.txt',{type:'text/plain'});
+        const next=new win.File([replacement],'town.txt',{type:'text/plain'});
+        const bad=new win.File([new Uint8Array([255,255,255])],'invalid.txt',{type:'text/plain'});
+        const ready=()=>by('hdSource').value===initial&&!by('hdDownload').disabled;
+        const rejected=()=>shown(by('hdFileError'))&&!!by('hdFileError').textContent.trim();
+        const retained=()=>by('hdSource').value===initial;
+        const replaced=()=>by('hdSource').value===replacement&&!by('hdDownload').disabled;
         const readResult=expected=>{
-            const value=by("hcResult").value.trim();
+            const value=by("hdResult").value.trim();
             requireResult(value===expected,'preview');
             return value;
         };
-        const check=()=>readResult("<p>Harbor</p>");
-        const checkNext=()=>readResult("<p>Beacon</p>");
+        const check=()=>readResult("Harbor & docks");
+        const checkNext=()=>readResult("Beacon & docks");
         send([sample],viaDrop?'drop':'pick');
         await wait(ready,'preview');
         const expected=await check();

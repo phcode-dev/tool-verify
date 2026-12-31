@@ -1,118 +1,78 @@
-export const slug = "html-cleaner";
+export const slug = "html-decoder";
 export const pages = [
     {
         "lang": "en",
-        "path": "/tools/html-cleaner.html",
-        "workers": [
-            "/assets/html-cleaner-worker-Bt7IqYQJ.js"
-        ],
+        "path": "/tools/html-decoder.html",
         "delays": [
-            "/assets/builder-tool-html-cleaner-BnXtWftD.js",
-            "/assets/builder-tool-html-cleaner-BnXtWftD.js",
-            "/assets/builder-tool-html-cleaner-BnXtWftD.js",
-            "/assets/builder-tool-html-cleaner-BnXtWftD.js",
-            "/assets/builder-tool-html-cleaner-BnXtWftD.js",
-            "/assets/builder-tool-html-cleaner-BnXtWftD.js",
+            "/assets/builder-tool-html-decoder-vG1t23rM.js",
+            "/assets/builder-tool-html-decoder-vG1t23rM.js",
+            "/assets/builder-tool-html-decoder-vG1t23rM.js",
+            "/assets/builder-tool-html-decoder-vG1t23rM.js",
+            "/assets/builder-tool-html-decoder-vG1t23rM.js",
             {
                 "missing": "/assets/markdown-code-editor-Duo6RoTM.js"
             },
-            {
-                "missing": "/assets/html-cleaner-worker-Bt7IqYQJ.js"
-            },
-            "/strings/translated/pages/tools/html-cleaner/ar.json",
-            "/assets/markdown-code-editor-Duo6RoTM.js"
+            "/strings/translated/pages/tools/html-decoder/ar.json"
         ]
     },
     {
         "lang": "de",
-        "path": "/tools/de/html-cleaner.html",
-        "workers": [
-            "/assets/html-cleaner-worker-Bt7IqYQJ.js"
-        ],
+        "path": "/tools/de/html-decoder.html",
         "delays": [
-            "/assets/builder-tool-html-cleaner-BnXtWftD.js",
-            "/assets/builder-tool-html-cleaner-BnXtWftD.js",
-            "/assets/builder-tool-html-cleaner-BnXtWftD.js",
-            "/assets/builder-tool-html-cleaner-BnXtWftD.js",
-            "/assets/builder-tool-html-cleaner-BnXtWftD.js",
-            "/assets/builder-tool-html-cleaner-BnXtWftD.js",
+            "/assets/builder-tool-html-decoder-vG1t23rM.js",
+            "/assets/builder-tool-html-decoder-vG1t23rM.js",
+            "/assets/builder-tool-html-decoder-vG1t23rM.js",
+            "/assets/builder-tool-html-decoder-vG1t23rM.js",
+            "/assets/builder-tool-html-decoder-vG1t23rM.js",
             {
                 "missing": "/assets/markdown-code-editor-Duo6RoTM.js"
             },
-            {
-                "missing": "/assets/html-cleaner-worker-Bt7IqYQJ.js"
-            },
-            "/strings/translated/pages/tools/html-cleaner/ar.json",
-            "/assets/markdown-code-editor-Duo6RoTM.js"
+            "/strings/translated/pages/tools/html-decoder/ar.json"
         ]
     },
     {
         "lang": "es",
-        "path": "/tools/es/html-cleaner.html",
-        "workers": [
-            "/assets/html-cleaner-worker-Bt7IqYQJ.js"
-        ],
+        "path": "/tools/es/html-decoder.html",
         "delays": [
-            "/assets/builder-tool-html-cleaner-BnXtWftD.js",
-            "/assets/builder-tool-html-cleaner-BnXtWftD.js",
-            "/assets/builder-tool-html-cleaner-BnXtWftD.js",
-            "/assets/builder-tool-html-cleaner-BnXtWftD.js",
-            "/assets/builder-tool-html-cleaner-BnXtWftD.js",
-            "/assets/builder-tool-html-cleaner-BnXtWftD.js",
+            "/assets/builder-tool-html-decoder-vG1t23rM.js",
+            "/assets/builder-tool-html-decoder-vG1t23rM.js",
+            "/assets/builder-tool-html-decoder-vG1t23rM.js",
+            "/assets/builder-tool-html-decoder-vG1t23rM.js",
+            "/assets/builder-tool-html-decoder-vG1t23rM.js",
             {
                 "missing": "/assets/markdown-code-editor-Duo6RoTM.js"
             },
-            {
-                "missing": "/assets/html-cleaner-worker-Bt7IqYQJ.js"
-            },
-            "/strings/translated/pages/tools/html-cleaner/ar.json",
-            "/assets/markdown-code-editor-Duo6RoTM.js"
+            "/strings/translated/pages/tools/html-decoder/ar.json"
         ]
     },
     {
         "lang": "fr",
-        "path": "/tools/fr/html-cleaner.html",
-        "workers": [
-            "/assets/html-cleaner-worker-Bt7IqYQJ.js"
-        ],
+        "path": "/tools/fr/html-decoder.html",
         "delays": [
-            "/assets/builder-tool-html-cleaner-BnXtWftD.js",
-            "/assets/builder-tool-html-cleaner-BnXtWftD.js",
-            "/assets/builder-tool-html-cleaner-BnXtWftD.js",
-            "/assets/builder-tool-html-cleaner-BnXtWftD.js",
-            "/assets/builder-tool-html-cleaner-BnXtWftD.js",
-            "/assets/builder-tool-html-cleaner-BnXtWftD.js",
+            "/assets/builder-tool-html-decoder-vG1t23rM.js",
+            "/assets/builder-tool-html-decoder-vG1t23rM.js",
+            "/assets/builder-tool-html-decoder-vG1t23rM.js",
+            "/assets/builder-tool-html-decoder-vG1t23rM.js",
+            "/assets/builder-tool-html-decoder-vG1t23rM.js",
             {
                 "missing": "/assets/markdown-code-editor-Duo6RoTM.js"
             },
-            {
-                "missing": "/assets/html-cleaner-worker-Bt7IqYQJ.js"
-            },
-            "/strings/translated/pages/tools/html-cleaner/ar.json",
-            "/assets/markdown-code-editor-Duo6RoTM.js"
+            "/strings/translated/pages/tools/html-decoder/ar.json"
         ]
     },
     {
         "lang": "pt-br",
-        "path": "/tools/pt-br/html-cleaner.html",
-        "workers": [
-            "/assets/html-cleaner-worker-Bt7IqYQJ.js"
-        ],
+        "path": "/tools/pt-br/html-decoder.html",
         "delays": [
-            "/assets/builder-tool-html-cleaner-BnXtWftD.js",
-            "/assets/builder-tool-html-cleaner-BnXtWftD.js",
-            "/assets/builder-tool-html-cleaner-BnXtWftD.js",
-            "/assets/builder-tool-html-cleaner-BnXtWftD.js",
-            "/assets/builder-tool-html-cleaner-BnXtWftD.js",
-            "/assets/builder-tool-html-cleaner-BnXtWftD.js",
+            "/assets/builder-tool-html-decoder-vG1t23rM.js",
+            "/assets/builder-tool-html-decoder-vG1t23rM.js",
+            "/assets/builder-tool-html-decoder-vG1t23rM.js",
+            "/assets/builder-tool-html-decoder-vG1t23rM.js",
+            "/assets/builder-tool-html-decoder-vG1t23rM.js",
             {
                 "missing": "/assets/markdown-code-editor-Duo6RoTM.js"
             },
-            {
-                "missing": "/assets/html-cleaner-worker-Bt7IqYQJ.js"
-            },
-            "/strings/translated/pages/tools/html-cleaner/ar.json",
-            "/assets/markdown-code-editor-Duo6RoTM.js"
+            "/strings/translated/pages/tools/html-decoder/ar.json"
         ]
     }
 ];
@@ -123,497 +83,285 @@ export const cases = [
         "slot": 0
     },
     {
-        "id": "parser-retry"
-    },
-    {
         "id": "no-highlighter"
-    },
-    {
-        "id": "entry-position",
-        "order": "o",
-        "slot": 1
     },
     {
         "id": "write",
         "order": "t",
-        "slot": 2
+        "slot": 1
     },
     {
         "id": "load-then-write",
         "order": "ot",
-        "slot": 3
+        "slot": 2
     },
     {
         "id": "erase",
         "order": "otx",
-        "slot": 4
+        "slot": 3
     },
     {
         "id": "pick-last",
         "order": "to",
-        "slot": 5
+        "slot": 4
     },
     {
-        "id": "serving-text-0",
-        "full": false,
-        "fromDisk": false,
-        "flags": 0
+        "id": "clipboard-read-symbols",
+        "source": "clipboard",
+        "direction": "read",
+        "style": "symbols"
     },
     {
-        "id": "serving-text-1",
-        "full": false,
-        "fromDisk": false,
-        "flags": 1
+        "id": "clipboard-read-codes",
+        "source": "clipboard",
+        "direction": "read",
+        "style": "codes"
     },
     {
-        "id": "serving-text-2",
-        "full": false,
-        "fromDisk": false,
-        "flags": 2
+        "id": "clipboard-read-world",
+        "source": "clipboard",
+        "direction": "read",
+        "style": "world"
     },
     {
-        "id": "serving-text-3",
-        "full": false,
-        "fromDisk": false,
-        "flags": 3
+        "id": "clipboard-read-tag",
+        "source": "clipboard",
+        "direction": "read",
+        "style": "tag"
     },
     {
-        "id": "serving-text-4",
-        "full": false,
-        "fromDisk": false,
-        "flags": 4
+        "id": "clipboard-write-symbols",
+        "source": "clipboard",
+        "direction": "write",
+        "style": "symbols"
     },
     {
-        "id": "serving-text-5",
-        "full": false,
-        "fromDisk": false,
-        "flags": 5
+        "id": "clipboard-write-codes",
+        "source": "clipboard",
+        "direction": "write",
+        "style": "codes"
     },
     {
-        "id": "serving-text-6",
-        "full": false,
-        "fromDisk": false,
-        "flags": 6
+        "id": "clipboard-write-world",
+        "source": "clipboard",
+        "direction": "write",
+        "style": "world"
     },
     {
-        "id": "serving-text-7",
-        "full": false,
-        "fromDisk": false,
-        "flags": 7
+        "id": "clipboard-write-tag",
+        "source": "clipboard",
+        "direction": "write",
+        "style": "tag"
     },
     {
-        "id": "serving-text-8",
-        "full": false,
-        "fromDisk": false,
-        "flags": 8
+        "id": "note-read-symbols",
+        "source": "note",
+        "direction": "read",
+        "style": "symbols"
     },
     {
-        "id": "serving-text-9",
-        "full": false,
-        "fromDisk": false,
-        "flags": 9
+        "id": "note-read-codes",
+        "source": "note",
+        "direction": "read",
+        "style": "codes"
     },
     {
-        "id": "serving-text-10",
-        "full": false,
-        "fromDisk": false,
-        "flags": 10
+        "id": "note-read-world",
+        "source": "note",
+        "direction": "read",
+        "style": "world"
     },
     {
-        "id": "serving-text-11",
-        "full": false,
-        "fromDisk": false,
-        "flags": 11
+        "id": "note-read-tag",
+        "source": "note",
+        "direction": "read",
+        "style": "tag"
     },
     {
-        "id": "serving-text-12",
-        "full": false,
-        "fromDisk": false,
-        "flags": 12
+        "id": "note-write-symbols",
+        "source": "note",
+        "direction": "write",
+        "style": "symbols"
     },
     {
-        "id": "serving-text-13",
-        "full": false,
-        "fromDisk": false,
-        "flags": 13
+        "id": "note-write-codes",
+        "source": "note",
+        "direction": "write",
+        "style": "codes"
     },
     {
-        "id": "serving-text-14",
-        "full": false,
-        "fromDisk": false,
-        "flags": 14
+        "id": "note-write-world",
+        "source": "note",
+        "direction": "write",
+        "style": "world"
     },
     {
-        "id": "serving-text-15",
-        "full": false,
-        "fromDisk": false,
-        "flags": 15
+        "id": "note-write-tag",
+        "source": "note",
+        "direction": "write",
+        "style": "tag"
     },
     {
-        "id": "serving-file-0",
-        "full": false,
-        "fromDisk": true,
-        "flags": 0
+        "id": "source-read-symbols",
+        "source": "source",
+        "direction": "read",
+        "style": "symbols"
     },
     {
-        "id": "serving-file-1",
-        "full": false,
-        "fromDisk": true,
-        "flags": 1
+        "id": "source-read-codes",
+        "source": "source",
+        "direction": "read",
+        "style": "codes"
     },
     {
-        "id": "serving-file-2",
-        "full": false,
-        "fromDisk": true,
-        "flags": 2
+        "id": "source-read-world",
+        "source": "source",
+        "direction": "read",
+        "style": "world"
     },
     {
-        "id": "serving-file-3",
-        "full": false,
-        "fromDisk": true,
-        "flags": 3
+        "id": "source-read-tag",
+        "source": "source",
+        "direction": "read",
+        "style": "tag"
     },
     {
-        "id": "serving-file-4",
-        "full": false,
-        "fromDisk": true,
-        "flags": 4
+        "id": "source-write-symbols",
+        "source": "source",
+        "direction": "write",
+        "style": "symbols"
     },
     {
-        "id": "serving-file-5",
-        "full": false,
-        "fromDisk": true,
-        "flags": 5
+        "id": "source-write-codes",
+        "source": "source",
+        "direction": "write",
+        "style": "codes"
     },
     {
-        "id": "serving-file-6",
-        "full": false,
-        "fromDisk": true,
-        "flags": 6
+        "id": "source-write-world",
+        "source": "source",
+        "direction": "write",
+        "style": "world"
     },
     {
-        "id": "serving-file-7",
-        "full": false,
-        "fromDisk": true,
-        "flags": 7
+        "id": "source-write-tag",
+        "source": "source",
+        "direction": "write",
+        "style": "tag"
     },
     {
-        "id": "serving-file-8",
-        "full": false,
-        "fromDisk": true,
-        "flags": 8
+        "id": "page-read-symbols",
+        "source": "page",
+        "direction": "read",
+        "style": "symbols"
     },
     {
-        "id": "serving-file-9",
-        "full": false,
-        "fromDisk": true,
-        "flags": 9
+        "id": "page-read-codes",
+        "source": "page",
+        "direction": "read",
+        "style": "codes"
     },
     {
-        "id": "serving-file-10",
-        "full": false,
-        "fromDisk": true,
-        "flags": 10
+        "id": "page-read-world",
+        "source": "page",
+        "direction": "read",
+        "style": "world"
     },
     {
-        "id": "serving-file-11",
-        "full": false,
-        "fromDisk": true,
-        "flags": 11
+        "id": "page-read-tag",
+        "source": "page",
+        "direction": "read",
+        "style": "tag"
     },
     {
-        "id": "serving-file-12",
-        "full": false,
-        "fromDisk": true,
-        "flags": 12
+        "id": "page-write-symbols",
+        "source": "page",
+        "direction": "write",
+        "style": "symbols"
     },
     {
-        "id": "serving-file-13",
-        "full": false,
-        "fromDisk": true,
-        "flags": 13
+        "id": "page-write-codes",
+        "source": "page",
+        "direction": "write",
+        "style": "codes"
     },
     {
-        "id": "serving-file-14",
-        "full": false,
-        "fromDisk": true,
-        "flags": 14
+        "id": "page-write-world",
+        "source": "page",
+        "direction": "write",
+        "style": "world"
     },
     {
-        "id": "serving-file-15",
-        "full": false,
-        "fromDisk": true,
-        "flags": 15
-    },
-    {
-        "id": "recipe-text-0",
-        "full": true,
-        "fromDisk": false,
-        "flags": 0
-    },
-    {
-        "id": "recipe-text-1",
-        "full": true,
-        "fromDisk": false,
-        "flags": 1
-    },
-    {
-        "id": "recipe-text-2",
-        "full": true,
-        "fromDisk": false,
-        "flags": 2
-    },
-    {
-        "id": "recipe-text-3",
-        "full": true,
-        "fromDisk": false,
-        "flags": 3
-    },
-    {
-        "id": "recipe-text-4",
-        "full": true,
-        "fromDisk": false,
-        "flags": 4
-    },
-    {
-        "id": "recipe-text-5",
-        "full": true,
-        "fromDisk": false,
-        "flags": 5
-    },
-    {
-        "id": "recipe-text-6",
-        "full": true,
-        "fromDisk": false,
-        "flags": 6
-    },
-    {
-        "id": "recipe-text-7",
-        "full": true,
-        "fromDisk": false,
-        "flags": 7
-    },
-    {
-        "id": "recipe-text-8",
-        "full": true,
-        "fromDisk": false,
-        "flags": 8
-    },
-    {
-        "id": "recipe-text-9",
-        "full": true,
-        "fromDisk": false,
-        "flags": 9
-    },
-    {
-        "id": "recipe-text-10",
-        "full": true,
-        "fromDisk": false,
-        "flags": 10
-    },
-    {
-        "id": "recipe-text-11",
-        "full": true,
-        "fromDisk": false,
-        "flags": 11
-    },
-    {
-        "id": "recipe-text-12",
-        "full": true,
-        "fromDisk": false,
-        "flags": 12
-    },
-    {
-        "id": "recipe-text-13",
-        "full": true,
-        "fromDisk": false,
-        "flags": 13
-    },
-    {
-        "id": "recipe-text-14",
-        "full": true,
-        "fromDisk": false,
-        "flags": 14
-    },
-    {
-        "id": "recipe-text-15",
-        "full": true,
-        "fromDisk": false,
-        "flags": 15
-    },
-    {
-        "id": "recipe-file-0",
-        "full": true,
-        "fromDisk": true,
-        "flags": 0
-    },
-    {
-        "id": "recipe-file-1",
-        "full": true,
-        "fromDisk": true,
-        "flags": 1
-    },
-    {
-        "id": "recipe-file-2",
-        "full": true,
-        "fromDisk": true,
-        "flags": 2
-    },
-    {
-        "id": "recipe-file-3",
-        "full": true,
-        "fromDisk": true,
-        "flags": 3
-    },
-    {
-        "id": "recipe-file-4",
-        "full": true,
-        "fromDisk": true,
-        "flags": 4
-    },
-    {
-        "id": "recipe-file-5",
-        "full": true,
-        "fromDisk": true,
-        "flags": 5
-    },
-    {
-        "id": "recipe-file-6",
-        "full": true,
-        "fromDisk": true,
-        "flags": 6
-    },
-    {
-        "id": "recipe-file-7",
-        "full": true,
-        "fromDisk": true,
-        "flags": 7
-    },
-    {
-        "id": "recipe-file-8",
-        "full": true,
-        "fromDisk": true,
-        "flags": 8
-    },
-    {
-        "id": "recipe-file-9",
-        "full": true,
-        "fromDisk": true,
-        "flags": 9
-    },
-    {
-        "id": "recipe-file-10",
-        "full": true,
-        "fromDisk": true,
-        "flags": 10
-    },
-    {
-        "id": "recipe-file-11",
-        "full": true,
-        "fromDisk": true,
-        "flags": 11
-    },
-    {
-        "id": "recipe-file-12",
-        "full": true,
-        "fromDisk": true,
-        "flags": 12
-    },
-    {
-        "id": "recipe-file-13",
-        "full": true,
-        "fromDisk": true,
-        "flags": 13
-    },
-    {
-        "id": "recipe-file-14",
-        "full": true,
-        "fromDisk": true,
-        "flags": 14
-    },
-    {
-        "id": "recipe-file-15",
-        "full": true,
-        "fromDisk": true,
-        "flags": 15
+        "id": "page-write-tag",
+        "source": "page",
+        "direction": "write",
+        "style": "tag"
     },
     {
         "id": "tour"
     },
     {
-        "id": "visibility"
+        "id": "both-ways"
     },
     {
-        "id": "keep-code"
+        "id": "boundary"
     },
     {
-        "id": "no-text"
+        "id": "numbers"
     },
     {
-        "id": "paint"
+        "id": "twice"
     },
     {
-        "id": "groups"
+        "id": "marks"
     },
     {
-        "id": "wrap"
+        "id": "spaces"
     },
     {
-        "id": "notes"
+        "id": "literal"
     },
     {
-        "id": "trim-all"
+        "id": "comments"
     },
     {
-        "id": "depth"
+        "id": "initial"
     },
     {
-        "id": "access"
+        "id": "suffix"
     },
     {
-        "id": "encoded"
+        "id": "unknown"
     },
     {
-        "id": "sample-js"
+        "id": "empty"
     },
     {
-        "id": "quoted"
+        "id": "binary"
     },
     {
-        "id": "inactive"
+        "id": "excess"
     },
     {
-        "id": "cells"
+        "id": "maximum"
     },
     {
-        "id": "formula"
+        "id": "larger"
     },
     {
-        "id": "partial"
+        "id": "racing"
     },
     {
-        "id": "unicode"
+        "id": "discard"
     },
     {
-        "id": "too-many"
-    },
-    {
-        "id": "exact"
-    },
-    {
-        "id": "read-race"
-    },
-    {
-        "id": "keep-name"
-    },
-    {
-        "id": "second-visit"
+        "id": "drop"
     },
     {
         "id": "remove"
     },
     {
-        "id": "dirty"
+        "id": "outdated"
     },
     {
         "id": "denied"
@@ -625,22 +373,22 @@ export const cases = [
         "id": "long"
     },
     {
-        "id": "landscape"
+        "id": "rotate"
     },
     {
-        "id": "keys"
+        "id": "focus"
     },
     {
-        "id": "scroll"
+        "id": "read"
     },
     {
-        "id": "to-spanish"
+        "id": "translate"
     },
     {
         "id": "answers"
     },
     {
-        "id": "isolated"
+        "id": "inert"
     },
     {
         "id": "select-ar",
