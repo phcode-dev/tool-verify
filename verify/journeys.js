@@ -1,165 +1,191 @@
-import { ensure, waitFor, pause, sample, spaced } from './controls.js';
-import { pages } from './plan.js';
-import { openPage } from './locales.js';
+import {open,startup,cells,equal} from './entry.js';
+import {ok,until,shown,pause} from './controls.js';
+import {activity} from './locales.js';
 
-async function prepared(ui) {
-    ui.choose();
-    await ui.done();
-    ensure(ui.val('Input') === sample, 'selection');
-}
-function collapse(ui) {
-    ui.click('TreeTab');
-    const branch = ui.get('Tree').querySelector('details');
-    ensure(branch && branch.open, 'preview');
-    branch.querySelector('summary').click();
-    ensure(!branch.open && ui.get('Tree').textContent.includes('Ink & paper'), 'preview');
-    return branch;
-}
-function retained(ui, branch) {
-    ensure(!ui.get('Tree').hidden && ui.get('Tree').contains(branch) && !branch.open, 'reset');
-    ensure(ui.val('Input') === sample && ui.val('Indent') === '4' && ui.val('Output') === spaced(4), 'active-language');
-}
-
-export const journeys = {
-    async sample(ui) {
-        ui.click('ExampleBtn');
-        await waitFor(() => !ui.get('DownloadBtn').disabled);
-        ensure(ui.val('Output').includes('<title>Phoenix Notes</title>'), 'preview');
-        await ui.save('formatted.xml', ui.val('Output'));
-        for (const page of pages) {
-            const current = await openPage(ui.frame,page);
-            const questions = [...current.d.querySelectorAll('.tool-faq-item')];
-            ensure(questions.length === 8, 'labels');
-            for (const question of questions) {
-                if (!question.open) question.querySelector('summary').click();
-                ensure(question.open && question.querySelector('p')?.textContent.trim(), 'labels');
-            }
-            current.click('ExampleBtn');
-            await waitFor(() => current.val('Output').includes('Phoenix Notes'));
-        }
-    },
-    async spacing(ui) {
-        await prepared(ui);
-        const branch = collapse(ui);
-        ui.indent(4);
-        retained(ui,branch);
-        ui.click('CodeTab');
-        await ui.save('shelf.pack_formatted.xml',spaced(4));
-    },
-    async translate(ui) {
-        await prepared(ui);
-        ui.indent(4);
-        const branch = collapse(ui);
-        await ui.language('es');
-        const bundle = await (await fetch(pages[0].delays[5])).json();
-        await waitFor(() => ui.get('Status').textContent === bundle.strings.TOOL_XML_READY, 'translation');
-        retained(ui,branch);
-        ui.click('CodeTab');
-        await ui.save('shelf.pack_formatted.xml',spaced(4));
-    },
-    async navigate(ui) {
-        ui.d.querySelector('button.language-option[data-lang=es]').click();
-        await waitFor(() => {
-            const next = ui.frame.contentDocument;
-            return next && next !== ui.d && next.readyState === 'complete' &&
-                next.location.pathname === pages[1].path && next.documentElement.lang === 'es';
-        }, 'navigation');
-    },
-    async 'keep-good-file'(ui) {
-        await prepared(ui);
-        const broken = new Uint8Array([60,110,62,0xf5,60,47,110,62]);
-        for (const [content,name] of [
-            ['<z/>','book.txt'], ['f'.repeat(2097153)], [broken], ['<z></t>'], ['<!DOCTYPE box><box/>'], ['\n  ']
-        ]) {
-            ui.choose(content,'choose',name);
-            await waitFor(() => ui.get('Error').getClientRects().length && !ui.get('DownloadBtn').disabled, 'recovery');
-            ensure(ui.val('Input') === sample, 'selection');
-            await ui.save('shelf.pack_formatted.xml',spaced());
-        }
-        ui.choose('<done/>');
-        await ui.done('<done/>\n');
-    },
-    async 'copy-refused'(ui) {
-        await prepared(ui);
-        let denied = false, second = false;
-        Object.defineProperty(ui.w.navigator,'clipboard',{value:{
-            async writeText() { denied = true; throw Error('declined'); }
-        }});
-        ui.d.execCommand = action => { second = action === 'copy'; return false; };
-        ui.click('CopyBtn');
-        await waitFor(() => ui.d.querySelector('.visible[data-i18n=JSON_TREE_COPY_ERROR]'), 'copy');
-        ensure(denied && second && ui.get('OutputCode').getClientRects().length, 'copy');
-        await ui.save('shelf.pack_formatted.xml',spaced());
-        ui.click('ClearBtn');
-        ensure(!ui.d.querySelector('.visible[data-i18n=JSON_TREE_COPY_ERROR]'), 'reset');
-    },
-    async overtake(ui) {
-        for (const task of ['erase','type','file']) {
-            ui.click('ClearBtn');
-            await prepared(ui);
-            let release;
-            const slow = new ui.w.File(['<delayed/>'],'pending.xml');
-            const original = slow.arrayBuffer.bind(slow);
-            slow.arrayBuffer = () => new Promise(resolve => { release = () => resolve(original()); });
-            ui.choose(slow);
-            await waitFor(() => release && ui.get('DownloadBtn').disabled, 'initial');
-            if (task === 'erase') ui.click('ClearBtn');
-            else if (task === 'type') ui.write('<edited/>');
-            else ui.choose('<current/>');
-            release();
-            if (task === 'file') await ui.done('<current/>\n');
-            await pause(275);
-            ensure(ui.val('Input') === ({erase:'',type:'<edited/>',file:'<current/>'})[task], 'recovery');
-            if (task === 'erase') ensure(ui.get('DownloadBtn').disabled && !ui.val('Output'), 'reset');
-            // Shortening the input schedules a fresh automatic format.
-            if (task === 'type') {
-                await ui.done('<edited/>\n');
-                await ui.save('shelf.pack_formatted.xml', '<edited/>\n');
-            }
-        }
-    },
-    async roundtrip(ui) {
-        const value = 'em dash — '.repeat(34);
-        const raw = '<?xml version="1.0" encoding="UTF-8"?><?layout print?><s label="one&#10;two"><item>' +
-            value + '</item><text>North <b>and</b> South</text><blank> </blank><note><![CDATA[a<b]]></note></s>';
-        ui.choose(raw);
-        await waitFor(() => !ui.get('DownloadBtn').disabled);
-        for (const version of ['formatted','minified']) {
-            if (version === 'minified') ui.click('MinifyBtn');
-            const xml = await ui.save('shelf.pack_' + version + '.xml',ui.val('Output'));
-            ensure(xml.split('<?layout print?>').length === 2, 'sync');
-            const tree = new DOMParser().parseFromString(xml,'application/xml');
-            ensure(tree.documentElement.getAttribute('label') === 'one\ntwo', 'preview');
-            for (const [tag,expected] of Object.entries({item:value,text:'North and South',blank:' ',note:'a<b'})) {
-                ensure(tree.querySelector(tag)?.textContent === expected, 'preview');
-            }
-        }
-    },
-    async repair(ui) {
-        ui.choose('<incomplete>');
-        await waitFor(() => ui.get('Error').getClientRects().length, 'controls');
-        ensure(ui.val('Input') === '<incomplete>' && ui.get('DownloadBtn').disabled, 'reset');
-        ui.write('<good/>');
-        ui.click('FormatBtn');
-        await ui.done('<good/>\n');
-        ui.write('<good>');
-        ensure(ui.get('CopyBtn').disabled && ui.get('DownloadBtn').disabled, 'reset');
-        ui.click('ClearBtn');
-        await prepared(ui);
-    },
-    async landscape(ui) {
-        const raw = '<s>' + '<item>Sample</item>'.repeat(90) + '</s>';
-        ui.choose(raw);
-        await waitFor(() => !ui.get('DownloadBtn').disabled);
-        ui.click('TreeTab');
-        const tree = ui.get('Tree');
-        for (const [width,height] of [[844,390],[375,770]]) {
-            ui.frame.width = width;
-            ui.frame.height = height;
-            await waitFor(() => ui.w.innerWidth === width, 'layout');
-            ensure(ui.d.documentElement.scrollWidth <= width + 1 && !tree.hidden, 'layout');
-            tree.scrollTop = tree.scrollHeight;
-            ensure(tree.scrollTop > 0 && ui.get('CodeTab').getClientRects().length, 'overflow');
-        }
-    }
+const bands='[{"band":"Star","room":8},{"band":"Jet","room":12}]';
+const grid=[['band','room'],['Star','8'],['Jet','12']];
+const examples={
+    first:['{"aisle":"09"}',[['aisle'],['09']]],
+    team:[bands,grid],
+    absent:['[{"x":false},{"y":null}]',[['x','y'],['false',''],['','null']]],
+    nested:['{"city":{"zone":-3},"days":[4,6]}',[['city','days'],['{"zone":-3}','[4,6]']]],
+    big:['{"pass":12345678901234567891}',[['pass'],['12345678901234567891']]],
+    world:['{"Río":"福","فجر":"🌼"}',[['Río','فجر'],['福','🌼']]],
+    quoting:['{"title":"<em>Hi & bye</em>"}',[['title'],['<em>Hi & bye</em>']]],
+    stagger:['[{"z":7},{"a":8,"z":0},{"id":"A4"}]',[['z','a','id'],['7','',''],['0','8',''],['','','A4']]],
+    spaces:['{"Label  1":"Sky  blue"}',[['Label  1'],['Sky  blue']]],
+    later:['[{"k":1},{"k":2},{"k":3,"b":7}]',[['k','b'],['1',''],['2',''],['3','7']]],
+    dots:['{"b.c":9,"b":{"c":4}}',[['b.c','b'],['9','{"c":4}']]],
+    unit:['{"piece":"\\ud801"}',[['piece'],['"\\ud801"']]],
+    'keys-in-order':['{"type":"k","98":6,"3":9}',[['type','98','3'],['k','6','9']]],
+    literal:['{"mark":"<script>1</script>"}',[['mark'],['<script>1</script>']]]
 };
+const padded=n=>'{"a":"violet"}'.padEnd(n);
+const bad={
+    blank:['   ','Empty'],encoding:[new Uint8Array([123,0xff,125]),'Encoding'],
+    large:[padded(262145),'Large'],type:[bands,'Type','bands.txt'],
+    syntax:['{"v":10,}','Invalid'],unique:['{"x":1,"x":2}','Duplicate'],
+    escape:['{"z":true,"\\u007a":2}','Duplicate'],'empty-key':['{" ":5}','Heading'],
+    depth:['{"a":'+'['.repeat(161)+'0'+']'.repeat(161)+'}','Complex'],
+    many:['{"arr":['+'1,'.repeat(51000)+'0]}','Complex'],
+    rows:[JSON.stringify(Array(2001).fill({a:1})),'Rows'],
+    width:[JSON.stringify(Object.fromEntries(Array.from({length:129},(_,i)=>['x'+i,i]))),'Columns'],
+    area:[JSON.stringify(Array.from({length:100},(_,i)=>({['k'+i]:9}))),'Cells'],
+    'no-columns':['[{},{}]','NoFields'],zero:['[]','NoFields'],array:['[[1]]','Records'],number:['22','Records']
+};
+
+function inspect(doc,expected){
+    ok(doc.querySelectorAll('table').length===1,'preview');
+    ok(!doc.querySelector('em,script,iframe,img,style,a,object'),'preview');
+    ok(doc.querySelectorAll('table th[scope="col"]').length===expected[0].length,'labels');
+    equal(cells(doc),expected);
+}
+
+async function exercise(ui,item){
+    const [source,expected]=examples[item.shape||item.id];
+    const {paste,choose,wait,get,save,ops,parse}=ui;
+    if(item.kind==='paste')paste(source);
+    else choose(source,'club.v3.json',item.kind==='drag');
+    equal(await wait(),expected);
+    if(item.id==='spaces')equal([...get('Preview').querySelectorAll('th,td')].map(n=>n.innerText),expected.flat());
+    if(item.send==='copy'){
+        const code=ops.write(get('Copy'));
+        ok(code&&code.includes('<table')&&!/<html|<!doctype/i.test(code),'copy');
+        inspect(parse(code),expected);
+    }else inspect(await save(item.kind==='paste'?'table.html':'club.v3_table.html'),expected);
+}
+
+export async function run(frame,item){
+    const id=item.id,ui=await open(frame,item);
+    if(item.slot!=null)return startup(ui,item);
+    const {doc,get,click,edit,win,source,save,ready,paste,choose,wait,ops}=ui;
+    await ready();
+    if(item.shape||examples[id])return exercise(ui,item);
+    if(['phone','keyboard','rotation','language','code','view'].includes(id))return activity(ui,id);
+    if(bad[id]||id==='several'){
+        const [data,why,name]=bad[id]||['','Type'];
+        if(id==='several'){
+            const files=new win.DataTransfer();
+            for(const f of ['a','b'])files.items.add(new win.File([bands],f+'.json'));
+            get('File').files=files.files;
+            get('File').dispatchEvent(new win.Event('change',{bubbles:true}));
+        }else choose(data,name);
+        await until(()=>shown(get('FileError')),'reject');
+        ok(get('FileError').textContent.includes(get('Message'+why).textContent),'labels');
+        ok(!source.value&&get('Download').disabled&&get('Copy').disabled,'selection');
+        return;
+    }
+    if(id==='example'||id==='example-text'){
+        click('Example');
+        const actual=await wait();
+        equal(actual,[['stop','route','time','tags'],['Harbour','{"line":7}','09:15',''],['Museum','{"line":9}','','["old","new"]']]);
+        inspect(await save('table.html'),actual);
+        if(id==='example-text')ok(doc.querySelector('.tool-faq').textContent.includes(actual[1][1]),'labels');
+        return;
+    }
+    if(id==='panel'){
+        for(const drag of [false,true]){
+            choose(bands,'entries.json',drag);
+            equal(await wait(),grid);
+            ok(get('Name').textContent==='entries.json'&&source.value===bands,'selection');
+            click('Clear');
+        }
+        return;
+    }
+    if(id==='signature'||id==='line-endings'){
+        choose((id==='signature'?'\uFEFF':'')+bands.replace('},{','},\r{'));
+        equal(await wait(),grid);
+        ok(!source.value.includes('\r')&&source.value.startsWith('['),'selection');
+        return;
+    }
+    if(id==='filename'){
+        for(const [name,wanted] of [['con','table'],['a\u2066b','a_b_table'],['田'.repeat(83),'田'.repeat(56)+'_table']]){
+            choose(bands,name+'.json');
+            equal(await wait(),grid);
+            inspect(await save(wanted+'.html'),grid);
+            click('Clear');
+        }
+        return;
+    }
+    if(id==='limit'){
+        choose(padded(262144));
+        equal(await wait(),[['a'],['violet']]);
+        return;
+    }
+    if(id==='service'||id==='slow-render'){
+        const Native=win.Worker;
+        let fire;
+        win.Worker=class {
+            constructor(){if(id==='service')throw Error('disabled')}
+            postMessage(){fire=()=>this.onmessage({data:{error:'Invalid'}})}
+            terminate(){}
+        };
+        try {
+            paste(bands);
+            await until(()=>id==='service'?shown(get('Retry')):Boolean(fire),'events');
+            ok(get('Download').disabled,'controls');
+        } finally {win.Worker=Native}
+        if(id==='service')click('Retry');
+        else choose(bands);
+        equal(await wait(),grid);
+        fire?.();
+        await pause(70);
+        ok(!shown(get('Error'))&&!get('Download').disabled,'sync');
+        return;
+    }
+    if(['slow-file','supersede','erase'].includes(id)){
+        const read=win.File.prototype.arrayBuffer;
+        let finish;
+        win.File.prototype.arrayBuffer=function(){
+            return new Promise(done=>{finish=()=>done(read.call(this))});
+        };
+        try{
+            choose('{"replace":"no"}');
+            await until(()=>!!finish);
+        }finally{win.File.prototype.arrayBuffer=read}
+        if(id==='slow-file')choose(bands,'later.json');
+        else if(id==='erase')click('Clear');
+        else paste(bands);
+        finish();
+        await pause(280);
+        if(id==='erase')ok(!source.value&&!get('Name').textContent&&get('Copy').disabled,'reset');
+        else {
+            equal(await wait(),grid);
+            ok(source.value===bands,'selection');
+        }
+        return;
+    }
+    choose(bands);
+    equal(await wait(),grid);
+    if(id==='bad-replacement'){
+        choose('{','error.json');
+        await until(()=>shown(get('FileError')));
+        equal(await wait(),grid);
+        ok(get('Name').textContent==='bands.json'&&source.value===bands,'selection');
+    }else if(id==='again'){
+        choose('{"event":"July"}','festival.json');
+        equal(await wait(),[['event'],['July']]);
+        ok(get('Name').textContent==='festival.json','selection');
+    }else if(id==='clear'){
+        click('CodeBtn');
+        click('Clear');
+        ok(!source.value&&!get('Name').textContent&&get('Copy').disabled&&get('Download').disabled&&!get('Preview').querySelector('table'),'reset');
+    }else if(id==='invalid-edit'){
+        paste('!');
+        await until(()=>shown(get('Error')));
+        ok(get('Copy').disabled&&get('Download').disabled,'controls');
+    }else if(id==='blocked'){
+        ops.write(get('Copy'),true);
+        await until(()=>shown(doc.querySelector('[data-i18n="JSON_TREE_COPY_ERROR"][role="alert"]')),'copy');
+        inspect(ui.parse(ops.write(get('Copy'))),grid);
+    }else if(id==='local'){
+        ok(['Panel','Input','Editor','Name','Output','File'].every(k=>get(k)?.hasAttribute('data-clarity-mask')||get(k)?.closest('[data-clarity-mask]')||get(k)?.querySelector('[data-clarity-mask]')),'privacy');
+        for(const what of [doc.URL,doc.cookie,JSON.stringify(win.dataLayer),JSON.stringify(win.localStorage),JSON.stringify(win.sessionStorage),...win.performance.getEntriesByType('resource').map(x=>x.name)]){
+            ok(!/bands\.json|Star/.test(what),'privacy');
+        }
+    }else if(id==='standalone'||id==='labels'){
+        const result=await save('bands_table.html');
+        inspect(result,grid);
+        ok(!result.querySelector('[src],[href],link')&&result.querySelector('meta[charset]'),'preview');
+    }else throw Error('controls');
+}
