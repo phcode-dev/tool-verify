@@ -35,3 +35,10 @@ cases.push({ id: 'open-both-ways' });
 for (const page of pages.slice()) {
     pages.push({path:page.path.replace('html-validator.html','html-viewer.html'),destination:true});
 }
+
+// Restart Safari only before a visit that opens its own document.
+// Preserve startup recovery and the continuous language-switch sequence.
+const boundaries = ['page-open-good', 'piece-open-good', 'replace', 'export', 'to-preview-de', 'open-both-ways'];
+for (const item of cases) {
+    if (boundaries.includes(item.id)) item.freshSafari = true;
+}
