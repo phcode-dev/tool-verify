@@ -74,7 +74,9 @@ async function runVisit(item) {
 }
 
 const results = [];
-for (const item of cases) {
+// Each case belongs to one ordered range, including the final short range.
+const [begin, end] = (document.querySelector('meta[name=range]')?.content ?? ('0,' + cases.length)).split(',').map(Number);
+for (const item of cases.slice(begin, end)) {
     let timer, status = 'pass';
     try {
         if(item.id === "open-both-ways") await pendingDrop("/tools/csv-to-json.html");
@@ -88,7 +90,9 @@ for (const item of cases) {
     }
     results.push({ id: item.id, status });
     if (status === 'timeout') break;
-    if (results.length % 12 === 0) await fetch('/progress/' + results.length);
+    if (results.length === 1 || results.length % 8 === 0 || begin + results.length === end) {
+        await fetch('/progress/' + (begin + results.length));
+    }
 }
 await fetch('/done', { method: 'POST', body: JSON.stringify(results) });
 

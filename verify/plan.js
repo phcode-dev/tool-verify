@@ -27,3 +27,13 @@ const languages = 'ar bg cs da de el en-gb es fa-ir fi fr gl hi hr hu id it ja k
 for (const code of languages.split(' ')) cases.push({ id:'locale-' + code, code });
 
 cases.push({ id: 'open-both-ways' });
+
+// Keep the delayed launches together and reuse one page for the full input matrix.
+// Each following group starts with an independent visit.
+const locales = languages.split(' ');
+for (const item of cases) {
+    if (item.id === 'reverse-choice' || item.id === 'repair' ||
+        (item.code && locales.indexOf(item.code) % 10 === 0)) {
+        item.freshSafari = true;
+    }
+}
