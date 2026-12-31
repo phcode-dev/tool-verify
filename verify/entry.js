@@ -1,103 +1,99 @@
-import {requireThat} from './controls.js';
-import {pages, slug} from './plan.js';
-import {waitForHold} from './navigation.js';
+import { ensure, waitFor, view, sample } from './controls.js';
+import { pages, toJson } from './plan.js';
 
-export async function until(test, code='action-timeout') {
-    const end=Date.now()+17300;
-    while(!await test()) {
-        requireThat(Date.now()<end,code);
-        await new Promise(resolve=>setTimeout(resolve,40));
-    }
-}
-export async function release(slot) {
-    requireThat((await fetch('/resume/'+slot)).status===204,'recovery');
-}
-export const held = slot=>waitForHold(slot,12500);
-export const layout = () => new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-export const visible = el => !!(el && el.getClientRects().length && el.getBoundingClientRect().height);
-export const equal = (actual,expected,code='preview') => requireThat(JSON.stringify(actual)===JSON.stringify(expected),code);
-
-export async function start(frame, options={}) {
+async function hold(frame, slot) {
     localStorage.removeItem('phcode-language');
-    const target=options.target || pages[0], old=frame.contentDocument;
-    frame.width=options.width || 390;
-    frame.height=840;
-    frame.src=target.path;
-    const prefix='imageColor';
-    await until(()=>{
-        const doc=frame.contentDocument;
-        return doc && doc!==old && doc.location.pathname===target.path &&
-            doc.getElementById(prefix+'ChooseBtn') && doc.querySelector('footer');
-    },'navigation');
-    const doc=frame.contentDocument, win=doc.defaultView;
-    const get=key=>doc.getElementById(prefix+key);
-    const click=node=>{
-        const el=typeof node==='string'?get(node):node;
-        requireThat(visible(el) && !el.disabled,'controls');
-        el.click();
-    };
-    function select(files,mode) {
-        const transfer=new win.DataTransfer();
-        for (const [name,blob] of files) {
-            transfer.items.add(new win.File([blob],name,{type:blob.type}));
+    frame.width = 390;
+    frame.height = 840;
+    frame.src = (slot === 5 ? pages[1] : pages[0]).path;
+    await waitFor(async () => (await fetch('/waiting/' + slot)).status === 204, 'startup-timeout');
+    await waitFor(() => {
+        const d = frame.contentDocument;
+        return d && d.readyState !== 'loading' && d.getElementById('cjFile') &&
+            [...d.querySelectorAll('link[rel=stylesheet]')].every(node => node.sheet);
+    }, 'load-timeout');
+    const ui = view(frame);
+    await new Promise(resolve => ui.w.requestAnimationFrame(() => ui.w.requestAnimationFrame(resolve)));
+    return ui;
+}
+async function resume(slot) {
+    ensure((await fetch('/resume/' + slot)).status === 204, 'initial');
+}
+export async function welcome(frame) {
+    const ui = await hold(frame, 0);
+    try {
+        ui.choose(sample);
+        ensure(ui.get('File').files.length === 1, 'initial');
+    } finally { await resume(0); }
+    await ui.done();
+    ensure(!ui.get('File').files.length && ui.val('Input') === sample, 'selection');
+}
+export async function basic(frame) {
+    const ui = view(frame);
+    try {
+        await waitFor(async () => (await fetch('/waiting/1')).status === 204, 'startup-timeout');
+        ensure(ui.get(toJson ? 'Output' : 'Input').getClientRects().length, 'controls');
+        ui.click('ClearBtn');
+        ui.write(sample.replace('Bonn', 'Osaka'));
+        await ui.done('Osaka');
+        ui.select('Delimiter', toJson ? ',' : ';');
+        await ui.done('Osaka');
+        ui.choose(sample);
+        await ui.done();
+    } finally { await resume(1); }
+    await waitFor(ui.loaded, 'load-timeout');
+    ensure(ui.val('Input') === sample);
+}
+export async function order(frame) {
+    for (const slot of [2, 3]) {
+        const ui = await hold(frame, slot);
+        const text = slot === 2 ? sample.replace('Bonn', 'Cork') : '';
+        try {
+            ui.choose(sample);
+            ui.write('x');
+            ui.write(text);
+            ensure(!ui.get('File').files.length, 'selection');
+        } finally { await resume(slot); }
+        await waitFor(ui.loaded, 'load-timeout');
+        if (text) await ui.done('Cork');
+        else ensure(ui.get('DownloadBtn').disabled && !ui.rows().length, 'reset');
+        ensure(ui.val('Input') === text);
+    }
+}
+export async function boot(frame) {
+    const ui = await hold(frame, 4);
+    try {
+        const buttons = [...ui.get('Workbench').querySelectorAll('button')].filter(button => button.getClientRects().length);
+        ensure(buttons.length >= 4 && buttons.every(button => button.disabled), 'initial');
+    } finally { await resume(4); }
+    await waitFor(ui.loaded, 'load-timeout');
+    ui.click('ExampleBtn');
+    await ui.done('Ada');
+    ui.click('ClearBtn');
+    ensure(!ui.val('Input') && !ui.val('Output'), 'reset');
+
+    const pending = await hold(frame, 5);
+    try {
+        await waitFor(() => !pending.get('ExampleBtn').disabled);
+        const help = [...pending.d.querySelectorAll('.tool-guide-row .tool-accordion-toggle')];
+        ensure(help.length === 2, 'controls');
+        for (const action of help) {
+            action.click();
+            ensure(!action.closest('.tool-guide-row').querySelector('details:not([open])'), 'controls');
         }
-        if(mode==='paste'){
-            const event=new win.Event('paste',{bubbles:true,cancelable:true});
-            Object.defineProperty(event,'clipboardData',{value:transfer});
-            win.dispatchEvent(event);
-            requireThat(event.defaultPrevented,'selection');
-        }else if(mode==='drop'){
-            const event=new win.Event('drop',{bubbles:true,cancelable:true});
-            Object.defineProperty(event,'dataTransfer',{value:transfer});
-            get('Panel').dispatchEvent(event);
-            requireThat(event.defaultPrevented,'selection');
-        }else{
-            const input=get('FileInput');
-            requireThat(!input.disabled,'selection');
-            input.files=transfer.files;
-            input.dispatchEvent(new win.Event('change',{bubbles:true}));
-        }
+        pending.choose(sample);
+        await pending.done();
+    } finally { await resume(5); }
+    await waitFor(pending.loaded, 'load-timeout');
+    const { strings } = await fetch(pages[0].delays[5]).then(r => r.json());
+    const expected = strings.TOOL_CJ_STATUS.replace('{0}', toJson ? 1 : 2).replace('{1}', toJson ? 3 : 2);
+    await waitFor(() => pending.get('Status').textContent === expected, 'labels');
+    const toggle = pending.d.querySelector('.tool-guide .tool-accordion-toggle');
+    ensure(toggle.title === strings.PRICING_FAQ_COLLAPSE_ALL && toggle.getAttribute('aria-label') === toggle.title, 'labels');
+    ensure(!pending.w.performance.getEntriesByType('resource').some(r =>
+        /^\/strings\/translated\/(en|es)\.json$/.test(new URL(r.name).pathname)), 'labels');
+    for (const action of pending.d.querySelectorAll('.tool-guide-row .tool-accordion-toggle')) {
+        ensure(action.title === strings.PRICING_FAQ_COLLAPSE_ALL && action.getAttribute('aria-label') === action.title &&
+            !action.closest('.tool-guide-row').querySelector('details:not([open])'), 'labels');
     }
-    function set(key,value) {
-        const input=get(key);
-        requireThat(visible(input) && !input.disabled,'controls');
-        input.value=value;
-        input.dispatchEvent(new win.Event('input',{bubbles:true}));
-    }
-    async function language(code){
-        const menu=[...doc.querySelectorAll('.language-selector-btn')].find(visible);
-        await until(()=>menu.closest('.language-selector').querySelector('button[data-lang="'+code+'"]'),'language-menu');
-        click(menu);
-        const option=doc.querySelector('.language-selector.open [data-lang="'+code+'"]');
-        click(option);
-        await until(()=>doc.documentElement.lang.toLowerCase()===code,'language');
-        await doc.fonts.ready;
-        await layout();
-        requireThat(frame.contentDocument===doc,'active-language');
-    }
-    const ready=()=>until(()=>get('Panel').getAttribute('aria-busy')==='false');
-    async function output(key) {
-        let url,name;
-        // Detached download links never bubble through the document.
-        const proto=win.HTMLAnchorElement.prototype;
-        const native=proto.click;
-        proto.click=function(){
-            if(!this.download)return native.call(this);
-            url=this.href;
-            name=this.download;
-        };
-        try{
-            click(key);
-            requireThat(url && url.startsWith('blob:'),'preview');
-        }finally{proto.click=native;}
-        const response=await fetch(url);
-        requireThat(response.ok,'preview');
-        return {bytes:new Uint8Array(await response.arrayBuffer()),name};
-    }
-    const app={frame,doc,win,get,click,select,set,language,ready,output};
-    if(options.early)await options.early(app);
-    await until(()=>doc.readyState==='complete' && !get('ChooseBtn').disabled,'load-timeout');
-    requireThat(doc.documentElement.lang.toLowerCase()===target.lang &&
-        doc.querySelector('link[rel="canonical"]').href==='https://phcode.dev'+(target.canonical||target.path),'page-language');
-    return app;
 }

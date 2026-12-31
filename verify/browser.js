@@ -1,14 +1,103 @@
-import { cases } from './plan.js';
-import { run } from './journeys.js';
-const frame=document.querySelector('iframe');
+import { cases, pages } from './plan.js';
+import { welcome, basic, order, boot } from './entry.js';
+import { convert } from './controls.js';
+import { journeys } from './journeys.js';
+import { openPage, locale, help } from './locales.js';
+
+const frame = document.querySelector('iframe');
+const start = { 'welcome-file':welcome, 'plain-input':basic, 'edit-order':order, 'early-actions':boot, 'help-and-files':help };
+let sample, session;
+async function check(item) {
+    if (start[item.id]) {
+        session = undefined;
+        return start[item.id](frame);
+    }
+    if (item.entry) {
+        sample ??= await openPage(frame);
+        return convert(sample, item);
+    }
+    sample = undefined;
+    // A fresh page is essential for navigation, permissions and counting
+    // events. Use the visitor's Clear action for repeated conversions.
+    if (['clean-navigation','copy-declined','data-boundary'].includes(item.id)) {
+        session = undefined;
+        return journeys[item.id](await openPage(frame));
+    }
+    if (!session) session = await openPage(frame);
+    else {
+        if (session.d.documentElement.lang !== 'en') await session.language('en');
+        session.click('ClearBtn');
+        session.select('Delimiter',',');
+        frame.width = 390;
+        frame.height = 850;
+        if (session.val('Input') || session.val('Output') || !session.get('DownloadBtn').disabled ||
+            !session.get('CopyBtn').disabled || session.rows().length) throw Error('reset');
+    }
+    if (item.code) return locale(session, item.code);
+    return journeys[item.id](session);
+}
+
+// Visit only the first part of the published form. No module has started yet.
+// The last edit may intentionally leave an empty draft.
+async function immediateInput(page, filename, independent) {
+    const response = await fetch(page.path);
+    if (!response.ok) throw Error('initial');
+    const raw = (await response.text()).split(/<main\b/i).at(1);
+    const file = /<input\b[^>]*\btype="file"[^>]*>/i.exec(raw);
+    const draft = /<textarea\b(?![^>]*\breadonly\b)[^>]*>[\s\S]*?<\/textarea>/i.exec(raw);
+    if (!draft || !file) throw Error('controls');
+    const last = token => token.index + token[0].length;
+    const fragment = raw.slice(Math.min(draft.index, file.index), Math.max(last(draft), last(file)));
+    if (/<(?:img|iframe|object|embed|link)\b|<script[^>]*\bsrc=/i.test(fragment)) throw Error('initial');
+    const target = document.createElement('iframe');
+    target.hidden = true;
+    document.body.append(target);
+    try {
+        const d = target.contentDocument, w = target.contentWindow;
+        d.open();
+        d.write('<!doctype html><body>' + fragment);
+        const box = d.querySelector('textarea:not([readonly])');
+        const open = d.querySelector('input[type=file]');
+        const pick = name => {
+            const selection = new w.DataTransfer();
+            selection.items.add(new w.File(['Orange'], name));
+            open.files = selection.files;
+            open.dispatchEvent(new w.Event('change', { bubbles: true }));
+            if (open.files[0]?.name !== name) throw Error('selection');
+        };
+        box.value = 'Apple';
+        for (const value of ['Pear', '']) {
+            pick(filename);
+            box.value = value;
+            box.dispatchEvent(new w.Event('input', { bubbles: true }));
+            if (open.files.length || box.value !== value) throw Error('selection');
+        }
+        if (independent) {
+            pick('letter.docx');
+            box.value = 'Apricot';
+            box.dispatchEvent(new w.Event('input', { bubbles: true }));
+            if (open.files[0]?.name !== 'letter.docx') throw Error('selection');
+        }
+        pick(filename);
+        d.close();
+    } finally {
+        target.remove();
+    }
+}
+
+async function runVisit(item) {
+    if (item.id === 'edit-order') {
+        for (const route of pages) await immediateInput(route, 'draft.json', false);
+    }
+    return check(item);
+}
+
 const results = [];
-// Each case belongs to one ordered range, including the final short range.
-const [begin, end] = (document.querySelector('meta[name=range]')?.content ?? ('0,' + cases.length)).split(',').map(Number);
-for (const item of cases.slice(begin, end)) {
+for (const item of cases) {
     let timer, status = 'pass';
     try {
-        if(item.id === "open-both-ways") await pendingDrop("/tools/image-color-picker.html");
-        await Promise.race([item.id === 'open-both-ways' ? compareFiles(document.querySelector('iframe')) : run(frame,item), new Promise((_, reject) => {
+        if(item.id === "open-both-ways") await pendingDrop("/tools/json-to-csv.html");
+        await Promise.race([item.id === 'open-both-ways' ? compareFiles(document.querySelector('iframe')) : runVisit(item), new Promise((_, reject) => {
             timer = setTimeout(() => reject(Error('timeout')), 30000);
         })]);
     } catch (error) {
@@ -19,9 +108,7 @@ for (const item of cases.slice(begin, end)) {
     results.push({ id: item.id, status });
     // A failed case can leave a resource held. Report that failure before later checks wait on it.
     if (status !== 'pass') break;
-    if (results.length === 1 || results.length % 8 === 0 || begin + results.length === end) {
-        await fetch('/progress/' + (begin + results.length));
-    }
+    if (results.length % 12 === 0) await fetch('/progress/' + results.length);
 }
 await fetch('/done', { method: 'POST', body: JSON.stringify(results) });
 
@@ -40,16 +127,19 @@ async function compareFiles(frame) {
         frame.width=1024;
         frame.height=770;
         const previous=frame.contentDocument;
-        frame.src='/tools/image-color-picker.html';
+        frame.src='/tools/json-to-csv.html';
         await wait(()=>{
             const doc=frame.contentDocument;
-            return doc && doc!==previous && doc.readyState==='complete' && doc.getElementById('imageColorFileInput');
+            return doc && doc!==previous && doc.readyState==='complete' && doc.getElementById('cjFile');
         },'navigation');
         const doc=frame.contentDocument, win=doc.defaultView, by=id=>doc.getElementById(id);
-        const field=by('imageColorFileInput'), area=field.closest('.tool-panel');
+        const field=by('cjFile'), area=field.closest('.tool-panel');
         const shown=el=>!!el?.getClientRects().length;
-        await wait(()=>!field.disabled&&!by('imageColorChooseBtn').disabled&&shown(area),'initial');
-        const send=(files,kind,target=area)=>{
+        await wait(()=>!field.disabled&&!by('cjExampleBtn').disabled&&shown(area),'initial');
+        const surface=()=>area.querySelector('.cm-content[contenteditable="true"]');
+        await wait(()=>shown(surface()),'initial');
+        const send=(files,kind,target=surface())=>{
+            if(kind!=='pick')requireResult(shown(target),'controls');
             const transfer=new win.DataTransfer();
             for(const f of files)transfer.items.add(f);
             if(kind==='pick'){
@@ -63,37 +153,47 @@ async function compareFiles(frame) {
             }
             transfer.items.clear();
         };
-        const make=async (paint,name)=>{
-            const c=doc.createElement('canvas');
-            c.width=52;c.height=36;
-            const surface=c.getContext('2d');
-            surface.fillStyle=paint;
-            surface.fillRect(0,0,52,36);
-            const blob=await new Promise(resolve=>c.toBlob(resolve,'image/png'));
-            return new win.File([blob],name,{type:'image/png'});
+        const initial="[{\"Town\":\"Harbor\",\"Path\":\"South\"}]", replacement="[{\"Town\":\"Beacon\",\"Path\":\"South\"}]";
+        const sample=new win.File([initial],'port.json',{type:'application/json'});
+        const next=new win.File([replacement],'town.json',{type:'application/json'});
+        const bad=new win.File(['invalid\u0000data'],'invalid.json',{type:'application/json'});
+        const ready=()=>by('cjInput').value===initial&&!by('cjDownloadBtn').disabled;
+        const rejected=()=>shown(by('cjError'))&&!!by('cjError').textContent.trim();
+        const retained=()=>by('cjInput').value===initial;
+        const replaced=()=>by('cjInput').value===replacement&&!by('cjDownloadBtn').disabled;
+        const readResult=async expected=>{
+            const grid=by('cjTable');
+            requireResult(shown(grid),'layout');
+            const cells=[...grid.rows].map((row,i)=>{
+                requireResult(row.cells.length===3 && row.cells[0].textContent===(i===0?'#':String(i)),'labels');
+                return [...row.cells].slice(1).map(c=>c.textContent).join(',');
+            }).join('\n');
+            requireResult(cells===expected,'preview');
+            let blob,filename;
+            const create=win.URL.createObjectURL, press=win.HTMLAnchorElement.prototype.click;
+            try {
+                const urls=new Map();
+                win.URL.createObjectURL=function(file) {
+                    const url=create.call(win.URL,file);
+                    urls.set(url,file);
+                    return url;
+                };
+                win.HTMLAnchorElement.prototype.click=function() {
+                    if(this.download){filename=this.download;blob=urls.get(this.href);}
+                };
+                by('cjDownloadBtn').click();
+            } finally {
+                win.URL.createObjectURL=create;
+                win.HTMLAnchorElement.prototype.click=press;
+            }
+            requireResult(blob && filename===(expected.includes('Harbor')?'port.csv':'town.csv'),'labels');
+            const bytes=new Uint8Array(await blob.arrayBuffer());
+            const goal=new TextEncoder().encode(expected.replace('\n','\r\n'));
+            requireResult(bytes.length===goal.length && bytes.every((n,i)=>n===goal[i]),'download-state');
+            return cells;
         };
-        const sample=await make('#286070','port.png'), next=await make('#b03453','town.png');
-        const bad=new win.File([new Uint8Array([255,254,192])],'invalid.png',{type:'image/png'});
-        const pixel=()=>{
-            const view=by('imageColorCanvas');
-            if(by('imageColorPanel').getAttribute('aria-busy')==='true'||!view.width)return '';
-            const canvas=doc.createElement('canvas');
-            canvas.width=1;canvas.height=1;
-            const ctx=canvas.getContext('2d');
-            ctx.drawImage(view,20,18,1,1,0,0,1,1);
-            return [...ctx.getImageData(0,0,1,1).data].join(',');
-        };
-        const ready=()=>pixel()==='40,96,112,255';
-        const rejected=()=>shown(by('imageColorError'))&&!!by('imageColorError').textContent.trim();
-        const retained=()=>pixel()==='40,96,112,255';
-        const replaced=()=>pixel()==='176,52,83,255';
-        const readResult=expected=>{
-            const value=pixel();
-            requireResult(value===expected,'preview');
-            return value;
-        };
-        const check=()=>readResult("40,96,112,255");
-        const checkNext=()=>readResult("176,52,83,255");
+        const check=()=>readResult("Town,Path\nHarbor,South");
+        const checkNext=()=>readResult("Town,Path\nBeacon,South");
         send([sample],viaDrop?'drop':'pick');
         await wait(ready,'preview');
         const expected=await check();
@@ -103,9 +203,12 @@ async function compareFiles(frame) {
         requireResult(doc===frame.contentDocument && ready() && await check()===expected,'events');
         send([bad],'drop');
         await wait(rejected,'controls');
+        await pause(70);
         requireResult(retained(),'selection');
         send([next],viaDrop?'pick':'drop');
         await wait(replaced,'preview');
+        await pause(70);
+        requireResult(replaced(),'selection');
         outputs.push([expected,await checkNext()]);
     }
     requireResult(JSON.stringify(outputs[0])===JSON.stringify(outputs[1]),'events');
