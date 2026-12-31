@@ -384,3 +384,11 @@ export const cases = [
 ];
 
 cases.push({ id: 'open-both-ways' });
+
+// Restart Safari only before a visit that opens its own document.
+// Preserve startup recovery and the continuous language-switch sequence.
+const boundaries = ['loading', 'absent', 'clipboard', 'denied', 'initial', 'replace', 'restart',
+    'languages', 'dominant-4-css', 'dominant-6-css', 'dominant-8-css', 'dominant-12-css', 'open-both-ways'];
+for (const item of cases) {
+    if (boundaries.includes(item.id)) item.freshSafari = true;
+}

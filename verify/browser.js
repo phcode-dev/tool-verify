@@ -2,7 +2,9 @@ import { cases } from './plan.js';
 import { run } from './journeys.js';
 const frame=document.querySelector('iframe');
 const results = [];
-for (const item of cases) {
+// Each case belongs to one ordered range, including the final short range.
+const [begin, end] = (document.querySelector('meta[name=range]')?.content ?? ('0,' + cases.length)).split(',').map(Number);
+for (const item of cases.slice(begin, end)) {
     let timer, status = 'pass';
     try {
         if(item.id === "open-both-ways") await pendingDrop("/tools/image-color-picker.html");
@@ -17,8 +19,8 @@ for (const item of cases) {
     results.push({ id: item.id, status });
     // A failed case can leave a resource held. Report that failure before later checks wait on it.
     if (status !== 'pass') break;
-    if (results.length === 1 || results.length % 8 === 0 || results.length === cases.length) {
-        await fetch('/progress/' + results.length);
+    if (results.length === 1 || results.length % 8 === 0 || begin + results.length === end) {
+        await fetch('/progress/' + (begin + results.length));
     }
 }
 await fetch('/done', { method: 'POST', body: JSON.stringify(results) });
