@@ -5,13 +5,12 @@ const results = [];
 for (const item of cases) {
     let timer, status = 'pass';
     try {
-        if (['optional-no','optional-wait','plain','early','chosen','controls','guide','demo',
-            'manual','local','discard','fail','timeout','newest','input-2-rule-download','file-2-rule-download'].includes(item.id)) {
-            const next=document.createElement('iframe');
-            frame.replaceWith(next);
-            frame=next;
+        if (['plain','early','chosen','menu','guide','controls','demo'].includes(item.id)) {
+            const fresh=document.createElement('iframe');
+            frame.replaceWith(fresh);
+            frame=fresh;
         }
-        if(item.id === "open-both-ways") await pendingDrop("/tools/css-formatter.html");
+        if(item.id === "open-both-ways") await pendingDrop("/tools/javascript-formatter.html");
         await Promise.race([item.id === 'open-both-ways' ? compareFiles(document.querySelector('iframe')) : run(frame,item), new Promise((_, reject) => {
             timer = setTimeout(() => reject(Error('timeout')), 30000);
         })]);
@@ -44,7 +43,7 @@ async function compareFiles(frame) {
         frame.width=1024;
         frame.height=770;
         const previous=frame.contentDocument;
-        frame.src='/tools/css-formatter.html';
+        frame.src='/tools/javascript-formatter.html';
         await wait(()=>{
             const doc=frame.contentDocument;
             return doc && doc!==previous && doc.readyState==='complete' && doc.getElementById('jfFile');
@@ -70,10 +69,10 @@ async function compareFiles(frame) {
             }
             transfer.items.clear();
         };
-        const initial=".Harbor{width:21px}", replacement=".Beacon{width:21px}";
-        const sample=new win.File([initial],'port.css',{type:'text/css'});
-        const next=new win.File([replacement],'town.css',{type:'text/css'});
-        const bad=new win.File([new Uint8Array([255,255,255])],'invalid.css',{type:'text/css'});
+        const initial="let Harbor=17;", replacement="let Beacon=17;";
+        const sample=new win.File([initial],'port.js',{type:'text/javascript'});
+        const next=new win.File([replacement],'town.js',{type:'text/javascript'});
+        const bad=new win.File([new Uint8Array([255,255,255])],'invalid.js',{type:'text/javascript'});
         const ready=()=>by('jfSource').value===initial&&!by('jfDownload').disabled;
         const rejected=()=>shown(by('jfFileError'))&&!!by('jfFileError').textContent.trim();
         const retained=()=>by('jfSource').value===initial;
@@ -83,8 +82,8 @@ async function compareFiles(frame) {
             requireResult(value===expected,'preview');
             return value;
         };
-        const check=()=>readResult(".Harbor {\n  width: 21px;\n}");
-        const checkNext=()=>readResult(".Beacon {\n  width: 21px;\n}");
+        const check=()=>readResult("let Harbor = 17;");
+        const checkNext=()=>readResult("let Beacon = 17;");
         send([sample],viaDrop?'drop':'pick');
         await wait(ready,'preview');
         const expected=await check();
