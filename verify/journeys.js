@@ -1,213 +1,165 @@
-import { open, startup } from './entry.js';
-import { activity } from './locales.js';
-import { ok, until, paint, shown, picker } from './controls.js';
+import { ensure, waitFor, pause, sample, spaced } from './controls.js';
+import { pages } from './plan.js';
+import { openPage } from './locales.js';
 
-const specimens={
-    digits:['token: 18446744073709551615','{\n  "token": 18446744073709551615\n}'],
-    postal:['room: "042"',JSON.stringify({room:'042'},null,2)],
-    sequence:['jobs:\n  - title: clean\n  - title: deploy',JSON.stringify({jobs:[{title:'clean'},{title:'deploy'}]},null,2)],
-    prose:['story: |-\n  A\n  B',JSON.stringify({story:'A\nB'},null,2)],
-    reuse:['row: &id blue\ncolor: *id',JSON.stringify({row:'blue',color:'blue'},null,2)],
-    section:['---\n120\n---\nnull',JSON.stringify([120,null],null,2)],
-    script:['zone: 成都 🌏',JSON.stringify({zone:'成都 🌏'},null,2)]
-};
-async function apply(ui,item){
-    const [input,wanted]=specimens[item.sample];
-    const {paste,choose,result,source,get,save,write}=ui;
-    const typed=item.method==='clip';
-    if(typed)paste(input);
-    else choose(input,'tasks.list.'+item.method);
-    await until(()=>result()===wanted);
-    const file=typed?'converted.json':'tasks.list.json';
-    ok(source()===input&&get('ResultName').textContent===file,'sync');
-    if(item.target==='write')ok(write()===wanted,'copy');
-    else await save(file,wanted);
+async function prepared(ui) {
+    ui.choose();
+    await ui.done();
+    ensure(ui.val('Input') === sample, 'selection');
+}
+function collapse(ui) {
+    ui.click('TreeTab');
+    const branch = ui.get('Tree').querySelector('details');
+    ensure(branch && branch.open, 'preview');
+    branch.querySelector('summary').click();
+    ensure(!branch.open && ui.get('Tree').textContent.includes('Ink & paper'), 'preview');
+    return branch;
+}
+function retained(ui, branch) {
+    ensure(!ui.get('Tree').hidden && ui.get('Tree').contains(branch) && !branch.open, 'reset');
+    ensure(ui.val('Input') === sample && ui.val('Indent') === '4' && ui.val('Output') === spaced(4), 'active-language');
 }
 
-const bytes=256*1024;
-const invalid={
-    'no-data':'','just-note':'# alone','bad-byte':new Uint8Array([255,198]),
-    large:'m'.repeat(bytes+1),'not-settings':'x',
-    'numeric-key':'5: alpha','mixed-key':'true: blue\n"true": green',
-    'repeat-key':'loc: 1\nloc: 2',inherit:'foo: &t {q: r}\nbar: {<<: *t}',
-    typed:'v: !custom name',infinity:'v: -.inf',earlier:'%YAML 1.1\n---\nx: on',
-    missing:'p: *lost',endless:'link: &self [*self]',
-    'large-alias':'d: &base 5\nmenu: ['+Array(102).fill('*base').join(',')+']',
-    deep:'['.repeat(68)+'false'+']'.repeat(68),
-    'last-error':'---\n4\n---\n[broken'
+export const journeys = {
+    async sample(ui) {
+        ui.click('ExampleBtn');
+        await waitFor(() => !ui.get('DownloadBtn').disabled);
+        ensure(ui.val('Output').includes('<title>Phoenix Notes</title>'), 'preview');
+        await ui.save('formatted.xml', ui.val('Output'));
+        for (const page of pages) {
+            const current = await openPage(ui.frame,page);
+            const questions = [...current.d.querySelectorAll('.tool-faq-item')];
+            ensure(questions.length === 8, 'labels');
+            for (const question of questions) {
+                if (!question.open) question.querySelector('summary').click();
+                ensure(question.open && question.querySelector('p')?.textContent.trim(), 'labels');
+            }
+            current.click('ExampleBtn');
+            await waitFor(() => current.val('Output').includes('Phoenix Notes'));
+        }
+    },
+    async spacing(ui) {
+        await prepared(ui);
+        const branch = collapse(ui);
+        ui.indent(4);
+        retained(ui,branch);
+        ui.click('CodeTab');
+        await ui.save('shelf.pack_formatted.xml',spaced(4));
+    },
+    async translate(ui) {
+        await prepared(ui);
+        ui.indent(4);
+        const branch = collapse(ui);
+        await ui.language('es');
+        const bundle = await (await fetch(pages[0].delays[5])).json();
+        await waitFor(() => ui.get('Status').textContent === bundle.strings.TOOL_XML_READY, 'translation');
+        retained(ui,branch);
+        ui.click('CodeTab');
+        await ui.save('shelf.pack_formatted.xml',spaced(4));
+    },
+    async navigate(ui) {
+        ui.d.querySelector('button.language-option[data-lang=es]').click();
+        await waitFor(() => {
+            const next = ui.frame.contentDocument;
+            return next && next !== ui.d && next.readyState === 'complete' &&
+                next.location.pathname === pages[1].path && next.documentElement.lang === 'es';
+        }, 'navigation');
+    },
+    async 'keep-good-file'(ui) {
+        await prepared(ui);
+        const broken = new Uint8Array([60,110,62,0xf5,60,47,110,62]);
+        for (const [content,name] of [
+            ['<z/>','book.txt'], ['f'.repeat(2097153)], [broken], ['<z></t>'], ['<!DOCTYPE box><box/>'], ['\n  ']
+        ]) {
+            ui.choose(content,'choose',name);
+            await waitFor(() => ui.get('Error').getClientRects().length && !ui.get('DownloadBtn').disabled, 'recovery');
+            ensure(ui.val('Input') === sample, 'selection');
+            await ui.save('shelf.pack_formatted.xml',spaced());
+        }
+        ui.choose('<done/>');
+        await ui.done('<done/>\n');
+    },
+    async 'copy-refused'(ui) {
+        await prepared(ui);
+        let denied = false, second = false;
+        Object.defineProperty(ui.w.navigator,'clipboard',{value:{
+            async writeText() { denied = true; throw Error('declined'); }
+        }});
+        ui.d.execCommand = action => { second = action === 'copy'; return false; };
+        ui.click('CopyBtn');
+        await waitFor(() => ui.d.querySelector('.visible[data-i18n=JSON_TREE_COPY_ERROR]'), 'copy');
+        ensure(denied && second && ui.get('OutputCode').getClientRects().length, 'copy');
+        await ui.save('shelf.pack_formatted.xml',spaced());
+        ui.click('ClearBtn');
+        ensure(!ui.d.querySelector('.visible[data-i18n=JSON_TREE_COPY_ERROR]'), 'reset');
+    },
+    async overtake(ui) {
+        for (const task of ['erase','type','file']) {
+            ui.click('ClearBtn');
+            await prepared(ui);
+            let release;
+            const slow = new ui.w.File(['<delayed/>'],'pending.xml');
+            const original = slow.arrayBuffer.bind(slow);
+            slow.arrayBuffer = () => new Promise(resolve => { release = () => resolve(original()); });
+            ui.choose(slow);
+            await waitFor(() => release && ui.get('DownloadBtn').disabled, 'initial');
+            if (task === 'erase') ui.click('ClearBtn');
+            else if (task === 'type') ui.write('<edited/>');
+            else ui.choose('<current/>');
+            release();
+            if (task === 'file') await ui.done('<current/>\n');
+            await pause(275);
+            ensure(ui.val('Input') === ({erase:'',type:'<edited/>',file:'<current/>'})[task], 'recovery');
+            if (task === 'erase') ensure(ui.get('DownloadBtn').disabled && !ui.val('Output'), 'reset');
+            // Shortening the input schedules a fresh automatic format.
+            if (task === 'type') {
+                await ui.done('<edited/>\n');
+                await ui.save('shelf.pack_formatted.xml', '<edited/>\n');
+            }
+        }
+    },
+    async roundtrip(ui) {
+        const value = 'em dash — '.repeat(34);
+        const raw = '<?xml version="1.0" encoding="UTF-8"?><?layout print?><s label="one&#10;two"><item>' +
+            value + '</item><text>North <b>and</b> South</text><blank> </blank><note><![CDATA[a<b]]></note></s>';
+        ui.choose(raw);
+        await waitFor(() => !ui.get('DownloadBtn').disabled);
+        for (const version of ['formatted','minified']) {
+            if (version === 'minified') ui.click('MinifyBtn');
+            const xml = await ui.save('shelf.pack_' + version + '.xml',ui.val('Output'));
+            ensure(xml.split('<?layout print?>').length === 2, 'sync');
+            const tree = new DOMParser().parseFromString(xml,'application/xml');
+            ensure(tree.documentElement.getAttribute('label') === 'one\ntwo', 'preview');
+            for (const [tag,expected] of Object.entries({item:value,text:'North and South',blank:' ',note:'a<b'})) {
+                ensure(tree.querySelector(tag)?.textContent === expected, 'preview');
+            }
+        }
+    },
+    async repair(ui) {
+        ui.choose('<incomplete>');
+        await waitFor(() => ui.get('Error').getClientRects().length, 'controls');
+        ensure(ui.val('Input') === '<incomplete>' && ui.get('DownloadBtn').disabled, 'reset');
+        ui.write('<good/>');
+        ui.click('FormatBtn');
+        await ui.done('<good/>\n');
+        ui.write('<good>');
+        ensure(ui.get('CopyBtn').disabled && ui.get('DownloadBtn').disabled, 'reset');
+        ui.click('ClearBtn');
+        await prepared(ui);
+    },
+    async landscape(ui) {
+        const raw = '<s>' + '<item>Sample</item>'.repeat(90) + '</s>';
+        ui.choose(raw);
+        await waitFor(() => !ui.get('DownloadBtn').disabled);
+        ui.click('TreeTab');
+        const tree = ui.get('Tree');
+        for (const [width,height] of [[844,390],[375,770]]) {
+            ui.frame.width = width;
+            ui.frame.height = height;
+            await waitFor(() => ui.w.innerWidth === width, 'layout');
+            ensure(ui.d.documentElement.scrollWidth <= width + 1 && !tree.hidden, 'layout');
+            tree.scrollTop = tree.scrollHeight;
+            ensure(tree.scrollTop > 0 && ui.get('CodeTab').getClientRects().length, 'overflow');
+        }
+    }
 };
-const valid={
-    flag:['false','false'],sign:['-0','-0'],nothing:['null','null'],
-    breaks:['w: 5\rh: 8','{\n  "w": 5,\n  "h": 8\n}'],
-    signature:['\ufeff42','42'],maximum:['12 #'.padEnd(bytes,'x'),'12']
-};
-async function one(ui,id){
-    const {doc,win,get,click,view,paste,choose,source,result,ready,clear,write,save}=ui;
-    const issue=()=>shown(get('FileError'))&&Boolean(get('FileError').textContent.trim());
-    const readyAs=text=>until(()=>result()===text&&!get('Download').disabled,'preview');
-    if(Object.hasOwn(invalid,id)){
-        choose(invalid[id],id==='not-settings'?'copy.yml.txt':'copy.YAML');
-        await until(issue,'recovery');
-        ok(source()===''&&result()===''&&get('Download').disabled&&get('Copy').disabled,'sync');
-        choose('11');
-        await readyAs('11');
-        ok(!issue(),'controls');
-        return;
-    }
-    if(Object.hasOwn(valid,id)){
-        const [data,wanted]=valid[id];choose(data);await readyAs(wanted);
-        return save('shape.json',wanted);
-    }
-    if(id==='demo'){
-        click('Example');
-        await until(()=>result()!=='');
-        ok(JSON.parse(result()).name==='North'&&result().includes('9007199254740993'),'preview');
-        return save('converted.json',result());
-    }
-    if(id==='blank'){
-        choose('28');await readyAs('28');clear();
-        ok(get('ResultName').textContent==='converted.json','reset');return;
-    }
-    if(id==='stem'){
-        choose('101','safe\u202emenu.YML');await readyAs('101');
-        return save('safe_menu.json','101');
-    }
-    if(id==='several'||id==='untouched'){
-        choose('13');await readyAs('13');
-        if(id==='several'){
-            const data=new win.DataTransfer();
-            for(const stem of ['a','b'])data.items.add(new win.File(['98'],stem+'.yaml'));
-            ok(!get('SourcePane').dispatchEvent(new win.DragEvent('drop',{dataTransfer:data,bubbles:true,cancelable:true})),'selection');
-        }else choose('a: [','invalid.yml');
-        await until(issue);
-        ok(result()==='13'&&source()==='13'&&get('SourceName').textContent==='shape.yaml','sync');
-        return save('shape.json','13');
-    }
-    if(id==='amend'){
-        choose('52');await readyAs('52');paste('[.');
-        await until(()=>get('Panel').dataset.state==='Error','recovery');
-        ok(get('Download').disabled&&get('Copy').disabled&&result()===''&&get('SourceName').textContent==='shape.yaml','sync');
-        clear();paste('80');return readyAs('80');
-    }
-    if(id==='delay-file'){
-        let resume,returned=false;
-        const read=win.File.prototype.arrayBuffer;
-        win.File.prototype.arrayBuffer=async function(){
-            await new Promise(done=>{resume=done});
-            const raw=await read.call(this);returned=true;return raw;
-        };
-        try{
-            choose('84');
-            await until(()=>resume);
-            paste('6');
-            resume();await until(()=>returned);await readyAs('6');
-            ok(source()==='6'&&get('SourceName').textContent==='source.yaml','selection');
-        }finally{win.File.prototype.arrayBuffer=read}
-        return;
-    }
-    if(id==='delay-processing'||id==='retry'){
-        const Worker=win.Worker;
-        let reply;
-        win.Worker=class extends Worker{
-            constructor(...args){
-                if(id==='retry')throw Error('disabled');
-                super(...args);
-            }
-            postMessage(){
-                const cb=this.onmessage;
-                reply=()=>cb({data:{output:'18'}});
-            }
-        };
-        try{
-            if(id==='retry'){
-                paste('56');
-                await until(()=>shown(get('Retry')),'recovery');
-                ok(!result()&&get('Copy').disabled,'sync');
-            }else{
-                choose('18');
-                await until(()=>reply);
-            }
-        }finally{win.Worker=Worker}
-        if(id==='retry'){
-            click('Retry');
-            await readyAs('56');
-            ok(!shown(get('Retry')),'recovery');
-        }else{
-            paste('44');await readyAs('44');
-            reply();await paint();
-            ok(source()==='44'&&result()==='44','sync');
-        }
-        return;
-    }
-    if(id==='blocked'){
-        paste('21');await readyAs('21');write(true);
-        await until(()=>shown(get('ResultPane').querySelector('[role=alert]')),'recovery');
-        return save('converted.json','21');
-    }
-    if(id==='save-and-read'){
-        choose('id: 123456789123456789');
-        const val='{\n  "id": 123456789123456789\n}';
-        await readyAs(val);
-        await save('shape.json',val);
-        clear();paste(val);await readyAs(val);
-        return;
-    }
-    if(id==='safe'){
-        const txt='<button>probe</button>';
-        paste(txt);await readyAs(JSON.stringify(txt));
-        ok(doc.querySelectorAll('.hc-editor[data-clarity-mask=true]').length===2,'controls');
-        ok(!doc.querySelector('.hc-editor button'),'preview');
-        return;
-    }
-    throw Error('controls');
-}
-
-let cached;
-export async function run(frame,item){
-    const {id}=item;
-    if(item.slot!==undefined){
-        cached=null;
-        const ui=await open(frame,item);
-        await startup(ui,item);
-        if(id==='pure-text'){
-            ok(shown(ui.get('Source'))&&!ui.get('SourceEditor').querySelector('.cm-content'),'initial');
-            ui.clear();
-            ui.paste('age: 2');
-            await until(()=>ui.result()==='{\n  "age": 2\n}');
-            await ui.save('converted.json',ui.result());
-        }
-        return;
-    }
-    if(id==='panel'){
-        cached=null;
-        for(const drag of [false,true]){
-            const pane=await open(frame,item);
-            await pane.ready();
-            const [src,dst]=specimens.digits;
-            pane.choose(src,'local.yml',drag);
-            await until(()=>pane.result()===dst);
-            ok(pane.source()===src,'selection');
-            await pane.save('local.json',dst);
-            if(drag){
-                pane.choose('untouched','wrong.bin',true);
-                await until(()=>shown(pane.get('FileError')));
-                ok(pane.source()===src&&pane.result()===dst,'sync');
-                picker(pane.doc,pane.doc.querySelector('footer'),'96','away.yml',true);
-                await paint();
-                ok(frame.contentDocument===pane.doc&&pane.source()===src&&pane.result()===dst,'navigation');
-                picker(pane.doc,pane.get('Panel'),'96','next.yml',true);
-                await until(()=>pane.result()==='96');
-                await pane.save('next.json','96');
-            }
-        }
-        return;
-    }
-    const special=['keys','phone','another','locale','swap-width'].includes(id);
-    const ui=special||!cached?await open(frame,item):cached;
-    if(cached===ui)ui.clear();
-    else await ui.ready();
-    cached=special?null:ui;
-    if(special)return activity(ui,id);
-    if(item.method)return apply(ui,item);
-    return one(ui,id);
-}
