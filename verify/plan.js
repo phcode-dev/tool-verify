@@ -60,3 +60,13 @@ export const cases = [
         button:'copyValue', expected:'2.75rem', result:'cssValue', status:'conversionStatus',
         message:'selectMessage', input:'pxValue', value:'44' } });
 }
+
+// Keep all linked edits, startup holds, numeric sweeps and reload checks
+// together. Each boundary below starts a separate page with its own input.
+const firstLocale = cases.findIndex(item => item.code);
+for (let i = 0; i < cases.length; i++) {
+    if (['convert-0', 'start', 'length', 'focus'].includes(cases[i].id) ||
+        (i >= firstLocale && (i - firstLocale) % 7 === 0)) {
+        cases[i].freshSafari = true;
+    }
+}

@@ -20,7 +20,11 @@ async function check(item) {
 }
 
 const results = [];
-for (const item of cases) {
+// Safari may open a fresh session between independent visits. Keep the
+// original order and report each case once, including the final range.
+const range = document.querySelector('meta[name=range]')?.content ?? ('0,' + cases.length);
+const [begin, end] = range.split(',').map(Number);
+for (const item of cases.slice(begin, end)) {
     let timer, status = 'pass';
     try {
         await Promise.race([check(item), new Promise((_, reject) => {
