@@ -1,222 +1,62 @@
-export const slug = 'markdown-viewer';
-export const pages = [
-  {
-    "lang": "en",
-    "path": "/tools/markdown-viewer.html",
-    "workers": [
-      "/assets/markdown-render-worker-B8nlClhF.js"
-    ],
-    "dictionarySlot": 5,
-    "delays": [
-      "/assets/tool-markdown-viewer-BjGXfROj.js",
-      "/assets/tool-markdown-viewer-BjGXfROj.js",
-      "/assets/tool-markdown-viewer-BjGXfROj.js",
-      "/assets/tool-markdown-viewer-BjGXfROj.js",
-      "/assets/tool-markdown-viewer-BjGXfROj.js",
-      "/strings/translated/pages/tools/markdown-viewer/es.json"
-    ]
-  },
-  {
-    "lang": "es",
-    "path": "/tools/es/markdown-viewer.html",
-    "workers": [
-      "/assets/markdown-render-worker-B8nlClhF.js"
-    ]
-  },
-  {
-    "lang": "fr",
-    "path": "/tools/fr/markdown-viewer.html",
-    "workers": [
-      "/assets/markdown-render-worker-B8nlClhF.js"
-    ]
-  },
-  {
-    "lang": "de",
-    "path": "/tools/de/markdown-viewer.html",
-    "workers": []
-  },
-  {
-    "lang": "pt-br",
-    "path": "/tools/pt-br/markdown-viewer.html",
-    "workers": [
-      "/assets/markdown-render-worker-B8nlClhF.js"
-    ]
-  }
+export const slug = 'px-to-rem';
+// Use the public language selector as the supported language contract.
+const languages = 'en ar bg cs da de el en-gb es fa-ir fi fr gl hi hr hu id it ja ko lv ml nb nl pl pt-br pt-pt ro ru sk sr sv tr uk ur zh-cn zh-tw'.split(' ');
+export const pages = ['en', 'fr', 'de', 'pt-br', 'es'].map(lang => ({
+    lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + 'px-to-rem.html'
+}));
+
+// Each visit starts with a fresh document and its own pending module request.
+const starts = [
+    { id: 'startup-rem', visits: [
+        { edits: [['rem', '2.625']], css: '42px' }
+    ] },
+    { id: 'startup-order', visits: [
+        { edits: [['px', '33'], ['rem', '1.75'], ['root', '20']], css: '35px' },
+        { edits: [['rem', '1.75'], ['px', '33'], ['root', '20']], css: '1.65rem' }
+    ] },
+    { id: 'startup-repair', visits: [
+        { edits: [['rem', '16px']], repair: ['rem', '2.25'], css: '36px' },
+        { edits: [['px', '29'], ['rem', '']], repair: ['rem', '1.75'], css: '28px' },
+        { edits: [['rem', '2.75'], ['root', '0']], repair: ['root', '20'], css: '55px' }
+    ] },
+    { id: 'startup-actions', visits: [
+        { edits: [['root', '20']], actions: true, css: '1.2rem' }
+    ] }
 ];
+pages[0].delays = [];
+for (const { visits } of starts) {
+    for (const visit of visits) {
+        visit.slot = pages[0].delays.length;
+        pages[0].delays.push('/assets/builder-tool-px-to-rem-CtfStZ2q.js');
+    }
+}
+
+// Sample each input style in both directions. The suite also exercises the
+// edges of the supported ranges and the half-way rounding rule separately.
+const samples = [];
+for (const from of ['rem', 'px']) {
+    for (const base of ['16', '20', '17.5']) {
+        for (const text of ['0', '24', '-1.25', '.125', '1.000001']) {
+            for (const suffix of [true, false]) {
+                samples.push({ id: 'convert-' + samples.length, values: { from, base, text, suffix } });
+            }
+        }
+    }
+}
+
+const paths = ['start', 'direction', 'chart', 'comma', 'keypads', 'halves', 'length', 'base',
+    'repair', 'legacy', 'denied', 'interrupt', 'focus', 'widths'];
 export const cases = [
-  {
-    "id": "pick-before-load"
-  },
-  {
-    "id": "choice-order"
-  },
-  {
-    "id": "start-with-typing"
-  },
-  {
-    "id": "switch-document"
-  },
-  {
-    "id": "switch-after-paste"
-  },
-  {
-    "id": "new-language-route"
-  },
-  {
-    "id": "reset-title"
-  },
-  {
-    "id": "empty-render"
-  },
-  {
-    "id": "unreadable-name"
-  },
-  {
-    "id": "revise-starter"
-  },
-  {
-    "id": "empty-document"
-  },
-  {
-    "id": "narrow-screen"
-  },
-  {
-    "id": "keep-reading"
-  },
-  {
-    "id": "local-only"
-  },
-  {
-    "id": "document-info"
-  },
-  {
-    "id": "large-manuscript"
-  },
-  {
-    "id": "noninteractive"
-  },
-  {
-    "id": "read-a-file"
-  },
-  {
-    "id": "bad-encoding"
-  },
-  {
-    "id": "begin-empty"
-  },
-  {
-    "id": "unavailable-badge"
-  },
-  {
-    "id": "task-table"
-  },
-  {
-    "id": "html-file"
-  },
-  {
-    "id": "wide-print"
-  },
-  {
-    "id": "print-view"
-  },
-  {
-    "id": "drop-notes"
-  },
-  {
-    "id": "remember-position"
-  },
-  {
-    "id": "render-source"
-  },
-  {
-    "id": "editor-history"
-  },
-  {
-    "id": "math-notes"
-  },
-  {
-    "id": "readme-preview"
-  },
-  {
-    "id": "render-large-table"
-  },
-  {
-    "id": "only-document-content"
-  },
-  {
-    "id": "read-only-html"
-  },
-  {
-    "id": "renderer-offline"
-  },
-  {
-    "id": "reopen-md-note",
-    "extension": "md",
-    "view": "note"
-  },
-  {
-    "id": "reopen-md-grid",
-    "extension": "md",
-    "view": "grid"
-  },
-  {
-    "id": "reopen-markdown-note",
-    "extension": "markdown",
-    "view": "note"
-  },
-  {
-    "id": "reopen-markdown-grid",
-    "extension": "markdown",
-    "view": "grid"
-  },
-  {
-    "id": "reopen-mkd-note",
-    "extension": "mkd",
-    "view": "note"
-  },
-  {
-    "id": "reopen-mkd-grid",
-    "extension": "mkd",
-    "view": "grid"
-  },
-  {
-    "id": "reopen-mdown-note",
-    "extension": "mdown",
-    "view": "note"
-  },
-  {
-    "id": "reopen-mdown-grid",
-    "extension": "mdown",
-    "view": "grid"
-  },
-  {
-    "id": "reopen-txt-note",
-    "extension": "txt",
-    "view": "note"
-  },
-  {
-    "id": "reopen-txt-grid",
-    "extension": "txt",
-    "view": "grid"
-  },
-  {
-    "id": "buttons-320",
-    "width": 320
-  },
-  {
-    "id": "buttons-390",
-    "width": 390
-  },
-  {
-    "id": "buttons-768",
-    "width": 768
-  },
-  {
-    "id": "buttons-1280",
-    "width": 1280
-  }
+    ...starts,
+    ...samples,
+    ...paths.map(id => ({ id })),
+    ...languages.filter(code => code !== 'en').map(code => ({ id: 'language-' + code, code }))
 ];
 
-cases.push({id:"absent-illustration"});
-
-cases.push({ id: 'open-both-ways' });
+{
+    const slot = pages[0].delays.length;
+    pages[0].delays.push('/strings/translated/pages/tools/px-to-rem/es.json');
+    cases.splice(4, 0, { id:'restore-unit', copy:{ slot, path:'/tools/es/px-to-rem.html',
+        button:'copyValue', expected:'2.75rem', result:'cssValue', status:'conversionStatus',
+        message:'selectMessage', input:'pxValue', value:'44' } });
+}
