@@ -65,7 +65,6 @@ export function typeIn(doc, target, value) {
 
 export function intercept(win) {
     let block = false, file, copied;
-    const saved = [];
     const downloads = new Map();
     Object.defineProperty(win.navigator, 'clipboard', {configurable:true, value:{
         async writeText(value) {
@@ -85,7 +84,6 @@ export function intercept(win) {
     win.HTMLAnchorElement.prototype.click = function () {
         if (!this.download) return click.call(this);
         file = {name:this.download, blob:downloads.get(this.href)};
-        saved.push(file);
         downloads.delete(this.href);
     };
     return {
@@ -95,6 +93,11 @@ export function intercept(win) {
             button.click();
             return copied;
         },
-        saved
+        save(button) {
+            file = undefined;
+            button.click();
+            ok(file?.blob, 'selection');
+            return file;
+        }
     };
 }

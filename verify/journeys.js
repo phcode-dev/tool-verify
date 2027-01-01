@@ -1,311 +1,191 @@
-import {open,bytes,images,expect} from './entry.js';
-import {ok,until,shown,during,paint,checkTarget,pause} from './controls.js';
-import {other} from './locales.js';
+import {open,startup,cells,equal} from './entry.js';
+import {ok,until,shown,pause} from './controls.js';
+import {activity} from './locales.js';
 
-const near=(actual,expected,delta=0)=>ok(expected.every((v,i)=>Math.abs(actual[i]-v)<=delta),'preview');
+const bands='[{"band":"Star","room":8},{"band":"Jet","room":12}]';
+const grid=[['band','room'],['Star','8'],['Jet','12']];
+const examples={
+    first:['{"aisle":"09"}',[['aisle'],['09']]],
+    team:[bands,grid],
+    absent:['[{"x":false},{"y":null}]',[['x','y'],['false',''],['','null']]],
+    nested:['{"city":{"zone":-3},"days":[4,6]}',[['city','days'],['{"zone":-3}','[4,6]']]],
+    big:['{"pass":12345678901234567891}',[['pass'],['12345678901234567891']]],
+    world:['{"Río":"福","فجر":"🌼"}',[['Río','فجر'],['福','🌼']]],
+    quoting:['{"title":"<em>Hi & bye</em>"}',[['title'],['<em>Hi & bye</em>']]],
+    stagger:['[{"z":7},{"a":8,"z":0},{"id":"A4"}]',[['z','a','id'],['7','',''],['0','8',''],['','','A4']]],
+    spaces:['{"Label  1":"Sky  blue"}',[['Label  1'],['Sky  blue']]],
+    later:['[{"k":1},{"k":2},{"k":3,"b":7}]',[['k','b'],['1',''],['2',''],['3','7']]],
+    dots:['{"b.c":9,"b":{"c":4}}',[['b.c','b'],['9','{"c":4}']]],
+    unit:['{"piece":"\\ud801"}',[['piece'],['"\\ud801"']]],
+    'keys-in-order':['{"type":"k","98":6,"3":9}',[['type','98','3'],['k','6','9']]],
+    literal:['{"mark":"<script>1</script>"}',[['mark'],['<script>1</script>']]]
+};
+const padded=n=>'{"a":"violet"}'.padEnd(n);
+const bad={
+    blank:['   ','Empty'],encoding:[new Uint8Array([123,0xff,125]),'Encoding'],
+    large:[padded(262145),'Large'],type:[bands,'Type','bands.txt'],
+    syntax:['{"v":10,}','Invalid'],unique:['{"x":1,"x":2}','Duplicate'],
+    escape:['{"z":true,"\\u007a":2}','Duplicate'],'empty-key':['{" ":5}','Heading'],
+    depth:['{"a":'+'['.repeat(161)+'0'+']'.repeat(161)+'}','Complex'],
+    many:['{"arr":['+'1,'.repeat(51000)+'0]}','Complex'],
+    rows:[JSON.stringify(Array(2001).fill({a:1})),'Rows'],
+    width:[JSON.stringify(Object.fromEntries(Array.from({length:129},(_,i)=>['x'+i,i]))),'Columns'],
+    area:[JSON.stringify(Array.from({length:100},(_,i)=>({['k'+i]:9}))),'Cells'],
+    'no-columns':['[{},{}]','NoFields'],zero:['[]','NoFields'],array:['[[1]]','Records'],number:['22','Records']
+};
 
-function checkImage(image,region,disc=false,lossy=false,turned=false){
-    const [left,top,w,h]=region;
-    expect([image.w,image.h],[w,h],'preview');
-    const points=[[0,0],[w-1,h-1],[0,h-1],[w-1,0],[w>>1,h>>1],[w>>2,h>>1],[3*w>>2,h>>1]];
-    for(const [i,j] of points){
-        const actual=image.at(i,j);
-        if(disc&&(i===0||i===w-1)&&(j===0||j===h-1)){
-            ok(!actual[3],'layer');
-            continue;
-        }
-        const x=turned?95-(top+j):left+i,y=turned?left+i:top+j;
-        ok(actual[3]===255,'layer');
-        near(actual,[26+36*Math.floor(x/16),25+36*Math.floor(y/16),178],lossy?5:0);
-    }
+function inspect(doc,expected){
+    ok(doc.querySelectorAll('table').length===1,'preview');
+    ok(!doc.querySelector('em,script,iframe,img,style,a,object'),'preview');
+    ok(doc.querySelectorAll('table th[scope="col"]').length===expected[0].length,'labels');
+    equal(cells(doc),expected);
 }
 
-async function grid(ui,item){
-    const {orientation,format,point,shape}=item;
-    const kind=({jpg:'jpeg',png:'png',web:'webp'})[format];
-    const ext=format==='jpg'?'jpg':kind;
-    await ui.photo(images[orientation][kind],'tile.v5.'+ext);
-    const [w,h]=orientation==='row'?[96,64]:[64,96];
-    const [fw,fh]=shape==='long'?[48,27]:[32,32];
-    const end=(n,k)=>point==='first'?0:point==='last'?n-k:Math.round((n-k)/2);
-    const region=[end(w,fw),end(h,fh),fw,fh];
-    ui.pick(({box:'square',long:'wide',disc:'circle'})[shape]);
-    ui.type('width',fw);
-    ui.type('x',region[0]);
-    ui.type('y',region[1]);
-    expect(ui.box(),region);
-    ok(ui.css().includes('aspect-ratio: '+fw+' / '+fh+';'),'sync');
-    checkImage(await ui.save('tile.v5_cropped.png'),region,shape==='disc',format==='jpg');
+async function exercise(ui,item){
+    const [source,expected]=examples[item.shape||item.id];
+    const {paste,choose,wait,get,save,ops,parse}=ui;
+    if(item.kind==='paste')paste(source);
+    else choose(source,'club.v3.json',item.kind==='drag');
+    equal(await wait(),expected);
+    if(item.id==='spaces')equal([...get('Preview').querySelectorAll('th,td')].map(n=>n.innerText),expected.flat());
+    if(item.send==='copy'){
+        const code=ops.write(get('Copy'));
+        ok(code&&code.includes('<table')&&!/<html|<!doctype/i.test(code),'copy');
+        inspect(parse(code),expected);
+    }else inspect(await save(item.kind==='paste'?'table.html':'club.v3_table.html'),expected);
 }
 
-
-async function inspect(ui,id){
-    const {win,get,click,pick,type,box,css,photo,choose,save,done,button}=ui;
-    if(id==='kept'){
-        const first=ui.doc;
-        const started=new Promise(resolve=>win.addEventListener('languagechange',resolve,{once:true}));
-        let selected;
-        await during(1,async()=>{
-            await photo();
-            await ui.write(true);
-            selected=String(win.getSelection());
-            ok(selected.length && selected===css(),'selection');
-        });
-        await started;
-        await paint();
-        ok(first===ui.doc && selected===css() && String(win.getSelection())===selected,'selection');
-        ok(get('Feedback').textContent===get('MsgBlocked').textContent,'labels');
-        return;
-    }
-    if(id==='loading'){
-        await during(0,async()=>{
-            ok(get('Open').disabled&&get('Example').disabled&&get('Download').disabled&&button('circle').matches(':disabled'),'initial');
-            choose(bytes(images.row.png));
-            ok(get('Source').files.length===1,'selection');
-        });
-        await until(()=>!button('circle').matches(':disabled'));
-        pick('circle');
-        await ui.ready();
-        checkImage(await save(),[16,0,64,64],true);
-        return;
-    }
-    if(['motion','other','damage','blank','scale'].includes(id)){
-        const huge=bytes(images.col.png);
-        const view=new DataView(huge.buffer);
-        view.setUint32(16,4096);
-        view.setUint32(20,3000);
-        const [data,reason]=({
-            motion:[bytes(images.motion),'Animated'],other:[new Uint8Array(16),'Type'],
-            damage:[bytes(images.pin).slice(0,18),'Decode'],blank:[new Uint8Array(),'Type'],
-            scale:[huge,'Dimensions']
-        })[id];
-        choose(data);
-        await done();
-        ok(shown(get('Error'))&&get('Error').textContent===get('Msg'+reason).textContent,'recovery');
-        ok(!css()&&get('Download').disabled&&get('Copy').disabled,'reset');
-        return;
-    }
-    if(id==='pin'){
-        await photo(images.pin);
-        ok(button('wide').disabled&&button('portrait').disabled,'controls');
-        expect(box(),[0,0,1,1]);
-        checkImage(await save(),box());
-        return;
-    }
-    if(id==='turn'){
-        await photo(images.turn,'city.jpg');
-        expect(get('Info').textContent,'64 × 96 px');
-        expect(box(),[0,16,64,64]);
-        checkImage(await save('city_cropped.png'),box(),false,true,true);
-        return;
-    }
-    if(id==='profile'){
-        await photo(images.profile,'colors.jpg');
-        const img=await save('colors_cropped.png');
-        expect([img.w,img.h],[32,32]);
-        near(img.at(16,16),[...images.reference,255],4);
-        return;
-    }
-    if(id==='stem'){
-        await photo(images.row.png,'\u202Econ.png');
-        checkImage(await save('_con_cropped.png'),box());
-        return;
-    }
-    if(id==='sample'){
-        click('Example');
-        await done();
-        await inspectPreview(ui);
-        const example=await save('example_cropped.png');
-        expect([example.w,example.h],[300,300]);
-    }
-    await photo(images.row.png,'tiles.png',id==='sample');
-    expect(box(),[16,0,64,64]);
-    const locked=()=>ok(get('Download').disabled && get('Copy').disabled && !css() && shown(get('Error')),'controls');
-    if(id==='sample')return checkImage(await save(),box());
-    if(id==='slider'){
-        pick('wide');
-        expect([get('Steps').max,get('Steps').value],['6','6']);
-        type('Steps',5);
-        expect(box(),[8,10,80,45]);
-        ok(get('Steps').getAttribute('aria-valuetext')==='80 × 45 px','labels');
-        return checkImage(await save(),box());
-    }
-    if(id==='large'||id==='edit'){
-        type('width',id==='large'?128:'');
-        locked();
-        if(id==='large'){
-            pick('free');
-            type('width',97);
-            locked();
-        }
-        pick('portrait');
-        expect(box(),[24,2,48,60]);
-        return checkImage(await save(),box());
-    }
-    if(id==='write'){
-        type('width','3');
-        type('width','32');
-        const typed=box();
-        click('Center');
-        type('width',64);
-        type('width',32,'insertFromPaste');
-        expect(typed,[32,16,32,32]);
-        expect(box(),typed);
-        return checkImage(await save(),box());
-    }
-
-    if(id==='circle'||id==='round'){
-        pick('circle');
-        if(id==='round') {
-            type('x',4);
-            type('height',32);
-            expect(box(),[20,16,32,32]);
-            ok(button('circle').getAttribute('aria-pressed')==='true','sync');
-        }
-        ok(css().includes('border-radius: 50%;'),'layer');
-        checkImage(await save(),box(),true);
-        pick('square');
-        ok(!css().includes('border-radius'),'layer');
-        return checkImage(await save(),box());
-    }
-    if(id==='again'||id==='edge'){
-        type('x',id==='edge'?0:6);
-        const point=box();
-        pick('wide');
-        expect(box(),[0,5,96,54]);
-        pick('square');
-        expect(box(),point);
-        return checkImage(await save(),box());
-    }
-    type('width',32);
-    if(id==='arrows'){
-        const canvas=get('Image');
-        canvas.focus();
-        for(const [key,shiftKey] of [['ArrowLeft',false],['ArrowDown',true]]){
-            const event=new win.KeyboardEvent('keydown',{key,shiftKey,bubbles:true,cancelable:true});
-            ok(!canvas.dispatchEvent(event),'events');
-        }
-        expect(box(),[31,26,32,32]);
-        return checkImage(await save(),box());
-    }
-    type('x',8);
-    const pinned=css();
-    expect(box(),[8,16,32,32]);
-    if(id==='css'){
-        checkImage(await save(),box());
-        expect(await ui.write(),pinned);
-        return;
-    }
-    if(id==='restore'){
-        pick('portrait');
-        type('height',50);
-        pick('square');
-        expect(box(),[8,16,32,32]);
-        expect(css(),pinned);
-        return checkImage(await save(),box());
-    }
-    if(id==='twice'){
-        checkImage(await save(),box());
-        type('x',63);
-        return checkImage(await save(),[63,16,32,32]);
-    }
-    throw Error('browser');
-}
-
-
-let current;
 export async function run(frame,item){
-    if (item.id === 'path-equivalence') {
-        current=undefined;
-        for(const dropped of [false, true]) {
-            const view=await open(frame);
-            await view.ready();
-            await view.photo(images.row.png,'port.png',dropped);
-            expect(view.box(),[16,0,64,64]);
-            checkImage(await view.save('port_cropped.png'),[16,0,64,64]);
+    const id=item.id,ui=await open(frame,item);
+    if(item.slot!=null)return startup(ui,item);
+    const {doc,get,click,edit,win,source,save,ready,paste,choose,wait,ops}=ui;
+    await ready();
+    if(item.shape||examples[id])return exercise(ui,item);
+    if(['phone','keyboard','rotation','language','code','view'].includes(id))return activity(ui,id);
+    if(bad[id]||id==='several'){
+        const [data,why,name]=bad[id]||['','Type'];
+        if(id==='several'){
+            const files=new win.DataTransfer();
+            for(const f of ['a','b'])files.items.add(new win.File([bands],f+'.json'));
+            get('File').files=files.files;
+            get('File').dispatchEvent(new win.Event('change',{bubbles:true}));
+        }else choose(data,name);
+        await until(()=>shown(get('FileError')),'reject');
+        ok(get('FileError').textContent.includes(get('Message'+why).textContent),'labels');
+        ok(!source.value&&get('Download').disabled&&get('Copy').disabled,'selection');
+        return;
+    }
+    if(id==='example'||id==='example-text'){
+        click('Example');
+        const actual=await wait();
+        equal(actual,[['stop','route','time','tags'],['Harbour','{"line":7}','09:15',''],['Museum','{"line":9}','','["old","new"]']]);
+        inspect(await save('table.html'),actual);
+        if(id==='example-text')ok(doc.querySelector('.tool-faq').textContent.includes(actual[1][1]),'labels');
+        return;
+    }
+    if(id==='panel'){
+        for(const drag of [false,true]){
+            choose(bands,'entries.json',drag);
+            equal(await wait(),grid);
+            ok(get('Name').textContent==='entries.json'&&source.value===bands,'selection');
+            click('Clear');
         }
         return;
     }
-    if (item.id === 'other-keys') {
-        current=undefined;
-        const view=await open(frame);
-        await view.ready();
-        await view.photo();
-        view.pick('free');
-        view.type('width','۴۸');
-        view.type('height','٣٢');
-        view.type('x','१२');
-        view.type('y','൮');
-        checkImage(await view.save(),[12,8,48,32]);
-        view.type('height','۳٫۲');
-        ok(view.get('Download').disabled,'recovery');
-        view.type('height','３２');
-        checkImage(await view.save(),[12,8,48,32]);
+    if(id==='signature'||id==='line-endings'){
+        choose((id==='signature'?'\uFEFF':'')+bands.replace('},{','},\r{'));
+        equal(await wait(),grid);
+        ok(!source.value.includes('\r')&&source.value.startsWith('['),'selection');
         return;
     }
-    const {id}=item;
-    const state=['interrupt','newer','drag','release','read','save','outdated','local','optional','personal','project',
-        'responsive','switch','screen','discard','selection'].includes(id);
-    const isolated=['kept','loading','switch','screen','drag','release','selection','read','save','outdated','local','optional','personal','project'].includes(id);
-    let ui=!isolated&&current;
-    current=undefined;
-    if(!ui){
-        ui=await open(frame,['drag','release','switch','loading'].includes(id));
-        if(id!=='loading')await ui.ready();
-    }else{
-        ok(ui.doc===frame.contentDocument,'navigation');
-        ui.clear();
-    }
-    if(!isolated)current=ui;
-    if(item.format)return grid(ui,item);
-    if(state)return other(ui,id,checkImage);
-    return inspect(ui,id);
-}
-
-async function inspectPreview({win,doc,frame,get}) {
-    const initialWidth=frame.width,initialHeight=frame.height;
-    const snippet=get('Snippet'), tools=doc.querySelector('.crop-toolbar');
-    const luminance=style=>{
-        const rgb=style.match(/[\d.]+/g).slice(0,3).map(Number).map(value=>{
-            const n=value/255;
-            return n<=0.04045?n/12.92:((n+0.055)/1.055)**2.4;
-        });
-        return 0.2126*rgb[0]+0.7152*rgb[1]+0.0722*rgb[2];
-    };
-    snippet.querySelector('summary').click();
-    await paint();
-    const blocks=snippet.querySelectorAll('pre code');
-    ok(blocks.length===2&&[...blocks].every(shown),'preview');
-    for(const code of blocks){
-        const ink=luminance(win.getComputedStyle(code).color);
-        const paper=luminance(win.getComputedStyle(code.closest('pre')).backgroundColor);
-        ok(code.textContent.trim()&&(Math.max(ink,paper)+.05)/(Math.min(ink,paper)+.05)>=4.5,'preview');
-    }
-    snippet.querySelector('summary').click();
-    await doc.fonts.ready;
-    const sizes=[];
-    for(const width of [320,1280,1840]){
-        frame.width=width;
-        frame.height=930;
-        win.scrollTo({top:0,behavior:'instant'});
-        await paint();
-        const rows=new Map();
-        for(const choice of doc.querySelectorAll('.crop-shapes button')){
-            checkTarget(choice);
-            const y=Math.round(choice.getBoundingClientRect().top);
-            rows.set(y,(rows.get(y)||0)+1);
+    if(id==='filename'){
+        for(const [name,wanted] of [['con','table'],['a\u2066b','a_b_table'],['田'.repeat(83),'田'.repeat(56)+'_table']]){
+            choose(bands,name+'.json');
+            equal(await wait(),grid);
+            inspect(await save(wanted+'.html'),grid);
+            click('Clear');
         }
-        ok(rows.size===2&&Math.min(...rows.values())===2,'layout');
-        sizes.push(doc.querySelector('.cropper').getBoundingClientRect().width);
-        win.scrollBy({top:tools.getBoundingClientRect().top-12,behavior:'instant'});
-        await paint();
-        await until(()=>[...tools.querySelectorAll('button')].filter(shown).every(button=>{
-            const r=button.getBoundingClientRect();
-            return button.contains(doc.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
-        }),'bounds');
+        return;
     }
-    ok(sizes[2]>sizes[1]&&sizes[1]>sizes[0],'layout');
-    frame.width=initialWidth;frame.height=initialHeight;
-    win.scrollTo({top:0,behavior:'instant'});
-    await paint();
+    if(id==='limit'){
+        choose(padded(262144));
+        equal(await wait(),[['a'],['violet']]);
+        return;
+    }
+    if(id==='service'||id==='slow-render'){
+        const Native=win.Worker;
+        let fire;
+        win.Worker=class {
+            constructor(){if(id==='service')throw Error('disabled')}
+            postMessage(){fire=()=>this.onmessage({data:{error:'Invalid'}})}
+            terminate(){}
+        };
+        try {
+            paste(bands);
+            await until(()=>id==='service'?shown(get('Retry')):Boolean(fire),'events');
+            ok(get('Download').disabled,'controls');
+        } finally {win.Worker=Native}
+        if(id==='service')click('Retry');
+        else choose(bands);
+        equal(await wait(),grid);
+        fire?.();
+        await pause(70);
+        ok(!shown(get('Error'))&&!get('Download').disabled,'sync');
+        return;
+    }
+    if(['slow-file','supersede','erase'].includes(id)){
+        const read=win.File.prototype.arrayBuffer;
+        let finish;
+        win.File.prototype.arrayBuffer=function(){
+            return new Promise(done=>{finish=()=>done(read.call(this))});
+        };
+        try{
+            choose('{"replace":"no"}');
+            await until(()=>!!finish);
+        }finally{win.File.prototype.arrayBuffer=read}
+        if(id==='slow-file')choose(bands,'later.json');
+        else if(id==='erase')click('Clear');
+        else paste(bands);
+        finish();
+        await pause(280);
+        if(id==='erase')ok(!source.value&&!get('Name').textContent&&get('Copy').disabled,'reset');
+        else {
+            equal(await wait(),grid);
+            ok(source.value===bands,'selection');
+        }
+        return;
+    }
+    choose(bands);
+    equal(await wait(),grid);
+    if(id==='bad-replacement'){
+        choose('{','error.json');
+        await until(()=>shown(get('FileError')));
+        equal(await wait(),grid);
+        ok(get('Name').textContent==='bands.json'&&source.value===bands,'selection');
+    }else if(id==='again'){
+        choose('{"event":"July"}','festival.json');
+        equal(await wait(),[['event'],['July']]);
+        ok(get('Name').textContent==='festival.json','selection');
+    }else if(id==='clear'){
+        click('CodeBtn');
+        click('Clear');
+        ok(!source.value&&!get('Name').textContent&&get('Copy').disabled&&get('Download').disabled&&!get('Preview').querySelector('table'),'reset');
+    }else if(id==='invalid-edit'){
+        paste('!');
+        await until(()=>shown(get('Error')));
+        ok(get('Copy').disabled&&get('Download').disabled,'controls');
+    }else if(id==='blocked'){
+        ops.write(get('Copy'),true);
+        await until(()=>shown(doc.querySelector('[data-i18n="JSON_TREE_COPY_ERROR"][role="alert"]')),'copy');
+        inspect(ui.parse(ops.write(get('Copy'))),grid);
+    }else if(id==='local'){
+        ok(['Panel','Input','Editor','Name','Output','File'].every(k=>get(k)?.hasAttribute('data-clarity-mask')||get(k)?.closest('[data-clarity-mask]')||get(k)?.querySelector('[data-clarity-mask]')),'privacy');
+        for(const what of [doc.URL,doc.cookie,JSON.stringify(win.dataLayer),JSON.stringify(win.localStorage),JSON.stringify(win.sessionStorage),...win.performance.getEntriesByType('resource').map(x=>x.name)]){
+            ok(!/bands\.json|Star/.test(what),'privacy');
+        }
+    }else if(id==='standalone'||id==='labels'){
+        const result=await save('bands_table.html');
+        inspect(result,grid);
+        ok(!result.querySelector('[src],[href],link')&&result.querySelector('meta[charset]'),'preview');
+    }else throw Error('controls');
 }

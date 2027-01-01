@@ -1,26 +1,27 @@
-export const slug='image-cropper';
-const modulePath='/assets/builder-tool-image-cropper-PImVCK7y.js';
-export const pages=['en','es','pt-br','de','fr'].map(lang=>({
+export const slug='json-to-table';
+const entry='/assets/builder-tool-json-to-table-CTnLdlrq.js';
+const editor='/assets/json-code-editor-DKu6Uc2k.js';
+const worker='/assets/json-to-table-worker-BhyzLpPD.js';
+export const pages=['en','de','es','fr','pt-br'].map(lang=>({
     lang,path:'/tools/'+(lang==='en'?'':lang+'/')+slug+'.html',
-    ...(lang==='en'&&{delays:[modulePath,'/strings/translated/pages/tools/image-cropper/en.json']})
+    workers:[worker],
+    ...(lang==='en'&&{delays:[entry,{missing:editor},entry,editor,entry,entry,entry,entry,
+        '/strings/translated/pages/tools/json-to-table/fr.json']})
 }));
-export const cases=[{id:'loading',slot:0},{id:'kept',slot:1}];
+export const cases=[
+    {id:'plain',slot:0}, {id:'keep-range',slot:2}, {id:'pick-last',slot:4},
+    {id:'edit-last',slot:5}, {id:'erase-last',slot:6}, {id:'button',slot:7}, {id:'help',slot:8}
+];
 for(const id of [
-    'again','css','switch','screen','discard','selection','sample','edge','large',
-    'pin','motion','other','damage','blank','scale','interrupt','newer','outdated',
-    'twice','drag','release','arrows','write','edit','responsive','circle','turn',
-    'profile','read','save','local','stem','optional','personal','project','round','slider','restore'
-]) cases.push({id});
-for (const format of ['jpg','png','web']) {
-    for (const orientation of ['row','col']) {
-        for (const point of ['first','mid','last']) {
-            for (const shape of ['box','long','disc']) {
-                const id=[format,orientation,point,shape].join('-');
-                cases.push({id,format,orientation,point,shape,...(id==='jpg-row-first-box'&&{freshSafari:true})});
-            }
-        }
+    'panel','example','blank','signature','line-endings','encoding','filename','large','limit',
+    'type','several','bad-replacement','syntax','unique','escape','empty-key','depth','many',
+    'rows','width','area','no-columns','spaces','later','dots','unit','keys-in-order','literal',
+    'zero','array','number','labels','clear','again','slow-file','slow-render','invalid-edit',
+    'supersede','erase','service','blocked','standalone','local','keyboard','phone',
+    'rotation','language','example-text','code','view'
+]) cases.push({id,...(id==='again'&&{freshSafari:true})});
+for(const kind of ['paste','pick','drag']){
+    for(const shape of ['first','team','absent','nested','big','world','quoting','stagger']){
+        for(const send of ['copy','save'])cases.push({id:[kind,shape,send].join('-'),kind,shape,send});
     }
 }
-cases.push({id:'path-equivalence'});
-
-cases.push({id:'other-keys'});
