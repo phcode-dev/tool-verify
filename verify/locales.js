@@ -1,53 +1,40 @@
 import {ok,until,shown,paint,checkTarget} from './controls.js';
-import {tiles,bytes} from './entry.js';
+import {first} from './entry.js';
 
-export async function layout(ui,id) {
-    const {frame,doc,win,source,get,supply,ready,save}=ui;
-    if(id==='focus'||id==='phone'){
-        get('Example').focus();
-        get('Example').click();
-        await ready();
-        if(id==='focus')ok(doc.activeElement===get('Clear'),'selection');
-        if(id==='phone'){
-            await doc.fonts.ready;
-            await paint();
-            for(const node of get('Panel').querySelectorAll('button,.bi-open')){
-                if(shown(node)){
-                    checkTarget(node);
-                    const rect=node.getBoundingClientRect();
-                    ok(rect.left>=-1&&rect.right<=win.innerWidth+1,'bounds');
-                }
-            }
-            ok(doc.documentElement.scrollWidth<=win.innerWidth+1,'bounds');
-        }
-        get('Clear').click();
-        ok(doc.activeElement===source&&!source.value,'reset');
-        return;
-    }
-    supply(tiles.png);
-    await ready();
-    const check=()=>{
-        ok(source.value===tiles.png&&get('Name').textContent==='cloud.b64','selection');
-        ok(shown(get('Photo').querySelector('img'))&&!get('Download').disabled,'preview');
-    };
-    if(id==='resize'){
-        for(const width of [844,1100,320]){
-            frame.width=width;
-            await until(()=>win.innerWidth===width);
-            await paint();
-            check();
-        }
-    }else{
+export async function workspace(ui,id){
+    const {doc,win,frame,get,choose,preview,button,keep}=ui;
+    choose(first);await preview('Portland');
+    const retain=keep(), source=get('tabCode'), paper=get('tabPaper');
+    ok(shown(source)&&shown(paper),'layout');
+    if(id==='keys'){
+        source.focus();
+        source.dispatchEvent(new win.KeyboardEvent('keydown',{key:'End',bubbles:true}));
+        ok(doc.activeElement===paper,'events');
+    } else paper.click();
+    await paint();retain();
+    ok(paper.getAttribute('aria-selected')==='true'&&!get('paperPane').inert&&get('codePane').inert,'layout');
+    if(id==='locale'||id==='rtl'){
         const lang=id==='rtl'?'ar':'es';
-        doc.querySelector('.language-selector-btn').click();
-        const button=()=>doc.querySelector('button[data-lang="'+lang+'"]');
-        await until(button);
-        button().click();
-        await until(()=>doc.documentElement.lang===lang,'language');
-        await doc.fonts.ready;
-        await paint();
-        if(lang==='ar')ok(doc.documentElement.dir==='rtl'&&source.dir==='ltr','language');
+        const choice=()=>doc.querySelector('button.language-option[data-lang="'+lang+'"]:enabled');
+        await until(choice,'language-menu');choice().click();
+        await until(()=>doc.documentElement.lang.toLowerCase()===lang,'language');
+        await doc.fonts.ready;await paint();retain();
+        ok(win.getComputedStyle(doc.documentElement).direction===(id==='rtl'?'rtl':'ltr')&&
+           get('htmlPreview').title===paper.textContent.trim(),'language');
     }
-    check();
-    await save('cloud.png',bytes(tiles.png));
+    if(id==='phone'){
+        for(const c of [button,source,paper,get('clearHtml')])checkTarget(c);
+        ok(doc.documentElement.scrollWidth<=win.innerWidth+1,'bounds');
+    }
+    if(id==='narrow'){
+        for(const w of [1100,353]){
+            frame.width=w;
+            await until(()=>win.innerWidth===w&&get('codePane').inert===(w<768),'bounds');
+            await paint();retain();
+            ok(!get('paperPane').inert&&shown(get('htmlPreview')),'layout');
+        }
+    }
+    source.click();
+    await paint();retain();
+    ok(get('paperPane').inert&&!get('codePane').inert,'events');
 }

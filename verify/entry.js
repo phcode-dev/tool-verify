@@ -1,106 +1,120 @@
 import {pages} from './plan.js';
-import {ok,until,during,shown,intercept} from './controls.js';
+import {ok,until,shown,during,picker,typeIn,paint} from './controls.js';
 
-// Synthetic color tiles, one-pixel GIFs and generated PNG boundaries.
-export const tiles={"png":"iVBORw0KGgoAAAANSUhEUgAAAGAAAABACAIAAABqVuVZAAAAqUlEQVR4nO3YoQ2AUBAFQSA0AZr+BRVSwuQk+Tv61Oap2+/r3Sae0fX/74/h/XIKBAWCAkGBoEBQICgQFAgKBAWCAkGBoEBQIDjHD5LFtCAoEBQICgQFggJBgaBAUCAoEBQICgQFggJBgaB/ELQgKBAUCAoEBYICQYGgQFAgKBAUCAoEBYICQYGgfxC0ICgQFAgKBAWCAkGBoEBQICgQFAgKBAWCAkGB4AN8TQKLjLKn8QAAAABJRU5ErkJggg==","jpeg":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAEBAQEBAQEBAQEBAQEBAQIBAQEBAQIBAQECAgICAgICAgIDAwQDAwMDAwICAwQDAwQEBAQEAgMFBQQEBQQEBAT/2wBDAQEBAQEBAQIBAQIEAwIDBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAT/wAARCABAAGADAREAAhEBAxEB/8QAFwABAQEBAAAAAAAAAAAAAAAAAAcJCv/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAYAQEBAQEBAAAAAAAAAAAAAAAACAYKB//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AOVd0wPHwFYY9SACoMepABWGPUgArDHqQAVhj1IAMT14OS8BWGPUgAqDHqQAVhj1IAKwx6kAFYY9SADPdSDi3AVhj1IAKgx6kAFYY9SACsMepABWGPUgAxPXg5LwFYY9SACoMepABWGPUgArDHqQAVhj1IAM91IOLcBWGPUgArDHqQAVBj1IAKwx6kAFYY9SADE9eDkvAVhj1IAKwx6kAFQY9SACsMepABWGPUgAz3Uw4twFYYdSACsMepABUGPUgArDHqQAVhj1IAMT18OS8BWGHUgArDHqQAVBj1IAKwx6kAFYY9SAD//Z","webp":"UklGRlAAAABXRUJQVlA4TEQAAAAvX8APABmAIAb8D5uI6H9qAxCE/20TEf1PQU3bRlBodD/+NP+xOokFUzyO7kY2yKRtGgP75kGFDDuww60F93rYf8f8AQ==","alpha":"iVBORw0KGgoAAAANSUhEUgAAAAMAAAABCAYAAAAb4BS0AAAAE0lEQVR4nGOQqjjNIFVx+j8IAwAglQYWhSwgIQAAAABJRU5ErkJggg==","broken":"iVBORw0KGgoAAAANSUhEUgAAAAMAAAABCAYAAAAb4BS0AAAAE0lEQVR4nGOQqjjNIFVx+j8IAwAgnQYWiz9xmQAAAABJRU5ErkJggg==","large":"iVBORw0KGgoAAAANSUhEUgAAQAEAAAABCAYAAADJXd1mAAAAXElEQVR4nO3DAQ0AAAgDoOcw6TsaSovARqab6Z6qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqo+GRUKNxOHmwwAAAAASUVORK5CYII=","gif":"R0lGODlhAQABAIAAABlUpP775CH5BAAKAAAALAAAAAABAAEAAAICRAEAOw==","dynamic":"R0lGODlhAQABAIAAABlUpP775CH5BAAKAAAALAAAAAABAAEAAAICRAEAIfkEAAoAAAAsAAAAAAEAAQAAAgJMAQA7"};
-export const uri=(data,format='png')=>'data:image/'+format+';base64,'+data;
-export const bytes=s=>Uint8Array.from(atob(s),char=>char.charCodeAt(0));
+export const first='<p>Portland</p>', second='<h2>Seaside</h2>', sheet='stops.html';
 
 export async function open(frame,item) {
     localStorage.removeItem('phcode-language');
-    const previous=frame.contentDocument;
-    frame.width=['phone','focus','rtl','resize','spanish','guide'].includes(item.id)?320:1070;
-    frame.height=801;
-    const lang=item.id==='guide'?'fr':'en';
-    const path=pages.find(x=>x.lang===lang).path;
-    frame.src=path;
+    const old=frame.contentDocument;
+    const path=item.id==='help'?pages.find(p=>p.lang==='fr').path:pages[0].path;
+    frame.width=['phone','keys','narrow','locale','rtl'].includes(item.id)?363:1096;
+    frame.height=808;
+    frame.src=(item.slot===0?'/outage':'')+path;
     await until(()=>{
-        const d=frame.contentDocument;
-        return d&&d!==previous&&d.location.pathname.endsWith(path)&&d.querySelector('#biPanel')&&d.querySelector('footer');
+        const doc=frame.contentDocument;
+        return doc&&doc!==old&&doc.location.pathname.endsWith(path)&&doc.getElementById('printDesk')&&doc.querySelector('footer');
     },'navigation');
-    const doc=frame.contentDocument,win=doc.defaultView,ops=intercept(win);
-    const get=s=>doc.getElementById('bi'+s), source=get('Source');
-    const image=()=>get('Photo').querySelector('img');
-    const loaded=()=>until(()=>!get('Example').disabled);
-    const ready=async()=>{
-        await until(()=>!get('Download').disabled&&image()&&shown(image())&&image().complete&&image().naturalWidth>0,'preview');
+    const doc=frame.contentDocument, win=doc.defaultView;
+    const get=id=>doc.getElementById(id);
+    const choose=(body=first,name=sheet,drop=false)=>{
+        const target=drop===true?(get('source').querySelector('.cm-content')||get('rawHtml')):drop||get('htmlFile');
+        picker(target.ownerDocument,target,body,name,!!drop);
     };
-    function type(value,clip=false) {
-        if (clip) {
-            const clipboardData=new win.DataTransfer();
-            clipboardData.setData('text/plain',value);
-            source.focus();
-            ok(source.dispatchEvent(new win.ClipboardEvent('paste',{clipboardData,cancelable:true,bubbles:true})),'events');
-            ok(source.dispatchEvent(new win.InputEvent('beforeinput',{data:value,inputType:'insertFromPaste',bubbles:true,cancelable:true})),'events');
+    const raw=get('rawHtml'), button=get('printHtml');
+    const paste=text=>{
+        const editor=get('source').querySelector('.cm-content');
+        if(editor&&editor.textContent) {
+            editor.focus();
+            // Use the editor's own select-all binding before replacement.
+            const selectAll=metaKey=>!editor.dispatchEvent(new win.KeyboardEvent('keydown',{
+                key:'a',code:'KeyA',keyCode:65,ctrlKey:!metaKey,metaKey,bubbles:true,cancelable:true
+            }));
+            ok(selectAll(true)||selectAll(false),'selection');
         }
-        source.value=value;
-        source.dispatchEvent(new win.InputEvent('input',{inputType:clip?'insertFromPaste':'insertText',bubbles:true,data:value}));
-    }
-    function supply(data,name='cloud.b64',drag=false,stall=false) {
-        const carrier=new win.DataTransfer(),file=new win.File([data],name);
-        carrier.items.add(file);
-        let release;
-        if(stall){
-            const original=file.arrayBuffer.bind(file);
-            file.arrayBuffer=()=>new Promise(done=>{release=()=>done(original());});
-        }
-        if(drag){
-            for(const action of ['dragover','drop']){
-                ok(!source.dispatchEvent(new win.DragEvent(action,{cancelable:true,bubbles:true,dataTransfer:carrier})),'selection');
-            }
-            carrier.items.clear();
-        }else{
-            get('File').files=carrier.files;
-            get('File').dispatchEvent(new win.Event('change',{bubbles:true}));
-        }
-        if(stall)return async()=>{await until(()=>!!release,'selection');release();};
-    }
-    async function verifyFile(file,name,data) {
-        ok(file.name===name,'labels');
-        const contents=new Uint8Array(await file.blob.arrayBuffer());
-        const expected=typeof data==='string'?new TextEncoder().encode(data):data;
-        ok(contents.length===expected.length&&contents.every((v,i)=>expected[i]===v),'preview');
-    }
-    const save=(name,data)=>verifyFile(ops.save(get('Download')),name,data);
-    return {frame,doc,win,ops,get,source,image,loaded,ready,type,supply,save,verifyFile};
+        typeIn(doc,editor||raw,text);
+    };
+    const ready=async()=>{
+        await until(()=>doc.readyState==='complete'&&!get('exampleHtml').disabled,'load-timeout');
+        if(item.slot!==0)await until(()=>get('source').querySelector('.cm-content'),'load-timeout');
+    };
+    const message=get('progressPrint'), name=()=>get('htmlFilename').textContent;
+    const page=()=>get('htmlPreview')?.contentDocument;
+    const content=()=>page()?.body?.textContent;
+    const preview=async(text)=>{
+        await until(()=>!button.disabled&&content()?.includes(text),'preview');
+        const f=get('htmlPreview');
+        ok(!f.sandbox.contains('allow-scripts')&&f.sandbox.contains('allow-modals')&&
+           f.dataset.clarityMask==='true'&&raw.dataset.clarityMask==='true','preview');
+        return page();
+    };
+    const failed=async()=>{
+        await until(()=>message.dataset.state==='error','feedback');
+        ok(message.textContent.trim(),'feedback');
+    };
+    const keep=()=>{
+        const label=name(), source=raw.value, print=page(), bytes=content();
+        ok(label&&source&&print&&bytes,'initial');
+        return ()=>ok(doc===frame.contentDocument&&source===raw.value&&name()===label&&
+            page()===print&&content()===bytes&&!button.disabled,'sync');
+    };
+    const clear=()=>{
+        get('clearHtml').click();
+        ok(raw.value===''&&!page()&&!name()&&button.disabled,'reset');
+    };
+    return {frame,doc,win,get,choose,raw,button,name,paste,ready,message,page,content,preview,failed,keep,clear};
 }
 
-export async function early(ui,item) {
-    const {doc,get,source,ready,loaded,supply,type,save}=ui;
-    const {id,slot}=item;
-    let question;
-    await during(slot,async()=>{
-        if(id==='guide'){
-            await loaded();
-            question=doc.querySelector('.tool-faq details:not([open])');
-            ok(question);
-            question.querySelector('summary').click();
-            ok(question.open,'events');
-            return;
+// Intercept only the final request to the host print dialog. The application
+// still prepares, loads and selects the actual sandboxed print document.
+export async function present(ui,kind='dismiss') {
+    const {button,page,get,failed}=ui;
+    const doc=page(), w=doc.defaultView;
+    ok(!button.disabled&&typeof w.print==='function','initial');
+    const original=w.print;
+    let calls=0, valid=false;
+    try {
+        w.print=kind==='unavailable'?undefined:()=>{
+            calls++;
+            valid=doc===page()&&get('printDesk').hasAttribute('data-printing')&&button.disabled;
+            if(kind==='failure')throw Error('denied');
+        };
+        button.click();
+        if(kind!=='dismiss')await failed();
+        await until(()=>!button.disabled,'reset');
+        ok(!get('printDesk').hasAttribute('data-printing')&&
+           (kind==='unavailable'?calls===0:calls===1&&valid),'events');
+    } finally { w.print=original; }
+}
+
+export async function delayed(ui,item){
+    const {get,doc,choose,raw,paste,ready,preview,button,name}=ui;
+    let faq;
+    if(item.script!==undefined)await during(item.script,async()=>ok(get('exampleHtml').disabled));
+    await during(item.slot,async()=>{
+        if(item.id==='help'){
+            faq=doc.querySelector('.tool-faq-item');
+            ok(!faq.open,'initial');
+            faq.querySelector('summary').click();
+            return ok(faq.open,'events');
         }
-        if(id==='text-then-file')type(tiles.jpeg);
-        if(id==='open-at-start'){
-            const input=get('File'),control=input.closest('label');
-            let called=false;
-            ok(shown(control)&&!input.disabled);
-            input.addEventListener('click',e=>{called=true;e.preventDefault();},{once:true});
-            control.click();
-            ok(called,'events');
-        }
-        supply(tiles.png,'prior.b64',id==='drag-at-start');
-        if(id==='file-then-text'||id==='file-then-blank')type(tiles.jpeg);
-        if(id==='file-then-blank')type('');
+        ok(button.disabled&&shown(raw),'initial');
+        if(item.id==='native'||item.id==='delay')return paste(first);
+        ok(get('exampleHtml').disabled,'initial');
+        if(item.id==='firstText')paste(first);
+        else choose(first);
+        choose(second,'map.htm',true);
+        if(item.id==='revise'||item.id==='erase')paste(first);
+        if(item.id==='erase')paste('');
+        ok(get('htmlFile').files.length===(['revise','erase'].includes(item.id)?0:1),'selection');
     });
-    await loaded();
-    if(id==='guide'){
-        await until(()=>doc.querySelector('.language-option.active')?.dataset.lang==='fr','language');
-        ok(question.open,'events');
-    }else if(id==='file-then-blank'){
-        ok(get('Name').hidden&&!source.value&&get('Download').disabled&&!get('Photo').querySelector('img'),'reset');
-    }else{
-        await ready();
-        const changed=id==='file-then-text',data=changed?tiles.jpeg:tiles.png;
-        ok(source.value===data,'selection');
-        await save(changed?'image.jpg':'prior.png',bytes(data));
-    }
+    if(item.slot===0)await during(1,async()=>ok(shown(raw)));
+    await ready();await paint();
+    if(item.id==='help')return ok(faq.open&&doc.documentElement.lang==='fr','events');
+    if(item.id==='erase')return ok(!raw.value&&!name()&&button.disabled&&!ui.page(),'reset');
+    const last=['early','firstText'].includes(item.id);
+    await preview(last?'Seaside':'Portland');
+    ok(raw.value===(last?second:first),'sync');
+    if(last)ok(name()==='map.htm','selection');
+    if(item.id==='native')ok(shown(raw)&&!doc.querySelector('#source .cm-content'),'selection');
+    if(item.id==='delay')ok(doc.querySelector('#source .cm-content').textContent.includes('Portland'),'sync');
 }

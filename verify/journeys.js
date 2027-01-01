@@ -1,200 +1,223 @@
-import {open,early,tiles,bytes,uri} from './entry.js';
-import {ok,until,shown,paint} from './controls.js';
-import {layout} from './locales.js';
+import {ok,until,picker,paint,pause} from './controls.js';
+import {open,delayed,present,first,second,sheet} from './entry.js';
+import {workspace} from './locales.js';
 
-async function exercise(ui,item){
-    const {way,kind,out}=item;
-    const {type,supply,get,ready,source,ops,save}=ui;
-    const ext=kind==='jpeg'?'jpg':kind, raw=tiles[kind], inline=uri(raw,kind);
-    const binary=['file','drag'].includes(way);
-    if(way==='paste'||way==='url')type(way==='url'?inline:raw,true);
-    else if(binary)supply(bytes(raw),'layer.a.'+ext,way==='drag');
-    else supply(inline,'layer.a.txt',way==='drop');
-    await ready();
-    ok(get('Format').textContent===kind.toUpperCase()&&shown(get('Stats')),'preview');
-    if(binary)ok(source.value===raw,'selection');
-    if(out==='plain')ok(ops.write(get('Copy'))===raw,'sync');
-    else if(out==='inline')ok(ops.write(get('CopyUrl'))===inline,'sync');
-    else if(binary)await save('layer.a_base64.txt',raw);
-    else await save((way==='paste'||way==='url'?'image.':'layer.a.')+ext,bytes(raw));
+// Tiny synthetic image with independently known dimensions.
+const icon='<img alt="tile" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAIAAAASFvFNAAAAEElEQVR4nGNQrjgMQQxwFgBOXAg1Lpb1IQAAAABJRU5ErkJggg==">';
+const receipt='<table><thead><tr><th scope="col">Snack</th></tr></thead><tbody><tr><td>Plum</td></tr></tbody></table>';
+const chapter='<h2>South</h2><p style="break-before:page">North</p>';
+const logo=doc=>ok(doc.images.length===1&&doc.images[0].naturalWidth===3&&doc.images[0].naturalHeight===2,'preview');
+function pageBreak(doc){
+    const style=doc.defaultView.getComputedStyle(doc.querySelector('p'));
+    ok(style.breakBefore==='page'||style.pageBreakBefore==='always','preview');
+}
+function bill(doc){
+    const th=doc.querySelector('thead th');
+    ok(th?.textContent==='Snack'&&th.scope==='col'&&doc.querySelector('td')?.textContent==='Plum','preview');
+}
+async function matrix(ui,item) {
+    const {section,method,format}=item;
+    const fragment={
+        note:'<p>See you on Friday</p>',bill:receipt,goods:'<ol><li>Key</li><li>Towel</li></ol>',
+        pre:'<pre><code>a &lt; b</code></pre>',chapter,logo:icon
+    }[section];
+    const rule='color:rgb(21, 49, 63)';
+    const style=format==='rules'?'<style>.page{'+rule+'}</style>':
+        format==='paper'?'<style>@media screen{.page{color:red}} @media print{.page{'+rule+'}}</style>':'';
+    const body=style+'<section class="page"'+(format==='local'?' style="'+rule+'"':'')+'>Winter plan'+fragment+'</section>';
+    const label=method==='clip'?'':method==='open'?'route.html':'route.htm';
+    if(!label)ui.paste(body);
+    else ui.choose(body,label,method==='drag');
+    const doc=await ui.preview('Winter plan');
+    const box=doc.querySelector('section.page');
+    ok(ui.raw.value===body&&ui.name()===label,'sync');
+    ok(box&&doc.defaultView.getComputedStyle(box).color==='rgb(21, 49, 63)','preview');
+    if(section==='logo')logo(doc);
+    if(section==='bill')bill(doc);
+    if(section==='chapter')pageBreak(doc);
+    if(section==='pre')ok(box.querySelector('pre code')?.textContent==='a < b','preview');
+    if(section==='note')ok(box.querySelector('p')?.textContent==='See you on Friday','preview');
+    if(section==='goods')ok([...box.querySelectorAll('li')].map(li=>li.textContent).join('/')==='Key/Towel','preview');
+    await present(ui);
+    ok(ui.page()===doc&&ui.name()===label&&ui.raw.value===body,'sync');
 }
 
-const bare=tiles.png;
-const invalid={
-    'missing-encoding':['header','data:image/png,'+bare],
-    padding:['base64',bare+'='],
-    alphabet:['base64',bare.slice(0,20)+'?'+bare.slice(21)],
-    bare:['base64',uri('')],
-    mime:['mismatch',uri(bare,'jpeg')],
-    vector:['header',uri('PHN2Zy8+','svg+xml')],
-    address:['base64','https://example.invalid/do-not-fetch.png'],
-    'file-kind':['type',bare,'one.svg'],
-    'bad-pixels':['image',tiles.broken],
-    bytes:['encoding',new Uint8Array([225,64]),'ab.txt'],
-    'binary-limit':['size',()=>new Uint8Array(1048577),'full.png'],
-    long:['size',()=>bare.padEnd(2097153),'words.b64'],
-    wide:['dimensions',tiles.large],
-    combined:['base64',bare.replace('+','-')]
-};
-const valid={
-    trim:[bare.replace(/=+$/,''),bare],
-    lines:[bare.match(/.{1,57}/g).join(' \n'),bare],
-    mark:['\uFEFF'+uri(bare),bare],
-    caps:['DATA:IMAGE/PNG;BASE64,'+bare,bare],
-    short:[uri(tiles.jpeg,'jpg'),tiles.jpeg,'jpg'],
-    frames:[tiles.dynamic,tiles.dynamic,'gif'],
-    'clear-pixel':[uri(tiles.alpha),tiles.alpha],
-    uri:[bare.replaceAll('+','-').replaceAll('/','_'),bare]
-};
-
-export async function run(frame,item) {
-    const ui=await open(frame,item);
-    if(item.slot!=null)return early(ui,item);
-    const {get,doc,win,type,supply,loaded,save,verifyFile,ready,ops,source,image}=ui;
-    const {id}=item;
-    await loaded();
-    if(item.way)return exercise(ui,item);
-    if(['spanish','rtl','resize','phone','focus'].includes(id))return layout(ui,id);
-    const fail=async reason=>{
-        await until(()=>shown(get('Error')),'preview');
-        ok(get('Error').textContent===get('Messages').querySelector('[data-label="'+reason+'"]').textContent,'labels');
-    };
-    if(invalid[id]){
-        const [reason,problem,filename]=invalid[id];
-        const body=typeof problem==='function'?problem():problem;
-        if(filename)supply(body,filename);else type(body);
-        await fail(reason);
-        ok(get('Download').disabled&&get('CopyUrl').disabled&&!image(),'reset');
-        type(bare);
-        await ready();
-        ok(get('Error').hidden,'reset');
-        ok(win.performance.getEntriesByType('resource').every(r=>!r.name.includes('example.invalid')),'privacy');
-        return;
+async function media(ui,id) {
+    const before=async()=>JSON.stringify(await (await fetch('/counts')).json());
+    const remote=await before();
+    const content={
+        photo:icon,corrupt:'<img src="data:image/png;base64,AAAA">',many:icon.repeat(65),
+        onPaper:'<style>img{display:none}@media print{img{display:block}}</style>'+icon,
+        missing:'<img src="/media-note.png"><link rel="stylesheet" href="/media-link">',
+        internal:'<style>p{margin:12px}</style><p style="padding:7px">Plum</p>',
+        requests:'<script src="/media-link"></script><img src="/media-blue.png"><iframe src="/media-path.png"></iframe>',
+        paginate:chapter,onlyPrint:'<style>@media print{strong{font-size:28px}}</style><strong>Evening</strong>',
+        head:receipt,unicode:'<p lang="ar" dir="rtl">مرحبا</p><p>夕方 🍐 café</p>',
+        literal:'<p>&lt;img src=x&gt; &amp; &quot;pears&quot;</p>',
+        markup:'<p><b>Dry</b> <em>goods</em></p>',
+        old:'<center><font color="red">Fruit</font></center>',
+        picture:'<picture><source srcset="/media-blue.png">'+icon+'</picture>',
+        hidden:'<p style="color:transparent">Spare</p><p style="display:none">Internal</p>',
+        media:'<style>@media screen{b{display:none}} @media print{i{display:none}}</style><b>Letter</b><i>Menu</i>'
+    }[id];
+    ok(content,'initial');
+    const html='<div>Morning</div>'+content;
+    ui.choose(html);
+    if(id==='many'||id==='corrupt'){
+        await ui.failed();
+        return ok(ui.button.disabled&&!ui.page(),'feedback');
     }
-    if(valid[id]){
-        const [value,data,ext='png']=valid[id];
-        type(value);
-        await ready();
-        ok(ops.write(get('Copy'))===data,'sync');
-        if(id==='clear-pixel'){
-            const node=image(),canvas=doc.createElement('canvas');
-            const ctx=canvas.getContext('2d');
-            ctx.drawImage(node,0,0);
-            const pixels=ctx.getImageData(0,0,3,1).data;
-            ok(pixels[3]===0&&pixels[7]===255,'preview');
-        }
-        await save('image.'+ext,bytes(data));
-        return;
+    const doc=await ui.preview('Morning');
+    const style=k=>doc.defaultView.getComputedStyle(doc.querySelector(k));
+    ok(ui.name()===sheet&&ui.raw.value===html,'sync');
+    if(['photo','onPaper','picture'].includes(id))logo(doc);
+    if(id==='onPaper')ok(style('img').display==='block','preview');
+    if(id==='head')bill(doc);
+    if(id==='paginate')pageBreak(doc);
+    if(id==='onlyPrint')ok(style('strong').fontSize==='28px','preview');
+    if(id==='internal')ok(style('p').marginLeft==='12px'&&style('p').paddingTop==='7px','preview');
+    if(id==='media')ok(style('b').display!=='none'&&style('i').display==='none','preview');
+    if(id==='old')ok(doc.querySelector('center font')?.textContent==='Fruit','preview');
+    if(id==='unicode')ok(doc.querySelector('[dir=rtl]')?.textContent==='مرحبا'&&ui.content().includes('夕方 🍐 café'),'preview');
+    if(id==='markup')ok(doc.querySelector('b')?.textContent==='Dry'&&doc.querySelector('em')?.textContent==='goods','preview');
+    if(id==='literal')ok(!doc.images.length&&ui.content().includes('<img src=x> & "pears"'),'preview');
+    if(id==='hidden')ok(!ui.content().includes('Spare')&&!doc.body.innerText.includes('Internal'),'preview');
+    if(id==='missing'||id==='requests'){
+        ok(!doc.querySelector('script,link,iframe,img[src]')&&ui.message.textContent.includes('missing'),'preview');
+        ok(doc.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content.includes("default-src 'none'"),'preview');
     }
-    if(id==='sample'){
-        get('Example').click();
-        await ready();
-        ok(image().naturalWidth===480&&image().naturalHeight===320,'preview');
-        const data=ops.write(get('Copy'));
-        ok(source.value===data&&data.startsWith('iVBOR'),'sync');
-        await save('image.png',bytes(data));
-        return;
+    await present(ui);await paint();
+    ok(await before()===remote,'requests');
+}
+async function files(ui,id) {
+    const {get,preview,failed,button,page,choose,raw,content,name,clear,keep,paste,doc,win}=ui;
+    const limit=1024*1024;
+    if(id==='demo'){
+        get('exampleHtml').click();
+        const d=await preview('Mirror Lake');
+        return ok(d.defaultView.getComputedStyle(d.querySelector('nav')).display==='none'&&get('printHandoff').hidden,'preview');
     }
-    if(id==='panel'){
-        supply(bare,'one.txt',true);
-        await ready();
-        await save('one.png',bytes(bare));
-        get('Clear').click();
-        ok(!source.value&&get('Download').disabled,'reset');
-        supply(bare,'one.txt');
-        await ready();
-        await save('one.png',bytes(bare));
-        return;
+    if(id==='noPage'){
+        paste('<p style="opacity:0">Quiet</p>');
+        await failed();return ok(button.disabled&&!page(),'preview');
     }
-    supply(bare);
-    await ready();
-    const verify=async(str,name)=>{
-        await ready();
-        ok(source.value===str,'selection');
-        await save(name,bytes(str));
-    };
-    if(id==='wipe'||id==='saved-before-wipe'){
-        const saved=id==='wipe'?null:ops.save(get('Download'));
-        get('Clear').click();
-        ok(!source.value&&!image()&&get('Name').hidden&&shown(get('Example')),'reset');
-        for(const key of ['Download','Copy','CopyUrl','Clear'])ok(get(key).disabled,'reset');
-        if(saved)await verifyFile(saved,'cloud.png',bytes(bare));
-    }else if(id==='retry'||id==='reject'){
-        supply('!!','unreadable.txt',true);
-        await fail('base64');
-        if(id==='retry'){
-            supply(bare);
-            await until(()=>get('Error').hidden);
-        }
-        ok(get('Name').textContent==='cloud.b64','labels');
-        await verify(bare,'cloud.png');
-    }else if(id==='newer'||id==='rename'){
-        if(id==='newer')supply(tiles.jpeg,'replace.txt',true);
-        else type(tiles.jpeg);
-        await verify(tiles.jpeg,id==='newer'?'replace.jpg':'image.jpg');
-        ok(get('Name').hidden===(id==='rename'),'labels');
-    }else if(id.startsWith('late-')){
-        if(id==='late-new'){
-            ui.frame.width=320;
-            await until(()=>win.innerWidth===320);
-            doc.querySelector('.language-selector-btn').click();
-            const option=()=>doc.querySelector('button[data-lang="ru"]');
-            await until(option);
-            option().click();
-            await until(()=>doc.documentElement.lang==='ru','language');
-            await doc.fonts.ready;
-            await paint();
-            for(const name of ['Copy','CopyUrl']){
-                const node=get(name).querySelector('span').firstChild;
-                const word=node.textContent.trim().split(/\s+/)[0];
-                const range=doc.createRange();
-                const index=node.textContent.indexOf(word);
-                range.setStart(node,index);
-                range.setEnd(node,index+word.length);
-                const boxes=Array.from(range.getClientRects()).filter(r=>r.width>0);
-                ok(boxes.length>0&&boxes.every(r=>Math.abs(r.top-boxes[0].top)<2),'bounds');
-            }
-        }
-        const finish=supply(tiles.webp,'slow.b64',true,true);
-        ok(get('Download').disabled,'sync');
-        if(id==='late-new')supply(tiles.jpeg,'fast.txt',true);
-        else if(id==='late-text')type(tiles.jpeg);
-        else get('Clear').click();
-        await finish();
+    if(id==='sig'||id==='edge'){
+        const text=id==='sig'?'\ufeff'+first:first.padEnd(limit,' ');
+        choose(text);await preview('Portland');
+        return ok(raw.value===(id==='edge'?text:first)&&name()===sheet,'selection');
+    }
+    if(id==='lastText'){
+        paste(first);paste(second);
+        await preview('Seaside');await pause(182);
+        return ok(raw.value===second&&!content().includes('Portland'),'sync');
+    }
+    if(id==='damaged'||id==='lastRead'){
+        const native=win.File.prototype.arrayBuffer;
+        let release;
+        try {
+            win.File.prototype.arrayBuffer=function(){
+                if(this.name!==sheet)return native.call(this);
+                if(id==='damaged')return Promise.reject(new Error('read'));
+                return new Promise(yes=>{release=()=>yes(native.call(this));});
+            };
+            choose();
+            if(id==='damaged'){await failed();return ok(!page()&&button.disabled&&!name(),'selection');}
+            await until(()=>!!release);
+            choose(second,'other.htm');await preview('Seaside');
+            release();await pause(166);await paint();
+            return ok(raw.value===second&&name()==='other.htm'&&!content().includes('Portland'),'sync');
+        }finally{win.File.prototype.arrayBuffer=native;}
+    }
+    choose();await preview('Portland');
+    ok(raw.value===first&&name()===sheet&&!get('printHandoff').hidden,'selection');
+    const retain=keep();
+    if(id==='load')return present(ui);
+    if(id==='reset')return clear();
+    if(id==='panel'||id==='reopen'){
+        clear();
+        choose(first,sheet,id==='panel');await preview('Portland');
+        return ok(raw.value===first&&name()===sheet,'selection');
+    }
+    if(id==='stay'){
+        picker(doc,doc.body,second,'stray.html',true);await paint();return retain();
+    }
+    if(id==='keepPaper'||id==='ontoPaper'){
+        const good=id==='ontoPaper';
+        // Hit-test the displayed paper. A sandbox may route the drag to
+        // its enclosing viewport instead of the inner document.
+        const frame=get('htmlPreview'), area=get('viewer');
+        area.scrollIntoView({block:'center'});
         await paint();
-        if(id==='late-empty')ok(!image()&&!source.value&&get('Download').disabled,'reset');
-        else await verify(tiles.jpeg,id==='late-new'?'fast.jpg':'image.jpg');
-        if(id==='late-new'){
-            ok(doc.documentElement.lang==='ru'&&get('Name').textContent==='fast.txt','language');
+        const rect=area.getBoundingClientRect(), x=rect.x+rect.width/2, y=rect.y+rect.height/2;
+        let hit=doc.elementFromPoint(x,y);
+        ok(hit&&area.contains(hit),'bounds');
+        if(hit===frame){
+            const inner=frame.getBoundingClientRect();
+            hit=page().elementFromPoint(x-inner.x-frame.clientLeft,y-inner.y-frame.clientTop);
+            ok(hit&&hit.ownerDocument===page(),'bounds');
         }
-    }else if(id==='copy-blocked'){
-        ops.write(get('CopyUrl'),true);
-        const field=get('Manual');
-        await until(()=>shown(field));
-        ok(field.value.slice(field.selectionStart,field.selectionEnd)===uri(bare),'selection');
-        await verify(bare,'cloud.png');
-    }else if(id==='multiple'){
-        const batch=new win.DataTransfer();
-        for(const name of ['mint.txt','lime.txt'])batch.items.add(new win.File([tiles.jpeg],name));
-        ok(!source.dispatchEvent(new win.DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:batch})),'selection');
-        batch.items.clear();
-        await fail('count');
-        await verify(bare,'cloud.png');
-    }else if(id==='mask'){
-        for(const key of ['Name','Source','Stats','Manual','File','Photo'])ok(get(key).closest('[data-clarity-mask="true"]'),'privacy');
-        await verify(bare,'cloud.png');
-        const values=[doc.URL,doc.cookie,win.dataLayer,win.localStorage,win.sessionStorage,win.performance.getEntriesByType('resource').map(x=>x.name)];
-        const encoded=JSON.stringify(values);
-        ok(!encoded.includes('cloud.b64')&&!encoded.includes(bare.slice(45,78)),'privacy');
-    }else if(id==='html'){
-        const output=ops.write(get('CopyUrl'));
-        ok(output===uri(bare),'sync');
-        const check=async address=>{
-            const element=new win.Image();
-            element.src=address;
-            try{await element.decode();}catch{return false;}
-            return element.naturalWidth===96&&element.naturalHeight===64;
-        };
-        ok(await check(output)&&!await check(uri('AAAA')),'preview');
-    }else throw Error('controls');
+        choose(second,good?'new.htm':'stray.pdf',hit);
+        if(!good){await failed();return retain();}
+        await preview('Seaside');
+        return ok(raw.value===second&&name()==='new.htm','selection');
+    }
+    if(id==='keep'||id==='wrong'||id==='badBytes'||id==='blank'||id==='huge'||id==='pdf'||id==='several'||id==='recover'){
+        if(id==='several'){
+            const transfer=new win.DataTransfer();
+            for(const f of ['one.html','two.html'])transfer.items.add(new win.File([second],f));
+            const input=get('htmlFile');input.files=transfer.files;
+            input.dispatchEvent(new win.Event('change',{bubbles:true}));
+        }else{
+            const data={keep:'<div style="visibility:hidden">Hidden</div>',badBytes:new Uint8Array([0xc3,0x28]),blank:'  ',
+              huge:first.padEnd(limit+1,'a'),pdf:'%PDF-1.6\nHeader',recover:'',wrong:second}[id];
+            choose(data,id==='wrong'?'x.txt':'two.htm');
+        }
+        await failed();retain();
+        ok(ui.message.textContent.includes('still open'),'feedback');
+        if(id==='recover'){
+            await present(ui);retain();
+            ok(ui.message.dataset.state!=='error','feedback');
+        }
+        return;
+    }
+    if(['unavailable','failure','twice','dismiss'].includes(id)){
+        await present(ui,id==='twice'?'failure':id);retain();
+        if(id==='twice'){
+            await present(ui);retain();
+            ok(ui.message.dataset.state!=='error','feedback');
+        }
+        return;
+    }
+    if(id==='again'||id==='refresh'){
+        const original=page();
+        if(id==='refresh')await present(ui);
+        const label=id==='again'?sheet:'newer.htm';
+        choose(second,label);await preview('Seaside');
+        ok(page()!==original&&name()===label&&raw.value===second,'sync');
+        return present(ui);
+    }
+    if(['repair','adjust','newText'].includes(id)){
+        if(id==='adjust')await present(ui);
+        if(id==='repair'){
+            paste('%PDF-1.4\nFile');await failed();
+            ok(button.disabled&&name()===sheet&&!page(),'preview');
+        }
+        paste(second);
+        ok(button.disabled,'initial');
+        await preview('Seaside');
+        ok(raw.value===second&&name()===sheet&&!content().includes('Portland'),'sync');
+        return present(ui);
+    }
+    throw Error('selection');
+}
+
+export async function run(frame,item){
+    const ui=await open(frame,item);
+    if(item.slot!==undefined)return delayed(ui,item);
+    await ui.ready();
+    if(item.section)return matrix(ui,item);
+    if(['phone','keys','locale','rtl','narrow'].includes(item.id))return workspace(ui,item.id);
+    if(['photo','corrupt','many','onPaper','missing','internal','requests','paginate','onlyPrint','head','unicode','literal',
+        'markup','old','picture','hidden','media'].includes(item.id))return media(ui,item.id);
+    return files(ui,item.id);
 }
