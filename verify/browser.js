@@ -24,8 +24,12 @@ async function check(item,timing) {
     }
 }
 
+const range=document.querySelector('meta[name="range"]')?.content;
+const [start,stop]=range?range.split(',').map(Number):[0,cases.length];
+if(!Number.isInteger(start)||!Number.isInteger(stop)||start<0||stop>cases.length||start>=stop) throw Error('bad interval');
+const segment=cases.slice(start,stop);
 const results=[];
-for (const item of cases) {
+for (const item of segment) {
     let timer,status='pass';
     const timing={};
     try {
@@ -37,8 +41,9 @@ for (const item of cases) {
     } finally { clearTimeout(timer); }
     results.push({id:item.id,status,...(timing.state?{timing}:{})});
     if (status==='timeout') break;
-    if (results.length===1 || results.length%8===0 || results.length===cases.length) {
-        await fetch('/progress/'+results.length);
+    if (results.length===1 || results.length%8===0 || results.length===segment.length) {
+        await fetch('/progress/'+(start+results.length));
     }
 }
 await fetch('/done',{method:'POST',body:JSON.stringify(results)});
+

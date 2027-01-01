@@ -45,3 +45,10 @@ cases.push({id:'remeasure',group:'remeasure'});
 pages.slice(1).forEach((page,i)=>add('direct',{page,width:[320,390,768,1280][i]}));
 const languages = 'ar bg cs da de el en-gb es fa-ir fi fr gl hi hr hu id it ja ko lv ml nb nl pl pt-br pt-pt ro ru sk sr sv tr uk ur zh-cn zh-tw';
 for (const locale of languages.split(' ')) add('translate',{locale});
+// Exhaust the startup dependencies before continuing in a fresh browser.
+for (const first of ['q008','q014','q020','q026','q032','q038','q044','q050','remeasure']) {
+    const item=cases.find(x=>x.id===first);
+    if (!item) throw Error('unexpected case');
+    item.freshSafari=true;
+}
+
