@@ -1,45 +1,58 @@
-import {slug} from './plan.js';
-import {compare} from './entry.js';
-import {ensure,waitFor,click,focusPath,draft,visible,text,current,checkWidth,sides,editor} from './controls.js';
+import {ok,until,checkTarget,paint,shown} from './controls.js';
+import {equal,cells} from './entry.js';
 
-export async function change(ui,locale) {
-    const {frame,doc,c}=ui;
-    const menu=()=>doc.querySelector('.language-option[data-lang="'+locale+'"]');
-    await waitFor(menu,'language-menu');
-    menu().click();
-    const reply=await fetch('/strings/translated/pages/tools/'+slug+'/'+locale+'.json');
-    ensure(reply.ok,'translation');
-    const {strings,dir}=await reply.json();
-    const heading=doc.querySelector('main h1');
-    await waitFor(()=>doc.documentElement.lang.toLowerCase()===locale &&
-        doc.documentElement.dir===dir && heading.textContent.trim()===strings[heading.dataset.i18n],'active-language');
-    await doc.fonts.ready;
-    ensure(frame.contentDocument===doc,'navigation');
-    ensure(text(c('CompareBtn'))===strings.JSON_COMPARE_RUN.trim().replace(/\s+/g,' ') &&
-        c('Prev').getAttribute('aria-label')===strings.JSON_COMPARE_PREV,'translation');
-    if (dir==='rtl') {
-        ensure([c('Pointer'),...sides.map(s=>editor(ui,s))].every(node=>
-            ui.win.getComputedStyle(node).direction==='ltr'),'layout');
+export async function activity(ui,id){
+    const {win,frame,get,doc,source,edit,choose,click,wait}=ui;
+    if(id==='keyboard'){
+        ok(shown(get('Example'))&&!get('Example').disabled);
+        get('Example').focus();
+        click('Example');
+        await wait();
+        ok(get('Example').hidden&&!get('Clear').hidden);
+        ok(doc.activeElement===get('Clear'),'selection');
+        click('Clear');
+        ok(!source.value&&doc.activeElement===edit(),'selection');
+        return;
     }
-    checkWidth(ui);
-}
-
-export const terrain=['{"base":14,"peak":31,"ridge":45}','{"base":26,"peak":73,"ridge":53}'];
-export async function selectedResult(ui) {
-    await compare(ui,...terrain);
-    await focusPath(ui,'/base');
-    click(ui,'Next');
-    await focusPath(ui,'/peak');
-    return sides.map(side=>draft(ui,side));
-}
-export async function translated(ui,locale,before) {
-    await change(ui,locale);
-    await focusPath(ui,'/peak');
-    const {c}=ui;
-    ensure(sides.every((s,i)=>draft(ui,s)===before[i] && current(ui,s)?.textContent.includes('"peak"')),'sync');
-    ensure(visible(c('Summary')) && text(c('Summary')) && !c('CopyBtn').disabled,'preview');
-    click(ui,'Prev');
-    await focusPath(ui,'/base');
-    click(ui,'Next');
-    await focusPath(ui,'/peak');
+    const data='[{"band":"sky","time":"8"},{"band":"fog","day":"Sat"}]';
+    const view=[['band','time','day'],['sky','8',''],['fog','','Sat']];
+    choose(data,'shows.json');
+    equal(await wait(),view);
+    const audit=()=>{
+        ok(doc.documentElement.scrollWidth<=win.innerWidth+1,'layout');
+        ok(source.value===data&&get('Name').textContent==='shows.json','selection');
+        for(const part of ['Clear','PreviewBtn','CodeBtn','Copy','Download'])checkTarget(get(part));
+        equal(cells(get('Preview')),view);
+    };
+    await doc.fonts.ready;
+    audit();
+    click('CodeBtn');
+    await until(()=>shown(get('Code').querySelector('.cm-content')));
+    const code=get('Fallback').value;
+    ok(code.includes('>Sat<')&&code.includes('>8<'),'preview');
+    if(id==='rotation'){
+        for(const width of [920,320]){
+            frame.width=width;
+            await until(()=>win.innerWidth===width);
+            await paint();
+            audit();
+        }
+    }else if(id==='language'){
+        doc.querySelector('.language-selector-btn').click();
+        await until(()=>doc.querySelector('button[data-lang="ar"]'));
+        doc.querySelector('button[data-lang="ar"]').click();
+        await until(()=>doc.documentElement.lang==='ar'&&doc.documentElement.dir==='rtl','language');
+        await doc.fonts.ready;
+        await paint();
+    }
+    ok(get('CodeBtn').getAttribute('aria-pressed')==='true'&&get('Fallback').value===code,'sync');
+    audit();
+    if(id==='phone'){
+        for(const el of doc.querySelectorAll('.tool-workspace button')){
+            if(shown(el))checkTarget(el);
+        }
+    }
+    click('PreviewBtn');
+    ok(shown(get('Preview'))&&get('Code').hidden,'preview');
+    equal(await wait(),view);
 }
