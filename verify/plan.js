@@ -1,10 +1,10 @@
-export const slug='json-to-typescript';
-const script='/assets/builder-tool-json-to-typescript-CB0GL41G.js';
+export const slug='json-to-yaml';
+const script='/assets/builder-tool-json-to-yaml-DQ1Q-WfH.js';
 const editor='/assets/json-string-editor-BB7tx46x.js';
 export const pages=['en','es','pt-br','fr','de'].map(lang=>({
-    workers:['/assets/json-to-typescript-worker-DBvxRjX1.js'],
+    workers:['/assets/json-to-yaml-worker-DImscpW0.js'],
     lang, path:'/tools/'+(lang==='en'?'':lang+'/')+slug+'.html',
-    ...(lang==='en'&&{delays:[script,{missing:editor},script,editor,script,script,script,'/strings/translated/pages/tools/json-to-typescript/fr.json']})
+    ...(lang==='en'&&{delays:[script,{missing:editor},script,editor,script,script,script,'/strings/translated/pages/tools/json-to-yaml/fr.json']})
 }));
 export const cases=[
     {id:'pure-text',slot:0}, {id:'switch-editor',slot:2}, {id:'pick-last',slot:4},
@@ -12,14 +12,14 @@ export const cases=[
 ];
 for(const id of [
     'demo','no-data','signature','breaks','bad-byte','stem','large','maximum','not-source',
-    'several','untouched','trailing','conflict','alternate','spaced','deep','many','dict','list',
+    'several','untouched','trailing','conflict','alternate','spaced','deep','many','scalar','merge','exact','list',
     'blank','another','delay-file','ignore-old','amend','retry','blocked','save-and-read','safe',
     'keys','phone','swap-width','locale','panel'
 ])cases.push({id,...(id==='another'&&{freshSafari:true})});
 for(const method of ['clip','file','drag']){
     for(const sample of ['seat','points','numeric','location','range','sky','distance','date']){
         for(const target of ['write','save']){
-            cases.push({id:[method,sample,target].join('-'),method,sample,target,...(cases.length===39&&{freshSafari:true})});
+            cases.push({id:[method,sample,target].join('-'),method,sample,target,...(cases.length===41&&{freshSafari:true})});
         }
     }
 }

@@ -53,14 +53,14 @@ export async function open(frame, item) {
         const bytes=new Uint8Array(await item.blob.arrayBuffer());
         const original=new TextEncoder().encode(expected);
         ok(bytes.length===original.length && bytes.every((b,i)=>b===original[i]),'preview');
-        ok(item.blob.type.startsWith(name.endsWith('.json')?'application/json':'text/plain'),'selection');
+        ok(item.blob.type.startsWith('application/yaml'),'selection');
         return item.blob;
     };
     return {frame,doc,win,get,click,view,paste,choose,source,result,ready,clear,write,save};
 }
 
 const node=n=>JSON.stringify({['cell'+n]:true});
-const declaration=n=>'export interface Root {\n    cell'+n+': boolean;\n}';
+const declaration=n=>'cell'+n+': true\n';
 export async function startup(ui,item) {
     const {get,choose,source,result,paste,doc,ready,win}=ui;
     let faq;
@@ -106,7 +106,7 @@ export async function startup(ui,item) {
         await until(()=>result()===declaration(72),'preview');
         ok(!shortcut('z'),'events');
         await until(()=>result()===declaration(68),'sync');
-        return ui.save('types.ts',declaration(68));
+        return ui.save('config.yaml',declaration(68));
     }
     await ready();
     if(faq){
