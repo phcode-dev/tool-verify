@@ -29,7 +29,7 @@ export async function open(frame, item) {
         view('Source');
         typeIn(doc, get('SourceEditor').querySelector('.cm-content') || get('Source'), text);
     };
-    const choose=(text,name='brief.xml',drop=false)=>picker(doc,drop?get('SourceEditor').querySelector('.cm-content'):get('File'),text,name,drop);
+    const choose=(text,name='shape.json',drop=false)=>picker(doc,drop?get('SourceEditor').querySelector('.cm-content'):get('File'),text,name,drop);
     const source=()=>get('Source').value, result=()=>get('Result').value;
     const ready=async()=>{
         await until(()=>doc.readyState==='complete'&&!get('Example').disabled,'load-timeout');
@@ -53,50 +53,70 @@ export async function open(frame, item) {
         const bytes=new Uint8Array(await item.blob.arrayBuffer());
         const original=new TextEncoder().encode(expected);
         ok(bytes.length===original.length && bytes.every((b,i)=>b===original[i]),'preview');
-        ok(item.blob.type.startsWith('application/json'),'selection');
-        return new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+        ok(item.blob.type.startsWith(name.endsWith('.json')?'application/json':'text/plain'),'selection');
+        return item.blob;
     };
     return {frame,doc,win,get,click,view,paste,choose,source,result,ready,clear,write,save};
 }
 
-// Delay the actual entry script and the editor independently. Read visible fields after the hold.
-export async function startup(ui, item, first, second, check) {
-    const {get,choose,source,result,paste,doc,ready}=ui;
-    let help;
-    if (item.script!==undefined) await during(item.script,async()=>ok(get('Example').disabled,'initial'));
+const node=n=>JSON.stringify({['cell'+n]:true});
+const declaration=n=>'export interface Root {\n    cell'+n+': boolean;\n}';
+export async function startup(ui,item) {
+    const {get,choose,source,result,paste,doc,ready,win}=ui;
+    let faq;
+    const native=get('Source');
     await during(item.slot,async()=>{
-        if (item.id==='read-help'){
-            help=doc.querySelector('.tool-faq-item');
-            ok(!help.open,'initial');
-            help.querySelector('summary').click();
-            return ok(help.open,'events');
+        if(item.id==='read-help'){
+            faq=doc.querySelector('.tool-faq-item');
+            ok(!faq.open,'initial');
+            faq.querySelector('summary').click();
+            ok(faq.open,'events');
+            return;
         }
-        ok(get('Download').disabled,'initial');
-        if (item.id==='mount' || item.slot===0) {
-            ok(shown(get('Source')),'initial');
-            return paste(first);
-        }
-        ok(get('Example').disabled,'initial');
-        choose(first);
-        picker(doc,get('Source'),second,'later.xml',true);
-        ok(get('File').files.length===1 && get('File').files[0].name==='later.xml','selection');
-        if(item.id==='revise')paste(first);
-        if(item.id==='erase'){paste(first);paste('');}
-        ok(get('File').files.length===(item.id==='last'?1:0),'selection');
+        ok(get('Example').disabled && get('Download').disabled,'initial');
+        if(item.slot===0){paste(node(71));return;}
+        if(item.slot===2){paste(node(45));native.focus();native.setSelectionRange(6,8);return;}
+        paste(node(43));
+        choose(node(71));
+        picker(doc,native,node(72),'later.json',true);
+        ok(get('File').files.length===1 && get('File').files[0].name==='later.json','selection');
+        if(item.id==='revise-last')paste(node(73));
+        if(item.id==='blank-last'){paste(node(74));paste('');}
+        ok(get('File').files.length===(item.id==='pick-last'?1:0),'selection');
     });
-    if (item.slot===0) await during(1,async()=>ok(shown(get('Source'))));
+    if(item.slot===0)await during(1,async()=>ok(shown(native)));
+    if(item.slot===2){
+        await during(3,async()=>{
+            await until(()=>result()===declaration(45));
+            ok(doc.activeElement===native&&native.selectionStart===6&&native.selectionEnd===8,'selection');
+        });
+        await until(()=>get('ResultEditor').querySelector('.cm-content'));
+        ok(shown(native)&&doc.activeElement===native&&native.selectionStart===6&&native.selectionEnd===8,'selection');
+        native.setRangeText('68',6,8,'end');
+        native.dispatchEvent(new win.Event('input',{bubbles:true}));
+        await until(()=>result()===declaration(68));
+        native.blur();
+        await ready();
+        ok(!shown(native)&&source()===node(68)&&get('SourceName').textContent==='source.json','sync');
+        const field=get('SourceEditor').querySelector('.cm-content');
+        field.focus();
+        const shortcut=key=>field.dispatchEvent(new win.KeyboardEvent('keydown',{key,ctrlKey:!(/Mac|iPhone|iPad/.test(win.navigator.platform)),metaKey:/Mac|iPhone|iPad/.test(win.navigator.platform),bubbles:true,cancelable:true}));
+        ok(!shortcut('a'),'events');
+        paste(node(72));
+        await until(()=>result()===declaration(72),'preview');
+        ok(!shortcut('z'),'events');
+        await until(()=>result()===declaration(68),'sync');
+        return ui.save('types.ts',declaration(68));
+    }
     await ready();
-    if(help){
+    if(faq){
         await until(()=>doc.documentElement.lang.toLowerCase()==='fr','translation');
-        ok(help.open,'events');
-    } else if(item.id==='erase') ok(!source()&&!result()&&get('Copy').disabled,'reset');
+        ok(faq.open,'events');
+    }else if(item.id==='blank-last')ok(!source()&&!result()&&get('Copy').disabled,'reset');
     else {
-        const last=item.id==='last';
-        await until(()=>result()&&!get('Download').disabled,'preview');
-        ok(source()===(last?second:first),'sync');
-        check(result(),last);
-        if(item.slot===0) ok(shown(get('Source'))&&!get('SourceEditor').querySelector('.cm-content'),'initial');
-        if(item.id==='mount') ok(get('SourceEditor').querySelector('.cm-content')?.textContent.includes('first'),'sync');
-        if(last) ok(get('SourceName').textContent==='later.xml','selection');
+        const n=item.slot===0?71:item.id==='revise-last'?73:72;
+        await until(()=>result()===declaration(n),'preview');
+        ok(source()===node(n),'sync');
+        if(item.id==='pick-last')ok(get('SourceName').textContent==='later.json','selection');
     }
 }

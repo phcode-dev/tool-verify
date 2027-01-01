@@ -1,94 +1,25 @@
-export const slug='xml-to-json';
-const script='/assets/builder-tool-xml-to-json-DclVRak1.js';
+export const slug='json-to-typescript';
+const script='/assets/builder-tool-json-to-typescript-CB0GL41G.js';
 const editor='/assets/json-string-editor-BB7tx46x.js';
 export const pages=['en','es','pt-br','fr','de'].map(lang=>({
-    lang,path:'/tools/'+(lang==='en'?'':lang+'/')+slug+'.html',
-    ...(lang==='en' && {delays:[script,{missing:editor},script,editor,script,script,script,'/strings/translated/pages/tools/'+slug+'/fr.json']})
+    workers:['/assets/json-to-typescript-worker-DBvxRjX1.js'],
+    lang, path:'/tools/'+(lang==='en'?'':lang+'/')+slug+'.html',
+    ...(lang==='en'&&{delays:[script,{missing:editor},script,editor,script,script,script,'/strings/translated/pages/tools/json-to-typescript/fr.json']})
 }));
 export const cases=[
-    {"id":"native","slot":0},
-    {"id":"mount","script":2,"slot":3},
-    {"id":"last","slot":4},
-    {"id":"revise","slot":5},
-    {"id":"erase","slot":6},
-    {"id":"read-help","slot":7},
-    {"id":"panel","freshSafari":true},
-    {"id":"demo"},
-    {"id":"noText"},
-    {"id":"signature"},
-    {"id":"carriage"},
-    {"id":"badBytes"},
-    {"id":"filename"},
-    {"id":"huge"},
-    {"id":"maximum"},
-    {"id":"wrong"},
-    {"id":"several"},
-    {"id":"badReplace"},
-    {"id":"many"},
-    {"id":"reset"},
-    {"id":"another"},
-    {"id":"earlier"},
-    {"id":"invalidEdit"},
-    {"id":"denied"},
-    {"id":"again"},
-    {"id":"masked"},
-    {"id":"keys"},
-    {"id":"phone"},
-    {"id":"locale"},
-    {"id":"swap-width"},
-    {"id":"comments"},
-    {"id":"entity"},
-    {"id":"attribute"},
-    {"id":"open"},
-    {"id":"declare"},
-    {"id":"wideResult"},
-    {"id":"pair"},
-    {"id":"clip-zeros-write","method":"clip","sample":"zeros","target":"write","freshSafari":true},
-    {"id":"clip-zeros-save","method":"clip","sample":"zeros","target":"save"},
-    {"id":"clip-prefix-write","method":"clip","sample":"prefix","target":"write"},
-    {"id":"clip-prefix-save","method":"clip","sample":"prefix","target":"save"},
-    {"id":"clip-word-write","method":"clip","sample":"word","target":"write"},
-    {"id":"clip-word-save","method":"clip","sample":"word","target":"save"},
-    {"id":"clip-prose-write","method":"clip","sample":"prose","target":"write"},
-    {"id":"clip-prose-save","method":"clip","sample":"prose","target":"save"},
-    {"id":"clip-wide-write","method":"clip","sample":"wide","target":"write"},
-    {"id":"clip-wide-save","method":"clip","sample":"wide","target":"save"},
-    {"id":"clip-alternating-write","method":"clip","sample":"alternating","target":"write"},
-    {"id":"clip-alternating-save","method":"clip","sample":"alternating","target":"save"},
-    {"id":"clip-space-write","method":"clip","sample":"space","target":"write"},
-    {"id":"clip-space-save","method":"clip","sample":"space","target":"save"},
-    {"id":"clip-adjacent-write","method":"clip","sample":"adjacent","target":"write"},
-    {"id":"clip-adjacent-save","method":"clip","sample":"adjacent","target":"save"},
-    {"id":"browse-zeros-write","method":"browse","sample":"zeros","target":"write"},
-    {"id":"browse-zeros-save","method":"browse","sample":"zeros","target":"save"},
-    {"id":"browse-prefix-write","method":"browse","sample":"prefix","target":"write"},
-    {"id":"browse-prefix-save","method":"browse","sample":"prefix","target":"save"},
-    {"id":"browse-word-write","method":"browse","sample":"word","target":"write"},
-    {"id":"browse-word-save","method":"browse","sample":"word","target":"save"},
-    {"id":"browse-prose-write","method":"browse","sample":"prose","target":"write"},
-    {"id":"browse-prose-save","method":"browse","sample":"prose","target":"save"},
-    {"id":"browse-wide-write","method":"browse","sample":"wide","target":"write"},
-    {"id":"browse-wide-save","method":"browse","sample":"wide","target":"save"},
-    {"id":"browse-alternating-write","method":"browse","sample":"alternating","target":"write"},
-    {"id":"browse-alternating-save","method":"browse","sample":"alternating","target":"save"},
-    {"id":"browse-space-write","method":"browse","sample":"space","target":"write"},
-    {"id":"browse-space-save","method":"browse","sample":"space","target":"save"},
-    {"id":"browse-adjacent-write","method":"browse","sample":"adjacent","target":"write"},
-    {"id":"browse-adjacent-save","method":"browse","sample":"adjacent","target":"save"},
-    {"id":"drag-zeros-write","method":"drag","sample":"zeros","target":"write"},
-    {"id":"drag-zeros-save","method":"drag","sample":"zeros","target":"save"},
-    {"id":"drag-prefix-write","method":"drag","sample":"prefix","target":"write"},
-    {"id":"drag-prefix-save","method":"drag","sample":"prefix","target":"save"},
-    {"id":"drag-word-write","method":"drag","sample":"word","target":"write"},
-    {"id":"drag-word-save","method":"drag","sample":"word","target":"save"},
-    {"id":"drag-prose-write","method":"drag","sample":"prose","target":"write"},
-    {"id":"drag-prose-save","method":"drag","sample":"prose","target":"save"},
-    {"id":"drag-wide-write","method":"drag","sample":"wide","target":"write"},
-    {"id":"drag-wide-save","method":"drag","sample":"wide","target":"save"},
-    {"id":"drag-alternating-write","method":"drag","sample":"alternating","target":"write"},
-    {"id":"drag-alternating-save","method":"drag","sample":"alternating","target":"save"},
-    {"id":"drag-space-write","method":"drag","sample":"space","target":"write"},
-    {"id":"drag-space-save","method":"drag","sample":"space","target":"save"},
-    {"id":"drag-adjacent-write","method":"drag","sample":"adjacent","target":"write"},
-    {"id":"drag-adjacent-save","method":"drag","sample":"adjacent","target":"save"}
+    {id:'pure-text',slot:0}, {id:'switch-editor',slot:2}, {id:'pick-last',slot:4},
+    {id:'revise-last',slot:5}, {id:'blank-last',slot:6}, {id:'read-help',slot:7}
 ];
+for(const id of [
+    'demo','no-data','signature','breaks','bad-byte','stem','large','maximum','not-source',
+    'several','untouched','trailing','conflict','alternate','spaced','deep','many','dict','list',
+    'blank','another','delay-file','ignore-old','amend','retry','blocked','save-and-read','safe',
+    'keys','phone','swap-width','locale','panel'
+])cases.push({id,...(id==='another'&&{freshSafari:true})});
+for(const method of ['clip','file','drag']){
+    for(const sample of ['seat','points','numeric','location','range','sky','distance','date']){
+        for(const target of ['write','save']){
+            cases.push({id:[method,sample,target].join('-'),method,sample,target,...(cases.length===39&&{freshSafari:true})});
+        }
+    }
+}
