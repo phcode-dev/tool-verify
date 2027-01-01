@@ -1,123 +1,106 @@
 import {pages} from './plan.js';
-import {ok, until, picker, intercept, typeIn, shown, during, paint} from './controls.js';
+import {ok,until,during,shown,intercept} from './controls.js';
 
-export async function open(frame,item){
+// Synthetic color tiles, one-pixel GIFs and generated PNG boundaries.
+export const tiles={"png":"iVBORw0KGgoAAAANSUhEUgAAAGAAAABACAIAAABqVuVZAAAAqUlEQVR4nO3YoQ2AUBAFQSA0AZr+BRVSwuQk+Tv61Oap2+/r3Sae0fX/74/h/XIKBAWCAkGBoEBQICgQFAgKBAWCAkGBoEBQIDjHD5LFtCAoEBQICgQFggJBgaBAUCAoEBQICgQFggJBgaB/ELQgKBAUCAoEBYICQYGgQFAgKBAUCAoEBYICQYGgfxC0ICgQFAgKBAWCAkGBoEBQICgQFAgKBAWCAkGB4AN8TQKLjLKn8QAAAABJRU5ErkJggg==","jpeg":"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAEBAQEBAQEBAQEBAQEBAQIBAQEBAQIBAQECAgICAgICAgIDAwQDAwMDAwICAwQDAwQEBAQEAgMFBQQEBQQEBAT/2wBDAQEBAQEBAQIBAQIEAwIDBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAT/wAARCABAAGADAREAAhEBAxEB/8QAFwABAQEBAAAAAAAAAAAAAAAAAAcJCv/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAYAQEBAQEBAAAAAAAAAAAAAAAACAYKB//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AOVd0wPHwFYY9SACoMepABWGPUgArDHqQAVhj1IAMT14OS8BWGPUgAqDHqQAVhj1IAKwx6kAFYY9SADPdSDi3AVhj1IAKgx6kAFYY9SACsMepABWGPUgAxPXg5LwFYY9SACoMepABWGPUgArDHqQAVhj1IAM91IOLcBWGPUgArDHqQAVBj1IAKwx6kAFYY9SADE9eDkvAVhj1IAKwx6kAFQY9SACsMepABWGPUgAz3Uw4twFYYdSACsMepABUGPUgArDHqQAVhj1IAMT18OS8BWGHUgArDHqQAVBj1IAKwx6kAFYY9SAD//Z","webp":"UklGRlAAAABXRUJQVlA4TEQAAAAvX8APABmAIAb8D5uI6H9qAxCE/20TEf1PQU3bRlBodD/+NP+xOokFUzyO7kY2yKRtGgP75kGFDDuww60F93rYf8f8AQ==","alpha":"iVBORw0KGgoAAAANSUhEUgAAAAMAAAABCAYAAAAb4BS0AAAAE0lEQVR4nGOQqjjNIFVx+j8IAwAglQYWhSwgIQAAAABJRU5ErkJggg==","broken":"iVBORw0KGgoAAAANSUhEUgAAAAMAAAABCAYAAAAb4BS0AAAAE0lEQVR4nGOQqjjNIFVx+j8IAwAgnQYWiz9xmQAAAABJRU5ErkJggg==","large":"iVBORw0KGgoAAAANSUhEUgAAQAEAAAABCAYAAADJXd1mAAAAXElEQVR4nO3DAQ0AAAgDoOcw6TsaSovARqab6Z6qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqo+GRUKNxOHmwwAAAAASUVORK5CYII=","gif":"R0lGODlhAQABAIAAABlUpP775CH5BAAKAAAALAAAAAABAAEAAAICRAEAOw==","dynamic":"R0lGODlhAQABAIAAABlUpP775CH5BAAKAAAALAAAAAABAAEAAAICRAEAIfkEAAoAAAAsAAAAAAEAAQAAAgJMAQA7"};
+export const uri=(data,format='png')=>'data:image/'+format+';base64,'+data;
+export const bytes=s=>Uint8Array.from(atob(s),char=>char.charCodeAt(0));
+
+export async function open(frame,item) {
     localStorage.removeItem('phcode-language');
-    const path=item.id==='read-help'?pages.find(p=>p.lang==='fr').path:pages[0].path;
-    const old=frame.contentDocument;
-    frame.width=['phone','keys','turn','translate','scroll','first-example'].includes(item.id)?352:1120;
-    frame.height=810;
-    frame.src=(item.slot===6?'/outage':'')+path;
+    const previous=frame.contentDocument;
+    frame.width=['phone','focus','rtl','resize','spanish','guide'].includes(item.id)?320:1070;
+    frame.height=801;
+    const lang=item.id==='guide'?'fr':'en';
+    const path=pages.find(x=>x.lang===lang).path;
+    frame.src=path;
     await until(()=>{
         const d=frame.contentDocument;
-        return d && d!==old && d.location.pathname.endsWith(path) && d.getElementById('htPanel') && d.querySelector('footer');
+        return d&&d!==previous&&d.location.pathname.endsWith(path)&&d.querySelector('#biPanel')&&d.querySelector('footer');
     },'navigation');
-    const doc=frame.contentDocument,win=doc.defaultView;
-    ok(doc.querySelector('.tools-cta-actions a[data-destination=downloads]')?.href===new URL(item.slot===6?'/outage/downloads.html':'/downloads.html',doc.URL).href,'controls');
-    const get=part=>doc.getElementById('ht'+part);
-    const tools=intercept(win);
-    const click=part=>{
-        const el=get(part);
-        ok(shown(el)&&!el.disabled,'controls');
-        el.click();
+    const doc=frame.contentDocument,win=doc.defaultView,ops=intercept(win);
+    const get=s=>doc.getElementById('bi'+s), source=get('Source');
+    const image=()=>get('Photo').querySelector('img');
+    const loaded=()=>until(()=>!get('Example').disabled);
+    const ready=async()=>{
+        await until(()=>!get('Download').disabled&&image()&&shown(image())&&image().complete&&image().naturalWidth>0,'preview');
     };
-    const change=(part,value)=>{
-        const el=get(part);
-        ok(shown(el)&&!el.disabled,'controls');
-        el.value=String(value);
-        ok(el.value===String(value),'selection');
-        el.dispatchEvent(new win.Event('change',{bubbles:true}));
-    };
-    const source=()=>get('Input').value, result=()=>get('Fallback').value;
-    const paste=value=>typeIn(doc,get('Input'),value);
-    const choose=(parts,name='rows.csv',drop=false)=>picker(doc,get(drop?'Input':'File'),parts,name,drop);
-    const ready=()=>until(()=>doc.readyState==='complete'&&!get('Example').disabled,'load-timeout');
-    const valid=()=>until(()=>result()&&!get('Copy').disabled&&!get('Download').disabled&&get('Error').hidden,'preview');
-    const clear=()=>{
-        if(shown(get('Clear')))click('Clear');
-        ok(!source()&&!result()&&get('Name').hidden&&get('Separator').value==='auto'&&
-            get('PreviewBtn').getAttribute('aria-pressed')==='true'&&shown(get('Example'))&&
-            get('Download').disabled&&get('Copy').disabled&&get('Error').hidden&&!get('File').files.length,'reset');
-    };
-    const write=(deny=false)=>{
-        ok(!get('Copy').disabled,'copy');
-        return tools.write(get('Copy'),deny);
-    };
-    const save=async(name,expected)=>{
-        ok(!get('Download').disabled);
-        const item=tools.save(get('Download'));
-        ok(item.name===name && item.blob.type.startsWith('text/markdown'),'labels');
-        const bytes=new Uint8Array(await item.blob.arrayBuffer());
-        const ref=new TextEncoder().encode(expected);
-        ok(bytes.length===ref.length&&bytes.every((b,i)=>b===ref[i]),'preview');
-    };
-    return {doc,win,get,frame,click,change,paste,choose,source,result,ready,valid,clear,write,save};
+    function type(value,clip=false) {
+        if (clip) {
+            const clipboardData=new win.DataTransfer();
+            clipboardData.setData('text/plain',value);
+            source.focus();
+            ok(source.dispatchEvent(new win.ClipboardEvent('paste',{clipboardData,cancelable:true,bubbles:true})),'events');
+            ok(source.dispatchEvent(new win.InputEvent('beforeinput',{data:value,inputType:'insertFromPaste',bubbles:true,cancelable:true})),'events');
+        }
+        source.value=value;
+        source.dispatchEvent(new win.InputEvent('input',{inputType:clip?'insertFromPaste':'insertText',bubbles:true,data:value}));
+    }
+    function supply(data,name='cloud.b64',drag=false,stall=false) {
+        const carrier=new win.DataTransfer(),file=new win.File([data],name);
+        carrier.items.add(file);
+        let release;
+        if(stall){
+            const original=file.arrayBuffer.bind(file);
+            file.arrayBuffer=()=>new Promise(done=>{release=()=>done(original());});
+        }
+        if(drag){
+            for(const action of ['dragover','drop']){
+                ok(!source.dispatchEvent(new win.DragEvent(action,{cancelable:true,bubbles:true,dataTransfer:carrier})),'selection');
+            }
+            carrier.items.clear();
+        }else{
+            get('File').files=carrier.files;
+            get('File').dispatchEvent(new win.Event('change',{bubbles:true}));
+        }
+        if(stall)return async()=>{await until(()=>!!release,'selection');release();};
+    }
+    async function verifyFile(file,name,data) {
+        ok(file.name===name,'labels');
+        const contents=new Uint8Array(await file.blob.arrayBuffer());
+        const expected=typeof data==='string'?new TextEncoder().encode(data):data;
+        ok(contents.length===expected.length&&contents.every((v,i)=>expected[i]===v),'preview');
+    }
+    const save=(name,data)=>verifyFile(ops.save(get('Download')),name,data);
+    return {frame,doc,win,ops,get,source,image,loaded,ready,type,supply,save,verifyFile};
 }
 
-export async function startup(ui,item){
-    const {get,doc,click,ready,paste,choose,valid,result,source,write}=ui;
+export async function early(ui,item) {
+    const {doc,get,source,ready,loaded,supply,type,save}=ui;
     const {id,slot}=item;
-    if(slot===6){
-        await ready();
-        paste('Sort\nEarliest');
-        await valid();
-        click('CodeBtn');
-        await during(slot,async()=>ok(shown(get('Fallback')),'initial'));
-        await paint();
-        ok(get('Fallback').readOnly&&shown(get('Fallback'))&&!get('Code').querySelector('.cm-content'),'selection');
-        ok(write()==='| Sort |\n| --- |\n| Earliest |\n','copy');
-        return;
-    }
-    let details;
+    let question;
     await during(slot,async()=>{
-        if(id==='read-help'){
-            details=doc.querySelector('.tool-faq-item');
-            ok(!details.open,'initial');
-            details.querySelector('summary').click();
-            ok(details.open,'events');
+        if(id==='guide'){
+            await loaded();
+            question=doc.querySelector('.tool-faq details:not([open])');
+            ok(question);
+            question.querySelector('summary').click();
+            ok(question.open,'events');
             return;
         }
-        ok(get('Example').disabled&&get('Download').disabled,'initial');
-        if(slot===7||slot===8){
-            ui.change('Separator',slot===7?'tab':'comma');
-            if(slot===7)choose('Day\tID\nFri\t005','week.csv');
-            return;
+        if(id==='text-then-file')type(tiles.jpeg);
+        if(id==='open-at-start'){
+            const input=get('File'),control=input.closest('label');
+            let called=false;
+            ok(shown(control)&&!input.disabled);
+            input.addEventListener('click',e=>{called=true;e.preventDefault();},{once:true});
+            control.click();
+            ok(called,'events');
         }
-        if(id==='first-example')return;
-        if(id==='type-now'||id==='pick-last')paste('Sort\nEarly');
-        if(id==='type-now')return;
-        choose('Sort\nChosen');
-        ok(get('File').files.length===1,'selection');
-        if(id==='pick-last')return;
-        paste(id==='blank-last'?'':'Sort\nLatest');
-        ok(!get('File').files.length,'selection');
+        supply(tiles.png,'prior.b64',id==='drag-at-start');
+        if(id==='file-then-text'||id==='file-then-blank')type(tiles.jpeg);
+        if(id==='file-then-blank')type('');
     });
-    if(id==='first-example'){
-        await until(()=>!get('Example').disabled);
-        click('Example');
-    }
-    await ready();
-    await paint();
-    if(slot===7||slot===8){
-        if(slot===8){
-            const spanish=()=>doc.querySelector('button.language-option[data-lang="es"]:enabled');
-            await until(spanish,'language-menu');
-            spanish().click();
-            await until(()=>doc.documentElement.lang==='es','language');
-            ok(ui.frame.contentDocument===doc&&get('Separator').value==='comma','selection');
-            choose('Day,ID\nFri,005','week.tsv');
-        }
-        await valid();
-        await ui.save('week_table.md','| Day | ID |\n| --- | --- |\n| Fri | 005 |\n');
-        return;
-    }
-    if(id==='read-help')ok(details.open&&doc.documentElement.lang.toLowerCase()==='fr','translation');
-    else if(id==='first-example')ok(result().includes('Service')&&source().includes('Billing'),'preview');
-    else if(id==='blank-last')ok(!source()&&!result()&&get('Download').disabled,'reset');
-    else{
-        await valid();
-        const cell=({'type-now':'Early','pick-last':'Chosen','write-last':'Latest'})[id];
-        ok(source()==='Sort\n'+cell&&result()==='| Sort |\n| --- |\n| '+cell+' |\n','sync');
-        ok(get('Name').textContent===(id==='pick-last'?'rows.csv':''),'labels');
+    await loaded();
+    if(id==='guide'){
+        await until(()=>doc.querySelector('.language-option.active')?.dataset.lang==='fr','language');
+        ok(question.open,'events');
+    }else if(id==='file-then-blank'){
+        ok(get('Name').hidden&&!source.value&&get('Download').disabled&&!get('Photo').querySelector('img'),'reset');
+    }else{
+        await ready();
+        const changed=id==='file-then-text',data=changed?tiles.jpeg:tiles.png;
+        ok(source.value===data,'selection');
+        await save(changed?'image.jpg':'prior.png',bytes(data));
     }
 }
