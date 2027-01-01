@@ -212,12 +212,29 @@ async function offscreen(ui) {
 // On a phone both editors can be below the fold. Verify navigation within
 // each pane first. Then expose the pair using only the surrounding page.
 // A virtualized row need not exist until its editor is in view.
+// A mobile keyboard can leave only the top of the test frame on screen.
+// Reveal its lower edge in the host document without moving the tool page
+// or either editor. Offscreen navigation inside the tool is still required.
+function showFrame(ui) {
+    if (ui.frame.getBoundingClientRect().bottom > window.innerHeight) {
+        window.scrollTo({top:ui.frame.offsetHeight,behavior:'instant'});
+    }
+}
+
 async function checkLanding(ui) {
+    showFrame(ui);
     await focusPath(ui,'/landing');
     const panes=sides.map(s=>scroller(ui,s));
     const moved=()=>panes.every(p=>p.scrollTop>2*p.clientHeight) &&
         Math.abs(panes[0].scrollTop-panes[1].scrollTop)<=3;
-    await waitFor(moved,'navigation');
+    try {
+        await waitFor(moved,'navigation');
+    } catch (error) {
+        // Distinguish a difference in scroll offsets from a missed jump.
+        if (panes.every(p=>p.scrollTop>2*p.clientHeight)) ensure(false,'sync');
+        if (panes.some(p=>p.scrollTop>2*p.clientHeight)) ensure(false,'alignment');
+        throw error;
+    }
     // A virtual editor may still be estimating the lines below the fold.
     // Measure the selected row's center when it has already been rendered.
     await new Promise(done=>ui.win.requestAnimationFrame(()=>ui.win.requestAnimationFrame(()=>done())));
@@ -367,6 +384,7 @@ async function rotate(ui) {
     const long='sundial / '.repeat(65);
     const page=n=>JSON.stringify({caption:long+n,trail:stones(78),cairn:n,ending:stones(39)});
     await compare(ui,page(18),page(29));
+    showFrame(ui);
     await at(ui,'caption');
     click(ui,'Next');
     await at(ui,'cairn');
@@ -375,6 +393,7 @@ async function rotate(ui) {
         await waitFor(()=>ui.win.innerWidth===width,'layout');
         await pause(140);
         checkWidth(ui);
+        showFrame(ui);
         await at(ui,'cairn');
     }
     click(ui,'Prev');
