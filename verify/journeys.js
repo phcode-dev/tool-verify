@@ -1,235 +1,216 @@
-import {open,startup} from './entry.js';
-import {activity} from './locales.js';
-import {ok,until,shown,paint,picker} from './controls.js';
-const xml = text => {
-    const doc = new DOMParser().parseFromString(text, 'application/xml');
-    ok(!doc.querySelector('parsererror') && !doc.doctype, 'preview');
-    return doc.documentElement;
+import { open, startup } from './entry.js';
+import { activity } from './locales.js';
+import { ok, until, paint, shown, picker } from './controls.js';
+
+const specimens={
+    digits:['token: 18446744073709551615','{\n  "token": 18446744073709551615\n}'],
+    postal:['room: "042"',JSON.stringify({room:'042'},null,2)],
+    sequence:['jobs:\n  - title: clean\n  - title: deploy',JSON.stringify({jobs:[{title:'clean'},{title:'deploy'}]},null,2)],
+    prose:['story: |-\n  A\n  B',JSON.stringify({story:'A\nB'},null,2)],
+    reuse:['row: &id blue\ncolor: *id',JSON.stringify({row:'blue',color:'blue'},null,2)],
+    section:['---\n120\n---\nnull',JSON.stringify([120,null],null,2)],
+    script:['zone: 成都 🌏',JSON.stringify({zone:'成都 🌏'},null,2)]
 };
-const first='{"note":"first"}', second='{"note":"more"}', invalidText='{"book":}';
-function check(text,later=false) {
-    const root=xml(text);
-    ok(root.tagName==='note' && root.textContent===(later?'more':'first'), 'preview');
+async function apply(ui,item){
+    const [input,wanted]=specimens[item.sample];
+    const {paste,choose,result,source,get,save,write}=ui;
+    const typed=item.method==='clip';
+    if(typed)paste(input);
+    else choose(input,'tasks.list.'+item.method);
+    await until(()=>result()===wanted);
+    const file=typed?'converted.json':'tasks.list.json';
+    ok(source()===input&&get('ResultName').textContent===file,'sync');
+    if(item.target==='write')ok(write()===wanted,'copy');
+    else await save(file,wanted);
 }
-function example(text) {
-    const top=xml(text);
-    const list=top.querySelectorAll('part');
-    ok(top.tagName==='inventory'&&list.length===2&&list[0].getAttribute('id')==='007'&&
-       list[0].querySelector('name')?.textContent==='Ink & paper'&&list[1].querySelector('quantity')?.textContent==='12','preview');
-}
-const vector = {
-    kit:['{"kit":{"piece":["tab","cap"]}}',r=>r.tagName==='kit' && r.children.length===2 && r.lastElementChild.textContent==='cap'],
-    peers:['{"aisle":"B","bin":"08"}',r=>r.tagName==='root'&&r.firstElementChild.tagName==='aisle'&&r.lastElementChild.textContent==='08'],
-    label:['{"stock":{"@id":"003","#text":"Ink & pen"}}',r=>r.getAttribute('id')==='003'&&r.textContent==='Ink & pen'],
-    flow:['{"title":{"#content":["a ",{"i":"red"}," box"]}}',r=>r.childNodes.length===3&&r.childNodes[1].nodeName==='i'&&r.textContent==='a red box'],
-    wide:['{"品":"右 🌱 café"}',r=>r.tagName==='品'&&r.textContent==='右 🌱 café'],
-    items:['[true,3,{"part":"ink"}]',r=>r.tagName==='root'&&r.children.length===3&&r.querySelectorAll('item').length===3&&r.querySelector('part')?.textContent==='ink'],
-    none:['{"set":{"a":null,"b":"","c":false}}',r=>r.children.length===3&&!r.querySelector('a').textContent&&r.lastElementChild.textContent==='false'],
-    digits:['{"batch":92100381018765439351}',r=>r.textContent==='92100381018765439351']
+
+const bytes=256*1024;
+const invalid={
+    'no-data':'','just-note':'# alone','bad-byte':new Uint8Array([255,198]),
+    large:'m'.repeat(bytes+1),'not-settings':'x',
+    'numeric-key':'5: alpha','mixed-key':'true: blue\n"true": green',
+    'repeat-key':'loc: 1\nloc: 2',inherit:'foo: &t {q: r}\nbar: {<<: *t}',
+    typed:'v: !custom name',infinity:'v: -.inf',earlier:'%YAML 1.1\n---\nx: on',
+    missing:'p: *lost',endless:'link: &self [*self]',
+    'large-alias':'d: &base 5\nmenu: ['+Array(102).fill('*base').join(',')+']',
+    deep:'['.repeat(68)+'false'+']'.repeat(68),
+    'last-error':'---\n4\n---\n[broken'
 };
-function verifyVector(text,sample) {
-    ok(vector[sample][1](xml(text)),'preview');
-}
-const broken = {
-    dangling:'{"a":1,}', conflict:'{"a":1,"a":2}', equivalent:'{"z":1,"\\u007a":2}', illegal:'{"12 odd":"ink"}',
-    many:'['.repeat(78)+'0'+']'.repeat(78), crowded:JSON.stringify(Array(10051).fill(3)),
-    aliases:'{"stock":{"@xmlns:a":"urn:x","@xmlns:b":"urn:x","@a:id":1,"@b:id":2}}',
-    unbound:'{"rack":{"q:id":1}}', low:'{"note":"a\\u0001"}', half:'{"note":"\\uD840"}',
-    malformed:'{"rack":{"#content":[{"a":2,"b":7}]}}'
+const valid={
+    flag:['false','false'],sign:['-0','-0'],nothing:['null','null'],
+    breaks:['w: 5\rh: 8','{\n  "w": 5,\n  "h": 8\n}'],
+    signature:['\ufeff42','42'],maximum:['12 #'.padEnd(bytes,'x'),'12']
 };
-const specialFiles = {
-    prefix:['{"box":{"p:item":{"@p:id":"09"},"@xmlns:p":"urn:part"}}',r=>r.firstElementChild.namespaceURI==='urn:part'&&r.firstElementChild.getAttributeNS('urn:part','id')==='09'],
-    breaks:['{"line":{"@key":"a\\tb\\n2\\r3"}}',r=>r.getAttribute('key')==='a\tb\n2\r3'],
-    data:['{"value":"x < y & z ]]> \\r"}',r=>r.textContent==='x < y & z ]]> \r'],
-    sequence:['{"q":1,"d":2,"a":3}',r=>[...r.children].map(e=>e.tagName).join('')==='qda'],
-    readback:['{"dispatch":{"@ref":"A-03","parcel":[true,false]}}',r=>r.tagName==='dispatch'&&r.getAttribute('ref')==='A-03'&&r.querySelectorAll('parcel').length===2],
-    noitems:['[]',r=>r.tagName==='root'&&!r.children.length],
-    nest:['[[1,2],[3]]',r=>r.children.length===2&&r.firstElementChild.children.length===2&&r.lastElementChild.textContent.trim()==='3'],
-    solo:['false',r=>r.tagName==='root'&&r.textContent==='false'],
-    literal:['{"sample":"<button>Hi</button>"}',r=>!r.firstElementChild&&r.textContent==='<button>Hi</button>']
-};
-function verifySingle(text,id) {
-    ok(specialFiles[id][1](xml(text)),'preview');
-}
-const ext='json', out='xml';
-const local='brief.'+ext, target='brief.'+out, initial='inventory.xml';
-const ready=async ui=>until(()=>ui.result()&&!ui.get('Download').disabled,'preview');
-const large=256*1024;
-const errors={
-    noText:[' \t \n',local], badBytes:[new Uint8Array([198,28]),local], huge:[first.padEnd(large+1),local], wrong:[first,'news.bin']
-};
-async function row(ui,item) {
-    const raw=vector[item.sample][0];
-    if (item.method==='clip')ui.paste(raw);
-    else ui.choose(raw,local,item.method==='drag');
-    await ready(ui);
-    ok(ui.source()===raw,'selection');
-    const text=ui.result();
-    verifyVector(text,item.sample);
-    const file=item.target==='save'?await ui.save(item.method==='clip'?initial:target,text):ui.write();
-    ok(file===text,'sync');verifyVector(file,item.sample);
-}
-async function transfer(frame,item) {
-    let base;
-    for(const drag of [false,true]){
-        const ui=await open(frame,item);await ui.ready();
-        const {win,doc,get,choose,source,result,save}=ui;
-        choose(first,local,drag);await ready(ui);
-        ok(source()===first,'selection');
-        const text=await save(target,result());check(text);
-        if(!drag){base=text;continue}
-        ok(base===text,'sync');
-        choose('no','wrong.bin',true);
-        await until(()=>shown(get('FileError')),'events');
-        ok(source()===first&&result()===text,'sync');
-        picker(doc,doc.querySelector('footer'),second,local,true);
-        await paint();ok(frame.contentDocument===doc&&source()===first&&result()===text,'navigation');
-        const seen=[];
-        const proto=win.File.prototype,read=proto.arrayBuffer;
-        try {
-            proto.arrayBuffer=function(...args){seen.push(this.name);return read.apply(this,args)};
-            choose(second,'more.'+ext,true);
-            await until(()=>source()===second&&result()!==text&&!get('Download').disabled,'selection');
-        }finally{proto.arrayBuffer=read}
-        check(await save('more.'+out,result()),true);
-        ok(seen.length===1&&seen[0]==='more.'+ext&&!shown(get('FileError')),'selection');
-    }
-}
-async function exercise(ui,id) {
-    const {doc,win,get,click,choose,source,result,clear,paste,save,write}=ui;
-    const issue=()=>shown(get('FileError'))&&get('FileError').textContent.trim();
-    const reject=async()=>{
+async function one(ui,id){
+    const {doc,win,get,click,view,paste,choose,source,result,ready,clear,write,save}=ui;
+    const issue=()=>shown(get('FileError'))&&Boolean(get('FileError').textContent.trim());
+    const readyAs=text=>until(()=>result()===text&&!get('Download').disabled,'preview');
+    if(Object.hasOwn(invalid,id)){
+        choose(invalid[id],id==='not-settings'?'copy.yml.txt':'copy.YAML');
         await until(issue,'recovery');
-        ok(source()===''&&result()===''&&get('Copy').disabled&&get('Download').disabled,'sync');
-        choose(first);await ready(ui);check(result());ok(!issue(),'recovery');
-    };
-    if(Object.hasOwn(errors,id)){choose(...errors[id]);return reject()}
-    if(Object.hasOwn(broken,id)){choose(broken[id]);return reject()}
-    if(Object.hasOwn(specialFiles,id)){
-        choose(specialFiles[id][0]);await ready(ui);
-        verifySingle(await save(target,result()),id);
-        if(id==='literal')ok(!get('ResultPane').querySelector('.cm-content button'),'controls');
+        ok(source()===''&&result()===''&&get('Download').disabled&&get('Copy').disabled,'sync');
+        choose('11');
+        await readyAs('11');
+        ok(!issue(),'controls');
         return;
     }
-    if(id==='several'){
-        const bin=new win.DataTransfer();
-        for (const text of [first,second]) bin.items.add(new win.File([text],local));
-        get('File').files=bin.files;get('File').dispatchEvent(new win.Event('change',{bubbles:true}));
-        return reject();
-    }
-    if(id==='signature'||id==='carriage'||id==='maximum'||id==='filename'){
-        const raw=id==='maximum'?first.padEnd(large):id==='signature'?'\uFEFF'+first:id==='carriage'?'\r'+first+'\r':first;
-        choose(raw,id==='filename'?'..book?07.'+ext:local);
-        await ready(ui);
-        ok(source()===raw.replace(/^\uFEFF/,'').replace(/\r/g,'\n'),'selection');
-        return check(await save(id==='filename'?'book_07.'+out:target,result()));
+    if(Object.hasOwn(valid,id)){
+        const [data,wanted]=valid[id];choose(data);await readyAs(wanted);
+        return save('shape.json',wanted);
     }
     if(id==='demo'){
-        click('Example');await ready(ui);example(result());
+        click('Example');
+        await until(()=>result()!=='');
+        ok(JSON.parse(result()).name==='North'&&result().includes('9007199254740993'),'preview');
         await inspectColors(ui);
-        return example(await save(initial,result()));
+        return save('converted.json',result());
     }
-    if(id==='earlier'){
-        let release;
-        const gate=new Promise(done=>release=done),read=win.File.prototype.arrayBuffer;
-        let seen=false;
+    if(id==='blank'){
+        choose('28');await readyAs('28');clear();
+        ok(get('ResultName').textContent==='converted.json','reset');return;
+    }
+    if(id==='stem'){
+        choose('101','safe\u202emenu.YML');await readyAs('101');
+        return save('safe_menu.json','101');
+    }
+    if(id==='several'||id==='untouched'){
+        choose('13');await readyAs('13');
+        if(id==='several'){
+            const data=new win.DataTransfer();
+            for(const stem of ['a','b'])data.items.add(new win.File(['98'],stem+'.yaml'));
+            ok(!get('SourcePane').dispatchEvent(new win.DragEvent('drop',{dataTransfer:data,bubbles:true,cancelable:true})),'selection');
+        }else choose('a: [','invalid.yml');
+        await until(issue);
+        ok(result()==='13'&&source()==='13'&&get('SourceName').textContent==='shape.yaml','sync');
+        return save('shape.json','13');
+    }
+    if(id==='amend'){
+        choose('52');await readyAs('52');paste('[.');
+        await until(()=>get('Panel').dataset.state==='Error','recovery');
+        ok(get('Download').disabled&&get('Copy').disabled&&result()===''&&get('SourceName').textContent==='shape.yaml','sync');
+        clear();paste('80');return readyAs('80');
+    }
+    if(id==='delay-file'){
+        let resume,returned=false;
+        const read=win.File.prototype.arrayBuffer;
+        win.File.prototype.arrayBuffer=async function(){
+            await new Promise(done=>{resume=done});
+            const raw=await read.call(this);returned=true;return raw;
+        };
         try{
-            win.File.prototype.arrayBuffer=async function(...args){
-                if(this.name===local){seen=true;await gate}
-                return read.apply(this,args);
-            };
-            choose(first);await until(()=>seen,'events');
-            choose(second,'more.'+ext);await ready(ui);check(result(),true);
-        } finally {release();win.File.prototype.arrayBuffer=read}
-        await paint();ok(source()===second&&get('SourceName').textContent==='more.'+ext,'selection');
-        return check(await save('more.'+out,result()),true);
+            choose('84');
+            await until(()=>resume);
+            paste('6');
+            resume();await until(()=>returned);await readyAs('6');
+            ok(source()==='6'&&get('SourceName').textContent==='source.yaml','selection');
+        }finally{win.File.prototype.arrayBuffer=read}
+        return;
     }
-    if(id==='denied'){
-        choose(first);await ready(ui);const old=result();
-        ok(write(true)===undefined,'recovery');
-        await paint();ok(result()===old&&write()===old,'sync');return;
-    }
-    if(id==='again'){
-        paste(first);await ready(ui);
-        const original=await save(initial,result());
-        check(original);clear();ok(!result(),'reset');choose(first);
-        await ready(ui);ok(result()===original,'sync');return;
-    }
-    if(id==='invalidEdit'){
-        paste(first);await ready(ui);
-        get('SourceEditor').querySelector('.cm-content').focus();
-        paste(invalidText);await until(()=>get('Panel').dataset.state==='Error','recovery');
-        ok(!result()&&get('Download').disabled&&get('Copy').disabled,'selection');
-        clear();paste(second);await ready(ui);return check(result(),true);
-    }
-    if(id==='badReplace'||id==='reset'||id==='masked'){
-        choose(first);await ready(ui);const saved=result();check(saved);
-        if(id==='masked'){
-            for(const field of ['Source','SourceEditor','Result','ResultEditor','SourceName','ResultName'])
-                ok(get(field).closest('[data-clarity-mask=true]'),'controls');
-            return;
+    if(id==='delay-processing'||id==='retry'){
+        const Worker=win.Worker;
+        let reply;
+        win.Worker=class extends Worker{
+            constructor(...args){
+                if(id==='retry')throw Error('disabled');
+                super(...args);
+            }
+            postMessage(){
+                const cb=this.onmessage;
+                reply=()=>cb({data:{output:'18'}});
+            }
+        };
+        try{
+            if(id==='retry'){
+                paste('56');
+                await until(()=>shown(get('Retry')),'recovery');
+                ok(!result()&&get('Copy').disabled,'sync');
+            }else{
+                choose('18');
+                await until(()=>reply);
+            }
+        }finally{win.Worker=Worker}
+        if(id==='retry'){
+            click('Retry');
+            await readyAs('56');
+            ok(!shown(get('Retry')),'recovery');
+        }else{
+            paste('44');await readyAs('44');
+            reply();await paint();
+            ok(source()==='44'&&result()==='44','sync');
         }
-        if(id==='reset'){clear();ok(!source()&&!result()&&get('Download').disabled&&get('ResultName').textContent===initial,'reset');return}
-        choose(invalidText,'other.'+ext);await until(issue,'recovery');
-        ok(get('SourceName').textContent===local&&source()===first&&result()===saved,'sync');
-        return check(await save(target,saved));
+        return;
+    }
+    if(id==='blocked'){
+        paste('21');await readyAs('21');write(true);
+        await until(()=>shown(get('ResultPane').querySelector('[role=alert]')),'recovery');
+        return save('converted.json','21');
+    }
+    if(id==='save-and-read'){
+        choose('id: 123456789123456789');
+        const val='{\n  "id": 123456789123456789\n}';
+        await readyAs(val);
+        await save('shape.json',val);
+        clear();paste(val);await readyAs(val);
+        return;
+    }
+    if(id==='safe'){
+        const txt='<button>probe</button>';
+        paste(txt);await readyAs(JSON.stringify(txt));
+        ok(doc.querySelectorAll('.hc-editor[data-clarity-mask=true]').length===2,'controls');
+        ok(!doc.querySelector('.hc-editor button'),'preview');
+        return;
     }
     throw Error('controls');
 }
-async function xmlExtra(ui,id){
-    const {doc,win,get,paste,save,click,result,source}=ui;
-    if(id==='recipe'){
-        const guide=doc.querySelector('[data-i18n$="_GUIDE_ROOT_BODY"]');
-        ok(guide.textContent.includes('<root>')&&guide.textContent.includes('<item>')&&!guide.children.length,'labels');
-        paste('[1,2]');await ready(ui);
-        const root=xml(await save(initial,result()));
-        return ok(root.tagName==='root'&&root.children.length===2&&root.lastElementChild.tagName==='item','preview');
-    }
-    const Base=win.Worker;
-    let finish;
-    try{
-        if(id==='retry'){
-            win.Worker=function(){throw new Error('unavailable')};
-            paste(first);
-            await until(()=>shown(get('Retry')),'recovery');
-            ok(!result()&&get('Download').disabled,'sync');
-        } else {
-            win.Worker=class extends Base{
-                postMessage(){
-                    const current=this.onmessage;
-                    finish=()=>current({data:{output:'<stale/>'}});
-                }
-            };
-            paste(first);
-            await until(()=>finish,'events');
-        }
-    }finally{win.Worker=Base}
-    if(id==='retry')click('Retry');
-    else{ui.clear();paste(second)}
-    await ready(ui);
-    if(finish){finish();await paint();ok(source()===second,'sync')}
-    check(await save(initial,result()),id!=='retry');
-}
-let session;
+
+let cached;
 export async function run(frame,item){
     const {id}=item;
     if(item.slot!==undefined){
-        session=null;
-        return startup(await open(frame,item),item,first,second,check);
+        cached=null;
+        const ui=await open(frame,item);
+        await startup(ui,item);
+        if(id==='pure-text'){
+            ok(shown(ui.get('Source'))&&!ui.get('SourceEditor').querySelector('.cm-content'),'initial');
+            ui.clear();
+            ui.paste('age: 2');
+            await until(()=>ui.result()==='{\n  "age": 2\n}');
+            await ui.save('converted.json',ui.result());
+        }
+        return;
     }
     if(id==='panel'){
-        session=null;
-        return transfer(frame,item);
+        cached=null;
+        for(const drag of [false,true]){
+            const pane=await open(frame,item);
+            await pane.ready();
+            const [src,dst]=specimens.digits;
+            pane.choose(src,'local.yml',drag);
+            await until(()=>pane.result()===dst);
+            ok(pane.source()===src,'selection');
+            await pane.save('local.json',dst);
+            if(drag){
+                pane.choose('untouched','wrong.bin',true);
+                await until(()=>shown(pane.get('FileError')));
+                ok(pane.source()===src&&pane.result()===dst,'sync');
+                picker(pane.doc,pane.doc.querySelector('footer'),'96','away.yml',true);
+                await paint();
+                ok(frame.contentDocument===pane.doc&&pane.source()===src&&pane.result()===dst,'navigation');
+                picker(pane.doc,pane.get('Panel'),'96','next.yml',true);
+                await until(()=>pane.result()==='96');
+                await pane.save('next.json','96');
+            }
+        }
+        return;
     }
-    const fresh=['keys','phone','another','locale','swap-width'].includes(id);
-    const ui=fresh||!session?await open(frame,item):session;
-    if(session===ui)ui.clear();
+    const special=['keys','phone','another','locale','swap-width'].includes(id);
+    const ui=special||!cached?await open(frame,item):cached;
+    if(cached===ui)ui.clear();
     else await ui.ready();
-    session=fresh?null:ui;
-    if(fresh)return activity(ui,id,first,second,check,example);
-    if(item.method)return row(ui,item);
-    if(['delayed','retry','recipe'].includes(id)) return xmlExtra(ui,id);
-    return exercise(ui,id);
+    cached=special?null:ui;
+    if(special)return activity(ui,id);
+    if(item.method)return apply(ui,item);
+    return one(ui,id);
 }
 
 async function inspectColors({frame,win,get,view,source,result}) {
