@@ -215,21 +215,38 @@ async function offscreen(ui) {
 async function checkLanding(ui) {
     await focusPath(ui,'/landing');
     const panes=sides.map(s=>scroller(ui,s));
-    await waitFor(()=>panes.every(p=>p.scrollTop>2*p.clientHeight) &&
-        Math.abs(panes[0].scrollTop-panes[1].scrollTop)<=3,'alignment');
-    // The first scroll event precedes layout of newly measured rows.
+    const moved=()=>panes.every(p=>p.scrollTop>2*p.clientHeight) &&
+        Math.abs(panes[0].scrollTop-panes[1].scrollTop)<=3;
+    await waitFor(moved,'navigation');
+    // A virtual editor may still be estimating the lines below the fold.
+    // Measure the selected row's center when it has already been rendered.
     await new Promise(done=>ui.win.requestAnimationFrame(()=>ui.win.requestAnimationFrame(()=>done())));
-    const before=panes.map(p=>p.scrollTop);
+    const capture=()=>panes.map((pane,i)=>{
+        const line=current(ui,sides[i]);
+        const rect=visible(line) && line.textContent.includes('"landing"') && line.getBoundingClientRect();
+        return {top:pane.scrollTop,height:pane.scrollHeight,
+            center:rect ? (rect.top+rect.bottom)/2-pane.getBoundingClientRect().top : null};
+    });
+    const before=capture();
     const top=Math.min(...panes.map(p=>p.getBoundingClientRect().top));
     const bottom=Math.max(...panes.map(p=>p.getBoundingClientRect().bottom));
     if (top<0 || bottom>ui.win.innerHeight) {
         ui.win.scrollTo({top:ui.win.scrollY+(top+bottom-ui.win.innerHeight)/2,behavior:'instant'});
     }
     await at(ui,'landing');
+    ensure(moved(),'sync');
+    const now=capture();
     for (const [i,side] of sides.entries()) {
         const row=current(ui,side).getBoundingClientRect();
-        ensure(row.top>=-1 && row.bottom<=ui.win.innerHeight+1 &&
-            Math.abs(panes[i].scrollTop-before[i])<=3,'alignment');
+        ensure(row.top>=-1 && row.bottom<=ui.win.innerHeight+1,'bounds');
+        const start=before[i], end=now[i];
+        // Unchanged layout must keep its original pixel offset. After a
+        // remeasurement, require the same visible point in the same row.
+        if (start.height===end.height || start.center===null) {
+            ensure(Math.abs(end.top-start.top)<=3,'sync');
+        } else {
+            ensure(end.center!==null && Math.abs(end.center-start.center)<=3,'layout');
+        }
     }
 }
 
