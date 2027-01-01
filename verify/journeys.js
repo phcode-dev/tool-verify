@@ -215,9 +215,14 @@ async function offscreen(ui) {
 // A mobile keyboard can leave only the top of the test frame on screen.
 // Reveal its lower edge in the host document without moving the tool page
 // or either editor. Offscreen navigation inside the tool is still required.
-function showFrame(ui) {
-    if (ui.frame.getBoundingClientRect().bottom > window.innerHeight) {
-        window.scrollTo({top:ui.frame.offsetHeight,behavior:'instant'});
+function showFrame(ui,available=window.innerHeight) {
+    const {height,bottom}=ui.frame.getBoundingClientRect();
+    const visible=Math.min(height,available);
+    // Scroll only the distance to expose the bottom edge. Safari can accept
+    // an unclamped offset while its keyboard resizes the outer viewport.
+    // Moving the whole frame above the viewport suspends its animation frames.
+    if (bottom>available || bottom<visible) {
+        window.scrollTo({top:Math.max(0,window.scrollY+bottom-visible),behavior:'instant'});
     }
 }
 
@@ -384,7 +389,21 @@ async function rotate(ui) {
     const long='sundial / '.repeat(65);
     const page=n=>JSON.stringify({caption:long+n,trail:stones(78),cairn:n,ending:stones(39)});
     await compare(ui,page(18),page(29));
-    showFrame(ui);
+    // The keyboard can resize the visible viewport after the first scroll.
+    // Keep the host aligned while the editor layout changes inside the frame.
+    const viewport=window.visualViewport;
+    const reveal=()=>showFrame(ui,viewport?.height || window.innerHeight);
+    window.addEventListener('resize',reveal);
+    viewport?.addEventListener('resize',reveal);
+    try {
+        reveal();
+        await checkRotation(ui,reveal);
+    } finally {
+        window.removeEventListener('resize',reveal);
+        viewport?.removeEventListener('resize',reveal);
+    }
+}
+async function checkRotation(ui,reveal) {
     await at(ui,'caption');
     click(ui,'Next');
     await at(ui,'cairn');
@@ -393,7 +412,7 @@ async function rotate(ui) {
         await waitFor(()=>ui.win.innerWidth===width,'layout');
         await pause(140);
         checkWidth(ui);
-        showFrame(ui);
+        reveal();
         await at(ui,'cairn');
     }
     click(ui,'Prev');
