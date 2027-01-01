@@ -1,200 +1,311 @@
-import {open,early,tiles,bytes,uri} from './entry.js';
-import {ok,until,shown,paint} from './controls.js';
-import {layout} from './locales.js';
+import {open,bytes,images,expect} from './entry.js';
+import {ok,until,shown,during,paint,checkTarget,pause} from './controls.js';
+import {other} from './locales.js';
 
-async function exercise(ui,item){
-    const {way,kind,out}=item;
-    const {type,supply,get,ready,source,ops,save}=ui;
-    const ext=kind==='jpeg'?'jpg':kind, raw=tiles[kind], inline=uri(raw,kind);
-    const binary=['file','drag'].includes(way);
-    if(way==='paste'||way==='url')type(way==='url'?inline:raw,true);
-    else if(binary)supply(bytes(raw),'layer.a.'+ext,way==='drag');
-    else supply(inline,'layer.a.txt',way==='drop');
-    await ready();
-    ok(get('Format').textContent===kind.toUpperCase()&&shown(get('Stats')),'preview');
-    if(binary)ok(source.value===raw,'selection');
-    if(out==='plain')ok(ops.write(get('Copy'))===raw,'sync');
-    else if(out==='inline')ok(ops.write(get('CopyUrl'))===inline,'sync');
-    else if(binary)await save('layer.a_base64.txt',raw);
-    else await save((way==='paste'||way==='url'?'image.':'layer.a.')+ext,bytes(raw));
+const near=(actual,expected,delta=0)=>ok(expected.every((v,i)=>Math.abs(actual[i]-v)<=delta),'preview');
+
+function checkImage(image,region,disc=false,lossy=false,turned=false){
+    const [left,top,w,h]=region;
+    expect([image.w,image.h],[w,h],'preview');
+    const points=[[0,0],[w-1,h-1],[0,h-1],[w-1,0],[w>>1,h>>1],[w>>2,h>>1],[3*w>>2,h>>1]];
+    for(const [i,j] of points){
+        const actual=image.at(i,j);
+        if(disc&&(i===0||i===w-1)&&(j===0||j===h-1)){
+            ok(!actual[3],'layer');
+            continue;
+        }
+        const x=turned?95-(top+j):left+i,y=turned?left+i:top+j;
+        ok(actual[3]===255,'layer');
+        near(actual,[26+36*Math.floor(x/16),25+36*Math.floor(y/16),178],lossy?5:0);
+    }
 }
 
-const bare=tiles.png;
-const invalid={
-    'missing-encoding':['header','data:image/png,'+bare],
-    padding:['base64',bare+'='],
-    alphabet:['base64',bare.slice(0,20)+'?'+bare.slice(21)],
-    bare:['base64',uri('')],
-    mime:['mismatch',uri(bare,'jpeg')],
-    vector:['header',uri('PHN2Zy8+','svg+xml')],
-    address:['base64','https://example.invalid/do-not-fetch.png'],
-    'file-kind':['type',bare,'one.svg'],
-    'bad-pixels':['image',tiles.broken],
-    bytes:['encoding',new Uint8Array([225,64]),'ab.txt'],
-    'binary-limit':['size',()=>new Uint8Array(1048577),'full.png'],
-    long:['size',()=>bare.padEnd(2097153),'words.b64'],
-    wide:['dimensions',tiles.large],
-    combined:['base64',bare.replace('+','-')]
-};
-const valid={
-    trim:[bare.replace(/=+$/,''),bare],
-    lines:[bare.match(/.{1,57}/g).join(' \n'),bare],
-    mark:['\uFEFF'+uri(bare),bare],
-    caps:['DATA:IMAGE/PNG;BASE64,'+bare,bare],
-    short:[uri(tiles.jpeg,'jpg'),tiles.jpeg,'jpg'],
-    frames:[tiles.dynamic,tiles.dynamic,'gif'],
-    'clear-pixel':[uri(tiles.alpha),tiles.alpha],
-    uri:[bare.replaceAll('+','-').replaceAll('/','_'),bare]
-};
+async function grid(ui,item){
+    const {orientation,format,point,shape}=item;
+    const kind=({jpg:'jpeg',png:'png',web:'webp'})[format];
+    const ext=format==='jpg'?'jpg':kind;
+    await ui.photo(images[orientation][kind],'tile.v5.'+ext);
+    const [w,h]=orientation==='row'?[96,64]:[64,96];
+    const [fw,fh]=shape==='long'?[48,27]:[32,32];
+    const end=(n,k)=>point==='first'?0:point==='last'?n-k:Math.round((n-k)/2);
+    const region=[end(w,fw),end(h,fh),fw,fh];
+    ui.pick(({box:'square',long:'wide',disc:'circle'})[shape]);
+    ui.type('width',fw);
+    ui.type('x',region[0]);
+    ui.type('y',region[1]);
+    expect(ui.box(),region);
+    ok(ui.css().includes('aspect-ratio: '+fw+' / '+fh+';'),'sync');
+    checkImage(await ui.save('tile.v5_cropped.png'),region,shape==='disc',format==='jpg');
+}
 
-export async function run(frame,item) {
-    const ui=await open(frame,item);
-    if(item.slot!=null)return early(ui,item);
-    const {get,doc,win,type,supply,loaded,save,verifyFile,ready,ops,source,image}=ui;
-    const {id}=item;
-    await loaded();
-    if(item.way)return exercise(ui,item);
-    if(['spanish','rtl','resize','phone','focus'].includes(id))return layout(ui,id);
-    const fail=async reason=>{
-        await until(()=>shown(get('Error')),'preview');
-        ok(get('Error').textContent===get('Messages').querySelector('[data-label="'+reason+'"]').textContent,'labels');
-    };
-    if(invalid[id]){
-        const [reason,problem,filename]=invalid[id];
-        const body=typeof problem==='function'?problem():problem;
-        if(filename)supply(body,filename);else type(body);
-        await fail(reason);
-        ok(get('Download').disabled&&get('CopyUrl').disabled&&!image(),'reset');
-        type(bare);
-        await ready();
-        ok(get('Error').hidden,'reset');
-        ok(win.performance.getEntriesByType('resource').every(r=>!r.name.includes('example.invalid')),'privacy');
+
+async function inspect(ui,id){
+    const {win,get,click,pick,type,box,css,photo,choose,save,done,button}=ui;
+    if(id==='kept'){
+        const first=ui.doc;
+        const started=new Promise(resolve=>win.addEventListener('languagechange',resolve,{once:true}));
+        let selected;
+        await during(1,async()=>{
+            await photo();
+            await ui.write(true);
+            selected=String(win.getSelection());
+            ok(selected.length && selected===css(),'selection');
+        });
+        await started;
+        await paint();
+        ok(first===ui.doc && selected===css() && String(win.getSelection())===selected,'selection');
+        ok(get('Feedback').textContent===get('MsgBlocked').textContent,'labels');
         return;
     }
-    if(valid[id]){
-        const [value,data,ext='png']=valid[id];
-        type(value);
-        await ready();
-        ok(ops.write(get('Copy'))===data,'sync');
-        if(id==='clear-pixel'){
-            const node=image(),canvas=doc.createElement('canvas');
-            const ctx=canvas.getContext('2d');
-            ctx.drawImage(node,0,0);
-            const pixels=ctx.getImageData(0,0,3,1).data;
-            ok(pixels[3]===0&&pixels[7]===255,'preview');
-        }
-        await save('image.'+ext,bytes(data));
+    if(id==='loading'){
+        await during(0,async()=>{
+            ok(get('Open').disabled&&get('Example').disabled&&get('Download').disabled&&button('circle').matches(':disabled'),'initial');
+            choose(bytes(images.row.png));
+            ok(get('Source').files.length===1,'selection');
+        });
+        await until(()=>!button('circle').matches(':disabled'));
+        pick('circle');
+        await ui.ready();
+        checkImage(await save(),[16,0,64,64],true);
+        return;
+    }
+    if(['motion','other','damage','blank','scale'].includes(id)){
+        const huge=bytes(images.col.png);
+        const view=new DataView(huge.buffer);
+        view.setUint32(16,4096);
+        view.setUint32(20,3000);
+        const [data,reason]=({
+            motion:[bytes(images.motion),'Animated'],other:[new Uint8Array(16),'Type'],
+            damage:[bytes(images.pin).slice(0,18),'Decode'],blank:[new Uint8Array(),'Type'],
+            scale:[huge,'Dimensions']
+        })[id];
+        choose(data);
+        await done();
+        ok(shown(get('Error'))&&get('Error').textContent===get('Msg'+reason).textContent,'recovery');
+        ok(!css()&&get('Download').disabled&&get('Copy').disabled,'reset');
+        return;
+    }
+    if(id==='pin'){
+        await photo(images.pin);
+        ok(button('wide').disabled&&button('portrait').disabled,'controls');
+        expect(box(),[0,0,1,1]);
+        checkImage(await save(),box());
+        return;
+    }
+    if(id==='turn'){
+        await photo(images.turn,'city.jpg');
+        expect(get('Info').textContent,'64 × 96 px');
+        expect(box(),[0,16,64,64]);
+        checkImage(await save('city_cropped.png'),box(),false,true,true);
+        return;
+    }
+    if(id==='profile'){
+        await photo(images.profile,'colors.jpg');
+        const img=await save('colors_cropped.png');
+        expect([img.w,img.h],[32,32]);
+        near(img.at(16,16),[...images.reference,255],4);
+        return;
+    }
+    if(id==='stem'){
+        await photo(images.row.png,'\u202Econ.png');
+        checkImage(await save('_con_cropped.png'),box());
         return;
     }
     if(id==='sample'){
-        get('Example').click();
-        await ready();
-        ok(image().naturalWidth===480&&image().naturalHeight===320,'preview');
-        const data=ops.write(get('Copy'));
-        ok(source.value===data&&data.startsWith('iVBOR'),'sync');
-        await save('image.png',bytes(data));
+        click('Example');
+        await done();
+        await inspectPreview(ui);
+        const example=await save('example_cropped.png');
+        expect([example.w,example.h],[300,300]);
+    }
+    await photo(images.row.png,'tiles.png',id==='sample');
+    expect(box(),[16,0,64,64]);
+    const locked=()=>ok(get('Download').disabled && get('Copy').disabled && !css() && shown(get('Error')),'controls');
+    if(id==='sample')return checkImage(await save(),box());
+    if(id==='slider'){
+        pick('wide');
+        expect([get('Steps').max,get('Steps').value],['6','6']);
+        type('Steps',5);
+        expect(box(),[8,10,80,45]);
+        ok(get('Steps').getAttribute('aria-valuetext')==='80 × 45 px','labels');
+        return checkImage(await save(),box());
+    }
+    if(id==='large'||id==='edit'){
+        type('width',id==='large'?128:'');
+        locked();
+        if(id==='large'){
+            pick('free');
+            type('width',97);
+            locked();
+        }
+        pick('portrait');
+        expect(box(),[24,2,48,60]);
+        return checkImage(await save(),box());
+    }
+    if(id==='write'){
+        type('width','3');
+        type('width','32');
+        const typed=box();
+        click('Center');
+        type('width',64);
+        type('width',32,'insertFromPaste');
+        expect(typed,[32,16,32,32]);
+        expect(box(),typed);
+        return checkImage(await save(),box());
+    }
+
+    if(id==='circle'||id==='round'){
+        pick('circle');
+        if(id==='round') {
+            type('x',4);
+            type('height',32);
+            expect(box(),[20,16,32,32]);
+            ok(button('circle').getAttribute('aria-pressed')==='true','sync');
+        }
+        ok(css().includes('border-radius: 50%;'),'layer');
+        checkImage(await save(),box(),true);
+        pick('square');
+        ok(!css().includes('border-radius'),'layer');
+        return checkImage(await save(),box());
+    }
+    if(id==='again'||id==='edge'){
+        type('x',id==='edge'?0:6);
+        const point=box();
+        pick('wide');
+        expect(box(),[0,5,96,54]);
+        pick('square');
+        expect(box(),point);
+        return checkImage(await save(),box());
+    }
+    type('width',32);
+    if(id==='arrows'){
+        const canvas=get('Image');
+        canvas.focus();
+        for(const [key,shiftKey] of [['ArrowLeft',false],['ArrowDown',true]]){
+            const event=new win.KeyboardEvent('keydown',{key,shiftKey,bubbles:true,cancelable:true});
+            ok(!canvas.dispatchEvent(event),'events');
+        }
+        expect(box(),[31,26,32,32]);
+        return checkImage(await save(),box());
+    }
+    type('x',8);
+    const pinned=css();
+    expect(box(),[8,16,32,32]);
+    if(id==='css'){
+        checkImage(await save(),box());
+        expect(await ui.write(),pinned);
         return;
     }
-    if(id==='panel'){
-        supply(bare,'one.txt',true);
-        await ready();
-        await save('one.png',bytes(bare));
-        get('Clear').click();
-        ok(!source.value&&get('Download').disabled,'reset');
-        supply(bare,'one.txt');
-        await ready();
-        await save('one.png',bytes(bare));
+    if(id==='restore'){
+        pick('portrait');
+        type('height',50);
+        pick('square');
+        expect(box(),[8,16,32,32]);
+        expect(css(),pinned);
+        return checkImage(await save(),box());
+    }
+    if(id==='twice'){
+        checkImage(await save(),box());
+        type('x',63);
+        return checkImage(await save(),[63,16,32,32]);
+    }
+    throw Error('browser');
+}
+
+
+let current;
+export async function run(frame,item){
+    if (item.id === 'path-equivalence') {
+        current=undefined;
+        for(const dropped of [false, true]) {
+            const view=await open(frame);
+            await view.ready();
+            await view.photo(images.row.png,'port.png',dropped);
+            expect(view.box(),[16,0,64,64]);
+            checkImage(await view.save('port_cropped.png'),[16,0,64,64]);
+        }
         return;
     }
-    supply(bare);
-    await ready();
-    const verify=async(str,name)=>{
-        await ready();
-        ok(source.value===str,'selection');
-        await save(name,bytes(str));
+    if (item.id === 'other-keys') {
+        current=undefined;
+        const view=await open(frame);
+        await view.ready();
+        await view.photo();
+        view.pick('free');
+        view.type('width','۴۸');
+        view.type('height','٣٢');
+        view.type('x','१२');
+        view.type('y','൮');
+        checkImage(await view.save(),[12,8,48,32]);
+        view.type('height','۳٫۲');
+        ok(view.get('Download').disabled,'recovery');
+        view.type('height','３２');
+        checkImage(await view.save(),[12,8,48,32]);
+        return;
+    }
+    const {id}=item;
+    const state=['interrupt','newer','drag','release','read','save','outdated','local','optional','personal','project',
+        'responsive','switch','screen','discard','selection'].includes(id);
+    const isolated=['kept','loading','switch','screen','drag','release','selection','read','save','outdated','local','optional','personal','project'].includes(id);
+    let ui=!isolated&&current;
+    current=undefined;
+    if(!ui){
+        ui=await open(frame,['drag','release','switch','loading'].includes(id));
+        if(id!=='loading')await ui.ready();
+    }else{
+        ok(ui.doc===frame.contentDocument,'navigation');
+        ui.clear();
+    }
+    if(!isolated)current=ui;
+    if(item.format)return grid(ui,item);
+    if(state)return other(ui,id,checkImage);
+    return inspect(ui,id);
+}
+
+async function inspectPreview({win,doc,frame,get}) {
+    const initialWidth=frame.width,initialHeight=frame.height;
+    const snippet=get('Snippet'), tools=doc.querySelector('.crop-toolbar');
+    const luminance=style=>{
+        const rgb=style.match(/[\d.]+/g).slice(0,3).map(Number).map(value=>{
+            const n=value/255;
+            return n<=0.04045?n/12.92:((n+0.055)/1.055)**2.4;
+        });
+        return 0.2126*rgb[0]+0.7152*rgb[1]+0.0722*rgb[2];
     };
-    if(id==='wipe'||id==='saved-before-wipe'){
-        const saved=id==='wipe'?null:ops.save(get('Download'));
-        get('Clear').click();
-        ok(!source.value&&!image()&&get('Name').hidden&&shown(get('Example')),'reset');
-        for(const key of ['Download','Copy','CopyUrl','Clear'])ok(get(key).disabled,'reset');
-        if(saved)await verifyFile(saved,'cloud.png',bytes(bare));
-    }else if(id==='retry'||id==='reject'){
-        supply('!!','unreadable.txt',true);
-        await fail('base64');
-        if(id==='retry'){
-            supply(bare);
-            await until(()=>get('Error').hidden);
-        }
-        ok(get('Name').textContent==='cloud.b64','labels');
-        await verify(bare,'cloud.png');
-    }else if(id==='newer'||id==='rename'){
-        if(id==='newer')supply(tiles.jpeg,'replace.txt',true);
-        else type(tiles.jpeg);
-        await verify(tiles.jpeg,id==='newer'?'replace.jpg':'image.jpg');
-        ok(get('Name').hidden===(id==='rename'),'labels');
-    }else if(id.startsWith('late-')){
-        if(id==='late-new'){
-            ui.frame.width=320;
-            await until(()=>win.innerWidth===320);
-            doc.querySelector('.language-selector-btn').click();
-            const option=()=>doc.querySelector('button[data-lang="ru"]');
-            await until(option);
-            option().click();
-            await until(()=>doc.documentElement.lang==='ru','language');
-            await doc.fonts.ready;
-            await paint();
-            for(const name of ['Copy','CopyUrl']){
-                const node=get(name).querySelector('span').firstChild;
-                const word=node.textContent.trim().split(/\s+/)[0];
-                const range=doc.createRange();
-                const index=node.textContent.indexOf(word);
-                range.setStart(node,index);
-                range.setEnd(node,index+word.length);
-                const boxes=Array.from(range.getClientRects()).filter(r=>r.width>0);
-                ok(boxes.length>0&&boxes.every(r=>Math.abs(r.top-boxes[0].top)<2),'bounds');
-            }
-        }
-        const finish=supply(tiles.webp,'slow.b64',true,true);
-        ok(get('Download').disabled,'sync');
-        if(id==='late-new')supply(tiles.jpeg,'fast.txt',true);
-        else if(id==='late-text')type(tiles.jpeg);
-        else get('Clear').click();
-        await finish();
+    snippet.querySelector('summary').click();
+    await paint();
+    const blocks=snippet.querySelectorAll('pre code');
+    ok(blocks.length===2&&[...blocks].every(shown),'preview');
+    for(const code of blocks){
+        const ink=luminance(win.getComputedStyle(code).color);
+        const paper=luminance(win.getComputedStyle(code.closest('pre')).backgroundColor);
+        ok(code.textContent.trim()&&(Math.max(ink,paper)+.05)/(Math.min(ink,paper)+.05)>=4.5,'preview');
+    }
+    snippet.querySelector('summary').click();
+    await doc.fonts.ready;
+    const sizes=[];
+    for(const width of [320,1280,1840]){
+        frame.width=width;
+        frame.height=930;
+        win.scrollTo({top:0,behavior:'instant'});
         await paint();
-        if(id==='late-empty')ok(!image()&&!source.value&&get('Download').disabled,'reset');
-        else await verify(tiles.jpeg,id==='late-new'?'fast.jpg':'image.jpg');
-        if(id==='late-new'){
-            ok(doc.documentElement.lang==='ru'&&get('Name').textContent==='fast.txt','language');
+        const rows=new Map();
+        for(const choice of doc.querySelectorAll('.crop-shapes button')){
+            checkTarget(choice);
+            const y=Math.round(choice.getBoundingClientRect().top);
+            rows.set(y,(rows.get(y)||0)+1);
         }
-    }else if(id==='copy-blocked'){
-        ops.write(get('CopyUrl'),true);
-        const field=get('Manual');
-        await until(()=>shown(field));
-        ok(field.value.slice(field.selectionStart,field.selectionEnd)===uri(bare),'selection');
-        await verify(bare,'cloud.png');
-    }else if(id==='multiple'){
-        const batch=new win.DataTransfer();
-        for(const name of ['mint.txt','lime.txt'])batch.items.add(new win.File([tiles.jpeg],name));
-        ok(!source.dispatchEvent(new win.DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:batch})),'selection');
-        batch.items.clear();
-        await fail('count');
-        await verify(bare,'cloud.png');
-    }else if(id==='mask'){
-        for(const key of ['Name','Source','Stats','Manual','File','Photo'])ok(get(key).closest('[data-clarity-mask="true"]'),'privacy');
-        await verify(bare,'cloud.png');
-        const values=[doc.URL,doc.cookie,win.dataLayer,win.localStorage,win.sessionStorage,win.performance.getEntriesByType('resource').map(x=>x.name)];
-        const encoded=JSON.stringify(values);
-        ok(!encoded.includes('cloud.b64')&&!encoded.includes(bare.slice(45,78)),'privacy');
-    }else if(id==='html'){
-        const output=ops.write(get('CopyUrl'));
-        ok(output===uri(bare),'sync');
-        const check=async address=>{
-            const element=new win.Image();
-            element.src=address;
-            try{await element.decode();}catch{return false;}
-            return element.naturalWidth===96&&element.naturalHeight===64;
-        };
-        ok(await check(output)&&!await check(uri('AAAA')),'preview');
-    }else throw Error('controls');
+        ok(rows.size===2&&Math.min(...rows.values())===2,'layout');
+        sizes.push(doc.querySelector('.cropper').getBoundingClientRect().width);
+        win.scrollBy({top:tools.getBoundingClientRect().top-12,behavior:'instant'});
+        await paint();
+        await until(()=>[...tools.querySelectorAll('button')].filter(shown).every(button=>{
+            const r=button.getBoundingClientRect();
+            return button.contains(doc.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+        }),'bounds');
+    }
+    ok(sizes[2]>sizes[1]&&sizes[1]>sizes[0],'layout');
+    frame.width=initialWidth;frame.height=initialHeight;
+    win.scrollTo({top:0,behavior:'instant'});
+    await paint();
 }

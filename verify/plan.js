@@ -1,15 +1,26 @@
-export const slug='base64-to-image';
-const script='/assets/builder-tool-base64-to-image-CG1_1PcK.js';
-export const pages=['en','de','es','fr','pt-br'].map(lang=>({
+export const slug='image-cropper';
+const modulePath='/assets/builder-tool-image-cropper-PImVCK7y.js';
+export const pages=['en','es','pt-br','de','fr'].map(lang=>({
     lang,path:'/tools/'+(lang==='en'?'':lang+'/')+slug+'.html',
-    ...(lang==='en'&&{delays:[script,script,script,script,script,'/strings/translated/pages/tools/'+slug+'/fr.json']})
+    ...(lang==='en'&&{delays:[modulePath,'/strings/translated/pages/tools/image-cropper/en.json']})
 }));
-export const cases=['open-at-start','drag-at-start','text-then-file','file-then-text','file-then-blank','guide'].map((id,slot)=>({id,slot}));
-for(const id of ["panel","sample","wipe","retry","newer","reject","late-new","late-text","late-empty","spanish","resize","rtl","focus","phone","copy-blocked","missing-encoding","padding","alphabet","bare","mime","vector","address","file-kind","bad-pixels","bytes","binary-limit","long","wide","multiple","trim","lines","mark","caps","short","frames","clear-pixel","uri","combined","saved-before-wipe","rename","mask","html"]){
-    cases.push({id,...(id==='retry'&&{freshSafari:true})});
-}
-for(const way of ['paste','url','pick','drop','file','drag']){
-    for(const kind of ['png','jpeg','gif','webp']){
-        for(const out of ['plain','inline','download'])cases.push({id:[way,kind,out].join('-'),way,kind,out});
+export const cases=[{id:'loading',slot:0},{id:'kept',slot:1}];
+for(const id of [
+    'again','css','switch','screen','discard','selection','sample','edge','large',
+    'pin','motion','other','damage','blank','scale','interrupt','newer','outdated',
+    'twice','drag','release','arrows','write','edit','responsive','circle','turn',
+    'profile','read','save','local','stem','optional','personal','project','round','slider','restore'
+]) cases.push({id});
+for (const format of ['jpg','png','web']) {
+    for (const orientation of ['row','col']) {
+        for (const point of ['first','mid','last']) {
+            for (const shape of ['box','long','disc']) {
+                const id=[format,orientation,point,shape].join('-');
+                cases.push({id,format,orientation,point,shape,...(id==='jpg-row-first-box'&&{freshSafari:true})});
+            }
+        }
     }
 }
+cases.push({id:'path-equivalence'});
+
+cases.push({id:'other-keys'});
