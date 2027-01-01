@@ -1,29 +1,35 @@
-export const slug = 'html-table-generator';
-export const pages = ['en','es','fr','de','pt-br'].map(lang => ({
-    lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + slug + '.html',
-    delays: Array(4).fill('/assets/builder-tool-html-table-generator-D-pfjXop.js')
+export const slug='markdown-table-generator';
+const script='/assets/builder-tool-markdown-table-generator-DIxWvEp_.js';
+const editor='/assets/markdown-code-editor-Duo6RoTM.js';
+export const pages=['en','es','pt-br','de','fr'].map(lang=>({
+    lang,path:'/tools/'+(lang==='en'?'':lang+'/')+slug+'.html',
+    ...(lang==='en' && { delays:[script,script,script,script,script,
+        '/strings/translated/pages/tools/markdown-table-generator/fr.json',{missing:editor},script,script] })
 }));
-export const cases = [
-    { id:'start-upload', pause:0 }, { id:'start-grid', pause:1 },
-    { id:'lead-choice', pause:2 }, { id:'lead-locale', pause:3 },
-    { id:'lead-import' }, { id:'lead-sample' }
+export const cases=[
+    {id:'type-now',slot:0},{id:'pick-last',slot:1},{id:'write-last',slot:2},
+    {id:'blank-last',slot:3},{id:'first-example',slot:4},
+    // Consume every script hold before a scenario that needs the module to request another resource.
+    {id:'tab-before-open',slot:7},{id:'comma-before-language',slot:8},
+    {id:'read-help',slot:5},{id:'plain-box',slot:6}
 ];
-for (let n = 0; n < 64; n++) {
-    const mode = ['file','tabs','titles','side','colors','legend'].filter((_,bit) => n & (1 << bit));
-    cases.push({ id:'sheet-' + (mode.join('-') || 'plain'), mode });
+for(const id of [
+    'tour','cells','choose','two-ways','just-rows','city','dialog','lines','space','digits',
+    'special','anchor','script','dos','jagged','broken-quote','blank','zero','signature',
+    'encoding','wrong-file','exact','above','many','tall','columns','scroll','single-value',
+    'stem','move','position','code','translate','turn','empty','swap','keep','slow-file',
+    'stale','blocked','retry','private','keys','phone','from-csv','from-tsv','stay-manual'
+]) cases.push({id});
+for (const origin of ['typed','csv','tsv']) {
+    for (const cut of ['guess','commas','tabs']) {
+        for (const horizontal of ['none','left','center','right']) {
+            for (const action of ['save','write']) {
+                const first=cases.length===56;
+                cases.push({id:[origin,cut,horizontal,action].join('-'), origin,cut,horizontal,action,
+                    ...(first&&{freshSafari:true})});
+            }
+        }
+    }
 }
-for (const key of [
-    'tour', 'angle-brackets', 'scripts-and-symbols', 'two-lines', 'prices', 'sparse',
-    'windows', 'jagged', 'unfinished', 'tall', 'oversize', 'long',
-    'many', 'discard', 'late-write', 'no-permission', 'big-snippet', 'small-window',
-    'side-headings', 'switch', 'rotation', 'recover', 'alter', 'multi-dot',
-    'replace', 'focus', 'open-saved', 'spacing', 'unclear', 'by-extension', 'drop-here',
-    'drop-away', 'drop-write', 'after-discard', 'erase-paste', 'drop-rows', 'drop-title',
-    'drop-tab', 'drop-discard', 'message-order',
-]) cases.push({ id:key });
-const choices = 'ar bg cs da de el en-gb es fa-ir fi fr gl hi hr hu id it ja ko lv ml nb nl pl pt-br pt-pt ro ru sk sr sv tr uk ur zh-cn zh-tw';
-for (const lang of choices.split(' ')) cases.push({ id:'in-'+lang, lang });
 
 cases.push({id:'path-equivalence'});
-
-pages.push({path:'/tools/html-viewer.html',destination:true});

@@ -1,84 +1,87 @@
-import { sample, compare, finish, picture } from './entry.js';
-import { slug } from './plan.js';
-import { requireThat, until } from './controls.js';
+import {ok,until,shown,checkTarget,paint} from './controls.js';
 
-export async function change(ui, code) {
-    const root = ui.doc.documentElement;
-    const item = '.language-option[data-lang="' + code + '"]';
-    await until(() => ui.doc.querySelector(item), 'language-menu');
-    ui.doc.querySelector(item).click();
-    const r = await fetch('/strings/translated/pages/tools/'+slug+'/'+code+'.json');
-    requireThat(r.ok, 'translation');
-    const { strings, dir } = await r.json();
-    const title = ui.doc.querySelector('main h1');
-    await until(() => root.lang.toLowerCase() === code && root.dir === dir &&
-        title.textContent.trim() === strings[title.dataset.i18n], 'active-language');
-    requireThat(ui.frame.contentDocument === ui.doc, 'navigation');
-    return strings;
-}
+const input='Type\tSize\nPage\t15';
+const ref='| Type | Size |\n| --- | --- |\n| Page | 15 |\n';
+const aligned=ref.replace('--- | ---','--- | ---:');
 
-export async function sizes(ui) {
-    const { frame, doc, get, win } = ui;
-    for (const width of [320, 820, 821, 1280, 390]) {
-        frame.width = width;
-        await until(() => Math.abs(doc.documentElement.clientWidth - width) < 26, 'layout');
-        await doc.fonts.ready;
-        await new Promise(resolve => win.requestAnimationFrame(resolve));
-        const view = doc.documentElement.clientWidth;
-        requireThat(doc.documentElement.scrollWidth <= view + 1, 'overflow');
-        for (const el of [ui.picker.labels[0], get('htCopy'), get('htDownload'), get('htSeparator'), get('htClear')]) {
-            const rect = el.getBoundingClientRect();
-            requireThat(rect.width >= 43.9 && rect.height >= 43.9 && rect.left >= -1 && rect.right <= view + 1, 'bounds');
-            // A transparent file input can have a larger internal scroll area in WebKit.
-            // The translated label and icon must both fit inside the touch target.
-            if (el === ui.picker.labels[0]) {
-                for (const child of el.querySelectorAll('i,span[data-i18n]')) {
-                    const range = doc.createRange();
-                    range.selectNodeContents(child);
-                    const pieces = child.tagName === 'I' ? child.getClientRects() : range.getClientRects();
-                    requireThat(pieces.length > 0 && Array.from(pieces).every(r =>
-                        r.left >= rect.left - 1 && r.right <= rect.right + 1 &&
-                        r.top >= rect.top - 1 && r.bottom <= rect.bottom + 1), 'wrapping');
-                }
-                const file = ui.picker.getBoundingClientRect();
-                requireThat(file.width >= rect.width - 3 && file.height >= rect.height - 3, 'bounds');
-            } else if (el.tagName !== 'SELECT') requireThat(el.scrollWidth <= el.clientWidth + 1, 'wrapping');
-            else {
-                const style = win.getComputedStyle(el);
-                const canvas = doc.createElement('canvas').getContext('2d');
-                canvas.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
-                const labels = Array.from(el.options, option => canvas.measureText(option.label).width);
-                const space = el.clientWidth - parseFloat(style.paddingInlineStart) - parseFloat(style.paddingInlineEnd);
-                requireThat(style.whiteSpace === 'nowrap' && Math.max(...labels) + 16 <= space + 1, 'wrapping');
-            }
+export async function activity(ui,id){
+    const {doc,frame,win,get,click,change,choose,valid,result,source,write,save}=ui;
+    if(id==='keys'||id==='phone'){
+        if(id==='phone'){
+            checkTarget(get('Example'));
+            checkTarget(get('Separator'));
+        }
+        get('Example').focus();
+        click('Example');
+        ok(get('Preview').querySelectorAll('td').length===16,'preview');
+        if(id==='keys') {
+            ok(doc.activeElement===get('Clear'),'events');
+            click('Clear');
+            ok(doc.activeElement===get('Input')&&get('Download').disabled,'reset');
+        }else{
+            for(const part of ['Clear','Column','Align','CodeBtn','PreviewBtn','Copy','Download'])checkTarget(get(part));
+            ok(doc.documentElement.scrollWidth<=win.innerWidth+1,'bounds');
+            ok(write().includes('Billing'),'copy');
+        }
+        return;
+    }
+    change('Separator','tab');
+    choose(input,'sample.tsv');
+    await valid();
+    ok(source()===input&&result()===ref,'preview');
+    change('Column',1);
+    ok(get('Name').textContent==='sample.tsv' && get('Column').value==='1' && result()===ref && source()===input,'selection');
+    if(id==='move')return;
+    change('Align','right');
+    const intact=()=>{
+        ok(source()===input&&get('Name').textContent==='sample.tsv'&&get('Separator').value==='tab'&&
+            get('Column').value==='1'&&get('Align').value==='right'&&result()===aligned,'sync');
+    };
+    intact();
+    ok(get('Preview').querySelector('td:last-child').style.textAlign==='right','preview');
+    if(id==='position')return;
+    click('CodeBtn');
+    const codeVisible=()=>shown(get('Code')) && !shown(get('Preview')) &&
+        get('CodeBtn').getAttribute('aria-pressed')==='true' && shown(get('Code').querySelector('.cm-content'));
+    await until(codeVisible,'load-timeout');
+    intact();
+    if(id==='swap'){
+        choose('A\tB\n3\t4','new.csv',true);
+        await until(()=>get('Name').textContent==='new.csv');
+        const next='| A | B |\n| --- | ---: |\n| 3 | 4 |\n';
+        ok(get('Align').value==='right'&&get('Separator').value==='tab'&&codeVisible()&&result()===next,'selection');
+        return save('new_table.md',next);
+    }
+    if(id==='keep'){
+        choose(new Uint8Array([0xff,0xf7]),'no.csv');
+        await until(()=>shown(get('Error')),'recovery');
+        intact();
+    }
+    if(id==='translate'){
+        for(const lang of ['es','ar']){
+            const choice=()=>doc.querySelector('button.language-option[data-lang="'+lang+'"]:enabled');
+            await until(choice,'language-menu');
+            choice().click();
+            await until(()=>doc.documentElement.lang.toLowerCase()===lang,'language');
+            await doc.fonts.ready;
+            await paint();
+            ok(frame.contentDocument===doc&&codeVisible(),'layout');
+            intact();
         }
     }
-}
-export async function inspect(ui, code) {
-    const { input, name, get, type, save } = ui;
-    ui.load(sample, 'tones.csv');
-    await finish(ui);
-    get('htCaption').value = 'Tints';
-    get('htCaption').dispatchEvent(new ui.win.Event('input', { bubbles:true }));
-    await finish(ui);
-    await picture(ui);
-    const messages = await change(ui, code);
-    requireThat(!get('htCode').hidden && get('htCaption').value === 'Tints');
-    requireThat(input.value === sample && name.textContent === 'tones.csv', 'selection');
-    for (const id of ['htDownload','htCopy']) {
-        const label = get(id).querySelector('[data-i18n]');
-        requireThat(label.textContent.trim() === messages[label.dataset.i18n], 'labels');
+    if(id==='turn'){
+        for (const width of [948,358]){
+            frame.width=width;
+            await until(()=>win.innerWidth===width,'layout');
+            await paint();
+            ok(codeVisible()&&doc.documentElement.scrollWidth<=width+1,'bounds');
+            intact();
+        }
     }
-    requireThat(input.placeholder === messages[input.dataset.i18nPlaceholder], 'translation');
-    await sizes(ui);
-    type('Tints,Rating\nYellow');
-    const issue = messages[get('htMessage-width').dataset.i18n];
-    requireThat(issue.includes('{row}'), 'translation');
-    await until(() => get('htError').textContent === issue.replace('{row}', '2'), 'translation');
-    requireThat(get('htDownload').disabled, 'controls');
-    type(sample);
-    await finish(ui);
-    const { saved } = await save('tones_table.html');
-    compare(saved);
-    requireThat(saved.querySelector('caption')?.textContent === 'Tints');
+    if(id==='code'){
+        click('PreviewBtn');
+        ok(shown(get('Preview'))&&!shown(get('Code')),'preview');
+        intact();
+    }
+    return save('sample_table.md',aligned);
 }

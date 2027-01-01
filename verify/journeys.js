@@ -1,343 +1,282 @@
-import { requireThat as ok, until } from './controls.js';
-import { sample, cells, compare, grid, picture, visit, finish } from './entry.js';
-import { sizes, change } from './locales.js';
+import {open,startup} from './entry.js';
+import {ok,until,paint,pause,shown} from './controls.js';
+import {activity} from './locales.js';
 
-function set(ui, id, text) {
-    const elem = ui.get(id);
-    elem.value = text;
-    elem.dispatchEvent(new ui.win.Event(elem.tagName === 'SELECT' ? 'change' : 'input', { bubbles:true }));
+async function apply(ui,item){
+    const {get,change,choose,paste,source,result,write,save,valid}=ui;
+    const {origin,cut,horizontal,action}=item;
+    const mode=({guess:'auto',commas:'comma',tabs:'tab'})[cut];
+    const align=horizontal==='none'?'':horizontal;
+    const rule=({none:'---',left:':---',right:'---:',center:':---:'})[horizontal];
+    const tab=cut==='tabs'||(cut==='guess'&&origin==='tsv');
+    const input=['Field','Value\nPage','009'].join(tab?'\t':',');
+    const text='| Field | Value |\n| --- | '+rule+' |\n| Page | 009 |\n';
+    change('Separator',mode);
+    if(origin==='typed')paste(input);
+    else choose(input,'report.v3.'+origin);
+    await valid();
+    change('Column',1);
+    change('Align',align);
+    ok(source()===input&&result()===text&&get('Separator').value===mode,'sync');
+    const cells=get('Preview').querySelectorAll('td');
+    ok(cells.length===2&&cells[1].textContent==='009'&&cells[1].style.textAlign===(align||'start'),'preview');
+    if(action==='write')ok(write()===text,'copy');
+    else await save(origin==='typed'?'table.md':'report.v3_table.md',text);
 }
 
-async function combinations(ui, mode) {
-    const bit = name => mode.includes(name);
-    const sheet = bit('tabs') ? sample.replaceAll(',', '\t') : sample;
-    if (bit('file')) ui.load(sheet, bit('tabs') ? 'swatch.tsv' : 'swatch.csv');
-    else ui.type(sheet);
-    await finish(ui);
-    if (bit('side')) ui.click('htColumn');
-    if (!bit('colors')) ui.click('htStyle');
-    if (!bit('titles')) ui.click('htHeader');
-    if (bit('legend')) set(ui,'htCaption','Ink & paper');
-    await finish(ui);
-    const { saved } = await ui.save(bit('file') ? 'swatch_table.html' : 'table.html');
-    for (const root of [saved.body, ui.get('htPreview')]) {
-        compare(root);
-        const table = root.querySelector('table');
-        ok(table.rows.length === 3, 'preview');
-        ok(Boolean(root.querySelector('[style]')) === bit('colors'), 'css');
-        ok((table.caption?.textContent || '') === (bit('legend') ? 'Ink & paper' : ''), 'labels');
-        for (const row of table.rows) {
-            ok(row.cells.length === 2);
-            for (const cell of row.cells) {
-                const axis = bit('titles') && row.rowIndex === 0 ? 'col' : bit('side') && cell.cellIndex === 0 ? 'row' : '';
-                ok(cell.tagName === (axis ? 'TH' : 'TD') && (cell.getAttribute('scope') || '') === axis, 'labels');
-            }
+
+const rows={
+    cells:['Build\tTime\nLocal\t1',2,2,'1'],
+    choose:['Code\tPlace\n13\tWest, Lake',2,2,'West, Lake'],
+    'just-rows':['11,06\n14,01',2,2,'01'],
+    city:['Name,Locale\nChris,"South, West"',2,2,'South, West'],
+    dialog:['Stage\n"Call ""Now"""',2,1,'Call "Now"'],
+    lines:['Part,Note\n2,"Up\nDown"',2,2,'Up\nDown','Up&#xA;Down'],
+    space:['Project,Slot\nEarliest," A "',2,2,' A ','&#32;A&#32;'],
+    digits:['Item\n00047',2,1,'00047'],
+    special:['Text\nA|B',2,1,'A|B','A\\|B'],
+    anchor:['Read\n[cat](a)',2,1,'[cat](a)','\\[cat]\\(a)'],
+    script:['English,Name\nWord,നദി ☀',2,2,'നദി ☀'],
+    dos:['Item,Set\r\n12,3\r\n',2,2,'3'],
+    signature:['\ufeffCode,Turn\nS,02',2,2,'02'],
+    'single-value':['Key\n'+'H'.repeat(16384),2,1,'H'.repeat(16384)]
+};
+
+async function delayed(ui) {
+    const {win,choose,result,paste,valid,source,get}=ui;
+    let release,started=false,done=false;
+    const old=win.File.prototype.arrayBuffer;
+    const lock=new Promise(resolve=>release=resolve);
+    win.File.prototype.arrayBuffer=async function(){
+        const data=await old.call(this);
+        started=true;
+        await lock;
+        done=true;
+        return data;
+    };
+    try{
+        choose('L\nOld');
+        await until(()=>started);
+        paste('L\nNew');
+        release();
+        await until(()=>done);
+        await valid();
+        ok(source()==='L\nNew' && result()==='| L |\n| --- |\n| New |\n'&&get('Name').hidden,'sync');
+        await ui.save('table.md',result());
+    }finally{
+        release();
+        win.File.prototype.arrayBuffer=old;
+    }
+}
+
+async function other(ui,id){
+    const {win,doc,get,paste,click,change,choose,save,write,clear,valid,result,source}=ui;
+    const empty=()=>ok(get('Download').disabled&&get('Copy').disabled&&!result()&&!get('Preview').children.length,'reset');
+    const issue=async(name,num=2)=>{
+        await until(()=>shown(get('Error')),'recovery');
+        ok(get('Error').textContent===get('Message-'+name).textContent.replace('{row}',num),'recovery');
+        empty();
+    };
+    const table=()=>get('Preview').querySelector('table');
+    if(['from-csv','from-tsv','stay-manual'].includes(id)){
+        const comma=id==='from-csv';
+        const first=comma?',':'\t';
+        if(id==='stay-manual')change('Separator','tab');
+        choose('Task'+first+'Code\nPrint'+first+'2',comma?'june.csv':'june.tsv');
+        await valid();
+        ok(table().rows[1].cells.length===2,'preview');
+        paste('');
+        ok(!get('Name').textContent&&get('Download').disabled,'reset');
+        ok(get('Separator').value===(id==='stay-manual'?'tab':'auto'),'selection');
+        const next=id==='from-tsv'?',':'\t';
+        paste('Color'+next+'Price\nRed'+next+'020');
+        await valid();
+        ok(table().rows[1].cells.length===2,'preview');
+        await save('table.md','| Color | Price |\n| --- | --- |\n| Red | 020 |\n');
+        return;
+    }
+    if(id in rows){
+        const [input,count,width,last,display=last]=rows[id];
+        if(id==='choose')change('Separator','tab');
+        if(id==='signature')choose(input);
+        else paste(input);
+        await valid();
+        const grid=table();
+        ok(grid.rows.length===count&&grid.rows[1].cells.length===width,'preview');
+        ok(grid.tHead.rows[0].cells[0].scope==='col'&&grid.rows[1].cells[width-1].textContent===last,'preview');
+        ok(!grid.querySelector('a,script,iframe')&&result().includes(display)&&write()===result(),'copy');
+        if(id==='special'){
+            paste('Value\n:leaf: ==date== $x$\na\u2028b\n\u00a0Us\u00a0');
+            await valid();
+            await save('table.md','| Value |\n| --- |\n| \\:leaf: \\==date\\== \\$x\\$ |\n| a&#x2028;b |\n| &#160;Us&#160; |\n');
         }
+        if(id==='signature')ok(result().startsWith('| Code |'),'preview');
+        return;
     }
+    if(id==='two-ways'){
+        paste('A,B\tC\nD,E\tF');
+        await issue('ambiguous');
+        change('Separator','comma');
+        await valid();
+        ok(table().rows[1].cells[1].textContent==='E\tF','selection');
+        return;
+    }
+    if(id==='slow-file')return delayed(ui);
+    const bad={
+        jagged:['width','A,B\nD'],'broken-quote':['quotes','A\n"B'],
+        blank:['empty',' \t  '],zero:['characters','X\n\u0000'],
+        encoding:['characters',new Uint8Array([0xed,0xbf,0xbf])],
+        'wrong-file':['file','x\n1','note.txt'],
+        above:['bytes','z'.repeat(524289)]
+    };
+    if(id in bad){
+        const [code,data,name]=bad[id];
+        choose(data,name);
+        await issue(code);
+        if(id==='zero'){
+            paste('Shelf\nA2');
+            await valid();
+            clear();
+            paste('Shelf\nA\u000b8');
+            await issue('characters');
+        }
+        return;
+    }
+
+    if(id==='exact'){
+        const input='L\n'+'x'.repeat(524284)+'é';
+        choose(input);
+        await valid();
+        ok(source()===input&&result().endsWith('é |\n'),'preview');
+        await save('rows_table.md','| L |\n| --- |\n| '+input.slice(2)+' |\n');
+        return;
+    }
+    if(['many','tall','columns','scroll'].includes(id)){
+        const [height,width,reason]=({
+            many:[100,100,'cells'],tall:[2000,1,'rows'],
+            columns:[2,128,'columns'],scroll:[2,23,'']
+        })[id];
+        const line=Array(width).fill('Data').join(',');
+        const value=Array(height).fill(line).join('\n');
+        paste(value);
+        await valid();
+        ok(table().rows.length===height&&table().rows[height-1].cells.length===width,'preview');
+        ok(result().split('\n').length===height+2,'preview');
+        if(!reason){
+            await paint();
+            const box=get('Preview');
+            ok(box.scrollWidth>box.clientWidth&&doc.documentElement.scrollWidth<=win.innerWidth+1,'bounds');
+        }else{
+            paste(reason==='columns'?line+',Last':value+'\n'+line);
+            await issue(reason);
+        }
+        return;
+    }
+    if(id==='tour'||id==='empty'){
+        click('Example');
+        ok(result().includes('A\\|B')&&table().rows.length===5&&write()===result(),'copy');
+        if(id==='empty'){
+            change('Column',1);
+            change('Align','center');
+            clear();
+            empty();
+            click('Example');
+            ok(!get('Align').value&&get('Column').value==='0'&&!result().split('\n')[1].includes(':'),'reset');
+        }
+        return;
+    }
+    if(id==='stem'){
+        choose('Count\n045','build?me.v4.CSV');
+        await valid();
+        await save('build_me.v4_table.md','| Count |\n| --- |\n| 045 |\n');
+        for (const [source,stem] of [
+            ['🏡'.repeat(62), '🏡'.repeat(56)+'_table'],
+            ['alt\u2069route', 'alt_route_table'],
+            ['NUL', 'table']
+        ]) {
+            const next=source+'.csv';
+            choose('House\n072',next);
+            await until(()=>get('Name').textContent===next,'selection');
+            await valid();
+            await save(stem+'.md','| House |\n| --- |\n| 072 |\n');
+        }
+        return;
+    }
+
+    if(id==='stale'){
+        paste('A\nB');
+        await valid();
+        paste('A\nC');
+        empty();
+        await valid();
+        ok(write()==='| A |\n| --- |\n| C |\n','copy');
+        return;
+    }
+    if(id==='blocked'||id==='retry'){
+        paste('Key\nGreen');
+        await valid();
+        write(true);
+        const alert=()=>doc.querySelector('.tool-error[role=alert]:not([hidden])');
+        await until(alert,'copy');
+        ok(alert().textContent&&result().includes('Green'),'copy');
+        if(id==='retry'){
+            ok(write()==='| Key |\n| --- |\n| Green |\n','copy');
+            await until(()=>!alert(),'copy');
+        }else await save('table.md','| Key |\n| --- |\n| Green |\n');
+        return;
+    }
+    if(id==='private'){
+        const marker='sample-19017';
+        const start=win.performance.now();
+        choose(marker+'\n1',marker+'.csv');
+        await valid();
+        click('CodeBtn');
+        await until(()=>get('Code').querySelector('.cm-content'),'load-timeout');
+        for(const k of ['Name','Input','File','Preview','Column','Fallback','Code','Error'])
+            ok(get(k).closest('[data-clarity-mask="true"]'),'layer');
+        ok(!doc.location.href.includes(marker),'layer');
+        await pause(50);
+        ok(!win.performance.getEntriesByType('resource').some(x=>x.startTime>=start&&x.name.includes(marker)),'layer');
+        for(const store of [win.localStorage,win.sessionStorage])
+            ok(!Object.keys(store).some(k=>String(store.getItem(k)).includes(marker)),'layer');
+        return;
+    }
+    throw Error('browser');
 }
 
-function drop(ui, text = sample, name = 'swatch.csv', target = ui.input) {
-    const dataTransfer = ui.data(text, name);
-    for (const type of ['dragover','drop']) {
-        ok(!target.dispatchEvent(new ui.win.DragEvent(type,{ dataTransfer, bubbles:true, cancelable:true })), 'events');
-    }
-    const file = dataTransfer.files[0];
-    dataTransfer.items.clear();
-    return file;
-}
-
-export async function task(ui, item) {
+let previous;
+export async function run(frame,item){
     if (item.id === 'path-equivalence') {
-        const csv = 'Street,Number\nBay,060';
-        for (const fromDisk of [true, false]) {
-            const view = fromDisk ? ui : await visit(ui.frame);
-            if (fromDisk) view.load(csv, 'port.csv');
-            else drop(view, csv, 'port.csv');
-            await finish(view);
-            ok(view.input.value === csv && view.name.textContent === 'port.csv', 'selection');
-            const { saved } = await view.save('port_table.html');
-            compare(saved, ['Street','Number','Bay','060']);
+        previous=null;
+        const content='Tree,Count\nPine,08';
+        for(const dropped of [false,true]){
+            const view=await open(frame,item);
+            await view.ready();
+            view.choose(content,'lake.csv',dropped);
+            await view.valid();
+            ok(view.source()===content,'selection');
+            await view.save('lake_table.md','| Tree | Count |\n| --- | --- |\n| Pine | 08 |\n');
         }
         return;
     }
-    const { id, mode } = item;
-    const { get, doc, win, frame, load, type, input, save, click, name } = ui;
-    const preview = get('htPreview');
-    const blocked = () => get('htCopy').disabled && get('htDownload').disabled;
-    if (id === 'spacing') {
-        type('Room  ID,Room ID\nNorth  Hall,South');
-        await finish(ui);
-        const check = root => {
-            const values = Array.from(root.querySelectorAll('th,td'), cell => {
-                ok(cell.getBoundingClientRect().height > 0, 'preview');
-                return cell.innerText;
-            });
-            ok(JSON.stringify(values) === JSON.stringify(['Room  ID','Room ID','North  Hall','South']), 'preview');
-        };
-        check(preview);
-        const { markup } = await save();
-        const sheet = doc.createElement('iframe');
-        sheet.sandbox = 'allow-same-origin';
-        sheet.srcdoc = markup;
-        doc.body.append(sheet);
-        try {
-            await until(() => sheet.contentDocument?.querySelector('tbody td'), 'preview');
-            check(sheet.contentDocument);
-        } finally {
-            sheet.remove();
-        }
-        return;
+    const {id}=item;
+    if(item.slot!==undefined){
+        previous=null;
+        return startup(await open(frame,item),item);
     }
-    if (id.startsWith('lead-')) {
-        if (id==='lead-locale') await change(ui,'es');
-        if (item.pause===undefined) set(ui,'htSeparator','comma');
-        if (id==='lead-sample') {
-            click('htExample');
-            await finish(ui);
-            ok(get('htSeparator').value==='comma' && grid(preview).includes('03'),'selection');
-        }
-        if(id!=='lead-choice')load(sample,'shades.tsv');
-        await until(()=>name.textContent==='shades.tsv','labels');
-        await finish(ui);
-        compare((await save('shades_table.html')).saved);
-        ok(get('htSeparator').value==='comma','selection');
-        type('');
-        ok(get('htSeparator').value==='comma' && !name.textContent,'selection');
-        type(sample);
-        await finish(ui);
-        compare((await save()).saved);
-        click('htClear');
-        ok(get('htSeparator').value==='auto' && blocked(),'reset');
-        return;
+    const sequence=['move','position','code','translate','turn','swap','keep','keys','phone'].includes(id);
+    const solo=sequence||['scroll','jagged','broken-quote','blank','zero','encoding','wrong-file','above','private','many','exact'].includes(id);
+    let ui=!solo&&previous;
+    previous=null;
+    if(ui){
+        ok(ui.doc===frame.contentDocument,'navigation');
+        ui.clear();
+    }else{
+        ui=await open(frame,item);
+        await ui.ready();
     }
-    if (mode) return combinations(ui, mode);
-    if (id === 'tour' || id === 'focus') {
-        click('htExample');
-        await finish(ui);
-        const { saved } = await save();
-        ok(saved.querySelectorAll('tr').length === 5 && grid(saved).includes('03'), 'preview');
-        ok(get('htExample').hidden && doc.activeElement === get('htClear'), 'controls');
-        if (id === 'tour') return;
-        await picture(ui);
-        const code = doc.querySelector('#htCode .cm-content');
-        code.focus();
-        ok(doc.activeElement === code && code.getAttribute('contenteditable') !== 'true', 'selection');
-        get('htHeader').focus();
-        ok(doc.activeElement === get('htHeader'), 'selection');
-        click('htHeader');
-        ok(!get('htHeader').checked && !(await save()).saved.querySelector('th'), 'controls');
-        return;
-    }
-    const samples = {
-        'angle-brackets':['Tag,Item\n<mark>Sky</mark>,=13+4',['Tag','Item','<mark>Sky</mark>','=13+4']],
-        'scripts-and-symbols':['港,码\nكوب,🍎\n伊勢,é',['港','码','كوب','🍎','伊勢','é']],
-        'two-lines':['Notes,Address\n"Top\nBottom","Home, NY"',['Notes','Address','Top\nBottom','Home, NY']],
-        'prices':['Product\tQty\nPaper\t4,500',['Product','Qty','Paper','4,500']],
-        'sparse':['Red,Orange,Blue\n,3,\n,,5',['Red','Orange','Blue','','3','','','','5']],
-        'windows':['City,Zone\r\nKyoto,04\r\n',['City','Zone','Kyoto','04']]
-    }[id];
-    if (samples) {
-        type(samples[0]);
-        await finish(ui);
-        const { saved } = await save();
-        ok(!saved.querySelector('mark'));
-        for (const root of [saved,preview]) compare(root, samples[1]);
-        return;
-    }
-    if (id === 'big-snippet') {
-        type('Bird,Tree\n' + 'Owl,Pine\n'.repeat(1301));
-        await finish(ui);
-        click('htCodeBtn');
-        const raw = get('htFallback');
-        ok(!raw.hidden && raw.value.includes('</table>') && raw.value.split('Owl').length === 1302);
-        type(sample);
-        await finish(ui);
-        await until(() => raw.hidden && doc.querySelector('#htCode .cm-content'));
-        return compare((await save()).saved);
-    }
-    if (id === 'small-window') {
-        frame.width = 320;
-        type(Array.from({ length: 11 }, (_, n) => 'Column ' + n).join(',') + '\n5,4,3,2,1,0,6,7,8,9,10');
-        await finish(ui);
-        const strip = preview.firstElementChild;
-        await until(() => strip.scrollWidth > strip.clientWidth, 'overflow');
-        strip.scrollLeft = 100;
-        await until(() => strip.scrollLeft > 0, 'events');
-        ok(doc.documentElement.scrollWidth <= doc.documentElement.clientWidth + 1, 'overflow');
-        click('htColumn');
-        return ok((await save()).saved.querySelector('th[scope=row]')?.textContent === '5');
-    }
-    const uncertain = 'A, B\tC, D\nE, F\tG, H';
-    if (id === 'unclear' || id === 'by-extension') {
-        if (id === 'unclear') {
-            type(uncertain);
-            set(ui,'htCaption','Letters');
-            await until(() => !get('htError').hidden);
-            ok(blocked());
-            set(ui,'htSeparator','tab');
-        } else load(uncertain,'alpha.tsv');
-        await finish(ui);
-        ok(input.value === uncertain && get('htSeparator').value === 'tab');
-        const { saved } = await save(id === 'unclear' ? 'table.html' : 'alpha_table.html');
-        if (id === 'unclear') ok(saved.querySelector('caption')?.textContent === 'Letters');
-        return compare(saved,['A, B','C, D','E, F','G, H']);
-    }
-    if (['side-headings','switch','rotation','recover','alter','multi-dot','replace','erase-paste'].includes(id)) {
-        load(sample,'ink.card.CSV');
-        await finish(ui);
-        if (id === 'recover') {
-            for (const [bad,key] of [[new Uint8Array([190,190]),'characters'],['Name,Count\n1','width'],['','empty']]) {
-                load(bad,'unknown.csv');
-                const text = get('htMessage-'+key).textContent.replace('{row}', '2');
-                await until(() => get('htError').textContent === text, 'recovery');
-                ok(input.value === sample && name.textContent === 'ink.card.CSV');
-                compare((await save('ink.card_table.html')).saved);
-            }
-            return;
-        }
-        if (id === 'replace' || id === 'erase-paste') {
-            const body = 'Year\tTeam\n2018\tJays';
-            const file = id === 'replace';
-            if (file) {
-                load(body, 'jays.tsv');
-                await until(() => name.textContent === 'jays.tsv');
-            } else {
-                type('');
-                type(body);
-                ok(name.hidden);
-            }
-            await finish(ui);
-            return compare((await save(file ? 'jays_table.html' : 'table.html')).saved,['Year','Team','2018','Jays']);
-        }
-        if (id === 'alter') {
-            type(sample.replace('Lilac','Blue'));
-            await finish(ui);
-            return compare((await save('ink.card_table.html')).saved, cells.map(x => x === 'Lilac' ? 'Blue' : x));
-        }
-        if (id === 'multi-dot') {
-            compare((await save('ink.card_table.html')).saved);
-            for (const [source, stem] of [
-                ['🍇'.repeat(62), '🍇'.repeat(56) + '_table'],
-                ['map\u202eleft', 'map_left_table'],
-                ['LPT4', 'table']
-            ]) {
-                const next = source + '.csv';
-                load('Fruit,Bags\nPear,003', next);
-                await until(() => name.textContent === next, 'selection');
-                await finish(ui);
-                compare((await save(stem + '.html')).saved, ['Fruit','Bags','Pear','003']);
-            }
-            return;
-        }
-        set(ui, 'htCaption', 'Dye');
-        await finish(ui);
-        await picture(ui);
-        const before = preview.innerHTML;
-        if (id === 'side-headings') click('htColumn');
-        if (id === 'switch') for (const locale of ['es','ar']) await change(ui, locale);
-        if (id === 'rotation') await sizes(ui);
-        ok(input.value === sample && name.textContent === 'ink.card.CSV' && !get('htCode').hidden);
-        ok(get('htCaption').value === 'Dye');
-        const { saved } = await save('ink.card_table.html');
-        if (id === 'side-headings') ok(saved.querySelectorAll('th[scope=row]').length === 2);
-        else ok(before === preview.innerHTML);
-        ok(saved.querySelector('caption').textContent === 'Dye');
-        return compare(saved);
-    }
-    type(sample);
-    await finish(ui);
-    const fault = {
-        jagged: ['width', () => 'One,Two,Three\n1,2'],
-        unfinished: ['quotes', () => 'One,Two\n"item,value'],
-        tall: ['rows', () => 'Rose\n'.repeat(2001)],
-        oversize: ['bytes', () => '雨'.repeat(174763)],
-        long: ['columns', () => Array(129).fill('Indigo').join(',')],
-        many: ['cells', () => '1,2,3,4,5,6,7,8\n'.repeat(1251)]
-    }[id];
-    if (fault) {
-        type(fault[1]());
-        const text = get('htMessage-'+fault[0]).textContent.replace('{row}', '2');
-        await until(() => get('htError').textContent === text, 'recovery');
-        ok(blocked() && !preview.querySelector('table'), 'controls');
-        type(sample);
-        await finish(ui);
-        return compare((await save()).saved);
-    }
-    if (id === 'open-saved') {
-        set(ui, 'htCaption', 'Paint box');
-        await finish(ui);
-        const { markup } = await save();
-        const viewer = await visit(frame, undefined, true);
-        viewer.load(markup, 'sample.html');
-        const pane = viewer.get('htmlPreview');
-        await until(() => pane.srcdoc.includes('Paint box'), 'preview');
-        const content = new DOMParser().parseFromString(pane.srcdoc,'text/html');
-        ok(content.querySelector('caption')?.textContent === 'Paint box');
-        return compare(content);
-    }
-    if (id === 'discard' || id === 'after-discard') {
-        if (id === 'after-discard') {
-            set(ui, 'htCaption', 'Remove this');
-            await finish(ui);
-        }
-        click('htClear');
-        ok(blocked() && doc.activeElement === input && !input.value && !get('htCaption').value);
-        ok(!preview.querySelector('table'));
-        if (id === 'after-discard') {
-            click('htExample');
-            await finish(ui);
-            ok(!(await save()).markup.includes('Remove this'));
-        }
-        return;
-    }
-    if (id === 'no-permission' || id === 'late-write') {
-        let finishWrite;
-        Object.defineProperty(win.navigator,'clipboard',{ configurable:true, value:{
-            writeText: () => id === 'no-permission' ? Promise.reject(new Error('denied'))
-                : new Promise(done => { finishWrite = done; })
-        } });
-        doc.execCommand = () => false;
-        click('htCopy');
-        if (id === 'late-write') {
-            await until(() => finishWrite, 'copy');
-            type('Make\nCedar');
-            finishWrite();
-            await finish(ui);
-            ok(!get('htCopy').classList.contains('is-copied'), 'copy');
-            return compare((await save()).saved,['Make','Cedar']);
-        }
-        await until(() => doc.querySelector('.ht-exports .tool-error')?.getBoundingClientRect().height > 0, 'copy');
-        await picture(ui);
-        return compare((await save()).saved);
-    }
-    if (id === 'message-order') {
-        set(ui, 'htCaption', 'Color book');
-        drop(ui, 'ignore','note.txt');
-        await finish(ui);
-        ok(get('htError').textContent === get('htMessage-file').textContent, 'recovery');
-        const { saved } = await save();
-        ok(saved.querySelector('caption').textContent === 'Color book');
-        return compare(saved);
-    }
-    ok(id.startsWith('drop-'), 'initial');
-    const sep = id === 'drop-tab' ? '\t' : ',';
-    const paper = drop(ui, ['Type','Color'].join(sep)+'\n'+['Silk','Cream'].join(sep),
-        'yarn.csv', id === 'drop-away' ? doc.body : input);
-    if (id === 'drop-write') type('Book\nForest');
-    if (id === 'drop-rows') click('htColumn');
-    if (id === 'drop-title') set(ui,'htCaption','Fibers');
-    if (id === 'drop-tab') set(ui,'htSeparator','tab');
-    if (id === 'drop-discard') click('htClear');
-    await paper.arrayBuffer();
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    if (id === 'drop-discard') return ok(!input.value && blocked() && name.hidden);
-    await finish(ui);
-    if (id === 'drop-away') return compare((await save()).saved);
-    if (id === 'drop-write') return compare((await save()).saved,['Book','Forest']);
-    await until(() => name.textContent === 'yarn.csv', 'selection');
-    const { saved } = await save('yarn_table.html');
-    compare(saved, ['Type','Color','Silk','Cream']);
-    if (id === 'drop-rows') ok(saved.querySelector('th[scope=row]').textContent === 'Silk');
-    if (id === 'drop-title') ok(saved.querySelector('caption').textContent === 'Fibers');
-    if (id === 'drop-tab') ok(get('htSeparator').value === 'tab');
+    if(!solo)previous=ui;
+    if(item.origin)return apply(ui,item);
+    if(sequence)return activity(ui,id);
+    return other(ui,id);
 }
