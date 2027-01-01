@@ -1,25 +1,27 @@
-export const slug='json-to-yaml';
-const script='/assets/builder-tool-json-to-yaml-DQ1Q-WfH.js';
+export const slug='json-to-json-schema';
+const script='/assets/builder-tool-json-to-json-schema-DY1BJCZ7.js';
 const editor='/assets/json-string-editor-BB7tx46x.js';
+const worker='/assets/json-to-json-schema-worker-BsqNzgeN.js';
 export const pages=['en','es','pt-br','fr','de'].map(lang=>({
-    workers:['/assets/json-to-yaml-worker-DImscpW0.js'],
-    lang, path:'/tools/'+(lang==='en'?'':lang+'/')+slug+'.html',
-    ...(lang==='en'&&{delays:[script,{missing:editor},script,editor,script,script,script,'/strings/translated/pages/tools/json-to-yaml/fr.json']})
+    lang,workers:[worker],path:'/tools/'+(lang==='en'?'':lang+'/')+slug+'.html',
+    ...(lang==='en' && {delays:[script,{missing:editor},script,editor,script,script,script,'/strings/translated/pages/tools/'+slug+'/fr.json']})
 }));
 export const cases=[
-    {id:'pure-text',slot:0}, {id:'switch-editor',slot:2}, {id:'pick-last',slot:4},
-    {id:'revise-last',slot:5}, {id:'blank-last',slot:6}, {id:'read-help',slot:7}
+    {id:'pure-text',slot:0},{id:'mount-after-type',script:2,slot:3},
+    {id:'pick-last',slot:4},{id:'revise-last',slot:5},{id:'blank-last',slot:6},{id:'read-help',slot:7}
 ];
 for(const id of [
-    'demo','no-data','signature','breaks','bad-byte','stem','large','maximum','not-source',
-    'several','untouched','trailing','conflict','alternate','spaced','deep','many','scalar','merge','exact','list',
-    'blank','another','delay-file','ignore-old','amend','retry','blocked','save-and-read','safe',
-    'keys','phone','swap-width','locale','panel'
-])cases.push({id,...(id==='another'&&{freshSafari:true})});
-for(const method of ['clip','file','drag']){
-    for(const sample of ['seat','points','numeric','location','range','sky','distance','date']){
+    'panel','demo','guide-recipe','no-data','signature','cr','bad-byte','stem','large','maximum',
+    'other-kind','several','untouched','dangling','twice','alias','odd-spaces',
+    'deep','long-array','link-value','literal-ref','large-digits','half-character','object-names',
+    'records','output-check','no-elements','blank','another','delay-file','delay-processing',
+    'amend','blocked','retry','save-and-read','safe','keys','phone','swap-width','locale'
+]) cases.push({id});
+for(const method of ['clip','browse','drag']){
+    for(const sample of ['profile','project','looks-numeric','path','mixed','unicode','nothing','fraction']){
         for(const target of ['write','save']){
-            cases.push({id:[method,sample,target].join('-'),method,sample,target,...(cases.length===41&&{freshSafari:true})});
+            cases.push({id:[method,sample,target].join('-'),method,sample,target,
+                ...(method==='clip'&&sample==='profile'&&target==='write'&&{freshSafari:true})});
         }
     }
 }

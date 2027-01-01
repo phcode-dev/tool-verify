@@ -2,180 +2,254 @@ import { open, startup } from './entry.js';
 import { activity } from './locales.js';
 import { ok, until, paint, shown, picker } from './controls.js';
 
-const specimens={
-    seat:['{"n":11}', '"n": 11\n'],
-    points:['{"project":"Scout","build":true,"files":["a","b"]}', 'project: "Scout"\nbuild: true\nfiles:\n  - "a"\n  - "b"\n'],
-    numeric:['{"since":"2020-05-02","rank":"34"}', 'since: "2020-05-02"\nrank: "34"\n'],
-    location:['{"location":{"x":1}}', 'location:\n  x: 1\n'],
-    range:['[0,null,true]', '- 0\n- null\n- true\n'],
-    sky:['{"天":"晴"}', '"天": "晴"\n'],
-    distance:['[{"km":3},{"km":null}]', '- km: 3\n- km: null\n'],
-    date:['"2025-01-01"', '"2025-01-01"\n']
+// Check the generated rules independently of formatting and object member order.
+function read(text) {
+    const doc=JSON.parse(text);
+    ok(doc.$schema==='http://json-schema.org/draft-06/schema#','preview');
+    const follow=v=>{
+        if (!v.$ref) return v;
+        ok(/^#\/definitions\/[^/]+$/.test(v.$ref),'preview');
+        const key=v.$ref.slice(14);
+        ok(Object.hasOwn(doc.definitions,key),'preview');
+        return doc.definitions[key];
+    };
+    return { root:follow(doc), follow };
+}
+function field(root,key,type) {
+    ok(root.type==='object'&&root.additionalProperties===false,'preview');
+    ok(Object.hasOwn(root.properties,key)&&root.properties[key].type===type,'preview');
+    ok(root.required.includes(key),'preview');
+    return root.properties[key];
+}
+const examples={
+    profile:['{"site":"Landing"}',r=>field(r,'site','string')],
+    project:['{"user":"Fenn","archived":false,"filters":[1,2],"label":null}',r=>{
+        field(r,'user','string');
+        field(r,'archived','boolean');
+        field(r,'label','null');
+        ok(field(r,'filters','array').items.type==='integer','preview');
+    }],
+    'looks-numeric':['{"code":"000045"}',r=>field(r,'code','string')],
+    path:['{"barn":{"count":14}}',(r,f)=>field(f(r.properties.barn),'count','integer')],
+    mixed:['{"free":false,"seats":12}',r=>{
+        field(r,'free','boolean');field(r,'seats','integer');
+    }],
+    unicode:['{"âge":"七"}',r=>field(r,'âge','string')],
+    nothing:['{"last":null}',r=>field(r,'last','null')],
+    fraction:['0.375',r=>ok(r.type==='number','preview')]
 };
-
 async function apply(ui,item){
-    const [input,wanted]=specimens[item.sample];
+    const [input,check]=examples[item.sample];
     const {paste,choose,result,source,get,save,write}=ui;
     const typed=item.method==='clip';
+    const name=typed?'config.schema.json':'route.list.schema.json';
     if(typed)paste(input);
-    else choose(input,'theme.colors.JSON',item.method==='drag');
-    await until(()=>result()===wanted);
-    const file=typed?'config.yaml':'theme.colors.yaml';
-    ok(source()===input&&get('ResultName').textContent===file,'sync');
-    if(item.target==='write')ok(write()===wanted,'copy');
-    else await save(file,wanted);
+    else choose(input,'route.list.JsOn',item.method==='drag');
+    await until(()=>result()&&!get('Download').disabled,'preview');
+    const text=result();
+    const {root,follow}=read(text);
+    check(root,follow);
+    ok(source()===input&&get('ResultName').textContent===name,'sync');
+    if(item.target==='write')ok(write()===text,'copy');
+    else {
+        const saved=read(await save(name,text));
+        check(saved.root,saved.follow);
+    }
 }
-
-const bytes=256*1024;
-const record=v=>JSON.stringify({['seat'+v]:v});
-const declaration=v=>'seat'+v+': '+v+'\n';
+const limit=256*1024;
 const invalid={
-    'no-data':'   ','bad-byte':new Uint8Array([34,0xc3,34]),
-    large:'"a'+'λ'.repeat(bytes/2-1)+'"','not-source':record(9),
-    trailing:'{"x":2,}',conflict:'{"pin":"north","pin":"south"}',
-    alternate:'{"key":false,"k\\u0065y":true}',
-    scalar:'"\\udfff"',
-    deep:'['.repeat(65)+'false'+']'.repeat(65),many:'['+'1,'.repeat(10000)+'2]'
+    'no-data':[''],'bad-byte':[new Uint8Array([255,198])],
+    large:['"'+'é'.repeat(limit/2)+'"'],
+    'other-kind':['{}','metadata.json.txt'],
+    dangling:['{"a":[1,]}'],twice:['{"a":false,"a":1}'],
+    alias:['{"d":4,"\\u0064":2}'],deep:['['.repeat(74)+'3'+']'.repeat(74)],
+    'long-array':['['+'1,'.repeat(10001)+'1]'],
+    'half-character':['{"name":"\\udffe"}']
 };
 const valid={
-    breaks:['{\r"seat1":\r\n1}',declaration(1)], signature:['\ufeff'+record(42),declaration(42)],
-    maximum:['"'+'ø'.repeat(bytes/2-1)+'"','"'+'ø'.repeat(bytes/2-1)+'"\n'],
-    spaced:['{"ice day":10}','"ice day": 10\n'],
-    merge:['{"<<":"name"}','"<<": "name"\n'],
-    exact:['{"uid":90071992547409831}', 'uid: 90071992547409831\n'],
-    list:['[]','[]\n']
+    signature:['\ufeff{"x":"06"}',r=>field(r,'x','string')],
+    cr:['{\r"m": -2\r}',r=>field(r,'m','integer')],
+    maximum:['"'+'é'.repeat(limit/2-1)+'"',r=>ok(r.type==='string','preview')],
+    'odd-spaces':['{"two / names":true}',r=>field(r,'two / names','boolean')],
+    'link-value':['"https://example.invalid/private"',r=>ok(r.type==='string'&&!r.format&&!Object.keys(r).some(k=>k.startsWith('qt-')),'preview')],
+    'literal-ref':['{"$ref":"https://example.invalid/a"}',r=>field(r,'$ref','string')],
+    'large-digits':['{"points":9223372036854775817,"delta":-4.5e-731}',r=>{
+        field(r,'points','integer');field(r,'delta','number');
+    }],
+    'object-names':['{"__proto__":1,"constructor":true}',r=>{
+        field(r,'__proto__','integer');field(r,'constructor','boolean');
+    }],
+    records:['[{"id":1,"color":"teal"},{"id":2}]',(r,follow)=>{
+        ok(r.type==='array','preview');
+        const item=follow(r.items);
+        field(item,'id','integer');
+        ok(!item.required.includes('color')&&Object.hasOwn(item.properties,'color'),'preview');
+    }],
+    'no-elements':['[]',r=>ok(r.type==='array'&&!r.minItems,'preview')]
 };
 
 async function one(ui,id){
-    const {doc,win,get,click,paste,choose,source,result,clear,write,save}=ui;
-    const issue=()=>shown(get('FileError'))&&Boolean(get('FileError').textContent.trim());
-    const readyAs=text=>until(()=>result()===text&&!get('Download').disabled,'preview');
+    const {doc,win,get,click,choose,source,result,clear,paste,write,save}=ui;
+    const issue=()=>shown(get('FileError'))&&get('FileError').textContent.trim();
+    async function current(kind){
+        await until(()=>result()&&!get('Download').disabled,'preview');
+        const parsed=read(result());
+        if(kind)ok(parsed.root.type===kind,'preview');
+        return parsed;
+    }
     if(Object.hasOwn(invalid,id)){
-        choose(invalid[id],id==='not-source'?'copy.json.txt':'copy.JSON');
+        choose(...invalid[id]);
         await until(issue,'recovery');
-        ok(source()===''&&result()===''&&get('Download').disabled&&get('Copy').disabled,'sync');
-        choose(record(11));
-        await readyAs(declaration(11));
-        ok(!issue(),'controls');
-        return;
+        ok(source()===''&&result()===''&&get('Copy').disabled&&get('Download').disabled,'sync');
+        choose('true');await current('boolean');ok(!issue(),'recovery');return;
     }
     if(Object.hasOwn(valid,id)){
-        const [data,wanted]=valid[id];
-        if(id==='maximum')ok(new TextEncoder().encode(data).length===bytes,'bounds');
-        choose(data);
-        await readyAs(wanted);
-        ok(source()===data.replace(/^\ufeff/,'').replace(/\r\n?/g,'\n'),'sync');
-        return save('shape.yaml',wanted);
+        const [input,check]=valid[id];
+        choose(input);
+        const {root,follow}=await current();
+        check(root,follow);
+        const parsed=read(await save('shape.schema.json',result()));
+        check(parsed.root,parsed.follow);
+        if(id==='cr')ok(!source().includes('\r'),'selection');
+        return;
+    }
+    if(id==='guide-recipe'){
+        const section=doc.querySelector('details.tool-guide-item');
+        if(!section.open) section.querySelector('summary').click();
+        await until(()=>shown(section.querySelector('code')),'layout');
+        const parts=section.querySelector('code').textContent.split('→');
+        ok(parts.length===2,'initial');
+        const original=parts[0].trim(), values=JSON.parse(original);
+        ok(values.enabled===true && values.version==='01','preview');
+        const fragment=JSON.parse('{'+parts[1]+'}').properties;
+        ok(fragment.enabled.type==='boolean'&&fragment.version.type==='string','preview');
+        paste(original);
+        await current('object');
+        const file=read(await save('config.schema.json',result()));
+        for(const k of ['enabled','version'])field(file.root,k,fragment[k].type);
+        ok(file.root.required.length===2&&Object.keys(file.root.properties).length===2,'preview');
+        return;
     }
     if(id==='demo'){
         click('Example');
-        const expected='name: "Notes"\nenabled: true\nports:\n  - 80\n  - 443\nversion: "01"\n';
-        await readyAs(expected);
+        const {root}=await current('object');
+        field(root,'name','string');field(root,'enabled','boolean');
+        ok(field(root,'ports','array').items.type==='integer','preview');
+        field(root,'version','string');field(root,'cover','null');
         await inspectColors(ui);
-        return save('config.yaml',expected);
+        return save('config.schema.json',result());
     }
     if(id==='blank'){
-        choose(record(28));await readyAs(declaration(28));clear();
-        ok(get('ResultName').textContent==='config.yaml','reset');return;
+        choose('28');await current('integer');clear();
+        ok(get('ResultName').textContent==='config.schema.json','reset');return;
     }
     if(id==='stem'){
-        choose(record(101),'safe\u202emenu.JSON');await readyAs(declaration(101));
-        return save('safe_menu.yaml',declaration(101));
+        choose('true','safe\u202emenu.JSON');await current('boolean');
+        return save('safe_menu.schema.json',result());
     }
     if(id==='several'||id==='untouched'){
-        choose(record(13));await readyAs(declaration(13));
+        choose('13');await current('integer');
+        const kept=result();
         if(id==='several'){
             const data=new win.DataTransfer();
-            for(const stem of ['a','b'])data.items.add(new win.File([record(98)],stem+'.json'));
+            for(const stem of ['a','b'])data.items.add(new win.File(['false'],stem+'.json'));
             ok(!get('SourcePane').dispatchEvent(new win.DragEvent('drop',{dataTransfer:data,bubbles:true,cancelable:true})),'selection');
-        }else choose('{"hours":','days.json');
-        await until(issue);
-        ok(result()===declaration(13)&&source()===record(13)&&get('SourceName').textContent==='shape.json','sync');
-        return save('shape.yaml',declaration(13));
+        }else choose('[1,]','invalid.json');
+        await until(issue,'recovery');
+        ok(result()===kept&&source()==='13'&&get('SourceName').textContent==='shape.json','sync');
+        return save('shape.schema.json',kept);
     }
     if(id==='amend'){
-        choose(record(52));await readyAs(declaration(52));paste('{');
+        choose('52');await current('integer');paste('[.');
         await until(()=>get('Panel').dataset.state==='Error','recovery');
         ok(get('Download').disabled&&get('Copy').disabled&&result()===''&&get('SourceName').textContent==='shape.json','sync');
-        clear();paste(record(80));return readyAs(declaration(80));
+        clear();paste('false');await current('boolean');return;
     }
     if(id==='delay-file'){
         let resume,returned=false;
-        const read=win.File.prototype.arrayBuffer;
+        const readFile=win.File.prototype.arrayBuffer;
         win.File.prototype.arrayBuffer=async function(){
             await new Promise(done=>{resume=done});
-            const raw=await read.call(this);returned=true;return raw;
+            const raw=await readFile.call(this);returned=true;return raw;
         };
         try{
-            choose(record(84));
+            choose('84');
             await until(()=>resume);
-            paste(record(6));
-            await readyAs(declaration(6));
-            resume();await until(()=>returned);await paint();
-            ok(source()===record(6)&&get('SourceName').textContent==='source.json'&&result()===declaration(6),'selection');
-        }finally{win.File.prototype.arrayBuffer=read}
+            paste('null');resume();await until(()=>returned);await current('null');
+            ok(source()==='null'&&get('SourceName').textContent==='source.json','selection');
+        }finally{win.File.prototype.arrayBuffer=readFile}
         return;
     }
-    if(id==='ignore-old'||id==='retry'){
-        const Native=win.Worker;
-        let held,interrupted=false;
-        win.Worker=class extends Native {
+    if(id==='delay-processing'||id==='retry'){
+        const Worker=win.Worker;
+        let reply;
+        win.Worker=class extends Worker{
             constructor(...args){
-                if(id==='retry'){interrupted=true;throw new Error('offline')}
+                if(id==='retry')throw Error('disabled');
                 super(...args);
             }
-            postMessage(data,...args){
-                if(data!==record(32))return super.postMessage(data,...args);
-                const old=this.onmessage;
-                held=()=>old({data:{output:'stale'}});
+            postMessage(){
+                const cb=this.onmessage;
+                reply=()=>cb({data:{output:'{}'}});
             }
         };
         try{
-            paste(record(32));
             if(id==='retry'){
-                await until(()=>interrupted&&shown(get('Retry')),'recovery');
-                ok(get('Download').disabled && get('Copy').disabled,'controls');
-            }else await until(()=>held);
-        }finally{ win.Worker=Native }
+                paste('56');
+                await until(()=>shown(get('Retry')),'recovery');
+                ok(!result()&&get('Copy').disabled,'sync');
+            }else{
+                choose('18');
+                await until(()=>reply);
+            }
+        }finally{win.Worker=Worker}
         if(id==='retry'){
             click('Retry');
-            await readyAs(declaration(32));
+            await current('integer');
             ok(!shown(get('Retry')),'recovery');
-            return;
+        }else{
+            paste('false');await current('boolean');
+            const saved=result();
+            reply();await paint();
+            ok(source()==='false'&&result()===saved&&get('SourceName').textContent==='source.json'&&get('ResultName').textContent==='config.schema.json','sync');
         }
-        choose(record(74),'latest.json');
-        await readyAs(declaration(74));
-        held();await paint();
-        ok(result()===declaration(74)&&source()===record(74)&&get('SourceName').textContent==='latest.json','sync');
-        return save('latest.yaml',result());
+        return;
     }
     if(id==='blocked'){
-        paste(record(21));await readyAs(declaration(21));write(true);
+        paste('21');await current('integer');write(true);
         await until(()=>shown(get('ResultPane').querySelector('[role=alert]')),'recovery');
-        return save('config.yaml',declaration(21));
+        return save('config.schema.json',result());
     }
-    if(id==='save-and-read'){
-        const [raw,expected]=specimens.points;
-        choose(raw);await readyAs(expected);
-        const blob=await save('shape.yaml',expected);
-        clear();
-        const reader=new win.File([blob],'shape.yaml',{type:blob.type});
-        const data=await reader.text();
-        ok(data===expected&&reader.type.startsWith('application/yaml'),'preview');
-        const lines=data.trimEnd().split('\n');
-        ok(JSON.parse(lines[0].slice(9))==='Scout'&&lines[1]==='build: true'&&lines[2]==='files:','preview');
-        ok(lines.slice(3).map(row=>JSON.parse(row.slice(4))).join('/')==='a/b','preview');
-        choose(raw);await readyAs(expected);return;
+    if(id==='output-check'||id==='save-and-read'){
+        const raw='{"iso":"007","open":false}';
+        choose(raw);await current('object');
+        const body=await save('shape.schema.json',result());
+        const {root}=read(body);
+        field(root,'iso','string');
+        field(root,'open','boolean');
+        ok(root.required.length===2&&Object.keys(root.properties).length===2,'preview');
+        if(id==='output-check'){
+            ok(!body.includes('007')&&write()===body,'copy');
+        }else{
+            clear();
+            choose(body,'rules.schema.json');
+            const next=await current('object');
+            ok(source()===body&&result()!==body&&Object.hasOwn(next.root.properties,'$schema'),'preview');
+            await save('rules.schema.schema.json',result());
+        }
+        return;
     }
     if(id==='safe'){
-        const txt='<button>sample</button>';
-        paste(JSON.stringify({row:txt}));await readyAs('row: '+JSON.stringify(txt)+'\n');
+        paste('{"note":"<button>sample</button>"}');
+        const {root}=await current('object');
+        field(root,'note','string');
         ok(doc.querySelectorAll('.hc-editor[data-clarity-mask=true]').length===2,'controls');
-        ok(!doc.querySelector('.hc-editor button'),'preview');
+        ok(!doc.querySelector('.hc-editor button')&&!result().includes('sample'),'preview');
         return;
     }
     throw Error('controls');
 }
+
 let cached;
 export async function run(frame,item){
     const {id}=item;
@@ -185,42 +259,59 @@ export async function run(frame,item){
         await startup(ui,item);
         if(id==='pure-text'){
             ok(shown(ui.get('Source'))&&!ui.get('SourceEditor').querySelector('.cm-content'),'initial');
-            ui.clear();ui.paste(record(24));
-            await until(()=>ui.result()===declaration(24));
-            await ui.save('config.yaml',declaration(24));
+            ui.clear();ui.paste('false');
+            await until(()=>ui.result()&&!ui.get('Copy').disabled);
+            const file=read(await ui.save('config.schema.json',ui.result()));
+            ok(file.root.type==='boolean','preview');
         }
         return;
     }
     if(id==='panel'){
         cached=null;
+        let saved;
         for(const drag of [false,true]){
-            const pane=await open(frame,item);
-            await pane.ready();
-            const [src,dst]=specimens.sky;
-            pane.choose(src,'local.json',drag);
-            await until(()=>pane.result()===dst);
-            ok(pane.source()===src,'selection');
-            await pane.save('local.yaml',dst);
-            if(drag){
-                pane.choose(record(67),'wrong.bin',true);
-                await until(()=>shown(pane.get('FileError')));
-                ok(pane.source()===src&&pane.result()===dst,'sync');
-                picker(pane.doc,pane.doc.querySelector('footer'),record(96),'away.json',true);
-                await paint();
-                ok(frame.contentDocument===pane.doc&&pane.source()===src&&pane.result()===dst,'navigation');
-                picker(pane.doc,pane.get('Panel'),record(96),'next.json',true);
-                await until(()=>pane.result()===declaration(96));
-                await pane.save('next.yaml',declaration(96));
+            const ui=await open(frame,item);await ui.ready();
+            const [raw,check]=examples.profile;
+            ui.choose(raw,'local.json',drag);
+            await until(()=>ui.result()&&!ui.get('Download').disabled);
+            check(read(ui.result()).root);
+            ok(ui.source()===raw,'selection');
+            const file=await ui.save('local.schema.json',ui.result());
+            if(!drag){saved=file;continue}
+            ok(saved===file,'sync');
+            ui.choose('true','wrong.bin',true);
+            await until(()=>shown(ui.get('FileError')));
+            ok(ui.source()===raw&&ui.result()===saved,'sync');
+            picker(ui.doc,ui.doc.querySelector('footer'),'96','away.json',true);
+            await paint();
+            ok(frame.contentDocument===ui.doc&&ui.source()===raw&&ui.result()===saved,'navigation');
+            const changes=[];
+            const proto=ui.win.File.prototype;
+            const prior=Object.getOwnPropertyDescriptor(proto,'arrayBuffer');
+            const original=proto.arrayBuffer;
+            try {
+                proto.arrayBuffer=function(...args){
+                    changes.push(this.name);
+                    return original.apply(this,args);
+                };
+                ui.choose('96','next.json',true);
+                await until(()=>ui.source()==='96'&&ui.result()&&!ui.get('Download').disabled);
+            } finally {
+                if(prior)Object.defineProperty(proto,'arrayBuffer',prior);
+                else delete proto.arrayBuffer;
             }
+            ok(read(await ui.save('next.schema.json',ui.result())).root.type==='integer','preview');
+            await paint();
+            ok(changes.length===1&&changes[0]==='next.json'&&!shown(ui.get('FileError')),'selection');
         }
         return;
     }
-    const special=['keys','phone','another','locale','swap-width','ignore-old','retry'].includes(id);
+    const special=['keys','phone','another','locale','swap-width'].includes(id);
     const ui=special||!cached?await open(frame,item):cached;
     if(cached===ui)ui.clear();
     else await ui.ready();
     cached=special?null:ui;
-    if(special&&id!=='retry'&&id!=='ignore-old')return activity(ui,id);
+    if(special)return activity(ui,id);
     if(item.method)return apply(ui,item);
     return one(ui,id);
 }

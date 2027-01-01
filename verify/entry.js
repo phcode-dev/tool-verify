@@ -53,18 +53,17 @@ export async function open(frame, item) {
         const bytes=new Uint8Array(await item.blob.arrayBuffer());
         const original=new TextEncoder().encode(expected);
         ok(bytes.length===original.length && bytes.every((b,i)=>b===original[i]),'preview');
-        ok(item.blob.type.startsWith('application/yaml'),'selection');
-        return item.blob;
+        ok(item.blob.type.startsWith('application/schema+json'),'selection');
+        return new TextDecoder('utf-8',{fatal:true}).decode(bytes);
     };
     return {frame,doc,win,get,click,view,paste,choose,source,result,ready,clear,write,save};
 }
 
-const node=n=>JSON.stringify({['cell'+n]:true});
-const declaration=n=>'cell'+n+': true\n';
 export async function startup(ui,item) {
-    const {get,choose,source,result,paste,doc,ready,win}=ui;
+    const {get,choose,source,result,paste,doc,ready}=ui;
     let faq;
-    const native=get('Source');
+    // Release this page's script before typing with the editor module held.
+    if (item.script!==undefined) await during(item.script,async()=>ok(get('Example').disabled,'initial'));
     await during(item.slot,async()=>{
         if(item.id==='read-help'){
             faq=doc.querySelector('.tool-faq-item');
@@ -73,50 +72,31 @@ export async function startup(ui,item) {
             ok(faq.open,'events');
             return;
         }
-        ok(get('Example').disabled && get('Download').disabled,'initial');
-        if(item.slot===0){paste(node(71));return;}
-        if(item.slot===2){paste(node(45));native.focus();native.setSelectionRange(6,8);return;}
-        paste(node(43));
-        choose(node(71));
-        picker(doc,native,node(72),'later.json',true);
+        ok(get('Download').disabled,'initial');
+        if(item.id==='mount-after-type' || item.slot===0) {
+            ok(shown(get('Source')),'initial');
+            paste('"plain"');
+            return;
+        }
+        ok(get('Example').disabled,'initial');
+        choose('71');
+        picker(doc,get('Source'),'true','later.json',true);
         ok(get('File').files.length===1 && get('File').files[0].name==='later.json','selection');
-        if(item.id==='revise-last')paste(node(73));
-        if(item.id==='blank-last'){paste(node(74));paste('');}
+        if(item.id==='revise-last')paste('null');
+        if(item.id==='blank-last'){paste('74');paste('');}
         ok(get('File').files.length===(item.id==='pick-last'?1:0),'selection');
     });
-    if(item.slot===0)await during(1,async()=>ok(shown(native)));
-    if(item.slot===2){
-        await during(3,async()=>{
-            await until(()=>result()===declaration(45));
-            ok(doc.activeElement===native&&native.selectionStart===6&&native.selectionEnd===8,'selection');
-        });
-        await until(()=>get('ResultEditor').querySelector('.cm-content'));
-        ok(shown(native)&&doc.activeElement===native&&native.selectionStart===6&&native.selectionEnd===8,'selection');
-        native.setRangeText('68',6,8,'end');
-        native.dispatchEvent(new win.Event('input',{bubbles:true}));
-        await until(()=>result()===declaration(68));
-        native.blur();
-        await ready();
-        ok(!shown(native)&&source()===node(68)&&get('SourceName').textContent==='source.json','sync');
-        const field=get('SourceEditor').querySelector('.cm-content');
-        field.focus();
-        const shortcut=key=>field.dispatchEvent(new win.KeyboardEvent('keydown',{key,ctrlKey:!(/Mac|iPhone|iPad/.test(win.navigator.platform)),metaKey:/Mac|iPhone|iPad/.test(win.navigator.platform),bubbles:true,cancelable:true}));
-        ok(!shortcut('a'),'events');
-        paste(node(72));
-        await until(()=>result()===declaration(72),'preview');
-        ok(!shortcut('z'),'events');
-        await until(()=>result()===declaration(68),'sync');
-        return ui.save('config.yaml',declaration(68));
-    }
+    if(item.slot===0)await during(1,async()=>ok(shown(get('Source'))));
     await ready();
     if(faq){
         await until(()=>doc.documentElement.lang.toLowerCase()==='fr','translation');
         ok(faq.open,'events');
     }else if(item.id==='blank-last')ok(!source()&&!result()&&get('Copy').disabled,'reset');
     else {
-        const n=item.slot===0?71:item.id==='revise-last'?73:72;
-        await until(()=>result()===declaration(n),'preview');
-        ok(source()===node(n),'sync');
+        const [raw,kind]=item.id==='pick-last'?['true','boolean']:item.id==='revise-last'?['null','null']:['"plain"','string'];
+        await until(()=>result()&&!get('Download').disabled,'preview');
+        ok(source()===raw&&JSON.parse(result()).type===kind,'sync');
+        if(item.id==='mount-after-type')ok(get('SourceEditor').querySelector('.cm-content')?.textContent.includes('plain'),'sync');
         if(item.id==='pick-last')ok(get('SourceName').textContent==='later.json','selection');
     }
 }

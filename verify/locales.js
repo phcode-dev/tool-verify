@@ -14,23 +14,25 @@ export async function activity(ui,id) {
         }else click('ShowResult');
         ok(!get('ResultPane').hidden && get('SourcePane').hidden && tab.getAttribute('aria-selected')==='true','layout');
         for(const k of ['Download','Copy'])checkTarget(get(k));
-        ok(result().includes('ports:\n  - 80\n  - 443')&&result().includes('version: "01"'),'preview');
-        return save('config.yaml',result());
+        ok(JSON.parse(result()).definitions.Root.properties.ports.items.type==='integer','preview');
+        return save('config.schema.json',result());
     }
-    const original='{"limit":"012"}';
-    const text='limit: "012"\n';
+    const original='{"limit":12}';
     choose(original,'local.menu.json');
-    await until(()=>result()===text);
+    await until(()=>result()&&!get('Download').disabled);
+    const text=result();
+    ok(JSON.parse(text).definitions.Root.properties.limit.type==='integer','preview');
     view('Result');
     if(id==='another'){
         const lang=doc.documentElement.lang;
-        choose('{"limit":0}','second.json');
-        await until(()=>result()==='limit: 0\n');
-        ok(doc.documentElement.lang===lang&&source()==='{"limit":0}'&&!get('ResultPane').hidden,'sync');
-        return save('second.yaml',result());
+        choose('false','second.json');
+        await until(()=>result()&&result()!==text&&!get('Download').disabled);
+        ok(JSON.parse(result()).type==='boolean','preview');
+        ok(doc.documentElement.lang===lang&&source()==='false'&&!get('ResultPane').hidden,'sync');
+        return save('second.schema.json',result());
     }
     const check=()=>ok(frame.contentDocument===doc&&get('SourceName').textContent==='local.menu.json'&&
-        source()===original&&result()===text&&get('ResultName').textContent==='local.menu.yaml','sync');
+        source()===original&&result()===text&&get('ResultName').textContent==='local.menu.schema.json','sync');
     if(id==='locale'){
         for(const lang of ['es','ar']){
             const choice=()=>doc.querySelector('button.language-option[data-lang="'+lang+'"]:enabled');
@@ -50,5 +52,5 @@ export async function activity(ui,id) {
             check();
         }
     }
-    return save('local.menu.yaml',text);
+    return save('local.menu.schema.json',text);
 }
