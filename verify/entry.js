@@ -1,144 +1,111 @@
-import { inspectPdf, takeFile } from './controls.js';
 import { pages } from './plan.js';
+import { good, at, until } from './controls.js';
+import { waitForHold } from './navigation.js';
 
-export const expect = (condition, code = 'sync') => { if (!condition) throw Error(code); };
-export const tick = (ms = 24) => new Promise(ok => setTimeout(ok, ms));
-export async function until(pred, code='sync', ms=23000) {
-    const start = Date.now();
-    while (!await pred()) {
-        expect(Date.now() - start < ms, code);
-        await tick();
-    }
+// Distinguish a page that has not arrived from one waiting on its
+// controls. Keep the same assertions and deadlines, and no page data.
+export let timing;
+let opened;
+async function observed(check, reason, state) {
+    let last = performance.now();
+    await until(() => {
+        const now = performance.now();
+        timing.ms = Math.round(now - opened);
+        timing.gap = Math.max(timing.gap, Math.round(now - last));
+        last = now;
+        const ready = check();
+        timing.state = ready ? 'ready' : state();
+        return ready;
+    }, reason);
 }
-export const visible = node => !!node?.getClientRects().length;
 
-// The status read is safe to repeat. Do not repeat a release or a page action.
-export async function waitForHold(slot) {
-    let interrupted = false;
-    await until(async () => {
-        let response;
+export async function open(frame, target = pages[0], waiting) {
+    localStorage.removeItem('phcode-language');
+    const previous = frame.contentDocument;
+    frame.width = 390;
+    frame.height = 865;
+    opened = performance.now();
+    timing = { state: 'previous', ms: 0, gap: 0 };
+    frame.src = target.path;
+    await observed(() => frame.contentDocument && frame.contentDocument !== previous &&
+        frame.contentDocument.location.pathname === target.path && frame.contentDocument.querySelector('footer'),
+    'navigation', () => {
+        const doc = frame.contentDocument;
+        if (!doc || doc === previous) return 'previous';
+        return doc.location.pathname === target.path ? 'loading' : 'destination';
+    });
+    const ui = at(frame);
+    const {get,doc} = ui;
+    if (waiting) await waiting(ui);
+    await observed(() => !get('Copy').matches(':disabled') && doc.querySelector('button.language-option[data-lang="de"]'),
+        'load-timeout', () => get('Copy').matches(':disabled') ? 'control' : 'loading');
+    good(doc.documentElement.lang.toLowerCase() === target.locale &&
+        doc.querySelector('[rel=canonical]').href === 'https://phcode.dev'+target.path, 'page-language');
+    return ui;
+}
+
+export async function first(frame) {
+    return open(frame, pages[0], async ({get,doc,press,out}) => {
+        await waitForHold(0, 12000);
         try {
-            response = await fetch('/waiting/' + slot);
-        } catch (error) {
-            if (!(error instanceof TypeError) || interrupted) throw Error('startup-timeout');
-            interrupted = true;
-            return false;
-        }
-        if (response.status === 409) return false;
-        expect(response.status === 204, 'initial');
-        return true;
-    }, 'startup-timeout');
-}
-
-export async function releaseHold(slot) {
-    const response = await fetch('/resume/' + slot).catch(() => null);
-    expect(response?.status === 204, 'load-timeout');
-}
-
-export function choose(doc, files, ready) {
-    const w = doc.defaultView, input = doc.querySelector('#mdFile');
-    const label = doc.getElementById('mdOpenBtn');
-    const rect = label.getBoundingClientRect();
-    expect(!input.disabled && rect.width >= 43.5 && rect.height >= 43.5, 'controls');
-    let opened = false;
-    input.addEventListener('click', e => { e.preventDefault(); opened = true; }, { once:true });
-    label.click();
-    expect(opened, 'selection');
-    const data = new w.DataTransfer();
-    for (const {content,name,type} of files) {
-        data.items.add(new w.File([content], name, {type:type || 'text/markdown'}));
-    }
-    input.files = data.files;
-    if (ready) ready(input.files);
-    input.dispatchEvent(new w.Event('change', {bubbles:true}));
-}
-export async function visit({ page = pages[0], width=390, early, slot, options }={}) {
-    for (const k of ['phcode-language','phcode.markdownToPdf']) localStorage.removeItem(k);
-    if (options) localStorage.setItem('phcode.markdownToPdf', JSON.stringify(options));
-    const frame = document.createElement('iframe');
-    frame.width = width;
-    frame.height = 900;
-    const loaded = new Promise(done => frame.addEventListener('load', done, {once:true}));
-    frame.src = page.path;
-    document.querySelector('iframe').replaceWith(frame);
-    if (early) {
-        await waitForHold(slot);
+            for (const element of get('Workbench').querySelectorAll('button,input,select')) {
+                good(element.matches(':disabled'), 'controls');
+            }
+        } finally { good((await fetch('/resume/0')).ok); }
+        await observed(() => !get('Radial').matches(':disabled'), 'action-timeout', () => 'control');
+        press('Radial');
+        good(out().startsWith('background-image: radial-gradient(circle at 50% 50%, '),'css');
+        await waitForHold(1,12000);
+        const groups = [];
         try {
-            await until(() => {
-                const doc = frame.contentDocument;
-                return doc?.readyState === 'interactive' && doc.getElementById('mdInput') &&
-                    [...doc.querySelectorAll('link[rel=stylesheet]')].every(link => link.sheet);
-            }, 'initial');
-            await early(frame.contentDocument);
-        } finally {
-            await releaseHold(slot);
+            for (const button of doc.querySelectorAll('.tool-guide-row .tool-accordion-toggle')) {
+                const items = [...button.closest('.tool-guide-row').querySelectorAll('details')];
+                const expand = items.some(el => !el.open);
+                button.click();
+                groups.push({button,items,expand});
+            }
+            good(groups.length === 2 && groups.reduce((n,g)=>n+g.items.length,0) === 11,'controls');
+        } finally { good((await fetch('/resume/1')).ok); }
+        await observed(() => doc.querySelector('button.language-option[data-lang="es"]'),
+            'language-menu', () => 'control');
+        const response = await fetch(pages[0].delays[1]);
+        good(response.ok,'translation');
+        const {strings} = await response.json();
+        for (const {button,items,expand} of groups) {
+            const label = strings[expand ? 'PRICING_FAQ_COLLAPSE_ALL' : 'PRICING_FAQ_EXPAND_ALL'];
+            good(items.every(el => el.open === expand) && button.title === label &&
+                button.getAttribute('aria-label') === label, 'labels');
         }
+    });
+}
+
+// Real popups require user activation. Use a same-origin child to check
+// the blank target, transferred CSS, destination and the actual editor.
+export async function example(ui, declaration, otherWindow) {
+    const {win,get,press} = ui;
+    const box = document.createElement('iframe');
+    box.width = 940;
+    box.height = 750;
+    document.body.append(box);
+    const previous = win.open;
+    let asked = false;
+    try {
+        win.open = (url,name) => {
+            asked = url === 'about:blank' && name === '_blank';
+            return box.contentWindow;
+        };
+        press('Editor');
+        good(asked, 'controls');
+        const active = () => box.contentDocument?.querySelector('.html-editor-preview-frame.is-visible');
+        await until(() => active()?.srcdoc && box.contentDocument.getElementById('htmlEditorStatus').dataset.state === 'success','preview');
+        const tab = box.contentWindow, address = tab.location;
+        good(!tab.opener && address.pathname === '/tools/html-editor.html' && address.hash === '#example','navigation');
+        const note = box.contentDocument.getElementById('htmlEditorExampleNote');
+        good(note && note.offsetHeight > 0 && active().srcdoc.includes(declaration), 'preview');
+        good(get('Code').textContent === declaration,'sync');
+        if (otherWindow) await otherWindow(box, active);
+    } finally {
+        win.open = previous;
+        box.remove();
     }
-    await loaded;
-    const win=frame.contentWindow, doc=win.document;
-    const get=id=>doc.getElementById(id);
-    const input=get('mdInput'), pdf=!!get('pdfSaveBtn'), output=get(pdf ? 'pdfSaveBtn' : 'mdDownloadBtn');
-    const rendered=()=>get('mdPreview')?.contentDocument?.body;
-    const show=source=>{
-        const button=get(source ? 'mdSourceTab' : 'mdPreviewTab');
-        if (visible(button)) button.click();
-    };
-    const editor=()=>get('mdInputCode').querySelector('.cm-content');
-    expect(doc.location.pathname===page.path, 'navigation');
-    await until(()=>doc.documentElement.lang.toLowerCase()===page.lang,'page-language');
-    async function edit(content) {
-        show(true);
-        await until(()=>visible(editor()),'controls');
-        const cm=editor();
-        cm.focus({preventScroll:true});
-        const modifier=/Mac|iPhone|iPad/.test(win.navigator.platform) ? {metaKey:true} : {ctrlKey:true};
-        cm.dispatchEvent(new win.KeyboardEvent('keydown',{...modifier,key:'a',cancelable:true,bubbles:true}));
-        const data=new win.DataTransfer();
-        data.setData('text/plain',content);
-        const event=new win.Event('paste',{bubbles:true,cancelable:true});
-        Object.defineProperty(event,'clipboardData',{value:data});
-        expect(!cm.dispatchEvent(event),'events');
-        await until(()=>input.value===content,'sync');
-    }
-    async function ready(marker, selector = 'h1') {
-        await until(()=>!output.disabled && rendered()?.querySelector(selector)?.textContent.includes(marker),'preview');
-    }
-    async function download(stem, marker) {
-        const { name, file }=await takeFile(doc,output,until);
-        expect(name===stem+(pdf ? '.pdf' : '.html'),'labels');
-        if (pdf) {
-            expect(file.type.includes('application/pdf'),'events');
-            const report=await inspectPdf(file);
-            if(marker) expect(report.text.includes(marker),'preview');
-            return report;
-        }
-        expect(file.type.includes('text/html'),'events');
-        const exported=new DOMParser().parseFromString(await file.text(),'text/html');
-        if(marker) expect(exported.body.textContent.includes(marker),'preview');
-        return exported;
-    }
-    function option(id,value) {
-        const select=get(id);
-        select.value=value;
-        select.dispatchEvent(new win.Event('change',{bubbles:true}));
-        expect(select.value===value,'controls');
-    }
-    async function language(code, active=true) {
-        const menu=[...doc.querySelectorAll('.language-selector-btn')].find(visible);
-        expect(menu,'language-menu');
-        menu.click();
-        const choice=()=>doc.querySelector('.language-selector.open :is(button[data-lang="'+code+'"],a[hreflang="'+code+'"])');
-        await until(()=>visible(choice()),'language-menu');
-        const option=choice();
-        option.click();
-        if (active) {
-            await until(()=>doc.documentElement.lang.toLowerCase()===code,'switch-language');
-            expect(frame.contentDocument===doc && doc.location.pathname===page.path,'navigation');
-        } else {
-            const next=pages.find(t=>t.lang===code);
-            await until(()=>frame.contentDocument!==doc && frame.contentDocument?.readyState==='complete' &&
-                frame.contentDocument?.location.pathname===next.path&&frame.contentDocument.documentElement.lang===code,'navigation');
-        }
-    }
-    return {win,doc,frame,get,input,pdf,output,rendered,show,editor,edit,ready,download,option,language};
 }
