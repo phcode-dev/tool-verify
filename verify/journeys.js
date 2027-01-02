@@ -1,270 +1,507 @@
-import { until, good } from './controls.js';
-import { open, first, example } from './entry.js';
-import { languages, tour } from './locales.js';
+import { until, requireThat as ok, bounds, resize } from './controls.js';
+import { visit } from './entry.js';
+import { change, inspect } from './locales.js';
+import { pages } from './plan.js';
 
-function monitor(ui, writeText) {
-    Object.defineProperty(ui.win.navigator, 'clipboard', {configurable:true, value:writeText ? {writeText} : undefined});
-    ui.doc.execCommand = () => false;
+export const base = '<h1>Oaks</h1><script>addEventListener("load",()=>{const n=document.querySelector("h1");console.log("Tree="+n.textContent+" "+getComputedStyle(n).color)})</script>';
+export const theme = 'h1{color:rgb(42, 68, 81)!important}';
+export const code = 'document.querySelector("h1").textContent="Birch";';
+
+export async function setup(ui) {
+    ui.click('AutoRun');
+    ui.edit('page',base);
+    ui.edit('theme','h1{color:#010203!important}');
+    ui.edit('code','// Ready');
+    ui.click('Run');
+    await ui.phase('success');
+    await until(() => ui.logs().includes('Tree=Oaks rgb(1, 2, 3)'), 'preview');
 }
-function same(ui, declaration) {
-    const ref = ui.doc.createElement('div');
-    ref.style.cssText = declaration;
-    good(ui.out() === declaration, 'sync');
-    good(ref.style.backgroundImage && ui.get('Preview').style.backgroundImage === ref.style.backgroundImage,'preview');
-}
-async function variety(ui, {style,count,fade,send}) {
-    const { get,enter,input,press } = ui;
-    let setup = 'linear-gradient(275deg';
-    if (style === 'angle') enter(get('Angle'),275);
-    else {
-        press('Radial');
-        enter(get('Shape'),style);
-        enter(get('X'),83);
-        enter(get('Y'),12);
-        setup = 'radial-gradient('+style+' at 83% 12%';
+
+export async function checkFile(ui, { source, target, auto }) {
+    await setup(ui);
+    if (auto) ui.click('AutoRun');
+    const text = { page:base.replace('Oaks','Pine'), theme, code }[source];
+    const stamp = {page:'Tree=Pine',theme:'Tree=Oaks rgb(42, 68, 81)',code:'Tree=Birch'}[source];
+    const before = ui.pane();
+    ui.edit(source,text);
+    await ui.phase(auto ? 'success' : 'paused');
+    if (auto) await until(() => ui.logs().includes(stamp), 'preview');
+    const prior = ui.pane();
+    await change(ui,target);
+    const active = ui.doc.querySelector('[data-editor-file][aria-selected=true]');
+    ok(active?.dataset.editorFile === {page:'index.html',theme:'style.css',code:'script.js'}[source], 'controls');
+    ok(ui.read() === text && ui.get('AutoRun').checked === auto, 'selection');
+    ok(prior === ui.pane(), 'preview');
+    if (!auto) {
+        ok(before === ui.pane() && ui.logs().includes('Tree=Oaks rgb(1, 2, 3)') && !ui.logs().includes(stamp),'preview');
+        ui.click('Run');
     }
-    if (count === 2) press(input(3,'remove'));
-    if (count === 5) { press('Add'); press('Add'); }
-    const stops = ['#FF5500','#274488','#EEEE77','#110033','#33BBBB'];
-    const locations = [4,96,63,28,40];
-    for (let n=1;n<=count;n++) {
-        enter(input(n,'hex'),stops[n-1]);
-        enter(input(n,'at'),locations[n-1]);
-    }
-    if (fade) enter(input(1,'opacity'),0);
-    const data = [fade ? '#FF550000 4%' : '#FF5500 4%'];
-    if (count===5) data.push('#110033 28%','#33BBBB 40%');
-    if (count>=3) data.push('#EEEE77 63%');
-    data.push('#274488 96%');
-    const css = 'background-image: '+setup+', '+data.join(', ')+');';
-    same(ui,css);
-    if (send) return example(ui,css);
-    let received;
-    monitor(ui, async value => { received = value; });
-    press('Copy');
-    await until(() => get('Status').dataset.state === 'success','clipboard');
-    good(received===css,'clipboard');
+    await ui.phase('success');
+    await until(() => ui.logs().includes(stamp),'preview');
 }
 
-function drag(ui, outside) {
-    const {get,input,win} = ui;
-    const handle = get('Handle2');
-    const width = get('Rail').getBoundingClientRect().width;
-    let captured;
-    handle.setPointerCapture = id => { captured = id; };
-    const emit = (type,dx,id=6) => handle.dispatchEvent(new win.PointerEvent(type, {
-        pointerType:'touch', isPrimary:true, pointerId:id, button:0, clientX:151+dx*width, clientY:128, bubbles:true
-    }));
-    emit('pointerdown',0);
-    good(width>100 && captured===6,'selection');
-    emit('pointermove',-1,9);
-    good(input(2,'at').value==='57','selection');
-    emit('pointermove',outside ? 2 : -0.31);
-    const end = outside ? 100 : 26;
-    good(Number(input(2,'at').value)===end && ui.out().includes('#582456 '+end+'%'),'sync');
-    emit('lostpointercapture',0);
-    emit('pointermove',-2);
-    good(Number(input(2,'at').value)===end && handle.style.left===end+'%','selection');
+async function sendClick(ui, count) {
+    ui.pane().contentWindow.postMessage('garden-demo','*');
+    await until(() => ui.logs().includes('Output=Hello! You clicked ' + count + ' time'), 'events');
 }
 
-async function delivery(ui, id) {
-    const {win,doc,get,press,enter,out} = ui;
-    const value = out();
-    if (id==='no-popup' || id==='no-session') {
-        let closed=false;
-        win.open = () => id==='no-popup' ? null : {
-            get sessionStorage() { throw Error(); }, close(){ closed=true; }
+async function garden(ui) {
+    ui.edit('page', ui.read() + '<script>addEventListener("message",e=>{' +
+        'if(e.data!=="garden-demo")return;' +
+        'document.getElementById("greet").click();' +
+        'console.log("Output="+document.getElementById("message").textContent);' +
+        'const h=document.querySelector("h1");console.log(h.textContent,getComputedStyle(h).color)' +
+        '})</script>');
+    await ui.phase('success');
+    ui.tab('Preview');
+    await sendClick(ui,1);
+    await until(() => ui.logs().includes('rgb(194, 86, 12)') && ui.logs().includes('Hello, world!'), 'css');
+}
+
+async function savedDocument({click,win}) {
+    const blobs = new Map();
+    const create = win.URL.createObjectURL;
+    const proto = win.HTMLAnchorElement.prototype;
+    const original = proto.click;
+    let result;
+    try {
+        win.URL.createObjectURL = value => {
+            const key = create.call(win.URL,value);
+            blobs.set(key, value);
+            return key;
         };
-        press('Editor');
-        good((closed === (id==='no-session')) && get('Status').textContent &&
-            get('Status').textContent===get('EditorError').textContent && out()===value,'recovery');
-    } else if (id==='saved-project' || id==='separate-tabs') {
-        const key='phcode.htmlEditor.draft.v1';
-        const previous = JSON.stringify({v:1,files:{'index.html':'<p>Garden</p>','style.css':'p{color:red}','script.js':''}});
-        localStorage.setItem(key, previous);
+        proto.click = function () {
+            if (this.download === 'index.html') result = blobs.get(this.href);
+        };
+        click('Download');
+    } finally {
+        proto.click = original;
+        win.URL.createObjectURL = create;
+    }
+    ok(result, 'labels');
+    return result.text();
+}
+
+async function exportPage(ui) {
+    const { click, edit, win, pane } = ui;
+    const before = pane();
+    click('AutoRun');
+    const first = '<h1>Lake</h1>';
+    // Gecko can return an empty computed value even at load, before the first layout.
+    const last = code + 'addEventListener("load",()=>requestAnimationFrame(()=>{' +
+        'const h=document.querySelector("h1");parent.postMessage([h.textContent,getComputedStyle(h).color],"*")}));';
+    edit('page',first);
+    edit('theme',theme);
+    edit('code',last);
+    await change(ui,'de');
+    await ui.phase('paused');
+    const html = await savedDocument(ui);
+    ok(html.includes(first) && html.includes(theme) && html.includes(last), 'selection');
+    const preview = document.createElement('iframe');
+    preview.setAttribute('sandbox','allow-scripts');
+    let content;
+    function report(e) {
+        if (e.source === preview.contentWindow && e.origin === 'null') content = e.data;
+    }
+    addEventListener('message', report);
+    try {
+        // Cross-origin frames below the viewport can stop receiving animation
+        // frames. Keep the exported page visible while checking its first paint.
+        preview.style.cssText = 'position:fixed;top:0;left:0';
+        preview.srcdoc = html;
+        document.body.append(preview);
+        await until(() => content, 'load-timeout');
+        ok(content[0] === 'Birch' && content[1] === 'rgb(42, 68, 81)', 'css');
+    } finally {
+        preview.remove();
+        removeEventListener('message',report);
+    }
+    ok(before === pane() && !ui.get('AutoRun').checked, 'sync');
+}
+
+export async function checkTask(ui,id) {
+    const {get,phase,tab,pane,click,doc,win,frame,read,edit,resizing,logs,input,pulse} = ui;
+    const editPage = async text => {
+        edit('page',text);
+        await phase('success');
+        ok(pane().srcdoc.includes(text), 'preview');
+    };
+    if (id === 'temporary-note') {
+        const notice = get('ExampleNote');
+        ok(pane().srcdoc.includes('Temporary banner'), 'preview');
+        for (const lang of ['en','ml','ar']) {
+            if (lang !== 'en') {
+                const translated = await change(ui,lang);
+                ok(notice.textContent === translated.HTML_EDITOR_EXAMPLE_NOTE, 'labels');
+            }
+            for (const width of [320,880,1199,1200,1440]) {
+                await resize(ui,width);
+                const rect = notice.getBoundingClientRect();
+                ok(rect.height > 8 && rect.width > 18 && rect.left >= -1 &&
+                    rect.right <= ui.win.innerWidth+1 && notice.scrollWidth <= notice.clientWidth+1,'bounds');
+                ok(get('DraftNote').hidden && pane().srcdoc.includes('Temporary banner'), 'preview');
+            }
+        }
+        ok(localStorage.getItem('phcode.htmlEditor.draft.v1')?.includes('Normal project'), 'recovery');
+        return;
+    }
+    if (id === 'download-document') return exportPage(ui);
+    if (id === 'switch-first') {
+        const selector = '.language-option[data-lang=es]';
+        await until(() => doc.querySelector(selector));
+        doc.querySelector(selector).click();
+        return until(() => frame.contentDocument !== doc && frame.contentDocument?.location.pathname === pages[3].path &&
+            frame.contentDocument.getElementById('htmlEditorStatus')?.dataset.state === 'success', 'navigation');
+    }
+    if (id === 'unfinished-run') {
+        ok(!get('AutoRun').checked && get('NoticeText').textContent.includes("didn't finish"));
+        await change(ui,'es');
+        await phase('paused');
+        ok(!get('AutoRun').checked);
+        click('Run');
+        return phase('success');
+    }
+    if (id === 'hold-code') {
+        await setup(ui);
+        resizing(390);
+        edit('code',code);
+        const previous = pane();
+        for (const lang of ['ar','es','en']) {
+            await change(ui,lang);
+            await phase('paused');
+            ok(pane() === previous && !get('AutoRun').checked && read() === code);
+            ok(get('Viewport').value === '390' && get('JsTab').getAttribute('aria-selected') === 'true');
+        }
+        click('Run');
+        return until(() => logs().includes('Tree=Birch'), 'preview');
+    }
+    if (id === 'keep-width') {
+        await editPage('<h1>Shore</h1>');
+        tab('Preview');
+        resizing(1280);
+        const live = pane();
+        await resize(ui,844);
+        await change(ui,'ar');
+        await resize(ui,320);
+        bounds(get('Viewport'),doc);
+        ok(doc.documentElement.dir === 'rtl' && get('Viewport').value === '1280');
+        ok(live === pane() && live.srcdoc.includes('Shore'));
+        return;
+    }
+    if (['intro','live-button','result-page','scroll-result'].includes(id)) {
+        const ref = pane();
+        ok(ref.getAttribute('sandbox') === 'allow-scripts allow-forms' &&
+            ref.referrerPolicy === 'no-referrer' && ref.hasAttribute('credentialless'),'layer');
+        await garden(ui);
+        if (id === 'intro') return ok(logs().includes('Button clicked 1'));
+        if (id === 'scroll-result') {
+            resizing(1280);
+            const wrap = get('PreviewCanvas');
+            await until(() => wrap.scrollWidth > wrap.clientWidth);
+            wrap.scrollLeft = 53;
+            return until(() => Math.abs(wrap.scrollLeft - 53) < 2, 'events');
+        }
+        if (id === 'live-button') tab('Code');
+        const live = pane();
+        await change(ui, id === 'result-page' ? 'fr' : 'pt-br');
+        const key = id === 'result-page' ? 'PreviewTab' : 'CodeTab';
+        ok(live === pane() && get(key).getAttribute('aria-selected') === 'true');
+        tab('Preview');
+        return sendClick(ui,2);
+    }
+    if (id === 'reload' || id === 'history') {
+        const original = '<h1>Garden</h1>';
+        await editPage(original);
+        if (id === 'reload') {
+            await until(() => localStorage.getItem('phcode.htmlEditor.draft.v1')?.includes('Garden'));
+            ui = await visit(frame,{},true);
+            ok(ui.read() === original && ui.pane().srcdoc.includes(original));
+        } else {
+            await change(ui,'ar');
+            edit('page','More',true);
+            ok(read().includes('More'));
+            pulse('z');
+            await until(() => read() === original, 'events');
+        }
+        ui.click('Reset');
+        await until(() => ui.pane()?.srcdoc.includes('Hello, world!'), 'reset');
+        if (id === 'history') await change(ui,'fr');
+        ok(!ui.get('Undo').hidden, 'reset');
+        ui.click('Undo');
+        return until(() => ui.pane()?.srcdoc.includes(original), 'reset');
+    }
+    if (id === 'on-demand') {
+        click('AutoRun');
+        const old = pane();
+        edit('page','<h1>Flowers</h1>');
+        await phase('paused');
+        ok(pane() === old && !old.srcdoc.includes('Flowers'));
+        click('Run');
+        await phase('success');
+        ok(pane().srcdoc.includes('Flowers'));
+        const next = '<h1>Jasmine</h1>';
+        edit('page', next);
+        await phase('paused');
+        const editor = input();
+        editor.focus();
+        const apple = /Mac|iPhone|iPad|iPod/.test(win.navigator.platform);
+        const shortcut = new win.KeyboardEvent('keydown', {
+            key:'Enter', code:'Enter', keyCode:13, bubbles:true, cancelable:true,
+            ctrlKey:!apple, metaKey:apple
+        });
+        ok(!editor.dispatchEvent(shortcut),'events');
+        await phase('success');
+        ok(pane().srcdoc.includes(next), 'preview');
+        ok(read() === next && editor.querySelectorAll('.cm-line').length === 1, 'selection');
+        return;
+    }
+    if (['parse','line-number','time-limit'].includes(id)) {
+        const scripts = {
+            parse:'function pick() {\n  const price = 1;',
+            'line-number':'const fruit = null;\nfruit.grow();',
+            'time-limit':'const stop = Date.now()+1900;\nwhile(Date.now()<stop) { Math.sqrt(17); }\nconsole.log("resumed");'
+        };
+        click('AutoRun');
+        edit('page','<p>Harvest</p>');
+        edit('code',scripts[id]);
+        click('Run');
+        await phase('error');
+        const location = () => doc.querySelector('.html-editor-console-location');
+        await until(() => location()?.textContent.includes('script.js:'), 'labels');
+        const address = location().textContent.trim();
+        ok(pane().srcdoc.includes('Harvest'), 'preview');
+        if (id === 'parse') return ok(/^script\.js:[23]$/.test(address), 'labels');
+        ok(address === 'script.js:2', 'labels');
+        if (id === 'time-limit') {
+            ok(logs().includes('Stopped a loop') && logs().includes('resumed'), 'events');
+            click('CssTab');
+            return ok(get('CssTab').getAttribute('aria-selected') === 'true');
+        }
+        ok(logs().includes('grow'));
+        click('HtmlTab');
+        location().click();
+        await until(() => get('JsTab').getAttribute('aria-selected') === 'true' &&
+            doc.querySelector('.cm-lineNumbers .cm-activeLineGutter')?.textContent === '2','selection');
+        return;
+    }
+    if (id === 'reveal-log') {
+        win.scrollTo(0,0);
+        click('ConsoleToggle');
+        return until(() => {
+            const area = get('Console').getBoundingClientRect();
+            return area.height > 0 && area.top < win.innerHeight && area.bottom > 0;
+        }, 'layout');
+    }
+    if (id === 'suggest') {
+        edit('page',' '.repeat(33)+'<');
+        pulse(' ');
+        await until(() => doc.querySelector('.cm-tooltip-autocomplete'), 'controls');
+        const menu = doc.querySelector('.cm-tooltip-autocomplete');
+        ok(menu.closest('[data-clarity-mask=true]'), 'layer');
+        await until(() => {
+            const panel = get('EditorShell').getBoundingClientRect();
+            const list = menu.getBoundingClientRect();
+            const option = menu.querySelector('li')?.getBoundingClientRect();
+            return option && option.height > 0 && option.bottom <= list.bottom + 1 &&
+                list.top >= panel.top - 1 && list.bottom <= Math.min(panel.bottom, win.innerHeight) + 1;
+        }, 'bounds');
+        const target = get('JsTab'), box = target.getBoundingClientRect();
+        ok(target.contains(doc.elementFromPoint(box.x+box.width/2,box.y+box.height/2)), 'layer');
+        click('JsTab');
+        ok(target.getAttribute('aria-selected') === 'true','controls');
+        return;
+    }
+    if (['download-fit','continue-editing','short-source'].includes(id)) {
+        if (id === 'download-fit') await resize(ui,320);
+        if (id === 'continue-editing') ok(!get('Handoff').getClientRects().length && !get('CommandCta').getClientRects().length,'initial');
+        await editPage('<h1>Willow</h1>');
+        if (id === 'short-source') {
+            const scroller = doc.querySelector('#htmlEditorEditorHost .cm-scroller');
+            const range = hasMore => until(() => (scroller.scrollHeight > scroller.clientHeight) === hasMore &&
+                win.getComputedStyle(scroller).overscrollBehaviorY === (hasMore ? 'contain' : 'auto'), 'events');
+            await range(false);
+            // CodeMirror renders only a viewport. Check the complete preview and export.
+            const source = Array.from({length:140},(_,i) => '<p>Cloud-' + i + '</p>').join('\n');
+            ui.paste('page',source);
+            await until(() => pane()?.srcdoc.includes(source),'preview');
+            await phase('success');
+            ok((await savedDocument(ui)).includes(source),'preview');
+            await range(true);
+            await editPage('<h1>Pine</h1>');
+            await range(false);
+            return;
+        }
+        if (id === 'download-fit') await change(ui,'de');
+        await until(() => get('Handoff').dataset.state === 'cta','controls');
+        for (const key of ['CommandCta','HandoffDownload']) {
+            const link = get(key);
+            ok(link.target === '_blank' && link.href === win.location.origin+'/', 'labels');
+            bounds(link,doc);
+        }
+        return;
+    }
+    if (id.startsWith('bar-')) {
+        await resize(ui,{'bar-s':320,'bar-m':360,'bar-l':375}[id]);
+        ok(get('Run').hidden);
+        click('AutoRun');
+        const area = get('').getBoundingClientRect();
+        for (const key of ['Reset','Copy','Download','Run','AutoRun']) {
+            const el = get(key);
+            const box = el.getBoundingClientRect();
+            ok(box.width && box.left>=area.left && box.right <= area.right+1, 'bounds');
+        }
+        return;
+    }
+    if (id === 'small-panels') {
+        ok(win.getComputedStyle(get('CodePane')).visibility === 'visible' &&
+            win.getComputedStyle(get('PreviewPane')).visibility === 'hidden');
+        tab('Preview');
+        await until(() => win.getComputedStyle(get('PreviewPane')).visibility === 'visible' &&
+            win.getComputedStyle(get('CodePane')).visibility === 'hidden', 'controls');
+        ok(pane().srcdoc.includes('Hello, world!') && doc.documentElement.scrollWidth <= win.innerWidth,'layout');
+        return;
+    }
+    if (id === 'desktop-width' || id === 'pocket-width') {
+        const width = win.innerWidth;
+        await garden(ui);
+        const canvas = get('PreviewCanvas');
+        for (const device of [1280,768,390]) {
+            resizing(device);
+            await until(() => Math.abs(pane().getBoundingClientRect().width - device) <= 1, 'layout');
+            ok(pane().clientWidth === device && doc.documentElement.scrollWidth <= win.innerWidth,'layout');
+            if (device <= canvas.clientWidth) continue;
+            await until(() => Math.abs(canvas.scrollLeft - (device - canvas.clientWidth)/2) <= 1, 'alignment');
+            ok(Math.abs(canvas.scrollWidth - device) <= 1 && Math.abs(canvas.clientHeight - pane().clientHeight) <= 1, 'bounds');
+            if (device === 1280) {
+                canvas.scrollLeft = 41;
+                await resize(ui,width+20);
+                ok(Math.abs(canvas.scrollLeft - 41) <= 1,'events');
+                const old = pane();
+                click('AutoRun');
+                click('Run');
+                await until(() => pane() && pane() !== old, 'preview');
+                ok(Math.abs(canvas.scrollLeft - 41) <= 1,'events');
+            }
+        }
+        return;
+    }
+    if (id === 'quick-repeat') {
+        const first = pane();
+        click('AutoRun');
+        edit('page','<p>Sketch two</p>');
+        edit('code','onmessage = ({data}) => { if (data === "next-page") location.assign("about:blank") }');
+        click('Run');
+        await phase('success');
+        const active = pane();
+        ok(active !== first && active.srcdoc.includes('Sketch two'), 'preview');
+        let rollback, retried = false;
+        const watch = new win.MutationObserver(() => {
+            if (get('Status').dataset.state !== 'error' || get('Notice').hidden) return;
+            watch.disconnect();
+            rollback = pane();
+            get('Run').click();
+            retried = true;
+        });
+        watch.observe(get('Status'), { attributes:true, attributeFilter:['data-state'] });
         try {
-            await example(ui,value, async (box, active) => {
-                good(!active().srcdoc.includes('Garden'),'preview');
-                if (id==='separate-tabs') {
-                    enter(get('Dial'),319);
-                    const changed = out();
-                    good(changed!==value,'sync');
-                    await example(ui,changed);
-                    good(active().srcdoc.includes(value) && !active().srcdoc.includes(changed),'preview');
-                }
-            });
-            good(localStorage.getItem(key)===previous, 'storage');
-        } finally { localStorage.removeItem(key); }
-    } else if (id==='no-clipboard' || id==='write-fails') {
-        monitor(ui, id==='no-clipboard' ? null : async () => {throw Error();});
-        press('Copy');
-        await until(()=>get('Status').textContent && get('Status').textContent===get('Blocked').textContent,'feedback');
-        good(win.getSelection().toString()===value && out()===value, 'selection');
-    } else if (id==='interrupted-copy') {
-        let finish;
-        monitor(ui, () => new Promise(resolve=>{finish=resolve;}));
-        press('Copy');
-        enter(get('Angle'),222);
-        finish();
-        await new Promise(r=>setTimeout(r,60));
-        good(!get('Status').textContent && out().includes('222deg') && doc.activeElement===get('Angle'),'feedback');
-    } else {
-        good(id==='events'||id==='no-reporting','controls');
-        const events=[];
-        win.gtag=(kind,name,properties)=>{
-            if (id==='no-reporting') throw Error();
-            if (kind==='event' && properties?.tool_id==='css_gradient_generator') events.push([name,properties]);
-        };
-        const sent=[];
-        monitor(ui, async value=>{sent.push(value);});
-        for (const n of [72,168]) {
-            enter(get('Angle'),n);
-            press('Copy');
-            await until(()=>get('Status').dataset.state==='success','feedback');
+            active.contentWindow.postMessage('next-page','*');
+            await until(() => retried, 'navigation');
+        } finally {
+            watch.disconnect();
         }
-        good(sent.length===2 && sent[0].includes('72deg') && sent[1].includes('168deg'),'clipboard');
-        if (id==='events') {
-            good(events.map(e=>e[0]).join() === 'tool_engaged,tool_success','privacy');
-            good(events.every(([,p],i)=>Object.keys(p).sort().join()==='action,tool_id' && p.action===(i?'copy':'edit')),'privacy');
-        }
+        ok(rollback === first, 'preview');
+        await phase('success');
+        const fresh = pane();
+        ok(fresh !== first && fresh.srcdoc.includes('Sketch two') && get('Notice').hidden, 'preview');
+        ok(doc.querySelectorAll('.html-editor-preview-frame.is-visible').length === 1, 'preview');
+        fresh.contentWindow.postMessage('next-page','*');
+        await phase('error');
+        ok(!get('Notice').hidden && pane() === first, 'navigation');
+        return;
     }
+    if (id === 'stay') {
+        await editPage('<p>Staying</p>');
+        const prior = pane();
+        const restored = async () => {
+            await until(() => !get('Notice').hidden && get('NoticeText').textContent.includes('Navigation is blocked'), 'navigation');
+            ok(get('Status').dataset.state === 'error', 'navigation');
+            ok(doc.querySelectorAll('.html-editor-preview-frame.is-visible').length === 1, 'preview');
+            ok(pane() === prior && pane().srcdoc.includes('Staying'), 'preview');
+        };
+        click('AutoRun');
+        edit('code','setTimeout(()=>{ location.href="about:blank" },400)');
+        edit('page','<p>Leaving</p>');
+        click('Run');
+        // Navigation can finish between two observations of the status.
+        await restored();
+
+        // Exercise the committed preview as well. Trigger its navigation
+        // only after observing the new content and the successful render.
+        edit('code','addEventListener("message", e => { if (e.data === "leave-preview") location.href="about:blank" })');
+        click('Run');
+        await phase('success');
+        const next = pane();
+        ok(next && next !== prior && next.srcdoc.includes('<p>Leaving</p>'), 'preview');
+        ok(get('Notice').hidden, 'navigation');
+        next.contentWindow.postMessage('leave-preview','*');
+        return restored();
+    }
+    if (['inline-button','local-form','notice','restrictions','keep-focus','field'].includes(id)) {
+        click('AutoRun');
+        const form = '<form><button>Join</button></form>';
+        const start = 'addEventListener("load",()=>{';
+        const inputDemo = '<label>Song<input id="song"></label>';
+        const [html,script,stamp] = {
+            'inline-button': ['<button onclick="joinGroup()">Join</button>',
+                'function joinGroup(){console.log("Member");}'+start+'document.querySelector("button").click()})','Member'],
+            'local-form': [form,'document.forms[0].onsubmit = e=>{ e.preventDefault(); console.log("In list"); };'+
+                start+'document.querySelector("button").click()})','In list'],
+            notice: ['<p>Notice</p>','alert("Welcome back")','Welcome back'],
+            restrictions: ['<a href="https://example.invalid/">Go</a>'+form,
+                start+'fetch("https://example.invalid/").catch(()=>console.log("request-rejected"));'+
+                'console.log("window-null",window.open("https://example.invalid/")===null);'+
+                'document.querySelector("a").click();document.querySelector("button").click()})','request-rejected'],
+            'keep-focus': [inputDemo, 'document.querySelector("input").focus()',''],
+            field: [inputDemo, 'addEventListener("message",e=>{if(e.data==="note"){const f=document.querySelector("input");'+
+                'f.focus();f.value+="do";console.log("Song="+f.value)}});','']
+        }[id];
+        edit('code',script);
+        edit('page',html);
+        click('Run');
+        await phase('success');
+        if (stamp) await until(() => logs().includes(stamp),'events');
+        if (id === 'notice') ok(!get('Dialog').hidden && get('DialogMessage').textContent === stamp,'layer');
+        if (id === 'restrictions') {
+            ok(logs().includes('window-null true') && logs().includes("Links don't open") && logs().includes('Form submission is blocked'),'layer');
+        }
+        if (id === 'keep-focus') {
+            await until(() => doc.activeElement === input(),'selection');
+            edit('page','More',true);
+            ok(read() === html + 'More','selection');
+        }
+        if (id === 'field') {
+            for (const message of ['Song=do','Song=dodo']) {
+                pane().contentWindow.postMessage('note','*');
+                await until(() => logs().includes(message),'events');
+                if (message === 'Song=do') click('CssTab');
+            }
+            click('HtmlTab');
+            ok(read() === html);
+        }
+        return;
+    }
+    throw Error('initial');
 }
 
+let active;
 export async function run(frame, item) {
-    const id = item.id;
-    if (id==='startup') return first(frame);
-    if (id==='help-loading') return tour(frame);
-    const ui = await open(frame);
-    if (item.style) return variety(ui,item);
-    if (id==='languages') return languages(ui);
-    if (id==='pull'||id==='past-end') return drag(ui,id==='past-end');
-    const {get,press,input,enter,out,win,doc} = ui;
-    const orig = out();
-    const edit=(i,field,value)=>enter(input(i,field),value);
-    const checkBad = control => good(control.getAttribute('aria-invalid')==='true' && get('Error').textContent &&
-        !get('Error').hidden && !out() && get('Editor').disabled && get('Copy').disabled,'controls');
-    switch (id) {
-        case 'toggle': {
-            enter(get('Angle'),346);
-            edit(3,'pick','#349922');
-            const changed = out();
-            press('Radial');
-            enter(get('Y'),79);
-            good(out().includes('circle at 50% 79%') && out().includes('#349922'),'sync');
-            press('Linear');
-            good(out()===changed && get('Angle').value==='346','recovery');
-            press('Radial');
-            good(get('Y').value==='79' && out().includes('#349922'),'sync');
-            break;
-        }
-        case 'move-right':
-            edit(1,'at',84);
-            good(out().includes('#582456 57%, #082033 84%') &&
-                get('Handle1').style.left==='84%' && doc.activeElement===input(1,'at'),'selection');
-            break;
-        case 'cut':
-            edit(3,'at',57);
-            good(out().includes('#582456 57%, #601A34 57%'),'sync');
-            press('Reverse');
-            good(out().includes('#601A34 43%, #582456 43%'),'sync');
-            break;
-        case 'together':
-            for (const n of [1,2,3]) edit(n,'at',46);
-            for (const n of [2,1,3]) {
-                press('Handle'+n);
-                good(get('Handle'+n).getAttribute('aria-pressed')==='true','selection');
-            }
-            press('Add');
-            good(get('Rows').children.length===4 && input(4,'at').value==='73' && out().includes('#082033 46%, #582456 46%, #601A34 46%'),'sync');
-            break;
-        case 'vary-count':
-            press('Add');
-            good(input(4,'at').value==='29' && doc.activeElement===input(4,'hex'),'selection');
-            press('Add');
-            good(input(5,'at').value==='79' && get('Add').disabled,'controls');
-            for (const n of [1,4,2]) press(input(n,'remove'));
-            good(input(5,'remove').disabled && input(3,'remove').disabled &&
-                get('Handles').children.length===2 && !get('Add').disabled,'controls');
-            break;
-        case 'flip':
-            edit(2,'at',13);
-            edit(1,'opacity',30);
-            const before = out();
-            press('Reverse');
-            good(out().includes('#582456 87%, #0820334D 100%'),'sync');
-            press('Reverse');
-            good(out()===before,'recovery');
-            break;
-        case 'clean':
-            press('Radial');
-            press('Add');
-            edit(1,'hex','bad!');
-            enter(get('Y'),999);
-            press('Reset');
-            good(out()===orig && get('Rows').children.length===3 && !get('Copy').disabled &&
-                !get('Workbench').querySelector('[aria-invalid=true]'),'recovery');
-            break;
-        case 'alpha':
-            edit(1,'opacity','12,5');
-            edit(1,'pick','#1f1f1f');
-            good(out().includes('#1F1F1F20 0%'),'sync');
-            edit(1,'opacity',100);
-            good(out().includes('#1F1F1F 0%'),'sync');
-            break;
-        case 'shorthand':
-            edit(2,'hex','#9aC8');
-            good(out().includes('#99AACC88 57%'),'sync');
-            input(2,'hex').blur();
-            for (const value of ['#','#5','#52','#527','#5274','#52748','#527483']) edit(2,'hex',value);
-            good(out().includes('#52748388 57%') && input(2,'pick').value==='#527483','sync');
-            edit(2,'hex','dDeE1100');
-            good(out().includes('#DDEE1100 57%') && input(2,'opacity').value==='0','sync');
-            break;
-        case 'partial':
-            for (const [field,bad,ok] of [['hex','#52','#663377'],['opacity','..','100'],['at','','44']]) {
-                edit(2,field,bad);
-                checkBad(input(2,field));
-                edit(2,field,ok);
-                good(out().includes('#663377') && !get('Editor').disabled && get('Error').hidden,'recovery');
-            }
-            break;
-        case 'limits':
-            for (const [el,max] of [[get('Angle'),360],[input(1,'at'),100],[input(1,'opacity'),100]]) {
-                for (const val of [-1,max+1,'2e1']) {enter(el,val); checkBad(el);}
-                for (const val of [0,max]) {enter(el,val); good(out() && !get('Copy').disabled,'recovery');}
-            }
-            break;
-        case 'directions':
-            enter(get('Angle'),181);
-            good(get('Dial').value==='181' && out().includes('181deg'),'sync');
-            enter(get('Dial'),0);
-            good(get('Angle').value==='0' && out().includes('0deg'),'sync');
-            break;
-        case 'centering':
-            press('Radial');
-            enter(get('Shape'),'ellipse');
-            enter(get('X'),0);
-            enter(get('Y'),100);
-            good(out().includes('ellipse at 0% 100%'),'sync');
-            enter(get('X'),101);
-            checkBad(get('X'));
-            press('Linear');
-            good(out()===orig,'recovery');
-            press('Radial');
-            checkBad(get('X'));
-            enter(get('X'),27);
-            good(out().includes('ellipse at 27% 100%'),'recovery');
-            break;
-        case 'nudge': {
-            const button = get('Handle2');
-            button.focus();
-            for (const [key,shiftKey,value] of [['ArrowLeft',false,56],['ArrowUp',true,66],['End',false,100],['ArrowRight',true,100],['Home',false,0]]) {
-                const event = new win.KeyboardEvent('keydown',{key,shiftKey,cancelable:true,bubbles:true});
-                button.dispatchEvent(event);
-                good(event.defaultPrevented && input(2,'at').value===String(value) && button.style.left===value+'%','selection');
-            }
-            break;
-        }
-        default: return delivery(ui,id);
-    }
+    if (active) {
+        const fresh = document.createElement('iframe');
+        active.replaceWith(fresh);
+        active = fresh;
+    } else active = frame;
+    const ui = await visit(active, item);
+    if (item.source) return checkFile(ui, item);
+    if (item.language) return inspect(ui, item.language);
+    return checkTask(ui, item.id);
 }
