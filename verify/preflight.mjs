@@ -16,8 +16,40 @@ export function startupPaths(runtimePaths, page) {
         if (!runtimePaths.has(path)) throw Error('missing-startup-file');
         const unavailable = typeof item !== 'string';
         if (unavailable && !/^\/assets\/[A-Za-z0-9_-]+\.js$/.test(path)) throw Error('invalid-missing-asset');
-        return { path, unavailable, ...Promise.withResolvers(), pending: false, released: false };
+        return { path, unavailable, ...Promise.withResolvers(), pending: 0, released: false };
     });
+}
+
+// A request counts only while its connection is still open. A deferred
+// script and its preload can both be waiting for the same interruption.
+export function holdResponse(slot, res) {
+    slot.pending++;
+    res.once('close', () => { slot.pending--; });
+    if (slot.waiter) {
+        const waiter = slot.waiter;
+        delete slot.waiter;
+        if (!waiter.destroyed) waiter.writeHead(204).end();
+    }
+    return slot.promise;
+}
+
+// Answer once the actual request is held. Polling a busy device can deliver
+// a stale 409 and consume a second round trip. The client owns the deadline.
+export function startupCommand(slot, command, res) {
+    if (!slot || slot.released) return res.writeHead(409).end();
+    if (command === 'waiting' && !slot.pending && !slot.waiter) {
+        slot.waiter = res;
+        res.once('close', () => {
+            if (slot.waiter === res) delete slot.waiter;
+        });
+        return;
+    }
+    if (!slot.pending) return res.writeHead(409).end();
+    if (command === 'resume') {
+        slot.released = true;
+        slot.resolve();
+    }
+    return res.writeHead(204).end();
 }
 
 // A deliberately failed module can stay failed in a later frame in WebKit.
@@ -32,12 +64,13 @@ export function routePath(request, runtimePaths) {
 // A queued openurl can reach the same Safari tab after the first visit.
 // A 409 replaces that document. A 204 keeps its running checks alive.
 export function checkPage(engine, visit, driver) {
-    // Safari can retry a reload after a failed document indefinitely on a 204.
-    // More visits than the launcher can queue cannot be normal late opens.
-    if (engine === 'ios' && visit > maxSimulatorOpens) {
+    // A single Android launch can request the page twice. Keep one live
+    // driver per device. Excess visits fail, even if a prior case passed.
+    const limit = engine === 'ios' ? maxSimulatorOpens : engine === 'android' ? 2 : 0;
+    if (limit && visit > limit) {
         return { status: 409, headers: { 'content-type': 'text/plain' }, body: 'Repeated test page navigation.' };
     }
-    if (engine === 'ios' && visit > 1) return { status: 204 };
+    if (limit && visit > 1) return { status: 204 };
     return { status: 200, headers: { 'content-type': 'text/html' }, body: driver };
 }
 

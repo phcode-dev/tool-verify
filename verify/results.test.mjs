@@ -1,4 +1,5 @@
-import { encoderProbe, workerAsset, startupPaths, routePath, checkPage } from './preflight.mjs';
+import { encoderProbe, workerAsset, startupPaths, holdResponse, startupCommand, routePath, checkPage } from './preflight.mjs';
+import { EventEmitter } from 'node:events';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -252,7 +253,14 @@ test('late simulator opens keep the first driver alive without starting a second
         assert.equal(end.headers['content-type'], 'text/plain');
         assert.ok(!end.body.includes('driver'));
     }
-    for (const engine of ['android', 'webkit', 'chromium', 'edge', 'firefox', 'serve']) {
+    assert.deepEqual(checkPage('android', 1, 'driver'), first);
+    assert.deepEqual(checkPage('android', 2, 'driver'), { status: 204 });
+    for (const visit of [3, 4, 500]) {
+        const end = checkPage('android', visit, 'driver');
+        assert.equal(end.status, 409);
+        assert.ok(!end.body.includes('driver'));
+    }
+    for (const engine of ['webkit', 'chromium', 'edge', 'firefox', 'serve']) {
         assert.deepEqual(checkPage(engine, 1, 'driver'), first);
         assert.deepEqual(checkPage(engine, 4, 'driver'), first);
     }
@@ -398,4 +406,70 @@ test('the encoder probe only imports a registered worker from the same pinned si
         assert.throws(() => encoderProbe({workers:[file], encoderTrial:path}, files), /invalid-encoder-trial/);
     }
     assert.throws(() => encoderProbe({encoderTrial:file}, files), /invalid-encoder-trial/);
+});
+
+function heldScript() {
+    const file = '/assets/main.js';
+    return startupPaths(new Set([file]), { module: file })[0];
+}
+
+function response() {
+    const stream = new EventEmitter();
+    stream.writeHead = code => {
+        assert.equal(stream.code, undefined);
+        stream.code = code;
+        return stream;
+    };
+    stream.end = () => stream.emit('close');
+    return stream;
+}
+
+test('a readiness request waits for the resource and cannot itself release it', async () => {
+    const slot = heldScript();
+    const early = response();
+    startupCommand(slot, 'waiting', early);
+    assert.equal(early.code, undefined);
+    const premature = response();
+    startupCommand(slot, 'resume', premature);
+    assert.equal(premature.code, 409);
+    const pending = holdResponse(slot, response());
+    assert.equal(early.code, 204);
+    assert.equal(slot.released, false);
+    const release = response();
+    startupCommand(slot, 'resume', release);
+    assert.equal(release.code, 204);
+    await pending;
+    for (const command of ['waiting', 'resume']) {
+        const duplicate = response();
+        startupCommand(slot, command, duplicate);
+        assert.equal(duplicate.code, 409);
+    }
+});
+
+test('abandoned waits and disconnected resources do not count', async () => {
+    const slot = heldScript();
+    const abandoned = response();
+    startupCommand(slot, 'waiting', abandoned);
+    abandoned.emit('close');
+    assert.equal(slot.waiter, undefined);
+    const asset = response();
+    const pending = holdResponse(slot, asset);
+    assert.equal(abandoned.code, undefined);
+    asset.emit('close');
+    const invalid = response();
+    startupCommand(slot, 'resume', invalid);
+    assert.equal(invalid.code, 409);
+    assert.equal(slot.released, false);
+    const next = response();
+    startupCommand(slot, 'waiting', next);
+    assert.equal(next.code, undefined);
+    const request = response();
+    holdResponse(slot, request);
+    holdResponse(slot, response());
+    request.emit('close');
+    assert.equal(next.code, 204);
+    const release = response();
+    startupCommand(slot, 'resume', release);
+    assert.equal(release.code, 204);
+    await pending;
 });

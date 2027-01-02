@@ -1,4 +1,4 @@
-import { encoderProbe, workerAsset, startupPaths, routePath, checkPage } from './preflight.mjs';
+import { encoderProbe, workerAsset, startupPaths, holdResponse, startupCommand, routePath, checkPage } from './preflight.mjs';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { execFile } from 'node:child_process';
@@ -161,15 +161,18 @@ const server = createServer(async (req, res) => {
     }
     if (req.method !== 'GET') return res.writeHead(405).end();
     if (path === '/') return res.writeHead(302, { location: pages[0].path }).end();
-    if (path === '/startup' && engine === 'android') {
+    const launch = path === '/startup' && engine === 'android';
+    if (launch && !checkVisits) {
         return res.writeHead(200, { 'content-type': 'text/html' })
             .end('<meta charset="utf-8"><script>location.replace("/check")</script>');
     }
-    if (path === '/check') {
+    // A late Android launch must not replace the active document with
+    // the redirect page before the duplicate visit is recognized.
+    if (path === '/check' || launch) {
         const document = parts.length>1 ? driver.replace('<meta name="viewport"', '<meta name="range" content="'+part.begin+','+part.end+'"><meta name="viewport"') : driver;
         const page = checkPage(engine, ++checkVisits, document);
         if (page.status === 409) complete({ repeatedNavigation: true });
-        if (page.status === 204) console.log('Ignored a late simulator visit.');
+        if (page.status === 204) console.log('Ignored a late device visit.');
         testing = true;
         return res.writeHead(page.status, page.headers).end(page.body);
     }
@@ -196,17 +199,12 @@ const server = createServer(async (req, res) => {
         const command = /^\/(waiting|resume)(?:\/(\d+))?$/.exec(path);
         if (command) {
             const slot = delays[Number(command[2] || 0)];
-            if (!slot?.pending || slot.released) return res.writeHead(409).end();
-            if (command[1] === 'resume') {
-                slot.released = true;
-                slot.resolve();
-            }
-            return res.writeHead(204).end();
+            return startupCommand(slot, command[1], res);
         }
         const slot = delays.find(item => item.path === path && !item.released);
         if (slot) {
-            slot.pending = true;
-            await slot.promise;
+            await holdResponse(slot, res);
+            if (res.destroyed) return;
             if (slot.unavailable) return res.writeHead(404).end();
         }
     }
