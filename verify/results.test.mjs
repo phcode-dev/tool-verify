@@ -135,7 +135,7 @@ test('Safari can finish while checks advance and still has a hard deadline', () 
 });
 
 test('simulator launch requires a visit and never retries a running test', async () => {
-    for (const first of ['rejected', 'no request', 'late acknowledgement', 'arrived']) {
+    for (const first of ['rejected', 'late acknowledgement', 'arrived']) {
         let launches = 0;
         let started = false;
         await launchIOS(async () => {
@@ -149,7 +149,7 @@ test('simulator launch requires a visit and never retries a running test', async
     }
     let launches = 0;
     await assert.rejects(launchIOS(async () => launches++, () => false, async () => {}), /startup/);
-    assert.equal(launches, 3);
+    assert.equal(launches, 1);
 });
 
 test('a late first visit can finish startup without reopening a running test', async () => {
@@ -159,7 +159,7 @@ test('a late first visit can finish startup without reopening a running test', a
         assert.equal(visited(), false);
         attempts++;
     }, visited, async ms => { elapsed += ms; });
-    assert.equal(attempts, 3);
+    assert.equal(attempts, 1);
     assert.equal(elapsed, 75000);
 });
 
@@ -169,7 +169,26 @@ test('a missing first visit stays a bounded startup failure', async () => {
         elapsed += ms;
         assert.ok(elapsed <= 200000);
     }), /startup/);
-    assert.equal(attempts, 3);
+    assert.equal(attempts, 1);
+    assert.equal(elapsed, 190000);
+});
+
+test('an accepted simulator open can arrive after the rejection window', async () => {
+    for (const refused of [false, true]) {
+        for (const lag of [20000, 20500, 23500, 75000, 169500, Infinity]) {
+            let time = 0, accepted;
+            const sent = [];
+            const start = launchIOS(async () => {
+                sent.push(time);
+                if (refused && sent.length === 1) throw Error('refused');
+                accepted ??= time;
+            }, () => time >= accepted + lag, async ms => { time += ms; }, () => time);
+            if (lag === Infinity) await assert.rejects(start, /startup/);
+            else await start;
+            assert.deepEqual(sent, refused ? [0, 20000] : [0]);
+            assert.equal(time, Math.min(accepted + lag, 190000));
+        }
+    }
 });
 
 test('reserve a late launch for a simulator that rejects both early commands', async () => {

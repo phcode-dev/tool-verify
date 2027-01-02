@@ -14,7 +14,7 @@ export async function launchIOS(open, visited, sleep = delay, now = () => perfor
     let remaining = 190000;
     let refusals = 0;
     for (let attempt = 0; attempt < maxSimulatorOpens && !visited(); attempt++) {
-        let timedOut = false;
+        let retry = false;
         // A cold simulator may still be opening Safari at 40 seconds. Spend
         // part of the existing observation window on that first command.
         const started = now();
@@ -23,20 +23,21 @@ export async function launchIOS(open, visited, sleep = delay, now = () => perfor
         } catch (error) {
             // Stopping simctl cannot cancel a URL already queued in Safari.
             // A second navigation can interrupt an active fetch even on HTTP 204.
-            timedOut = error?.killed === true;
-            if (!timedOut) refusals++;
+            retry = error?.killed !== true;
+            if (retry) refusals++;
         }
         if (attempt === 0) {
             const extra = Math.max(0, Math.ceil(now() - started) - 40000);
             remaining = Math.max(0, remaining - extra);
         }
-        // Give a queued command the rest of the existing observation window.
-        // Keep the ordinary retries for rejections and missing visits.
-        const waitMs = timedOut || attempt === maxSimulatorOpens - 1
+        // A queued URL can still arrive after openurl returns successfully.
+        // Only retry a rejection. A second navigation can cancel the first
+        // page's script request even when the second response is HTTP 204.
+        const waitMs = !retry || attempt === maxSimulatorOpens - 1
             ? remaining : Math.min(remaining, refusals === 2 ? 100000 : 20000);
         remaining -= waitMs;
         for (let elapsed = 0; elapsed < waitMs && !visited(); elapsed += 500) await sleep(500);
-        if (timedOut) break;
+        if (!retry) break;
     }
     if (!visited()) throw Error('startup');
 }
