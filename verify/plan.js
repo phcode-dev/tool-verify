@@ -1,32 +1,32 @@
-export const slug = 'xml-formatter';
-const app = '/assets/tool-xml-formatter-D0MCQNFE.js', editor = '/assets/xml-code-editor-xje8CliB.js';
-export const pages = ['en','es','de','pt-br','fr'].map(lang => ({
-    lang, path: '/tools/' + (lang === 'en' ? '' : lang + '/') + slug + '.html',
-    delays: [app, editor, app, app, app, '/strings/translated/pages/tools/' + slug + '/es.json']
+export const slug = 'json-unescape';
+const entry = '/assets/builder-tool-json-unescape-DXRG3rzs.js';
+const enhanced = '/assets/json-string-editor-BB7tx46x.js';
+export const pages = ['en','es','pt-br','fr','de'].map(lang => ({
+    lang, path:'/tools/' + (lang === 'en' ? '' : lang + '/') + slug + '.html',
+    ...(lang === 'en' && { delays:[entry, {missing:enhanced}, entry, entry, entry, entry, '/strings/translated/pages/tools/json-unescape/fr.json'] })
 }));
+
 export const cases = [
-    { id:'first-selection' }, { id:'plain-fields' }, { id:'supersede' }, { id:'unready' },
-    { id:'slow-messages' }
+    {id:'warm-value', slot:0}, {id:'plain-box'}, {id:'amend-plain'},
+    {id:'pick-last',slot:2}, {id:'revise-last',slot:3}, {id:'blank-last',slot:4},
+    {id:'first-example',slot:5}, {id:'read-help',slot:6}
 ];
-for (const entry of ['paste','choose','drop']) {
-    for (const columns of [2,4]) {
-        for (const style of ['expand','reduce']) cases.push({
-            id: [entry, columns, style].join('-'), entry, columns, style
-        });
+for (const id of [
+    'demo','broken-slash','partial','array','nothing','zero-byte','flag','orphan','padding',
+    'inside','angle','folder','mark','broken-bytes','filename','above','exact','large-output',
+    'erase','suffix','another','keep','slow-open','switch','locale','swap-width',
+    'stale','blocked','retry','private','keys','phone'
+]) cases.push({id});
+for (const operation of ['read','quote']) {
+    for (const method of ['clip','json','txt']) {
+        for (const sample of ['dialog','returns','greek','slash','layer','indent']) {
+            for (const target of ['write','save']) {
+                const first = cases.length === 39;
+                cases.push({id:[method,operation,sample,target].join('-'),operation,method,sample,target,
+                    ...(first && {freshSafari:true})});
+            }
+        }
     }
 }
-for (const id of [
-    'sample','spacing','translate','navigate','keep-good-file','copy-refused','overtake',
-    'roundtrip','repair','landscape'
-]) cases.push({ id });
-const languages = 'ar bg cs da de el en-gb es fa-ir fi fr gl hi hr hu id it ja ko lv ml nb nl pl pt-br pt-pt ro ru sk sr sv tr uk ur zh-cn zh-tw';
-for (const code of languages.split(' ')) cases.push({ id:'locale-' + code, code });
 
-cases.push({ id: 'open-both-ways' });
-
-// Each of these cases opens a new page. Give Safari a fresh session
-// around the five-page example tour. Keep edits, language changes and
-// the complete sequence of file replacements within their own visits.
-for (const item of cases) {
-    if (['sample', 'spacing', 'open-both-ways'].includes(item.id)) item.freshSafari = true;
-}
+cases.push({id:'path-equivalence'});
