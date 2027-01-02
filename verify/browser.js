@@ -90,7 +90,10 @@ async function runVisit(item) {
 }
 
 const results = [];
-for (const item of cases) {
+// The server validates the complete case list in order across all visits.
+const range = document.querySelector('meta[name=range]')?.content ?? ('0,' + cases.length);
+const [begin, end] = range.split(',').map(Number);
+for (const item of cases.slice(begin, end)) {
     let timer, status = 'pass';
     try {
         if(item.id === "open-both-ways") await pendingDrop("/tools/xml-formatter.html");
@@ -105,7 +108,7 @@ for (const item of cases) {
     results.push({ id: item.id, status });
     // A failed case can leave a resource held. Report that failure before later checks wait on it.
     if (status !== 'pass') break;
-    if (results.length % 12 === 0) await fetch('/progress/' + results.length);
+    if ((begin + results.length) % 12 === 0) await fetch('/progress/' + (begin + results.length));
 }
 await fetch('/done', { method: 'POST', body: JSON.stringify(results) });
 

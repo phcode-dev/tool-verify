@@ -5,15 +5,24 @@ async function hold(frame, slot) {
     localStorage.removeItem('phcode-language');
     frame.width = 390;
     frame.height = 840;
-    frame.src = (slot === 5 ? pages[1] : pages[0]).path;
+    const previous = frame.contentDocument;
+    const path = (slot === 5 ? pages[1] : pages[0]).path;
+    frame.src = path;
     await waitFor(async () => (await fetch('/waiting/' + slot)).status === 204, 'startup-timeout');
     await waitFor(() => {
         const d = frame.contentDocument;
-        return d && d.readyState !== 'loading' && d.getElementById('xmlFile') &&
+        return d && d !== previous && d.location.pathname === path &&
+            d.readyState !== 'loading' && d.getElementById('xmlFile') &&
             [...d.querySelectorAll('link[rel=stylesheet]')].every(node => node.sheet);
     }, 'load-timeout');
     const ui = view(frame);
-    await new Promise(resolve => ui.w.requestAnimationFrame(() => ui.w.requestAnimationFrame(resolve)));
+    // The child can stop delivering animation frames while its module is held.
+    // Let the host paint twice, then check the control in the current document.
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const open = ui.get('OpenBtn');
+    const rect = open.getBoundingClientRect();
+    ensure(frame.contentDocument === ui.d && open.isConnected && ui.w.getComputedStyle(open).visibility === 'visible' &&
+        Math.min(rect.width, rect.height) >= 44, 'controls');
     return ui;
 }
 async function resume(slot) {

@@ -23,3 +23,10 @@ const languages = 'ar bg cs da de el en-gb es fa-ir fi fr gl hi hr hu id it ja k
 for (const code of languages.split(' ')) cases.push({ id:'locale-' + code, code });
 
 cases.push({ id: 'open-both-ways' });
+
+// Each of these cases opens a new page. Give Safari a fresh session
+// around the five-page example tour. Keep edits, language changes and
+// the complete sequence of file replacements within their own visits.
+for (const item of cases) {
+    if (['sample', 'spacing', 'open-both-ways'].includes(item.id)) item.freshSafari = true;
+}
