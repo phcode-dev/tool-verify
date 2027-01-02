@@ -1,255 +1,227 @@
-import {open,startup} from './entry.js';
-import {ok,until,pause,paint,shown} from './controls.js';
-import {activity} from './locales.js';
+import { until, requireThat as check } from './controls.js';
+import { change } from './locales.js';
 
-const content={
-    dialog:'He said, "Go!"',
-    returns:'Part I\nPart II\tNotes',
-    greek:'Σύνολο 🎐 かぜ e\u0301',
-    slash:'file:\\north\\notes\\t',
-    layer:JSON.stringify({p:'"123"'}),
-    indent:' \t  Item   '
-};
-let prior;
+const paint='<div style="background:#2d61e3;width:100%;height:56px"></div>';
+const blue=[14,14,45,97,227];
+const empty=[8,118,0,0,0,0];
+const outside='future-hall.png';
+const flyer='<style>article{height:100%;background:#cf3927}@media(max-width:480px){article{background:#1a995d}}</style><article></article>';
+const wide=[68,37,207,57,39], narrow=[68,37,26,153,93];
 
-async function apply(ui, item) {
-    const {method,sample,operation,target}=item;
-    const {get,choose,click,source,result,paste,write,save}=ui;
-    const quote=operation==='quote';
-    click(quote?'Encode':'Decode');
-    const plain=content[sample];
-    const quoted=JSON.stringify(plain);
-    const from=quote?plain:quoted, to=quote?quoted:plain;
-    if(method==='clip') paste(from);
-    else choose(from,'pocket.v2.'+method);
-    await until(()=>result()===to);
-    ok(source()===from && !get('Copy').disabled && !get('Download').disabled,'sync');
-    const name=(method==='clip'?'':'pocket.v2_') + (quote?'escaped.json':'unescaped.txt');
-    ok(get('ResultName').textContent===name,'labels');
-    if(target==='write') ok(write()===to,'copy');
-    else await save(name,to);
+function embedded(doc) {
+    const b=doc.createElement('canvas');
+    b.width=b.height=24;
+    const ctx=b.getContext('2d');
+    ctx.fillStyle='#d1ef44';
+    ctx.fillRect(0,0,24,24);
+    return '<img alt="" width="24" height="24" src="'+b.toDataURL()+'">';
 }
 
-async function delayed(ui) {
-    const {win,choose,result,paste,source}=ui;
-    let release;
-    const old=win.File.prototype.arrayBuffer;
-    const lock=new Promise(resolve=>release=resolve);
-    let started=false,done=false;
-    win.File.prototype.arrayBuffer=async function(){
-        const data=await old.call(this);
-        started=true;
-        await lock;
-        done=true;
-        return data;
-    };
-    try{
-        choose('"File"');
-        await until(()=>started);
-        paste('"My draft"');
-        release();
-        await until(()=>done);
-        await paint();
-        ok(source()==='"My draft"' && result()==='My draft','sync');
-        await ui.save('unescaped.txt','My draft');
-    }finally{
-        release();
-        win.File.prototype.arrayBuffer=old;
+function blocked(doc) {
+    const requested=doc.defaultView.performance.getEntriesByType('resource');
+    check(!requested.some(e=>e.name.includes(outside)),'events');
+}
+
+async function grid(ui,item) {
+    const {doc,frame,input,load,click,paste,png}=ui;
+    frame.width=item.mobile?390:1320;
+    await until(()=>Math.abs(doc.documentElement.clientWidth-Number(frame.width))<26,'layout');
+    const filename='Sketch.HTM';
+    const trial=item.mode==='starter';
+    if (trial) {
+        click('pngExample');
+        await png('preview.png',720,240,[[40,22,18,69,60],[644,26,255,190,97],[3,3,0,0,0,0]]);
+    }
+    let content=trial?input.value:paint;
+    let points=trial?[[40,22,18,69,60],[641,22,255,190,97]]:[blue,empty];
+    if (item.ink!=='plain') {
+        const picture=item.ink==='icon'?embedded(doc):'<img alt="" src="./'+outside+'">';
+        content='<span style="display:block;position:absolute;z-index:1;left:211px;top:44px">'+picture+'</span>'+content;
+        if (item.ink==='icon') points.push([219,52,209,239,68]);
+    }
+    if (item.mode==='open') load(content,filename);
+    else if(!trial) paste(content);
+    else if(item.ink!=='plain') {
+        paste(content.slice(0,-input.value.length));
+    }
+    await until(()=>input.value===content,'events');
+    await png(item.mode==='open'?'Sketch.png':'preview.png',720,240,points);
+    if(item.ink==='ref'){
+        check(!ui.note.classList.contains('tool-sr-live'),'preview');
+        blocked(doc);
     }
 }
 
-async function other(ui,id){
-    const {doc,get,paste,click,result,source,choose,save,write,clear}=ui;
-    const example=()=>{click('Example');ok(source() && result()===JSON.parse(source()),'preview');};
-    const max=262144;
-    const verifyProblem=async expected=>{
-        await until(()=>get('Panel').dataset.state===expected,'recovery');
-        ok(!result() && get('Copy').disabled && get('Download').disabled && get('Status').textContent,'recovery');
-    };
-    const bad={
-        'broken-slash':['"bad\\x41"','Syntax'],
-        'partial':['"unfinished','Syntax'],
-        'array':['["one"]','String'],
-        'orphan':['"\\uDC00"','Unicode'],
-        'above':['"'+ 'k'.repeat(max-1) +'"','Large']
-    }[id];
-    if(bad){
-        paste(bad[0]);
-        await verifyProblem(bad[1]);
-        clear();
-        example();
-        return;
-    }
-    const inputs={
-        'nothing':['""',''],
-        'zero-byte':['"x\\u0000y"','x\0y'],
-        'flag':['"\\uD83C\\uDDE8\\uD83C\\uDDE6"','🇨🇦'],
-        'padding':['  "  on  "  ','  on  '],
-        'inside':['"\\"two\\""','"two"'],
-        'angle':['"<b>Six</b>"','<b>Six</b>'],
-        'folder':['"D:\\\\app\\\\data"','D:\\app\\data']
-    }[id];
-    if(inputs){
-        paste(inputs[0]);
-        ok(result()===inputs[1],'preview');
-        ok(get('Copy').disabled===(id==='nothing'||id==='zero-byte'),'copy');
-        if(id==='angle')ok(!get('Panel').querySelector('.cm-content b'),'layer');
-        return save('unescaped.txt',inputs[1]);
-    }
-    if(id==='exact'){
-        const payload='ü'.repeat((max-2)/2);
-        choose('"'+payload+'"','limit.json');
-        await until(()=>!get('Download').disabled);
-        return save('limit_unescaped.txt',payload);
-    }
-    if(id==='large-output'){
-        click('Encode');
-        const payload='\\'.repeat(max/2+2);
-        choose(payload,'rows.txt');
-        await until(()=>!get('Download').disabled);
-        return save('rows_escaped.json',JSON.stringify(payload));
-    }
-    if(id==='demo'){example();return ok(write()===result(),'copy');}
-    if(id==='erase'){example();clear();return;}
-    if(id==='slow-open')return delayed(ui);
-    if(id==='stale'){
-        choose('"Over"');
-        await until(()=>result()==='Over');
-        paste('!');
-        ok(source()==='!"Over"','selection');
-        return verifyProblem('String');
-    }
-    if(id==='switch'){
-        choose('"Over"');
-        await until(()=>result()==='Over');
-        click('Encode');
-        ok(source()==='"Over"'&&result()===JSON.stringify('"Over"'),'sync');
-        await save('shape_escaped.json',result());
-        click('Decode');
-        return save('shape_unescaped.txt','Over');
-    }
-    if(id==='filename'){
-        choose('"Line"','...Print?Me.JSON');
-        await until(()=>result()==='Line');
-        return save('Print_Me_unescaped.txt','Line');
-    }
-    if(id==='mark'){
-        choose('\uFEFF"\\uFEFFgo"','film.txt');
-        await until(()=>result()==='\uFEFFgo');
-        await save('film_unescaped.txt','\uFEFFgo');
-        clear();
-        click('Encode');
-        choose('One\r\nTwo\rThree','verses.txt');
-        await until(()=>!get('Download').disabled);
-        return save('verses_escaped.json','"One\\r\\nTwo\\rThree"');
-    }
-    if(id==='suffix'||id==='broken-bytes'||id==='keep'){
-        choose('"First"','one.json');
-        await until(()=>result()==='First');
-        choose(id==='broken-bytes'?new Uint8Array([0xc0,0xaf]):'wrong',id==='suffix'?'a.csv':'a.json');
-        await until(()=>shown(get('FileError')),'recovery');
-        ok(result()==='First' && source()==='"First"' && get('FileError').textContent,'recovery');
-        return save('one_unescaped.txt','First');
-    }
-    if(id==='blocked'||id==='retry'){
-        paste('"Tuesday"');
-        write(true);
-        const alert=()=>get('Panel').querySelector('.tool-error[role=alert]:not([hidden])');
-        await until(alert,'copy');
-        ok(alert().textContent && result()==='Tuesday','copy');
-        if(id==='retry'){
-            ok(write()==='Tuesday','copy');
-            await until(()=>!alert(),'copy');
-        } else await save('unescaped.txt','Tuesday');
-        return;
-    }
-    if(id==='private'){
-        const marker='private-sample-04617';
-        const start=ui.win.performance.now();
-        choose('"'+marker+'"',marker+'.txt');
-        await until(()=>result()===marker);
-        for(const key of ['Source','Result','File','SourceName','ResultName'])
-            ok(get(key).closest('[data-clarity-mask="true"]'),'layer');
-        for(const field of doc.querySelectorAll('#hdPanel .cm-content'))
-            ok(field.closest('[data-clarity-mask="true"]'),'layer');
-        ok(!doc.location.href.includes(marker),'layer');
-        await pause(50);
-        ok(!ui.win.performance.getEntriesByType('resource').some(x=>x.startTime>=start&&x.name.includes(marker)),'layer');
-        ok(!Object.keys(ui.win.localStorage).some(k=>String(ui.win.localStorage.getItem(k)).includes(marker)),'layer');
-        return;
-    }
-    throw Error('browser');
-}
-
-export async function run(frame,item){
-    if (item.id === 'path-equivalence') {
-        prior=null;
-        const content='"A\\nB"';
-        for(const dropped of [false,true]){
-            const view=await open(frame,item);
-            await view.ready();
-            view.choose(content,'desk.json',dropped);
-            await until(()=>view.result()==='A\nB');
-            ok(view.source()===content,'selection');
-            await view.save('desk_unescaped.txt','A\nB');
-            if (dropped) {
-                view.choose('"Unexpected"','other.csv',true);
-                await until(()=>shown(view.get('FileError')),'recovery');
-                await paint();
-                ok(view.source()===content && view.result()==='A\nB','selection');
-                view.choose('"Second"','second.json',true);
-                await until(()=>view.result()==='Second','preview');
-                await view.save('second_unescaped.txt','Second');
-                ok(view.source()==='"Second"' && view.result()==='Second','selection');
-            }
+async function help(doc) {
+    const groups=[...doc.querySelectorAll('main .tool-guide-row')];
+    check(groups.length===2,'controls');
+    for(const group of groups){
+        const toggle=group.querySelector('.tool-accordion-toggle');
+        const others=groups.filter(g=>g!==group).flatMap(g=>[...g.querySelectorAll('details')]);
+        const prior=others.map(el=>el.open), here=[...group.querySelectorAll('details')];
+        check(toggle && here.length>=2,'controls');
+        for(const el of here) {
+            const open=el.open;
+            el.querySelector('summary').click();
+            await until(()=>el.open!==open,'controls');
+            el.querySelector('summary').click();
+            await until(()=>el.open===open,'controls');
         }
+        for (let i=0;i<2;i++) {
+            const want=!here.every(el=>el.open);
+            toggle.click();
+            await until(()=>here.every(el=>el.open===want),'controls');
+            check(others.every((el,j)=>el.open===prior[j]),'controls');
+        }
+    }
+}
+export async function exercise(ui,item) {
+    const {get,doc,input,name,save,click,load,paste,measure,ready,png,unavailable}=ui;
+    if(item.mode) return grid(ui,item);
+    if(item.id==='layout-trip') {
+        click('pngExample');
+        await png('preview.png',720,240,[[520,38,255,190,97],[36,36,18,69,60]]);
+        click('pngPhone');
+        await png('preview.png',360,240,[[42,211,255,190,97],[38,34,18,69,60]]);
+        click('pngWide');
+        await ready(720,240);
+        await doc.fonts.ready;
+        for(const [width,height] of [[320,660],[390,844]]){
+            ui.frame.width=width;
+            ui.frame.height=height;
+            await until(()=>Math.abs(doc.documentElement.clientWidth-width)<26,'layout');
+            await until(()=>ui.image.getBoundingClientRect().bottom-doc.querySelector('.png-panel').getBoundingClientRect().top<=height-82,'layout');
+            check(doc.documentElement.scrollWidth<=doc.documentElement.clientWidth+1,'overflow');
+        }
+        check(doc.querySelector('.tools-cta a[href="https://web.phcode.dev/"]') &&
+            [...doc.querySelectorAll('main .related-tools a')].some(el=>el.href===new URL('html-editor.html',doc.location.href).href),'labels');
         return;
     }
-    const {id}=item;
-    if(item.slot!==undefined){
-        const ui=await open(frame,item);
-        await startup(ui,item);
-        if(item.slot===0)prior=ui;
+    if(item.id==='quick-save') {
+        ui.frame.width=320;
+        click('pngExample');
+        await ready(720,240);
+        save.scrollIntoView({block:'center'});
+        const r=save.getBoundingClientRect();
+        check(r.width>=43.9 && r.height>=43.9 && save.contains(doc.elementFromPoint((r.left+r.right)/2,(r.top+r.bottom)/2)),'bounds');
+        return png('preview.png',720,240,[[520,38,255,190,97]]);
+    }
+    if(item.id==='help-groups') return help(doc);
+    if (item.id==='shadow') {
+        paste('<div style="height:50px;width:50px;background:#b34f1a;box-shadow:50px 50px #098652"></div>');
+        await png('preview.png',720,240,[[42,42,179,79,26],[73,73,9,134,82],[63,6,0,0,0,0],[105,94,0,0,0,0]]);
         return;
     }
-    if(id==='plain-box'){
-        ok(shown(prior.get('Source'))&&!prior.get('SourceEditor').querySelector('.cm-content'),'initial');
-        prior.paste('"Text only"');
-        ok(prior.write()==='Text only','copy');
+    if (item.id==='local-only') {
+        const block='<link href="./'+outside+'" rel="stylesheet"><img src="./'+outside+'" alt="">';
+        paste(paint+block+'<script>document.title="unexpected title"</script>');
+        await png('preview.png',720,240,[blue]);
+        check(doc.title!=='unexpected title' && ui.note.textContent.includes('Scripts') && ui.note.textContent.includes('resources'),'events');
+        blocked(doc);
         return;
     }
-    if(id==='amend-plain'){
-        const {win,clear,get,choose,click,save,result}=prior;
-        clear();
-        click('Encode');
-        const data='notebook\r\npage\rline\nink';
-        choose(data,'desk.txt');
-        await until(()=>result()===JSON.stringify(data));
-        await save('desk_escaped.json',JSON.stringify(data));
-        const field=get('Source');
-        ok(shown(field)&&!get('SourceEditor').querySelector('.cm-content'),'initial');
-        field.focus();
-        field.setSelectionRange(9,13);
-        const event=type=>new win.InputEvent(type,{data:'index',inputType:'insertText',bubbles:true});
-        field.dispatchEvent(event('beforeinput'));
-        field.setRangeText('index',9,13,'end');
-        field.dispatchEvent(event('input'));
-        await save('desk_escaped.json',JSON.stringify('notebook\r\nindex\rline\nink'));
-        prior=null;
+    if (item.id==='shade') {
+        paste('<section style="width:240px;height:126px;background:linear-gradient(#205d42 20%,#ffdc82 80%)"></section>');
+        return png('preview.png',720,240,[[26,10,32,93,66,255,1],[99,117,255,220,130,255,1],[254,78,0,0,0,0],[5,180,0,0,0,0]]);
+    }
+    if (item.id==='empty-workspace') {
+        load(paint,'bucket.html');
+        await ready(720,240);
+        click('pngClear');
+        check(!input.value && !name.textContent && save.disabled && ui.image.hidden && !ui.image.hasAttribute('src') && !get('pngSize').textContent,'controls');
         return;
     }
-    const special=['phone','keys','locale','swap-width','another'].includes(id);
-    let ui=!special&&prior;
-    if(ui){
-        ok(ui.doc===frame.contentDocument,'navigation');
-        ui.clear();
-        ui.click('Decode');
-    }else {
-        ui=await open(frame,item);
-        await ui.ready();
+    if (item.id==='solid') {
+        paste(paint+embedded(doc));
+        return png('preview.png',720,240,[blue,empty,[716,23,45,97,227],[8,66,209,239,68]]);
     }
-    prior=special?null:ui;
-    if(special)return activity(ui,id);
-    if(item.operation)return apply(ui,item);
-    return other(ui,id);
+    if (item.id==='clip') {
+        paste(paint+'<div style="margin-top:240px;background:#000;height:34px"></div>');
+        await png('preview.png',720,240,[blue,empty]);
+        measure('Height',350);
+        await png('preview.png',720,350,[blue,[30,305,0,0,0]]);
+        click('pngClear'); measure('Height',240);
+        return exercise(ui,{id:'frame-limits'});
+    }
+    if (item.id==='frame-limits'){
+        load(paint);
+        await ready(720,240);
+        for(const val of ['','12','22.4','5000']){
+            measure('Height',val);await unavailable();
+        }
+        measure('Width',4096);
+        measure('Height',2049);
+        await unavailable();
+        measure('Width',16);measure('Height',16);
+        return png('yard.png',16,16,[blue]);
+    }
+    if (item.id==='blank'){
+        load(paint);await ready(720,240);
+        load('<section style="display:none">maybe</section>');
+        await until(()=>input.value.includes('maybe'));
+        await unavailable();
+        check(ui.note.textContent.includes('visible'),'labels');
+        load('<b style="display:block;width:101px;background:#2d61e3;height:56px">');
+        return png('yard.png',720,240,[blue]);
+    }
+    if(item.id==='document-order') {
+        load(flyer,'left.html');
+        load(paint,'right.htm');
+        await png('right.png',720,240,[blue]);
+        check(input.value===paint && name.textContent==='right.htm','selection');
+        return;
+    }
+    if(item.id==='entry-width') {
+        load(flyer);
+        await ready(720,240);
+        measure('Width',360);
+        await png('yard.png',360,240,[narrow]);
+        for (const val of ['','3','36','360']) {
+            measure('Width',val);
+            if(!val || val==='3') await unavailable();
+            else await ready(Number(val),240);
+        }
+        return png('yard.png',360,240,[narrow]);
+    }
+    if (item.id==='invalid-pick') {
+        load(paint);
+        await ready(720,240);
+        for (const [body,file] of [[new Uint8Array([255,128]),'miss.htm'],['test','odd.txt'],['   ','empty.html']]){
+            load(body,file);await unavailable();
+            check(input.value===paint && ui.note.textContent.includes('UTF-8'),'selection');
+        }
+        load(paint);
+        return png('yard.png',720,240,[blue]);
+    }
+    if (item.id==='same-file'){
+        load(paint);await png('yard.png',720,240,[blue]);
+        ui.picker.dispatchEvent(new ui.win.Event('cancel',{bubbles:true}));
+        check(input.value===paint && !save.disabled,'selection');
+        load(flyer);await until(()=>input.value===flyer);
+        await png('yard.png',720,240,[wide]);
+        click('pngClear');
+        check(!input.value && !name.textContent && save.disabled && ui.image.hidden,'controls');
+        load(paint);
+        return png('yard.png',720,240,[blue]);
+    }
+    if (item.id==='output-name'){
+        load(paint,'sample.deck.HTM');
+        await png('sample.deck.png',720,240,[blue]);
+        paste('<div style="background:#1a995d;height:52px"></div>');
+        await until(()=>input.value.endsWith(paint) && input.value.length>paint.length);
+        return png('sample.deck.png',720,240,[[19,27,26,153,93],[19,71,45,97,227]]);
+    }
+    if (item.id==='switch-preset'|| item.id==='switch-language'){
+        load(flyer,'market.htm');await ready(720,240);measure('Height',264);await png('market.png',720,264,[wide]);
+        click('pngPhone');await png('market.png',360,264,[narrow]);
+        if (item.id==='switch-language'){
+            await change(ui,'de');await png('market.png',360,264,[narrow]);
+            await change(ui,'en');await png('market.png',360,264,[narrow]);
+        }
+        check(input.value===flyer && name.textContent==='market.htm' && get('pngPhone').getAttribute('aria-pressed')==='true');
+        click('pngWide');await png('market.png',720,264,[wide]);
+        check(input.value===flyer && name.textContent==='market.htm' && get('pngWide').getAttribute('aria-pressed')==='true');
+        return;
+    }
+    throw Error('missing');
 }
